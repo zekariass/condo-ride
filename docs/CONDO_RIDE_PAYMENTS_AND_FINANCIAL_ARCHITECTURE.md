@@ -1,0 +1,491 @@
+# Condo Ride — Payments and Financial Architecture
+
+**Version:** 2.0 (new document; supersedes v1.1 technical spec Sections 12–13 and product spec Section 15 for detail)
+**Status:** Reviewed baseline. Provider facts were verified from official developer documentation on 2026-12-07 and must be re-confirmed during merchant onboarding (`D-08`).
+**Related:** [Product requirements §16–19](CONDO_RIDE_PRODUCT_REQUIREMENTS.md) · [Technical design](CONDO_RIDE_TECHNICAL_DESIGN_REQUIREMENTS.md) · [Database design §11–14](CONDO_RIDE_DATABASE_DESIGN.md) · [API specification](CONDO_RIDE_API_SPECIFICATION.md) · [Regulatory review](CONDO_RIDE_ETHIOPIA_REGULATORY_AND_MARKET_REVIEW.md)
+
+All amounts in examples are **illustrative**. A 12% commission and the 200 ETB fare are not policy. **[AGREED]**
+
+---
+
+## 1. Principles
+
+1. **Backend verification only.** A booking is paid, a wallet is credited or a liability is settled only after the backend verifies the transaction with the provider (verify API) — never because the app returned or a redirect landed. **[AGREED]**
+2. **Double-entry, append-only ledger.** Every money movement is a balanced journal. Mistakes are corrected with reversing journals; nothing is updated or deleted. **[AGREED]**
+3. **No ambiguous balances.** Passenger deposited money, passenger promotional credit, driver prepaid deposits, driver earnings, driver commission debt, funds held for future rides, provider clearing and platform revenue are separate accounts. **[AGREED]**
+4. **Integer money.** `bigint` santim (1 ETB = 100 santim) with a currency code on every amount; percentages in basis points.
+5. **Idempotency everywhere.** Every journal has a unique idempotency key derived from its business event (for example `RIDE_COMPLETED:{rideId}:EARNINGS`). Replays are no-ops.
+6. **Operational status ≠ accounting status.** Payment-intent state and ledger postings are separate, linked by references.
+7. **Provider independence.** The domain talks to a `PaymentProvider` port. Provider quirks live in adapters.
+
+## 2. Legal model of money flows [RECOMMENDATION, OPEN D-04]
+
+Condo Ride acts as **booking and collection agent for the driver**:
+
+- The driver supplies the transport service to the passenger. The fare belongs to the driver, less the platform commission.
+- For digital payments, Condo Ride collects the fare through a licensed payment gateway (Chapa or ArifPay), holds it until the ride is completed or refunded, then credits the driver's earnings and pays them out.
+- For cash payments, the driver collects the fare. Condo Ride's commission becomes a receivable from the driver.
+- Condo Ride does not issue a general-purpose stored-value instrument. Balances are restricted to the platform (closed loop) and their activation is gated (Section 9).
+
+This model determines tax treatment (VAT on the commission versus on the whole fare) and payment-regulation exposure. It must be confirmed by Ethiopian counsel and a tax adviser before go-live (see the regulatory review).
+
+## 3. Provider capability matrix
+
+**Legend:** **V** = verified in official docs on 2026-12-07; **U** = not confirmed — must be confirmed at onboarding.
+
+| Capability | Chapa | ArifPay |
+|---|---|---|
+| Auth | `Authorization: Bearer <secret key>`; test keys carry a `_TEST` prefix (V) | `x-arifpay-key` header; B2C also needs `x-arifpay-secret-key` (V) |
+| Hosted checkout | `POST /v1/transaction/initialize` → `data.checkout_url`; fields `amount`, `currency`, `tx_ref`, `callback_url`, `return_url`, `phone_number` (`09…`/`07…`), `customization`, `meta`, `subaccounts` (V) | `POST /api/checkout/session` → `data.paymentUrl`, `sessionId`; fields `nonce`, `items[]`, `successUrl`, `errorUrl`, `cancelUrl`, `notifyUrl`, `phone` (`251…`), `expireDate`, `lang` (V) |
+| Direct mobile-money push (no browser) | `POST /v1/charges?type=telebirr\|mpesa\|cbebirr\|ebirr…`; USSD push to the customer's phone (V) | `POST /api/checkout/telebirr-ussd/transfer/direct`, M-Pesa and CBE equivalents (V) |
+| Verify | `GET /v1/transaction/verify/{tx_ref}`; status `success`/`failed`/`pending`; returns `charge` (fee) and `method` (V) | `GET /api/verify/transaction?uuid={sessionId}`, or by nonce; status `SUCCESS`/`PENDING`/`FAILED`/`CANCELED`/`EXPIRED` (V) |
+| Webhook authenticity | HMAC-SHA256 hex in `x-chapa-signature` / `chapa-signature` (V). Which secret is the key (webhook secret hash vs secret key) and raw-body vs re-serialised payload: U | **No signature documented** (V). Must verify via the API before acting |
+| Webhook retries | Every 10 min, up to 10 attempts over 72 h (V) | **None** (V). Must poll |
+| Refund API | `POST /v1/refund/{tx_ref}`, full or partial (`amount`); `GET /v1/refund/{ref}/verify`; Chapa fees not refunded; debited from available balance (V). Refund window: U | **Not documented** (U). Assume manual refunds |
+| Payouts | `POST /v1/transfers`, `POST /v1/bulk-transfers` (≤ 100 items, 1 batch per 5 s), `GET /v1/transfers/verify/{ref}`, `GET /v1/banks`, `GET /v1/balances` (V). **Transfers only Mon–Sat 08:30–16:30** (V). Wallet bank codes for telebirr/M-Pesa: U | B2C to telebirr, CBE and M-Pesa via session + transfer; IP-whitelisted production URL; result via `notifyUrl`; B2C not refundable (V) |
+| Split payments | Subaccounts with `percentage`/`flat` split (V) | `splitToAccount` (V; semantics U) |
+| Method limits (examples) | telebirr 1–75,000 ETB; **M-Pesa minimum 20 ETB**; CBE Birr 1–150,000; card 10–500,000 (V) | U |
+| Sandbox | Yes; test phone numbers; webhooks fire in test mode (V) | Yes; `gateway.arifpay.org`, `x-arifpay-sim-mode` header (V) |
+| Fees / settlement | Not authoritatively published for Ethiopia; secondary sources report about 1.5–3.5%; settlement "within hours" to T+2 (U) | Not published (U) |
+
+**Consequences for the design**
+
+- **Neither provider is assumed to support authorise-then-capture.** Gateway payments are captured at booking and held in the ledger until completion or refund (Section 6.1).
+- **ArifPay requires polling** for every pending payment, because it has no signature and no retries. Chapa also gets polling as a safety net.
+- **Refunds:** automated for Chapa; a manual finance workflow for ArifPay until an API is confirmed.
+- **Driver payouts:** Chapa transfers (bulk) as primary, ArifPay B2C as an alternative. Schedule payouts inside Chapa's transfer hours.
+- **Per-ride splits (subaccounts) are not used in MVP.** Commission netting against cash liabilities needs the platform ledger, which per-transaction splits would bypass. This can be revisited for digital-only drivers.
+- Fares below 20 ETB cannot use M-Pesa via Chapa. Hide M-Pesa when the amount is below the method minimum, using per-provider, per-method limits in configuration.
+
+## 4. Provider-independent port
+
+```java
+public interface PaymentProvider {
+    ProviderCode code();                                   // CHAPA, ARIFPAY
+    Set<PaymentMethodCode> supportedMethods();             // TELEBIRR, MPESA, CBE_BIRR, CARD, ...
+    CheckoutSession createCheckout(CheckoutRequest r);     // hosted page -> redirectUrl
+    DirectChargeResult startDirectCharge(DirectChargeRequest r); // USSD push -> PENDING
+    VerificationResult verify(ProviderReference ref);      // normalised: PENDING|SUCCEEDED|FAILED|CANCELLED|EXPIRED + amount, fee, method
+    WebhookEnvelope parseWebhook(HttpHeaders h, byte[] rawBody); // authenticates if supported; never trusted without verify()
+    RefundResult refund(RefundRequest r);                  // may return UNSUPPORTED -> manual workflow
+    RefundResult verifyRefund(ProviderReference ref);
+    PayoutResult submitPayout(PayoutRequest r);            // may return UNSUPPORTED
+    PayoutResult verifyPayout(ProviderReference ref);
+    List<SettlementLine> fetchSettlementReport(LocalDate day); // or file import
+}
+```
+
+- **Configuration:** `payments.providers.{code}.enabled`; per-method routing (`payments.routing.TELEBIRR = CHAPA`, fallback `ARIFPAY`); method limits; checkout expiry.
+- **Every provider call** has a timeout, a retry with backoff (for idempotent operations only) and a circuit breaker. If all providers for a method are down, the app offers cash with a banner.
+
+## 5. Payment intents
+
+One `payment.payment_intents` row per attempt to collect money, keyed by our own reference (`tx_ref` for Chapa, `nonce` for ArifPay), which is unique.
+
+| Field | Notes |
+|---|---|
+| `purpose` | `BOOKING`, `WALLET_TOPUP` (gated), `DRIVER_DEPOSIT`, `DRIVER_SETTLEMENT`, `RECURRING_BUNDLE` (P2) |
+| `status` | `CREATED` → `PENDING` → `SUCCEEDED` / `FAILED` / `EXPIRED` / `CANCELLED` |
+| `expires_at` | Booking: equal to the seat hold (default 10 min). Deposits and settlements: 30 min |
+| `verification_source` | `WEBHOOK`, `POLL`, `RECONCILIATION`, `MANUAL` |
+
+**Rules**
+
+- **One active intent per purpose target.** A booking can have only one `PENDING` intent; a retry reuses it until it is terminal. This prevents ArifPay double sessions (each new nonce is chargeable).
+- **Amount check.** The verified amount and currency must equal the intent. A mismatch goes to `UNDER_REVIEW` with a reconciliation exception, and no value is given.
+- **Webhook handling:**
+  1. Store the raw event in `payment.provider_events` with dedupe key (provider, provider event or reference, status).
+  2. Authenticate (Chapa HMAC).
+  3. Call `verify()`.
+  4. Transition the intent and post journals in one transaction.
+  5. Respond 200 quickly; process asynchronously if needed.
+- **Polling:** every `PENDING` intent is polled 30 s after creation, then with backoff (1, 2, 5, 10 min), then hourly up to 72 h. After that it is left to reconciliation.
+- **Late success:** a `SUCCEEDED` result after the booking hold expired confirms the booking if seats are still free. Otherwise it triggers an automatic refund (Chapa API, or the manual ArifPay refund queue) and notifies the passenger.
+
+## 6. Flows
+
+### 6.1 Digitally paid booking
+
+```text
+Passenger app            Backend                         Provider
+   | choose seats, pay  ->| quote valid? reserve seats (HELD, 10 min)
+   |                      | create payment_intent (PENDING)
+   |                      |-- direct charge (telebirr push) or checkout ->|
+   |<- "approve on phone" / open checkout URL                            |
+   |                      |<---------------- webhook (Chapa) -------------|
+   |                      |-- verify(tx_ref) ---------------------------->|
+   |                      |<- SUCCEEDED amount=200 fee=f -----------------|
+   |                      | TX: intent SUCCEEDED; booking CONFIRMED; journal J1
+   |<- push/SMS "Booking confirmed" (after commit via outbox)
+```
+
+Journal **J1 — payment captured** (fee known from Chapa `charge`; otherwise posted at settlement import):
+
+| Account | Dr | Cr |
+|---|---|---|
+| Gateway clearing — Chapa | 200.00 − f | |
+| Gateway fee expense | f | |
+| Booking funds held (booking B) | | 200.00 |
+
+The platform bears gateway fees by default (`D-09`).
+
+### 6.2 Ride completion — digital bookings
+
+Per completed ride, the settlement service computes, from booking snapshots:
+
+- `D` = digital fares retained (completed bookings, plus digital no-shows under the no-show policy)
+- `Cd` = commission on those bookings
+- `Cc` = commission on collected cash bookings
+
+It then applies any waiver (Section 8.3) and posts. With the illustrative 12% rate, a 200 ETB digital booking gives `Cd` = 24.
+
+**J2 — earnings and commission on digital fares**
+
+| Account | Dr | Cr |
+|---|---|---|
+| Booking funds held | 200.00 | |
+| Driver earnings payable (driver X) | | 176.00 |
+| Commission revenue | | 24.00 |
+
+**J3 — automatic deduction of prior cash liabilities from proceeds** (prior outstanding liability 120 ETB, FIFO) **[AGREED example]**
+
+| Account | Dr | Cr |
+|---|---|---|
+| Driver earnings payable (X) | 120.00 | |
+| Driver commission receivable (X) | | 120.00 |
+
+The result is 56.00 ETB left in the driver's earnings payable for payout. Deduction is capped at the driver's earnings payable balance. It never creates a negative payable. **[AGREED]** The maximum share of proceeds deducted is configurable (`settlement.digital_deduction_max_bps`, default 10000 = 100%).
+
+### 6.3 Ride completion — cash bookings
+
+**J4 — cash commission liability** (cash fare 200 ETB collected by the driver; no money passes through Condo Ride)
+
+| Account | Dr | Cr |
+|---|---|---|
+| Driver commission receivable (X) | 24.00 | |
+| Commission revenue | | 24.00 |
+
+In the same transaction:
+
+- Insert `settlement.commission_liabilities` (one per ride; `UNIQUE(ride_id)`) with amount 24.00, outstanding 24.00, status `OPEN`.
+- Update `settlement.driver_cash_positions`: increment the unsettled count, add to the outstanding amount, recompute eligibility.
+- Write an outbox event.
+
+If the driver has a prepaid balance and auto-apply is on (default), allocation J6 follows immediately.
+
+A liability is created only at ride completion, and only for bookings marked `COLLECTED`. Bookings that are cancelled, no-show or `NOT_COLLECTED` create none. **[AGREED]**
+
+**Mixed rides.** For a ride with both cash and digital bookings, J2 and J4 are posted together. J3 then runs FIFO, so this ride's own new cash liability is settled from its own digital proceeds once older liabilities are cleared.
+
+### 6.4 Driver prepaid deposit (settlement method A) [AGREED]
+
+**J5 — deposit verified** (500 ETB via telebirr through Chapa)
+
+| Account | Dr | Cr |
+|---|---|---|
+| Gateway clearing — Chapa | 500.00 − f | |
+| Gateway fee expense | f | |
+| Driver prepaid balance (X) | | 500.00 |
+
+**J6 — apply prepaid to liabilities** (FIFO, automatic by default, `settlement.auto_apply_prepaid = true`)
+
+| Account | Dr | Cr |
+|---|---|---|
+| Driver prepaid balance (X) | 144.00 | |
+| Driver commission receivable (X) | | 144.00 |
+
+Each liability touched gets a `settlement_allocations` row (`source_type = PREPAID_BALANCE`, `source_ref = journal`).
+
+### 6.5 Direct online settlement (settlement method B) [AGREED]
+
+The driver chooses "Pay commission now" for all outstanding liabilities or selected ones. The intent purpose is `DRIVER_SETTLEMENT`, with the target liabilities listed in `payment_intent_targets`.
+
+**J7 — settlement verified**
+
+| Account | Dr | Cr |
+|---|---|---|
+| Gateway clearing | 120.00 − f | |
+| Gateway fee expense | f | |
+| Driver commission receivable (X) | | 120.00 |
+
+If the liabilities were meanwhile settled by another source, so the payment exceeds the outstanding amount, the excess is credited to the driver prepaid balance. A liability is never settled twice. **[AGREED]**
+
+### 6.5a Manual settlement (operational fallback, not a fourth product method)
+
+If online settlement is unavailable (provider outage, or before gateway go-live), a finance officer may record a driver's verified bank or telebirr transfer to Condo Ride's account:
+
+- Evidence and the bank reference are mandatory.
+- A finance approver must approve (dual control).
+- Journal: Dr bank, Cr driver commission receivable. The allocation `source_type` is `ADJUSTMENT`.
+
+This is an exception path with its own reconciliation report. It does not replace the three agreed methods.
+
+### 6.6 Deduction from the next digital-ride proceeds (settlement method C) [AGREED]
+
+This is J3 above. It runs automatically after every J2.
+
+### 6.7 Driver payout
+
+- **Schedule:** a weekly batch (default Monday 09:00, inside Chapa transfer hours), plus on-request payouts when earnings payable ≥ the minimum (default 200 ETB).
+- **Destination:** a verified bank account or mobile wallet registered by the driver. Verification uses account-name inquiry where the provider supports it, otherwise a small manual check. Changing the destination triggers a 48-hour cooling-off period and an SMS alert.
+- **Approval:** batches above a total threshold, and any single payout above a per-driver threshold, require finance-approver approval.
+
+**J8 — payout submitted**
+
+| Account | Dr | Cr |
+|---|---|---|
+| Driver earnings payable (X) | 56.00 | |
+| Payouts in transit | | 56.00 |
+
+**J9 — payout confirmed** (`payout.success` webhook plus verify)
+
+| Account | Dr | Cr |
+|---|---|---|
+| Payouts in transit | 56.00 | |
+| Gateway clearing — Chapa | | 56.00 |
+
+Any transfer fee is posted as Dr gateway fee expense, Cr gateway clearing (who bears it: `D-13`). A failed payout reverses J8.
+
+**The prepaid balance is not part of routine payouts, but it is refundable on request.** The NBE limited-use issuer conditions require balances to be refundable on request (regulatory review REG-10).
+
+- A driver may request a refund of the unused prepaid balance after outstanding liabilities are settled from it. The request is processed by finance with approval (`D-06`).
+- Journal: Dr driver prepaid balance, Cr refunds payable, then paid by transfer (Dr refunds payable, Cr gateway clearing or bank).
+- Deposits are capped so that the balance never exceeds `driver_prepaid.max_balance_minor` (default ETB 5,000). The aggregate of all prepaid and passenger deposited balances is monitored against `wallet.total_liability_limit_minor` (default ETB 5,000,000), with alerts at 80%.
+
+### 6.8 Rewards and promotions
+
+**J10 — `CASH_REWARD` issued** (300 ETB)
+
+| Account | Dr | Cr |
+|---|---|---|
+| Driver incentive expense | 300.00 | |
+| Driver earnings payable (X) | | 300.00 |
+
+The driver can opt in to having earnings payable applied automatically to commission liabilities (`settlement.auto_apply_earnings`, default off). Otherwise J3 handles liabilities only when the earnings come from rides.
+
+**`COMMISSION_FREE_JOURNEY` waiver.** No revenue is posted for the waived commission. The waiver is recorded in `reward.commission_waivers (award_id, ride_id UNIQUE, waived_minor)` and reported as incentive cost. Booking fictitious revenue and then expensing it is not used.
+
+**J11 — passenger promotional credit granted** (cashback 20 ETB)
+
+| Account | Dr | Cr |
+|---|---|---|
+| Passenger promotion expense | 20.00 | |
+| Passenger promotional balance (P) | | 20.00 |
+
+Expiry reverses the unused part.
+
+**J12 — promotion redeemed on a digital booking** (fare 200: 180 by gateway, 20 promo)
+
+| Account | Dr | Cr |
+|---|---|---|
+| Gateway clearing (net of fee) + fee expense | 180.00 | |
+| Passenger promotional balance (P) | 20.00 | |
+| Booking funds held (B) | | 200.00 |
+
+The driver's fare and the commission base stay at 200 because the promotion is platform-funded **[RECOMMENDATION D-09]**. A driver-funded discount reduces the fare itself in the quote and posts nothing extra.
+
+**Promotion on cash rides (feature flag, off in MVP).** If enabled, the passenger pays 180 cash and Condo Ride owes the driver 20. Post Dr passenger promotional balance 20, Cr driver commission receivable 20 (up to the commission), with any excess credited to driver earnings payable.
+
+### 6.9 Passenger cancellations, no-shows and refunds
+
+| Situation | Financial treatment |
+|---|---|
+| Free cancellation (digital) | Full refund: Dr booking funds held, Cr refunds payable; on provider success Dr refunds payable, Cr gateway clearing |
+| Late cancellation with fee | Fee per policy: Dr booking funds held (fee) → Cr driver earnings payable (driver share) and Cr platform fee revenue (platform share); the remainder is refunded |
+| Digital no-show | Treated as retained per `no_show.digital.driver_share_bps` (default 100% of the fare to the driver, commission applies) |
+| Driver cancellation or no-show | Full refund, including any promotion (Cr passenger promotional balance) |
+| Refund after completion (dispute upheld) | Reverse J2 proportionally (Dr driver earnings payable, Dr commission revenue, Cr refunds payable). If earnings were already paid out, the driver's payable may go negative only through a "driver receivable — adjustments" account, recovered from future proceeds |
+| Cash ride invalidated or dispute upheld | Reverse J4: Dr commission revenue, Cr driver commission receivable. If already settled, credit back the original allocation source |
+
+**Refund destinations**
+
+- **Chapa:** the refund API to the original method (Chapa fees not refunded; the platform absorbs them by default).
+- **ArifPay:** a manual refund queue. A finance officer pays by bank or telebirr transfer and records evidence. Journal: Dr refunds payable, Cr bank.
+- **Wallet credit:** only with the passenger's choice and only when the passenger deposited wallet is enabled (`D-05`).
+
+### 6.10 Provider settlement and reconciliation
+
+**J13 — provider settles to the bank**
+
+| Account | Dr | Cr |
+|---|---|---|
+| Bank — operating | 10,000.00 | |
+| Gateway clearing — Chapa | | 10,000.00 |
+
+**J14 — unidentified provider receipt** (in the report, no matching intent)
+
+| Account | Dr | Cr |
+|---|---|---|
+| Gateway clearing | x | |
+| Unidentified receipts | | x |
+
+It is then resolved manually: matched to an intent, or refunded.
+
+**J15 — liability write-off** (dual approval)
+
+| Account | Dr | Cr |
+|---|---|---|
+| Bad debt expense | x | |
+| Driver commission receivable (X) | | x |
+
+## 7. Chart of accounts
+
+Accounts are rows in `ledger.ledger_accounts`. Per-owner accounts are created lazily on first use (one per owner and currency).
+
+| Code | Name | Type | Owner | Normal balance |
+|---|---|---|---|---|
+| 1010 | Bank — operating | Asset | Platform | Dr |
+| 1110 | Gateway clearing — Chapa | Asset | Platform | Dr |
+| 1120 | Gateway clearing — ArifPay | Asset | Platform | Dr |
+| 1310 | Driver commission receivable | Asset | Driver | Dr |
+| 1320 | Driver receivable — adjustments | Asset | Driver | Dr |
+| 2110 | Booking funds held | Liability | Platform (sub-ledger by booking) | Cr |
+| 2210 | Passenger deposited balance | Liability | Passenger | Cr |
+| 2220 | Passenger promotional balance | Liability | Passenger | Cr |
+| 2310 | Driver earnings payable | Liability | Driver | Cr |
+| 2320 | Driver prepaid balance | Liability | Driver | Cr |
+| 2410 | Refunds payable | Liability | Platform | Cr |
+| 2420 | Payouts in transit | Liability | Platform | Cr |
+| 2430 | Unidentified receipts | Liability | Platform | Cr |
+| 2510 | VAT payable | Liability | Platform | Cr |
+| 2520 | Withholding tax payable | Liability | Platform | Cr |
+| 4110 | Commission revenue | Revenue | Platform | Cr |
+| 4120 | Platform fee revenue (cancellation share) | Revenue | Platform | Cr |
+| 5110 | Gateway fee expense | Expense | Platform | Dr |
+| 5210 | Driver incentive expense | Expense | Platform | Dr |
+| 5220 | Passenger promotion expense | Expense | Platform | Dr |
+| 5310 | Bad debt expense | Expense | Platform | Dr |
+| 5320 | Goodwill and refund expense | Expense | Platform | Dr |
+| 2910 | Passenger credit principal (disabled) | — | Passenger | — |
+
+**Tax lines (`D-14`).** The VAT rate is 15% (regulatory review REG-13). Two regimes are supported by configuration (`tax.vat.regime = NONE | COMMISSION | FULL_FARE`).
+
+- **`COMMISSION`** (earlier market treatment): J2 and J4 split the commission into commission revenue (net) and VAT payable. The commission rule records whether VAT is added to or included in the commission.
+- **`FULL_FARE`** (reported under VAT Regulation 570/2025 and a 2026 Ministry of Revenues position; unconfirmed): the passenger fare includes VAT, which Condo Ride collects and remits as the platform.
+  - **Digital ride**, VAT-inclusive fare of 230 ETB (200 + 30 VAT): Dr booking funds held 230 → Cr driver earnings payable 176, Cr commission revenue 24, Cr VAT payable 30.
+  - **Cash ride:** the driver collects 230 in cash. The cash liability is commission 24 **plus VAT 30** = 54, posted as Dr driver commission receivable 54 → Cr commission revenue 24, Cr VAT payable 30. Cash thresholds apply to the total liability.
+
+  This changes cash-limit sizing, so thresholds must be reviewed if the regime changes.
+
+Withholding on driver payouts (if required; Proclamation 1395/2025, 3% above ETB 10,000 per contract) posts at payout: Dr driver earnings payable, Cr withholding tax payable. All tax settings are disabled until confirmed. Receipts must show taxes in the format the Ministry of Revenues requires, including e-invoicing (Directive 1142/2026) when it applies.
+
+## 8. Cash commission controls
+
+### 8.1 Cash position (authoritative row)
+
+`settlement.driver_cash_positions` holds, per driver: `unsettled_rides_count`, `outstanding_minor`, `max_rides_threshold`, `max_amount_threshold`, `cash_eligible`, `restriction_reason`, `override_until`, `version`.
+
+```text
+eligible = override_active
+           OR (unsettled_rides_count < max_rides_threshold
+               AND outstanding_minor < max_amount_threshold)
+```
+
+"Reaching" a threshold means `count ≥ max` or `amount ≥ max`, either of which disables cash. **[AGREED]** Thresholds resolve from policy (driver override > category > global) and are copied into the row on each recomputation, for an audit trail.
+
+### 8.2 Enforcement points (all inside a transaction that locks the position row `FOR UPDATE`)
+
+1. Confirming a cash booking (Browse, Find me a ride, offer acceptance, recurring instance generation).
+2. A driver submitting a cash-capable offer, rechecked at acceptance.
+3. A driver publishing a ride with cash allowed. Allowed when ineligible, but the ride accepts digital only until the driver is eligible again; the UI explains this.
+
+### 8.3 Ride completion order (one transaction per ride)
+
+1. Lock the ride; verify all bookings are resolved.
+2. Compute the per-booking commission from snapshots.
+3. Try a waiver: lock the oldest-expiring available `COMMISSION_FREE_JOURNEY` award for this driver and programme scope.
+   - If one is found, the waiver = min(total ride commission, programme cap).
+   - Apply it to the cash commission first (avoiding a liability), then to the digital commission.
+   - Insert the `commission_waivers` row and decrement `journeys_remaining`.
+4. Post J2 (digital) and J4 (cash remainder, if > 0), and create the liability.
+5. Lock the cash position and update the counts.
+6. Run FIFO allocation from this ride's digital proceeds (J3), then from the prepaid balance if auto-apply is on (J6).
+7. Recompute eligibility. If it changed, write history and an outbox event (`DriverCashEligibilityChanged`).
+8. Write reward-progress and cashback events to the outbox (processed asynchronously, idempotently).
+
+### 8.4 FIFO allocation algorithm
+
+```text
+allocate(driverId, sourceType, sourceRef, available):
+  for L in liabilities(driverId, status IN (OPEN, PARTIALLY_SETTLED)) ORDER BY created_at, id FOR UPDATE:
+      if available == 0: break
+      a = min(available, L.outstanding)
+      insert settlement_allocation(L.id, sourceType, sourceRef, a)
+      L.outstanding -= a; L.status = (L.outstanding == 0 ? SETTLED : PARTIALLY_SETTLED)
+      available -= a
+      if L.status == SETTLED: position.unsettled_rides_count -= 1
+      position.outstanding_minor -= a
+  post one journal for the total allocated (idempotency key = sourceType:sourceRef:ALLOC)
+```
+
+Invariant (checked nightly): `L.outstanding = L.amount − Σ allocations − reversals`, and the position equals the recomputation over open liabilities.
+
+### 8.5 Honouring existing cash bookings [RECOMMENDATION]
+
+When a driver becomes ineligible, cash bookings already confirmed on future rides remain valid (`cash.honour_existing_on_restriction = true`). The driver sees a warning, and operations can contact drivers with large exposure. This protects passengers from last-minute cancellations.
+
+### 8.6 Overrides
+
+A finance approver can set `override_until` with a reason, recorded in the audit log and eligibility history. Overrides expire automatically.
+
+## 9. Wallets
+
+### 9.1 Passenger wallet [AGREED optional; activation gated D-05]
+
+- **Promotional balance (MVP):** funded only by Condo Ride campaigns, not purchasable and not withdrawable. Redeemable on digital bookings in MVP (`D-11`).
+- **Deposited balance (built, flag off):**
+  - Top-ups go through Chapa or ArifPay (J: Dr gateway clearing, Cr passenger deposited balance).
+  - A booking creates a `wallet_hold` (no journal), and completion captures it (Dr passenger deposited balance, Cr booking funds held, then J2).
+  - Cancellation releases the hold.
+  - Available balance = ledger balance − active holds, enforced with a conditional update on the materialised balance, and never negative.
+  - No passenger-to-passenger transfers. No cash-out except a refund-on-closure process approved by counsel.
+- **Why gated:** NBE Directive ONPS/09/2023 (amended by ONPS/10/2025) forbids issuing a payment instrument without NBE licence or authorisation (regulatory review REG-10). Activation options for counsel:
+  - **limited-use issuer registration**, with these conditions enforced: per-account balance ≤ ETB 5,000 (`passenger_wallet.max_balance_minor`), aggregate liabilities ≤ ETB 5M monitored, no interest, cash refund on request, and quarterly NBE reporting from the ledger;
+  - a partner-held wallet, where a licensed issuer holds the funds;
+  - a prepaid commuter pass for identified rides (P2/P3), which is not general stored value.
+
+### 9.2 Driver wallet [AGREED first-class]
+
+| Part | Account | Funded by | Used for | Withdrawable |
+|---|---|---|---|---|
+| Earnings balance | 2310 Driver earnings payable | Digital fares net of commission, cash rewards, cancellation and no-show shares | Payouts; auto-deduction of liabilities from ride proceeds | Yes, via payouts |
+| Prepaid balance | 2320 Driver prepaid balance | Driver deposits via gateway (capped, default ETB 5,000) | Settling commission and fees only | Not via payouts; refundable on request through finance (§6.7) |
+| Commission owed | 1310 Driver commission receivable | Cash ride completions | — | — |
+
+The app shows each part separately, with transaction history drill-down to rides. **[AGREED]**
+
+## 10. Reconciliation
+
+| Check | Frequency | Exception handling |
+|---|---|---|
+| Provider transactions (settlement report or API) vs payment intents (amount, status, reference) | Daily | Missing internal intent → J14 plus investigation; internal `SUCCEEDED` but missing at the provider → alert, freeze any payout depending on it |
+| `PENDING` intents older than 72 h | Daily | Final verify; mark `EXPIRED`/`FAILED` |
+| Duplicate or late webhooks | Continuous | Logged; no double posting (idempotency) |
+| Refunds initiated vs provider refund status | Daily | Retry or manual queue |
+| Payouts submitted vs provider transfer status | Daily | Reverse failed payouts (J8 reversal) |
+| Gateway clearing balance vs provider-reported balance (`GET /v1/balances` for Chapa) | Daily | Variance report |
+| Bank statement vs J13 settlements | Daily/weekly | Manual match |
+| Materialised balances vs ledger sums | Nightly | Alert; must be zero |
+| Liabilities vs allocations; cash positions vs recomputation | Nightly | Alert; auto-repair the position row, never the ledger |
+| Booking funds held for rides completed more than 24 h ago | Daily | Stuck completion → operations |
+
+Reconciliation runs and exceptions are stored (`payment.reconciliation_runs`, `payment.reconciliation_exceptions`). Exceptions have owners, states (`OPEN`, `INVESTIGATING`, `RESOLVED`, `WRITTEN_OFF`) and require a resolution note. Nothing is silently discarded. **[AGREED]**
+
+## 11. Controls
+
+- **Dual approval** (requester ≠ approver): manual journals, write-offs, refunds above the threshold, payout batches above the threshold, cash-limit overrides, changes to commission rules or cash thresholds, and changes to a driver's payout destination initiated by staff.
+- **No balance edits.** Admins create adjustment journals with a reason code; they cannot edit balances.
+- **Daily close:** a report of journals by type, revenue, expenses and clearing balances, exportable for accounting.
+- **Segregation:** support agents can view but not move money. Finance officers prepare; finance approvers approve.
+
+## 12. Passenger credit [AGREED disabled]
+
+Separate accounts (2910 principal and receivable) and tables exist only behind a kill switch. Credit is never mixed with deposited or promotional balances. Activation requires `D-07`.
+
+## 13. Open items (see the decision register)
+
+`D-04` legal money-flow model · `D-05` passenger deposited wallet structure · `D-06` prepaid deposit refunds on exit · `D-08` provider capabilities (webhook key, refund windows, wallet payout codes, ArifPay refunds) · `D-09` commission rate, base and who bears gateway fees · `D-11` promotion redemption on cash rides · `D-13` payout schedule, minimum and fee bearer · `D-14` VAT and withholding.
+
+---
+
+**End of Payments and Financial Architecture**
