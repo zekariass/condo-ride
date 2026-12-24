@@ -1,18 +1,18 @@
 # Condo Ride — Design Documentation
 
-**Documentation set version:** 2.0 · **Date:** 2026-12-07 · **Market:** Addis Ababa, Ethiopia (ETB)
+**Documentation set version:** 2.1 · **Date:** 2026-12-09 · **Market:** Addis Ababa, Ethiopia (ETB)
 
 ## 1. Document map
 
 | # | Document | Purpose | Status |
 |---|---|---|---|
-| 1 | [CONDO_RIDE_PRODUCT_REQUIREMENTS.md](CONDO_RIDE_PRODUCT_REQUIREMENTS.md) | What the product must do: users, discovery paths, booking, pricing, payments rules, rewards, safety, admin, acceptance criteria | v2.0 (revised from v1.1) |
-| 2 | [CONDO_RIDE_TECHNICAL_DESIGN_REQUIREMENTS.md](CONDO_RIDE_TECHNICAL_DESIGN_REQUIREMENTS.md) | How it is built: repository assessment, architecture, modules, state machines, matching, concurrency, real-time, mobile, security, testing, deployment | v2.0 (revised from v1.1) |
-| 3 | [CONDO_RIDE_DATABASE_DESIGN.md](CONDO_RIDE_DATABASE_DESIGN.md) | PostgreSQL/PostGIS schema, constraints, indexes, invariants, retention | v2.0 (new) |
-| 4 | [CONDO_RIDE_API_SPECIFICATION.md](CONDO_RIDE_API_SPECIFICATION.md) | API conventions, endpoint catalogue, critical request/response contracts, error codes | v2.0 (new) |
-| 5 | [CONDO_RIDE_PAYMENTS_AND_FINANCIAL_ARCHITECTURE.md](CONDO_RIDE_PAYMENTS_AND_FINANCIAL_ARCHITECTURE.md) | Chapa/ArifPay capabilities, payment flows, ledger and chart of accounts, journal entries, cash-commission controls, wallets, payouts, reconciliation | v2.0 (new) |
-| 6 | [CONDO_RIDE_ETHIOPIA_REGULATORY_AND_MARKET_REVIEW.md](CONDO_RIDE_ETHIOPIA_REGULATORY_AND_MARKET_REVIEW.md) | Sourced regulatory findings (transport, data protection, NBE payments, credit, tax, consumer) and market context; questions for counsel | v2.0 (new) |
-| 7 | [CONDO_RIDE_ROADMAP_AND_DECISION_REGISTER.md](CONDO_RIDE_ROADMAP_AND_DECISION_REGISTER.md) | Phase 0 validation, MVP milestones, pilot stages, Phase 2/3, decision register (`D-01`…`D-30`), assumption register | v2.0 (new) |
+| 1 | [CONDO_RIDE_PRODUCT_REQUIREMENTS.md](CONDO_RIDE_PRODUCT_REQUIREMENTS.md) | What the product must do: users, discovery paths, booking, pricing, payments rules, rewards, safety, admin, acceptance criteria | v2.1 (two-mode requirements update) |
+| 2 | [CONDO_RIDE_TECHNICAL_DESIGN_REQUIREMENTS.md](CONDO_RIDE_TECHNICAL_DESIGN_REQUIREMENTS.md) | How it is built: repository assessment, architecture, modules, state machines, matching, concurrency, real-time, mobile, security, testing, deployment | v2.1 (two-mode requirements update) |
+| 3 | [CONDO_RIDE_DATABASE_DESIGN.md](CONDO_RIDE_DATABASE_DESIGN.md) | PostgreSQL/PostGIS schema, constraints, indexes, invariants, retention | v2.1 (two-mode requirements update) |
+| 4 | [CONDO_RIDE_API_SPECIFICATION.md](CONDO_RIDE_API_SPECIFICATION.md) | API conventions, endpoint catalogue, critical request/response contracts, error codes | v2.1 (two-mode requirements update) |
+| 5 | [CONDO_RIDE_PAYMENTS_AND_FINANCIAL_ARCHITECTURE.md](CONDO_RIDE_PAYMENTS_AND_FINANCIAL_ARCHITECTURE.md) | Chapa/ArifPay capabilities, payment flows, ledger and chart of accounts, journal entries, cash-commission controls, wallets, payouts, reconciliation | v2.1 (two-mode requirements update) |
+| 6 | [CONDO_RIDE_ETHIOPIA_REGULATORY_AND_MARKET_REVIEW.md](CONDO_RIDE_ETHIOPIA_REGULATORY_AND_MARKET_REVIEW.md) | Sourced regulatory findings (transport, data protection, NBE payments, credit, tax, consumer) and market context; questions for counsel | v2.1 (two-mode requirements update) |
+| 7 | [CONDO_RIDE_ROADMAP_AND_DECISION_REGISTER.md](CONDO_RIDE_ROADMAP_AND_DECISION_REGISTER.md) | Phase 0 validation, MVP milestones, pilot stages, Phase 2/3, decision register (`D-01`…`D-30`), assumption register | v2.1 (two-mode requirements update) |
 
 **Single source of truth.** Each topic lives in one document; the others link to it:
 
@@ -55,61 +55,50 @@ These v1.1 business decisions are unchanged in substance:
 9. All commercial values (fares, commission, limits) are configurable. Illustrative figures (100/75 ETB, 12%) are never hardcoded.
 10. Modular monolith: Spring Boot, PostgreSQL/PostGIS, React Native/Expo, Next.js.
 
-## 4. v2.0 review summary
+## 4. v2.1 requirements update summary
 
-This section summarises the critical review of the v1.1 documents and how v2.0 resolves each finding.
+v2.1 integrates the two-driver-mode operating model into the v2.0 Ethiopian market, payments, rewards and compliance baseline.
 
-### 4.1 Contradictions resolved
+### 4.1 Major incorporated requirements
 
-| v1.1 issue | v2.0 resolution |
+- **Two independent driver modes:** Schedule Mode and Instant Mode can be enabled independently, with mode-specific configuration, availability, lifecycle, matching and journey-conflict rules.
+- **Two route-selection strategies:** `DRIVER_SELECTED` and `FIRST_ACCEPTED_REQUEST` for both modes, including contingent route locking, passenger confirmation and correct lock release.
+- **Multiple collection points:** Schedule Mode drivers select one or more eligible platform-defined initial collection locations and additional service locations.
+- **Registered routes as templates:** routes have ordered locations, direction, reverse links and pickup/drop-off permissions; optional pickup zones support operations without hiding the exact boarding place.
+- **Segment seat inventory:** capacity is enforced per route section, enabling passengers to board and alight on different sections without whole-journey seat blocking.
+- **Joining existing journeys:** compatible passengers may join published or operating journeys only after route, direction, reachability, segment-seat, pickup-distance and detour checks, with driver confirmation.
+- **Deterministic demand aggregation:** compatible requests can be grouped into journey opportunities in the MVP. Drivers see sequence, route, duration, fares, commission, net earnings and detours; passengers must still confirm before booking or charging.
+- **Outbound/return independence:** return journeys can be linked for convenience but retain independent inventory, pricing, bookings, cancellation and completion. Directional analytics expose imbalance.
+- **Platform-controlled pricing:** no open bidding or arbitrary driver prices. Bounded driver adjustment remains only within an admin-controlled band that may be zero. Directional pricing rules are transparent and constrained.
+- **Departure policies:** guaranteed and conditional departures are distinguished; conditional departures can depend on minimum passengers or journey revenue and have explicit decision deadlines. Instant matching time is separate from pickup ETA.
+
+### 4.2 Contradictions resolved
+
+| Older v2.0 assumption | v2.1 resolution |
 |---|---|
-| The waitlist was a Phase 2 item but also a critical acceptance criterion (#13) and an unphased requirement | Consistently `P2` (AC-26) |
-| Commute groups were called "first-class" and the "key differentiator" but scheduled for Phase 2 | MVP delivers **recurring seat bookings** (subscribe to a driver's recurring schedule, with per-day bookings and skips); full commute groups in P2 |
-| In-progress joining was in the MVP list but in milestone M7 | `P2`, behind a feature flag |
-| Digital payment was "collected/authorised", assuming card-style holds | Verified: the gateways provide no authorise-then-capture for mobile money. Fares are **captured at booking and held in the ledger** until completion or refund; late-success handling is added |
-| Digital earnings had to reach drivers, yet "payout is a separate decision" | **Driver payouts are an MVP requirement** (weekly and on request, via Chapa transfers or ArifPay B2C, with a manual fallback) |
-| Two parallel driver-response mechanisms (`ride_match_offers` and `ride_request_offers`) | **One demand model:** ride requests (`INSTANT` from Find me a ride, `SCHEDULED` from Request a ride) answered by ride offers |
-| "Driver cannot accept cash rides", while bookings are instant and drivers don't accept each one | The enforcement point is **cash booking confirmation** (plus offers), under a lock on the driver's cash position; already-confirmed cash bookings are honoured |
-| Driver deposits were treated as non-withdrawable | The NBE limited-use rules require refund on request: deposits are **refundable on request**, with a configurable cap |
-| `condo-website` had no defined role, and the admin console was assumed to be "Next.js" | `condo-website` is the public site, trip-share page and payment return; a **separate `condo-admin`** app is recommended (`D-15`) |
+| In-progress joining, segment inventory and automatic request clustering were deferred | Core constrained joining, segment inventory and deterministic basic demand aggregation are now MVP; advanced material-change consent, broad clustering and dynamic optimisation remain deferred |
+| Rides required a preselected fixed route before publication | A journey may start route-undecided under `FIRST_ACCEPTED_REQUEST`; the first driver-accepted compatible request establishes a contingent route lock |
+| Whole-ride `seats_reserved` was authoritative | `ride_segments` plus booking segment allocations are authoritative; no journey-level count is relied on for availability |
+| Driver availability and instant matching were preference/presence concepts without a journey lifecycle | Instant availability now opens a `MATCHING` journey with mode, route-selection state, limits and expiry |
+| Fixed routes implied fixed pickup points | Registered routes are directional templates; pickup/drop-off locations, driver-enabled service locations and passenger-specific boarding points are modelled separately |
+| Instant matching conflated matching time with pickup arrival | Matching windows and driver pickup ETAs are separate fields and UI concepts |
+| Fare adjustment coexisted unclearly with platform-controlled pricing | The platform owns reference fares, rules, bounds and quotes; any driver adjustment is capped and may be disabled |
 
-### 4.2 Gaps filled
+### 4.3 MVP and deferred scope
 
-- The cash-collection confirmation step, passenger dispute window, and mixed cash/digital rides on the same vehicle.
-- The commission base and who funds discounts (platform-funded promotions do not reduce driver earnings or commission).
-- How a commission-free journey is redeemed (automatic, oldest expiry first, cash portion first, optional per-journey cap).
-- Cash no-shows (reliability restriction instead of uncollectable fees); the minimum-occupancy decision deadline; stale in-progress rides (no auto-completion).
-- Offline boarding (signed QR codes and PINs), an offline driver event queue, and SMS fallback.
-- Full state machines with transition tables; the FIFO allocation algorithm; the chart of accounts and journal entries; reconciliation checks.
-- A repository assessment: jOOQ, Quartz and the resource server are already present; Spring Boot 4.2/Java 25; Expo SDK 58.
+**MVP:** two modes, both route-selection strategies for single journeys, multiple collection points, registered route/location permissions, basic pickup zones, deterministic route-compatible matching, road-network distance/time where available, segment inventory, constrained joining, basic demand aggregation, return-journey linking and reverse-demand opportunities, directional analytics, platform-controlled pricing, departure policies, cash/digital payment architecture and the agreed reward types.
 
-### 4.3 Ethiopian adaptations added
+**P2:** recurring route-undecided schedules, material-change consent, broader multi-zone clustering, finer point-level inventory, waitlist, commute groups, booking for others and other previously deferred growth capabilities.
 
-- **Language and time:** Amharic and English UI with Afaan Oromo in P2; **Ethiopian time and calendar display**.
-- **Places:** a landmark-based gazetteer with aliases.
-- **Phone numbers:** `+2519` and `+2517` validation.
-- **Payments UX and limits:** whole-birr rounding; telebirr USSD-push payment UX; method limits (for example the M-Pesa minimum of 20 ETB); payout hours.
-- **Hub compliance:** with the Addis Ababa ban on ride-hailing cars stopping at terminals and on main roads.
-- **Regulator reporting** for Transport Bureau and Ministry data sharing.
-- **Privacy:** data localisation and ECA registration under Proclamation 1321/2024.
-- **Consumer and tax rules:** tax-inclusive price display; dual VAT regimes (commission vs full fare); receipts designed for e-invoicing.
-- **Driver documents:** libre, bolo, licence grade, owner authorisation.
+**P3:** arbitrary flexible pooling, dynamic multi-stop insertion optimisation, corporate/pass/loyalty expansions and passenger credit only after approval.
 
-### 4.4 Complexity removed from the MVP
+### 4.4 Highest risks and unresolved decisions
 
-- No separate match-offer entity.
-- No segment-aware seat inventory, split payments, per-ride gateway splits or passenger deposited top-ups.
-- Two of the four passenger campaign types deferred.
-- Gateways sequenced: Chapa first, ArifPay before digital payments go live in the pilot.
-- The pilot is staged so it starts with passenger cash.
-
-### 4.5 Highest risks (see document 7)
-
-1. **Transport licensing fit** for fixed-corridor per-seat rides, and eligible vehicle types (`D-01`, `D-03`).
-2. **VAT on the full fare** (`D-14`), which could change unit economics by up to 15%.
-3. **Wallet and fund-holding regulation** (`D-04`, `D-05`, `D-06`).
-4. **Data localisation** and Ethiopian hosting (`D-25`).
-5. **Demand and willingness to pay** per corridor (`D-02`, `D-09`).
+1. Transport permit coverage for both Schedule Mode and Instant Mode, especially first-accepted-request route establishment (`D-01`, `D-03`).
+2. Matching-limit defaults and conflict buffers (`D-31`) and aggregation grouping/confirmation values (`D-32`).
+3. Whether and how recurring schedules should support `FIRST_ACCEPTED_REQUEST` (`D-33`).
+4. The pilot driver fare-adjustment band under platform-controlled pricing (`D-34`).
+5. The pre-existing regulatory risks: full-fare VAT (`D-14`), wallet/fund-holding structure (`D-04`–`D-06`), data localisation (`D-25`) and demand/willingness to pay (`D-02`, `D-09`).
 
 ## 5. Revision history
 
@@ -118,3 +107,4 @@ This section summarises the critical review of the v1.1 documents and how v2.0 r
 | 1.0 | — | Initial product and technical baselines |
 | 1.1 | — | Hybrid Browse / Find me a ride / Request a ride model |
 | 2.0 | 2026-12-07 | Critical review: Ethiopian market and regulatory adaptation; unified demand model; financial architecture with ledger, payouts and reconciliation; database, API, payments, regulatory and roadmap documents added; MVP re-scoped |
+| 2.1 | 2026-12-09 | Two independent driver modes; route-selection strategies and route locks; multiple collection points; registered route/location model; segment inventory; joining existing journeys; deterministic demand aggregation; directional demand/pricing/analytics; platform-controlled pricing; departure policies; roadmap and decision register updated |

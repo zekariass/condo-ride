@@ -1,6 +1,6 @@
 # Condo Ride — Payments and Financial Architecture
 
-**Version:** 2.0 (new document; supersedes v1.1 technical spec Sections 12–13 and product spec Section 15 for detail)
+**Version:** 2.1 (supersedes v1.1 technical spec Sections 12–13 and product spec Section 15 for detail)
 **Status:** Reviewed baseline. Provider facts were verified from official developer documentation on 2026-12-07 and must be re-confirmed during merchant onboarding (`D-08`).
 **Related:** [Product requirements §16–19](CONDO_RIDE_PRODUCT_REQUIREMENTS.md) · [Technical design](CONDO_RIDE_TECHNICAL_DESIGN_REQUIREMENTS.md) · [Database design §11–14](CONDO_RIDE_DATABASE_DESIGN.md) · [API specification](CONDO_RIDE_API_SPECIFICATION.md) · [Regulatory review](CONDO_RIDE_ETHIOPIA_REGULATORY_AND_MARKET_REVIEW.md)
 
@@ -15,6 +15,7 @@ All amounts in examples are **illustrative**. A 12% commission and the 200 ETB f
 3. **No ambiguous balances.** Passenger deposited money, passenger promotional credit, driver prepaid deposits, driver earnings, driver commission debt, funds held for future rides, provider clearing and platform revenue are separate accounts. **[AGREED]**
 4. **Integer money.** `bigint` santim (1 ETB = 100 santim) with a currency code on every amount; percentages in basis points.
 5. **Idempotency everywhere.** Every journal has a unique idempotency key derived from its business event (for example `RIDE_COMPLETED:{rideId}:EARNINGS`). Replays are no-ops.
+6. **Estimates are not accounting.** Expected earnings shown in a ride draft, offer or journey opportunity are pricing projections only. No ledger posting, liability, receivable, reward qualification or payable balance is created before the relevant booking/ride completion event.
 6. **Operational status ≠ accounting status.** Payment-intent state and ledger postings are separate, linked by references.
 7. **Provider independence.** The domain talks to a `PaymentProvider` port. Provider quirks live in adapters.
 
@@ -175,6 +176,8 @@ If the driver has a prepaid balance and auto-apply is on (default), allocation J
 
 A liability is created only at ride completion, and only for bookings marked `COLLECTED`. Bookings that are cancelled, no-show or `NOT_COLLECTED` create none. **[AGREED]**
 
+**Conditional departures.** Mobile-money and wallet bookings are normally captured at booking rather than held until departure. Therefore, if a disclosed conditional departure is not operated because its minimum passenger or revenue condition is not met, every affected digital or wallet booking must be fully refunded by the configured decision deadline process (or the passenger must explicitly accept an offered alternative). The ride is not completed, no ride-earnings row is created and no J4 commission liability is created. Cash bookings create no financial posting or commission liability because no cash was collected; they are simply cancelled without passenger fault. Any promotional redemption or reward qualification dependent on completion is not granted.
+
 **Mixed rides.** For a ride with both cash and digital bookings, J2 and J4 are posted together. J3 then runs FIFO, so this ride's own new cash liability is settled from its own digital proceeds once older liabilities are cleared.
 
 ### 6.4 Driver prepaid deposit (settlement method A) [AGREED]
@@ -264,6 +267,10 @@ Any transfer fee is posted as Dr gateway fee expense, Cr gateway clearing (who b
 The driver can opt in to having earnings payable applied automatically to commission liabilities (`settlement.auto_apply_earnings`, default off). Otherwise J3 handles liabilities only when the earnings come from rides.
 
 **`COMMISSION_FREE_JOURNEY` waiver.** No revenue is posted for the waived commission. The waiver is recorded in `reward.commission_waivers (award_id, ride_id UNIQUE, waived_minor)` and reported as incentive cost. Booking fictitious revenue and then expensing it is not used.
+
+**Directional campaigns.** Campaigns may target a route, direction and time period, but they use only the two approved driver reward types (`CASH_REWARD` and `COMMISSION_FREE_JOURNEY`) and the approved passenger promotion mechanisms. Eligibility scope is stored in the campaign/programme rules and copied into award/redemption records so expenditure can be attributed by route, direction and period.
+
+**Contribution-margin monitoring.** Finance reporting must compare, by route, direction and period: commission revenue, gateway fees, driver incentive expense, passenger promotion expense, refunds/goodwill, bad-debt write-offs and contribution margin. Programme budgets are necessary but not sufficient; operations must see when directional promotions or rewards consume the commission they are intended to generate.
 
 **J11 — passenger promotional credit granted** (cashback 20 ETB)
 
@@ -476,6 +483,7 @@ Reconciliation runs and exceptions are stored (`payment.reconciliation_runs`, `p
 - **Dual approval** (requester ≠ approver): manual journals, write-offs, refunds above the threshold, payout batches above the threshold, cash-limit overrides, changes to commission rules or cash thresholds, and changes to a driver's payout destination initiated by staff.
 - **No balance edits.** Admins create adjustment journals with a reason code; they cannot edit balances.
 - **Daily close:** a report of journals by type, revenue, expenses and clearing balances, exportable for accounting.
+- **Commercial spend control:** promotion and reward expenditure is reported daily against commission revenue and contribution margin by route, direction and campaign; configurable alerts require finance review when spend exceeds approved ratios.
 - **Segregation:** support agents can view but not move money. Finance officers prepare; finance approvers approve.
 
 ## 12. Passenger credit [AGREED disabled]
@@ -484,7 +492,7 @@ Separate accounts (2910 principal and receivable) and tables exist only behind a
 
 ## 13. Open items (see the decision register)
 
-`D-04` legal money-flow model · `D-05` passenger deposited wallet structure · `D-06` prepaid deposit refunds on exit · `D-08` provider capabilities (webhook key, refund windows, wallet payout codes, ArifPay refunds) · `D-09` commission rate, base and who bears gateway fees · `D-11` promotion redemption on cash rides · `D-13` payout schedule, minimum and fee bearer · `D-14` VAT and withholding.
+`D-04` legal money-flow model · `D-05` passenger deposited wallet structure · `D-06` prepaid deposit refunds on exit · `D-08` provider capabilities (webhook key, refund windows, wallet payout codes, ArifPay refunds) · `D-09` commission rate, base and who bears gateway fees · `D-11` promotion redemption on cash rides · `D-13` payout schedule, minimum and fee bearer · `D-14` VAT and withholding · `D-34` driver fare-adjustment band under platform-controlled pricing.
 
 ---
 

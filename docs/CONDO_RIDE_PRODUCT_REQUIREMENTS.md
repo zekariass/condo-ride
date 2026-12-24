@@ -1,9 +1,9 @@
 # Condo Ride — Product Requirements Specification
 
 **Document:** Product requirements and experience baseline
-**Version:** 2.0
+**Version:** 2.1
 **Status:** Reviewed baseline — implementation-ready for the MVP scope, subject to the open decisions listed in the decision register
-**Date:** 2026-12-07
+**Date:** 2026-12-09
 **Initial market:** Addis Ababa, Ethiopia
 **Initial currency:** Ethiopian birr (ETB)
 **Primary product:** Community-based shared transportation and commuting marketplace
@@ -37,7 +37,7 @@
 1. Treat this document as the product baseline. Where it conflicts with an older note or conversation, this version wins; where it conflicts with an **[AGREED]** item from earlier discussions, raise it rather than silently changing it.
 2. Implement every value marked *configurable* as configuration with a validated default, never as a hardcoded constant. Default values in this document are **starting values to validate in the pilot**, not policy.
 3. Build in vertical slices (see the roadmap). Do not scaffold all modules before a passenger can book and complete a real ride end-to-end.
-4. Do not build flexible pooling, automatic multi-request clustering or in-progress joining until the fixed-corridor booking flow has run in the pilot.
+4. Do not build advanced dynamic route optimisation, machine-learning matching or arbitrary-stop flexible pooling in the MVP. The MVP uses transparent, configurable rules for route compatibility, basic demand aggregation, segment inventory and joining existing journeys.
 5. Do not activate passenger credit, the passenger deposited wallet, or driver withdrawals of deposited funds until the regulatory gates in Section 16 are cleared and recorded.
 6. Do not start real-passenger operations until the legal and licensing conditions in the regulatory review are confirmed by qualified Ethiopian counsel (decision `D-01`).
 
@@ -109,20 +109,27 @@ The business must validate demand and operating permissions in each launch area 
 | One mobile app, passenger + approved driver roles | ✔ | | |
 | Amharic and English UI; Ethiopian time/calendar display option | ✔ | Afaan Oromo | |
 | Phone-number OTP accounts, driver/vehicle verification | ✔ | Fayda eKYC if available (`D-16`) | |
-| Communities, pickup hubs, landmarks, fixed corridors | ✔ | | |
+| Communities, pickup hubs, landmarks, pickup zones, registered routes and ordered route locations | ✔ | | |
+| Driver Schedule Mode and Instant Mode, independently enabled | ✔ | | |
+| Route-selection strategies: driver-selected route and first-accepted-request route | ✔ for single journeys | Recurring first-accepted-request schedules | |
+| Multiple initial collection points for scheduled journeys | ✔ | | |
 | **Browse rides** | ✔ | | |
-| **Find me a ride** — ranked published rides + ask opted-in available drivers | ✔ | | |
-| **Request a ride** — open request, driver offers, passenger accepts | ✔ | | |
-| Scheduled, immediate and departing-soon rides | ✔ | | |
+| **Find me a ride** — ranked published journeys + compatible available drivers | ✔ | | |
+| **Request a ride** — open request, driver response, passenger accepts | ✔ | | |
+| Basic deterministic demand aggregation into journey opportunities | ✔ | Broader multi-zone clustering | Advanced optimisation |
+| Scheduled, immediate and departing-soon journeys | ✔ | | |
+| Instant-mode matching using live driver location | ✔ | | |
+| Passengers joining an existing scheduled journey, including in-progress joining under strict compatibility and detour rules | ✔ (feature-flagged per route) | Material-change consent workflows | |
+| Segment-aware seat inventory and seat reuse along a route | ✔ | Finer point-level/sub-segment inventory | |
 | Recurring ride schedules (driver) | ✔ | | |
 | Recurring seat bookings (passenger subscribes to a schedule) | ✔ | | |
+| Paired but financially and operationally independent outbound/return schedules | ✔ | | |
+| Reverse-direction demand aggregation and return-journey opportunities | ✔ basic | | |
 | Group booking (multiple seats) | ✔ | | |
 | Booking for another person | | ✔ | |
 | Waitlist | | ✔ | |
 | Commute groups (invite, membership, replacement drivers) | | ✔ | |
-| Joining a ride already in progress | | ✔ (behind flag) | |
-| Segment-aware seat reuse along a corridor | | ✔ | |
-| Flexible pickup/drop-off pooling, automatic request clustering | | | ✔ |
+| Flexible pickup/drop-off pooling and dynamic multi-stop insertion optimisation | | | ✔ |
 | Cash payment and cash commission liability with both thresholds | ✔ | | |
 | Chapa integration | ✔ | | |
 | ArifPay integration | ✔ (second adapter, before pilot payments go live) | | |
@@ -131,11 +138,13 @@ The business must validate demand and operating permissions in each launch area 
 | Passenger deposited wallet (top-ups) | Built behind a flag; activation gated (`D-05`) | ✔ if cleared | |
 | Pay for several recurring occurrences in one checkout | | ✔ | |
 | Driver rewards: `CASH_REWARD`, `COMMISSION_FREE_JOURNEY` | ✔ | | |
+| Directional pricing rules and directional use of existing reward/campaign types | ✔ basic | | |
 | Passenger campaigns: cashback, wallet credit, referral, group discount | Cashback + referral | Wallet credit + group discount | Loyalty tiers |
 | Passenger credit | Data model only, disabled | | Only after approval (`D-07`) |
 | Live tracking, push + SMS fallback, boarding PIN/QR (offline-capable) | ✔ | | |
 | Ratings, support cases, SOS, trip sharing link | ✔ | | |
 | Admin console (operations, verification, finance, support) | ✔ | | |
+| Directional demand/supply analytics | ✔ basic | Enhanced imbalance forecasts | |
 | Corporate commuting, commuter passes, family wallet | | | ✔ |
 
 Section 24 explains the reasoning behind this MVP cut; the roadmap document details it.
@@ -173,9 +182,12 @@ A driver can use driver features only after verification and approval. A driver 
 
 - Apply as an eligible operator type (eligible types depend on `D-01`/`D-03`; see Section 9).
 - Submit identity, licence, vehicle, insurance, inspection and operating documents; register one or more vehicles, including vehicles they drive with the owner's authorisation.
-- Set availability windows and explicitly opt in or out of instant matching and ride-request notifications. **[AGREED]**
-- Publish scheduled, recurring and immediate rides; respond to passenger requests with concrete offers.
-- Set the route, stops, departure, seats and fare within platform rules.
+- Enable **Schedule Mode** and **Instant Mode** independently, configure each mode, and explicitly opt in or out of ride-request notifications. **[AGREED]**
+- Publish scheduled, recurring and immediate journeys; operate instant availability with live location; respond to compatible passenger requests and journey opportunities.
+- Choose the route-selection strategy permitted for the journey: select a registered route in advance or let the first accepted compatible request establish the route.
+- Select multiple initial collection points and additional pickup/drop-off locations from eligible platform-defined locations, within route and stopping rules.
+- Configure maximum pickup distance and maximum route detour within platform limits; fares remain controlled by the platform pricing engine, with any driver adjustment limited to an admin-configured band.
+- Accept or reject additional passengers joining an existing compatible journey.
 - Verify boarding, mark no-shows, confirm cash collection, start and complete rides.
 - View earnings, the driver wallet, cash commission liabilities, cash-ride eligibility, settlements, payouts and reward progress. **[AGREED]**
 
@@ -192,7 +204,7 @@ Staff accounts are separate from passenger/driver accounts, use MFA, and are rol
 | Role | Main permissions |
 |---|---|
 | Platform administrator | Global configuration, staff roles, feature flags, policy |
-| Operations manager | Communities, hubs, corridors, ride monitoring and intervention within scope |
+| Operations manager | Communities, hubs, routes, ride monitoring and intervention within scope |
 | Verification officer | Driver and vehicle document review and decisions |
 | Finance officer | Reconciliation, refunds, settlements, payouts, adjustments (subject to dual approval) |
 | Finance approver | Approves adjustments, write-offs, payouts above threshold, cash-limit overrides |
@@ -202,23 +214,37 @@ Staff accounts are separate from passenger/driver accounts, use MFA, and are rol
 
 ## 7. Core concepts and terminology
 
-Use these terms consistently in code, UI copy and documentation.
+Use these terms consistently in code, UI copy and documentation. **Route** is the v2.1 product term for the object called a *corridor* in v2.0; the concepts are the same, but the route is now explicitly a matching template rather than a hard restriction to one pickup point.
 
 | Term | Meaning |
 |---|---|
 | Community | A condominium site or other approved residential area used for local discovery and operations. |
 | Place | Any named location: pickup hub, landmark, destination or stop. Has Amharic and English names, aliases and a map point. |
 | Pickup hub | A place approved for boarding, such as a condominium gate, block entrance, parking area or nearby landmark. |
-| Corridor | An admin-approved origin-to-destination path with an ordered list of stops. Corridors are versioned. |
-| Ride | One vehicle journey instance published by a driver, with corridor version, stops, departure, vehicle, seats and fare. |
+| Pickup zone | An optional operations-defined grouping of nearby pickup hubs used for demand aggregation and driver instructions. A zone never replaces the passenger's actual boarding place. |
+| Registered route | A platform-managed directional route template with one or more versions and an ordered list of route locations. It is a matching reference, not a promise that every stop is served. |
+| Route location | An ordered location on a route version, with permission to act as pickup only, drop-off only, or both. |
+| Route direction | The directional classification of a route for matching and analytics (`OUTBOUND`, `RETURN` or `OTHER`). Outbound and return inventory, demand and fares are independent. |
+| Ride / journey | One driver-operated vehicle journey instance. “Ride” remains the shorter UI and API term; “journey” is used where the business meaning matters. |
+| Operating mode | The driver's mode for a journey: `SCHEDULE` or `INSTANT`. The modes are independently enabled and configured. |
+| Route-selection strategy | `DRIVER_SELECTED` (the driver chooses a registered route before accepting requests) or `FIRST_ACCEPTED_REQUEST` (the first compatible accepted request establishes the route). |
+| Route-selection status | The lifecycle of the journey's intended route: `UNDECIDED`, `SELECTED`, `LOCKED`, `ACTIVE`, `COMPLETED` or `RELEASED`. |
+| Initial collection point | A platform-defined place where a Schedule Mode driver is willing to collect passengers at the start of a journey. A driver may select several. |
+| Driver-enabled service location | A pickup or drop-off location the driver agrees to serve on a journey, in addition to any route-template defaults. |
+| Actual route | The route followed during operation, derived from the locked intended route and the recorded location trail. It is stored separately from passenger pickup/drop-off details. |
 | Recurring schedule | A driver's template that generates separate ride instances for selected days. A schedule is never bookable itself. **[AGREED]** |
 | Recurring seat booking | A passenger's standing reservation on a recurring schedule that generates a separate booking for each ride instance. |
 | Booking | A passenger's reservation of one or more seats on one ride instance. |
-| Search criteria | The shared journey criteria (origin, destination, time window, seats, vehicle preference, maximum fare, walking distance, payment preference) used by all three discovery paths. |
-| Ride request | A passenger's expressed demand for a journey that is not yet covered by a booking. Has a mode: `INSTANT` (created by Find me a ride when asking available drivers; short expiry) or `SCHEDULED` (created by Request a ride; longer expiry). |
-| Ride offer | A driver's concrete response to a ride request: an existing ride or a fully specified proposed ride, with a fare and expiry. |
+| Scheduled booking | A booking made against a published Schedule Mode journey before departure. |
+| Joining passenger | A passenger whose compatible instant request or booking joins an already published or in-progress journey. Recorded distinctly from scheduled bookings. |
+| Search criteria | The shared journey criteria (origin, destination, time window, seats, vehicle preference, maximum fare, walking distance, payment preference) used by all discovery paths. |
+| Ride request | A passenger's expressed demand for a journey that is not yet covered by a booking. Has a mode: `INSTANT` (short expiry) or `SCHEDULED` (longer expiry). |
+| Ride offer | A driver's concrete response to a ride request: an existing journey or a fully specified proposed journey, with a fare and expiry. Passenger confirmation is required. |
+| Journey opportunity | A platform-generated proposed journey created by grouping compatible ride requests. It is shown to suitable drivers and does not book or charge passengers until a driver accepts and each passenger confirms. |
 | Candidate | Any item shown in search results. A candidate is never a booking. |
 | Discovery filter | A computed view of rides (Newly published, Scheduled, Departing soon, On the way, Available seats). Never a separate entity or lifecycle state. **[AGREED]** |
+| Maximum pickup distance | The maximum road distance or driving time a driver is willing to travel from the current position or planned route to collect a passenger. |
+| Maximum route detour | The maximum additional road distance or driving time accepting a passenger may add to the existing journey. |
 | Cash commission liability | The platform commission a driver owes after a completed cash ride, unless waived by a commission-free journey reward. **[AGREED]** |
 | Driver prepaid balance | Money a driver deposits to settle commission. Usable only for Condo Ride charges. |
 | Driver earnings balance | Money owed to the driver: digital fares net of commission, plus cash rewards. Paid out to the driver. |
@@ -254,7 +280,7 @@ Use these terms consistently in code, UI copy and documentation.
 
 - Most users are on Android, often low- to mid-range devices with limited storage and expensive data. Android is the primary MVP platform; iOS is supported from the same codebase.
 - Mobile data can be slow, intermittent or briefly unavailable. The app must:
-  - Use small payloads, cache reference data (communities, hubs, corridors) and work in a read-only degraded mode.
+  - Use small payloads, cache reference data (communities, hubs, routes) and work in a read-only degraded mode.
   - Let drivers download the passenger manifest and boarding codes before departure and **verify boarding offline**, syncing later.
   - Queue driver actions (boarded, no-show, cash collected, completed) with device timestamps and replay them when connectivity returns.
   - Send SMS for critical events (booking confirmed, ride cancelled, driver arriving, payment received) where push may fail.
@@ -304,23 +330,78 @@ Typical Ethiopian documents to support (final list per `D-03`):
 
 Expired mandatory documents automatically block new publishing and offers; existing confirmed rides follow the expiry policy (default: rides before expiry continue; rides after expiry are flagged to operations 72 hours ahead).
 
-## 10. Ride discovery and operating models
+## 10. Ride discovery, driver operating modes and matching
 
 ### 10.1 Hybrid discovery and fulfilment model [AGREED]
 
 The product uses a **hybrid shared-ride marketplace** with three complementary passenger paths that share one set of search criteria and the same booking, pricing, seat-inventory, payment, safety and cancellation rules:
 
-1. **Browse rides** — compare published rides and choose one.
-2. **Find me a ride** — Condo Ride ranks the best published rides and, where enabled, asks opted-in available drivers to make offers. The passenger reviews and confirms one option.
-3. **Request a ride** — when nothing suitable exists, the passenger posts a request; eligible drivers respond with concrete offers; the passenger accepts or declines.
+1. **Browse rides** — compare published journeys and choose one.
+2. **Find me a ride** — Condo Ride ranks the best published journeys and, where enabled, asks compatible available drivers to respond. The passenger reviews and confirms one option.
+3. **Request a ride** — when nothing suitable exists, the passenger posts a request; eligible drivers respond with concrete offers, or the platform groups compatible demand into a journey opportunity. The passenger accepts or declines.
 
 The passenger can switch between paths without re-entering criteria.
 
-**No silent assignment [AGREED].** Matching may search, rank and recommend automatically, but it never assigns a driver, creates a confirmed booking or charges the passenger without the passenger's explicit acceptance of a concrete proposal. An auto-book preference is out of MVP scope; if added later it requires separate informed opt-in with maximum fare, time window, payment method and cancellation terms.
+**No silent assignment [AGREED].** Matching may search, rank, group and recommend automatically, but it never assigns a driver, creates a confirmed booking or charges the passenger without the passenger's explicit acceptance of a concrete proposal. Demand aggregation is not an exception: grouping requests never books or charges the grouped passengers. An auto-book preference is out of MVP scope; if added later it requires separate informed opt-in with maximum fare, time window, payment method and cancellation terms.
 
-**Design refinement [RECOMMENDATION].** The "driver-backed proposals" of Find me a ride and the driver responses of Request a ride are the **same mechanism**: a ride request (mode `INSTANT` or `SCHEDULED`) that eligible drivers answer with ride offers. This keeps one demand model, one offer lifecycle and one acceptance flow, and avoids two parallel driver-response systems.
+**One demand mechanism [AGREED].** The driver-backed proposals of Find me a ride, the driver responses of Request a ride and the passenger confirmations generated from a journey opportunity all use the same ride-request/ride-offer lifecycle. This keeps one demand model, one offer expiry model, one acceptance flow and one revalidation path.
 
-### 10.2 Shared search criteria
+### 10.2 Two independent driver operating modes
+
+Drivers can enable or disable **Schedule Mode** and **Instant Mode** independently. A driver may use either mode or both. Enabling a mode is not a commitment to a passenger: every concrete request, opportunity or additional passenger still requires the applicable driver confirmation rules in this section.
+
+| Configuration | Schedule Mode | Instant Mode |
+|---|---|---|
+| Activation | Driver publishes one journey or a recurring schedule | Driver toggles available and shares live location |
+| Initial collection | **One or more** eligible platform-defined collection locations | Not required in advance; current driver location is used |
+| Time | Future or immediate departure date/time | Configurable matching window; no fixed departure time is required before the first passenger |
+| Vehicle and seats | Required | Required |
+| Route selection | `DRIVER_SELECTED` or `FIRST_ACCEPTED_REQUEST` | `DRIVER_SELECTED` or `FIRST_ACCEPTED_REQUEST` |
+| Additional service locations | Driver-enabled pickup and drop-off locations | Driver-enabled pickup/drop-off preferences, service area or route/direction |
+| Distance limits | Maximum pickup distance and maximum route detour | Maximum pickup distance and maximum route detour |
+| Departure policy | Guaranteed or conditional departure | Not applicable before matching; pickup ETA is shown after acceptance |
+| Live location | Required from the configured pre-departure point and during operation | Required while available and during operation |
+
+**Journey-conflict rules.** A driver cannot operate two journeys at once or accept commitments that overlap in time or exceed the approved vehicle capacity. When both modes are enabled, the platform compares existing confirmed bookings, pending offers, estimated completion time and a configurable preparation buffer. It must not propose an instant request that cannot reasonably be completed before a scheduled commitment, and it must not allow a scheduled publication that conflicts with an active instant journey. The driver may end instant availability or cancel a schedule only under the applicable cancellation policy.
+
+### 10.3 Route-selection strategies
+
+Both modes support two route-selection strategies.
+
+**Option A — driver selects the route (`DRIVER_SELECTED`)**
+
+- The driver selects a registered route or, in Instant Mode, a registered route/intended direction before receiving requests.
+- The platform proposes only passenger requests compatible with that route and direction.
+- The route template does not limit the journey to one fixed pickup point. Passengers may use compatible route locations and driver-enabled locations, subject to pickup/drop-off permissions, seat inventory and detour limits.
+- Before the first passenger commitment, the driver may change the selected route. Once a pending or confirmed passenger commitment exists, the route is locked and cannot be changed in a way that disadvantages that passenger.
+
+**Option B — first accepted request determines the route (`FIRST_ACCEPTED_REQUEST`)**
+
+- The driver publishes the Schedule Mode journey with collection locations and departure details, or enables Instant Mode with live location, **without selecting a destination route**.
+- The platform finds compatible passenger requests originating from the driver's enabled collection locations (Schedule Mode) or within the driver's configured pickup distance of the live location (Instant Mode).
+- The driver reviews a concrete proposed journey before accepting it: passenger pickup, destination, proposed registered route and direction, distance and estimated time to pickup, estimated duration, required seats, expected passenger revenue, platform commission, expected net driver earnings and relevant detour information.
+- When the driver accepts the first request, the system establishes the intended route and creates a **contingent route lock**. Subsequent requests must be compatible with that route; the platform must not propose unrelated requests travelling in another direction.
+- The passenger must still confirm the concrete offer before a booking is created or payment is taken. If the passenger does not confirm, the booking fails or the offer expires, and no other active passenger commitment depends on the route, the lock is released:
+  - `FIRST_ACCEPTED_REQUEST` returns to `UNDECIDED` and a new first request may establish a different route;
+  - `DRIVER_SELECTED` returns to `SELECTED` with the driver's original route retained.
+- Once at least one booking is confirmed, the route lock remains while that commitment or any later compatible commitment exists.
+
+### 10.4 Route-selection status
+
+Each journey records its operating mode, route-selection strategy and route-selection status.
+
+| Status | Meaning |
+|---|---|
+| `UNDECIDED` | No route has been established. Valid initial state only for `FIRST_ACCEPTED_REQUEST`. |
+| `SELECTED` | The driver selected a route but no passenger commitment has locked it. |
+| `LOCKED` | A route is fixed for matching because a driver accepted a first request or a passenger commitment exists. It may still be contingent on passenger confirmation. |
+| `ACTIVE` | The locked route is being operated (ready for departure, en route to pickup, or in progress). |
+| `COMPLETED` | The journey completed successfully. |
+| `RELEASED` | The route-selection lifecycle ended without completion, or the journey expired/was cancelled before operation. |
+
+The technical design defines the exact transitions. A failed, declined or expired first passenger confirmation must never leave an invalid lock that blocks correct rematching.
+
+### 10.5 Shared search criteria
 
 - Origin and destination: a hub/landmark/place, or a pin.
 - Date and time window, with semantics: *leave after*, *arrive by* or *around*.
@@ -330,67 +411,168 @@ The passenger can switch between paths without re-entering criteria.
 - Acceptable walking distance to a hub (default 500 m, configurable).
 - Payment preference (cash / digital / any), so cash-ineligible drivers are filtered appropriately.
 
-### 10.3 Browse rides
+### 10.6 Browse rides
 
-Shows published rides that serve the passenger's pickup and drop-off in order, within the time window, with enough seats and an open booking window.
+Shows published journeys that can serve the passenger's pickup and drop-off in a compatible order, within the time window, with enough seats on every affected route section and an open booking window.
 
 Filters or tabs (computed views, not entities) **[AGREED]**:
 
 - **Newly published** — published in the last N hours (default 12) and still bookable.
-- **Scheduled** — future rides, including tomorrow and later.
+- **Scheduled** — future journeys, including tomorrow and later.
 - **Departing soon** — departure within the configured window (default 30 minutes).
-- **On the way** — rides in progress that accept joining (`P2`; hidden in MVP).
-- **Available seats** — rides with at least the requested number of free seats.
+- **On the way** — journeys in progress or en route that accept joining. This is in the MVP behind a per-route feature flag; it is hidden where operations has not enabled joining.
+- **Available seats** — journeys with at least the requested number of free seats on the passenger's whole travel section.
 
-Each result shows: departure time at the passenger's pickup, pickup and drop-off places with walking distance, corridor name, vehicle category, colour and partial plate, driver first name, rating and verification badge, free seats, fare per seat and total, accepted payment methods, minimum-occupancy condition if any, and whether the ride is scheduled or departing soon.
+Each result shows: departure or estimated pickup time at the passenger's pickup, pickup and drop-off places with walking distance, route name and direction, vehicle category, colour and partial plate, driver first name, rating and verification badge, free seats for the requested section, fare per seat and total, accepted payment methods, departure guarantee or conditional status if any, and whether the journey is scheduled, departing soon or already operating.
 
-### 10.4 Find me a ride
+### 10.7 Find me a ride
 
 1. The passenger taps **Find me a ride** with their criteria.
-2. The system immediately returns **ranked published rides** with an explanation of trade-offs: walking distance, pickup time versus the requested window, fare, seats, and the driver's reliability.
-3. If the request is immediate or near-term (default: departure within 60 minutes) and instant matching is enabled for the corridor or area, the passenger can also **ask available drivers** (default on). This creates an `INSTANT` ride request and notifies a small batch of opted-in, verified, available drivers whose location, direction, vehicle and seats fit.
-4. The screen shows "Asking N nearby drivers…". Driver identities are not shown until a driver makes an offer, and a driver is never shown as confirmed.
-5. Offers arrive in real time, each with driver, vehicle, pickup point, estimated pickup time, fare and expiry.
-6. The passenger selects a published ride or accepts an offer. Acceptance revalidates everything and enters the standard booking flow.
+2. The system immediately returns **ranked published journeys** with an explanation of trade-offs: walking distance, pickup time versus the requested window, fare, seats on the relevant sections, route fit and the driver's reliability.
+3. If the request is immediate or near-term (default: departure within 60 minutes) and instant matching is enabled for the route or area, the passenger can also **ask available drivers** (default on). This creates an `INSTANT` ride request and notifies a small batch of eligible Instant Mode drivers or compatible Schedule Mode drivers who can still serve it.
+4. The screen shows "Asking N nearby compatible drivers…". Driver identities are not shown until a driver makes an offer, and a driver is never shown as confirmed.
+5. Offers arrive in real time, each with driver, vehicle, pickup point, estimated pickup-arrival time, proposed route, fare and expiry.
+6. The passenger selects a published journey or accepts an offer. Acceptance revalidates everything and enters the standard booking flow.
 7. If nothing suitable arrives before expiry (default 5 minutes), the passenger is offered **Request a ride** with the same criteria, or a wider time window.
 
-A driver who is unverified, not opted in, offline, cash-ineligible for a cash passenger, lacking seats or an eligible vehicle, or heading in an incompatible direction is never presented or notified. Proximity alone is never sufficient. **[AGREED]**
+A driver who is unverified, not opted in, offline, cash-ineligible for a cash passenger, lacking seats on the affected sections, lacking an eligible vehicle, unable to reach the pickup in time or heading in an incompatible direction is never presented or notified. Proximity alone is never sufficient. **[AGREED]**
 
-### 10.5 Request a ride
+### 10.8 Request a ride
 
 - Created from the current criteria, optionally adjusted: wider time window, flexible pickup (nearby hubs), maximum fare, and expiry (default: the earlier of 24 hours or the window start minus 30 minutes).
 - Visible lifecycle: `OPEN` → `OFFERED` → `ACCEPTED` → `FULFILLED`, or `CANCELLED` / `EXPIRED`. **[AGREED, names refined]**
 - Eligible drivers (availability, service area, route compatibility, vehicle, seats, cash eligibility) are notified in batches and can browse compatible open requests in a **request inbox**.
-- A driver responds with either an **existing published ride** that serves the request or a **proposed ride** (corridor, stops, departure, vehicle, seats, fare within bounds). A proposed ride is published when the passenger accepts it, so other passengers can then book remaining seats.
+- A driver responds with either an **existing published journey** that serves the request or a **proposed journey** (route, stops, departure or pickup ETA, vehicle, seats, fare calculated within platform rules). A proposed journey is published when the passenger accepts it, so other compatible passengers can then book remaining seats.
 - The passenger compares offers and accepts one or declines. Acceptance enters the normal booking flow; it cannot bypass vehicle eligibility, pricing, capacity, payment or safety controls. **[AGREED]**
 - Accepting one offer marks the others `SUPERSEDED` and notifies their drivers.
 - Drivers are not penalised for not responding unless a separately approved reliability policy applies.
-- MVP matches a single request to drivers. Automatic clustering of several passengers' requests into one proposed ride is `P3`. **[AGREED]** Operations staff can see clusters of similar open requests in the admin console to recruit drivers manually (MVP).
+- While a request is open, it is also eligible for deterministic demand aggregation (Section 10.9). Being grouped does not remove it, hide it, book it or charge the passenger.
 
-### 10.6 Scheduled rides
+### 10.9 Demand aggregation and journey opportunities
 
-- Drivers publish rides for a future date and time within the configurable booking horizon (default 7 days ahead).
+Demand aggregation is an MVP capability implemented with transparent, configurable rules — not machine learning and not complex dynamic route optimisation.
+
+**Grouping inputs.** The platform may group compatible open requests using:
+
+- Same pickup place, nearby places or the same pickup zone.
+- Compatible destinations in route order.
+- The same registered route or compatible overlapping route sections and direction.
+- Similar departure times or overlapping time windows.
+- Required seats and available vehicle capacity.
+- A feasible pickup and drop-off sequence.
+- Maximum pickup-distance and maximum route-detour constraints.
+- Driver operating mode, availability, live location, selected route and journey conflicts.
+
+**MVP grouping boundary.** The initial implementation uses bounded, explainable groups: same route/direction, same or nearby pickup zone, route-compatible destinations and overlapping windows. It does not solve arbitrary multi-stop insertion optimisation. Broader multi-zone clustering is `P2`; dynamic flexible pooling is `P3`.
+
+The platform generates a **journey opportunity** and presents it to suitable drivers. An opportunity shows:
+
+- Number of passengers and required seats.
+- Pickup locations and sequence.
+- Drop-off locations and sequence.
+- Proposed registered route and direction.
+- Departure window or instant pickup window.
+- Estimated journey duration and road distance.
+- Relevant pickup and route detours.
+- Total passenger fares.
+- Platform commission.
+- Expected driver net earnings.
+- Departure/occupancy conditions and expiry.
+
+Drivers can accept or reject. Driver suitability uses actual location where available, operating mode, availability, selected route, vehicle capacity, preferences, cash eligibility and pickup-distance limits.
+
+After a driver accepts:
+
+1. The platform creates or attaches the journey and locks its route subject to confirmation.
+2. Each included passenger receives a concrete booking proposal showing pickup, destination, departure or pickup time, fare, payment methods and confirmation deadline.
+3. Each passenger must explicitly confirm before their seats are committed or payment is taken.
+4. If all required passengers confirm, the journey proceeds under the confirmed terms.
+5. If some passengers decline or fail to confirm, the platform rechecks seat needs, minimum passenger/revenue conditions, detours and driver economics. It may proceed with the confirmed subset only when the original conditions still permit it; otherwise the driver is shown the revised economics and may confirm or decline without penalty before the deadline.
+6. Unconfirmed requests return to `OPEN` if not expired. The route lock is released or recalculated when no confirmed commitment depends on it.
+
+The lifecycle must support request expiry, driver-offer expiry, passenger confirmation deadlines, cancellation and failure recovery. Operations can inspect grouped demand and intervening manually in the admin console.
+
+### 10.10 Schedule Mode journeys
+
+- Drivers publish journeys for a future date/time or an immediate departure within the configurable horizon.
+- The driver configures one or more initial passenger collection locations. These must be eligible platform-defined pickup locations; multiple nearby collection points are allowed.
+- The driver configures vehicle, seats offered, route-selection strategy, driver-enabled pickup/drop-off locations, maximum pickup distance and route detour (within platform caps), payment methods and departure policy.
+- Fare information is calculated by the platform pricing engine. Any driver adjustment is limited to an administrator-configured band that can be set to zero.
 - Passengers book in advance until the booking cutoff (default 10 minutes before departure from the passenger's pickup).
-- Seat counts (booked and remaining) are visible to the driver and remaining seats to passengers.
+- Seat counts by relevant journey section are visible to the driver; passengers see remaining seats for their requested section.
 - Reminders: passenger at T-12h (evening before for morning rides) and T-30 min; driver at T-60 min with the manifest.
 
-### 10.7 Immediate and departing-soon rides
+### 10.11 Instant Mode journeys
 
-- Drivers can publish a ride departing within the next 5–60 minutes. The driver confirms the departure estimate; the cutoff defaults to 2 minutes before departure.
-- The app never implies a ride is guaranteed before the booking is confirmed.
+- Instant Mode starts only when an approved driver enables live location sharing and selects an approved vehicle.
+- The driver need not configure initial collection locations in advance.
+- The driver may select a route/direction (`DRIVER_SELECTED`) or remain route-undecided (`FIRST_ACCEPTED_REQUEST`).
+- The matching window (for example 5 minutes) is distinct from the estimated pickup-arrival time shown after a match (for example 8 minutes). UI copy must never conflate “matching you with a driver” with “the driver will arrive”.
+- The platform uses road-network distance/time where available and the driver's configured maximum pickup distance; straight-line distance is only a coarse prefilter or a clearly labelled degraded-mode fallback.
+- Instant availability expires when the driver goes offline, the matching window ends without a commitment, the vehicle or documents become invalid, or a conflicting scheduled commitment becomes active.
 
-### 10.8 Joining a ride already in progress (`P2`, behind a feature flag) [AGREED rules preserved]
+### 10.12 Passengers joining existing scheduled journeys
 
-Allowed only when the driver enabled joining for that ride, the pickup is a predefined stop ahead of the vehicle on the remaining route, a seat is free for the remaining segment, the added time/distance/stops are within the detour policy, existing passengers' arrival commitments are respected, and the driver confirms. The passenger sees the estimated pickup time and fare before confirming.
+A Schedule Mode driver must be able to receive compatible instant passenger requests before departure and while operating the journey, provided seats remain available.
 
-### 10.9 Fixed-route and flexible-route models
+The matching engine must verify that:
 
-- **Fixed corridor (MVP):** published corridor, predefined stops, no deviation beyond stops. This is the launch model. **[AGREED]**
-- **Flexible (P3):** different pickup/drop-off points near a route with detour optimisation. The data model (pins, route geometry, per-booking stop sequence) must not prevent it.
+1. The pickup is still ahead of the vehicle or can still be reached before the relevant departure cutoff.
+2. The passenger destination is compatible with the remaining route and direction.
+3. Pickup and drop-off are permitted at the route locations and enabled by the driver.
+4. Enough seats are available on every affected route section, accounting for passengers who board and alight at different points.
+5. Additional pickup and drop-off distance/time remain within both the driver's pickup-distance and route-detour limits.
+6. Existing passengers' pickup, drop-off and arrival commitments are not disrupted.
+7. The driver has no conflicting booking or availability state.
 
-### 10.10 Saved routes and alerts (`MVP` basic, `P2` advanced)
+The driver must be able to accept or reject each additional request. In the MVP, if serving the request would materially delay or alter an existing passenger's committed journey, the request is not offered; passenger-consent workflows for material changes are `P2`. Joining passengers are recorded distinctly from scheduled bookings so operations and analytics can measure the feature.
 
-Passengers save a route and time window (for example Ayat → Bole, weekdays 7:00–8:00). MVP sends a push notification when a matching ride is published. Users control and can disable alerts.
+### 10.13 Route compatibility and distance restrictions
+
+Route compatibility is a hard matching requirement. The platform must never propose a request incompatible with the driver's selected or established route.
+
+The matching engine evaluates, in order:
+
+1. Route and travel-direction compatibility.
+2. Driver-to-passenger pickup distance and driving time.
+3. Whether the pickup is still reachable.
+4. Passenger destination compatibility with the remaining route.
+5. Road-network distance and estimated travel time.
+6. Additional pickup and drop-off detours.
+7. Available seats on every affected journey section.
+8. Departure time and the passenger's waiting window.
+9. Driver availability, journey conflicts and existing bookings.
+
+Two independent limits apply:
+
+- **Maximum pickup distance/time** — how far the driver is willing to travel from the current location or planned route to collect the passenger.
+- **Maximum route detour distance/time** — how much additional travel accepting the passenger may add to the existing journey.
+
+Both have administrator-defined platform maximums and defaults. Drivers may choose stricter values within those caps; driver values cannot exceed the platform cap. Operations can configure values by mode, route, vehicle category, community or driver with audit.
+
+**Pickup-location consent.** Passengers must never be silently moved to a different pickup location. The platform may offer alternative nearby pickup locations with the walking distance and time clearly displayed, but the passenger must explicitly choose the alternative before it becomes the booking pickup.
+
+### 10.14 Outbound and return journeys
+
+Outbound and return journeys are independent objects even when created together. Each has its own route and direction, departure date/time, passenger requests and bookings, seat inventory by section, fare calculation, driver availability, minimum passenger count or minimum journey revenue conditions, cancellation and completion status.
+
+Drivers can publish a return journey alongside an outbound journey and optionally link the two as a recurring commute pattern. The link is for convenience, analytics and driver planning only:
+
+- It does not merge seat inventory or bookings.
+- It does not require the driver to complete a return booking before departing on an independently confirmed outbound journey.
+- It does not guarantee return demand.
+
+The platform aggregates reverse-direction demand and presents suitable return-journey opportunities to drivers. Product copy must describe these as matching opportunities, never as promised passengers.
+
+### 10.15 Registered-route and flexible-route models
+
+- **Registered routes (MVP):** platform-managed directional templates with ordered route locations and pickup/drop-off permissions. They are the launch model and the matching reference.
+- **Bounded flexibility (MVP):** a passenger may request a pin or nearby place. The platform may offer a platform-defined alternative or serve the exact point where operations enables it, but only after route, road-network, pickup-distance, detour and seat checks pass and the passenger confirms the boarding location.
+- **Flexible pooling (P3):** arbitrary pickup/drop-off insertion and dynamic resequencing. The data model (points, route geometry, offsets and per-booking allocations) must not prevent it, but it is not built in the MVP.
+
+### 10.16 Saved routes and alerts (`MVP` basic, `P2` advanced)
+
+Passengers save a route and time window (for example Ayat → Bole, weekdays 7:00–8:00). MVP sends a push notification when a matching journey is published. Users control and can disable alerts.
 
 ## 11. Recurring commuting
 
@@ -398,9 +580,10 @@ Recurring commuting is the core differentiator and is first-class from the MVP.
 
 ### 11.1 Recurring ride schedules (driver) — MVP [AGREED]
 
-- A driver defines corridor, vehicle, days of week, departure time, seats, fare and booking cutoff, with a start date and an optional end date.
+- A driver defines a registered route, vehicle, days of week, departure time, seats, payment methods and booking cutoff, with a start date and an optional end date.
+- MVP recurring schedules use `DRIVER_SELECTED` routes. Generating recurring route-undecided instances under `FIRST_ACCEPTED_REQUEST` is deferred to `P2` (`D-33`) because it complicates passenger subscriptions and route-lock lifecycle.
 - The system generates independent ride instances up to the horizon (default 14 days). Each instance can be booked, edited, cancelled or completed independently.
-- Paired outbound/return schedules (morning and evening) are supported as two schedules created together.
+- Paired outbound/return schedules are supported as **two independent schedules created together and optionally linked**. Each direction has separate demand, bookings, seat inventory, pricing, cancellation and completion. The link never forces one direction to operate because the other operates.
 - Editing a schedule affects only future, ungenerated or unbooked instances; booked instances require explicit per-instance changes with passenger notification and consent where material.
 
 ### 11.2 Recurring seat bookings (passenger) — MVP [RECOMMENDATION]
@@ -408,7 +591,7 @@ Recurring commuting is the core differentiator and is first-class from the MVP.
 This is the MVP form of commute groups and delivers the core commuter value without a separate group object.
 
 - A passenger subscribes to a recurring schedule for selected days with seats, pickup and drop-off.
-- The system creates an individual booking for each generated instance (subject to seats), so each day has its own booking, payment, attendance and cancellation record. **[AGREED]**
+- The system creates an individual booking for each generated instance (subject to segment seat availability), so each day has its own booking, payment, attendance and cancellation record. **[AGREED]**
 - The passenger can skip a single day without cancelling the subscription. **[AGREED]**
 - Payment: cash per day, or digital per day (one checkout per occurrence) in MVP. Paying for a week of occurrences in one checkout is `P2` (`D-12`).
 - A recurring booking pauses automatically after a configurable number of consecutive no-shows (default 2), with notification.
@@ -416,13 +599,15 @@ This is the MVP form of commute groups and delivers the core commuter value with
 
 ### 11.3 Commute groups — P2
 
-Groups linked to a community, corridor, direction and departure window, with operating days, member invitations, approved replacement drivers, vacancy filling and per-instance reminders. The group is a coordination object; each journey is still a separate ride instance with separate bookings, payments and attendance. **[AGREED]**
+Groups linked to a community, route, direction and departure window, with operating days, member invitations, approved replacement drivers, vacancy filling and per-instance reminders. The group is a coordination object; each journey is still a separate ride instance with separate bookings, payments and attendance. **[AGREED]**
 
-## 12. Communities, hubs and places
+## 12. Communities, hubs, places and pickup zones
 
-Each community has: names (AM/EN), description, sub-city/woreda, boundary and centroid, service status (`PLANNED`, `PILOT`, `ACTIVE`, `PAUSED`), approved pickup hubs and drop-off points, gates, blocks and landmarks, supported corridors and popular destinations, launch campaigns, and assigned operations staff.
+Each community has: names (AM/EN), description, sub-city/woreda, boundary and centroid, service status (`PLANNED`, `PILOT`, `ACTIVE`, `PAUSED`), approved pickup hubs and drop-off points, gates, blocks and landmarks, supported routes and popular destinations, launch campaigns, and assigned operations staff.
 
 **Hub compliance.** A hub is approved only after operations confirm it is a lawful, safe stopping place: not a bus terminal, not a main-road stop where ride-hailing stopping is prohibited, with space to wait off the carriageway (REG-04). Each hub records its approval date and approver, and is re-checked when city rules change.
+
+**Pickup zones.** Operations may group nearby hubs into pickup zones for demand aggregation, driver instructions and analytics. Zone membership is approximate operational metadata only. The actual passenger boarding place remains a specific place or passenger-confirmed point and is stored on the booking.
 
 Membership verification is configurable per community: open, invitation code, admin approval, or residency evidence. Membership is never exposed publicly. **MVP default:** open browsing for everyone; community membership is used for alerts, campaigns and ranking, not as a gate (`D-18`).
 
@@ -430,93 +615,158 @@ Membership verification is configurable per community: open, invitation code, ad
 
 ### 13.1 Booking rules
 
-A passenger can book seats on a ride if:
+A passenger can book seats on a journey if:
 
-- The ride is bookable (published, before cutoff, or in progress with joining enabled in `P2`).
-- Enough seats are free for the requested segment. MVP uses whole-ride capacity; segment-aware reuse is `P2`.
-- The pickup precedes the drop-off on the ride's stop list.
+- The journey is bookable: published before cutoff, available for instant matching, or already operating with joining enabled.
+- The pickup and drop-off are compatible with the selected/locked route and direction, and pickup precedes drop-off.
+- Pickup and drop-off permissions allow the use, and the driver has enabled the locations or accepted the passenger-confirmed point.
+- Enough seats are free on **every route section** between pickup and drop-off. Seat inventory is segment-aware from the MVP; a passenger's seat becomes reusable after their drop-off section.
+- Additional pickup and drop-off detours are within the platform and driver limits.
 - The passenger is not restricted (account, safety, unpaid obligations, or a cash restriction after repeated cash no-shows).
-- The payment method is allowed by the ride **and** the driver is cash-eligible if cash is chosen.
+- The payment method is allowed by the journey **and** the driver is cash-eligible if cash is chosen.
 - The passenger has no other active booking whose time overlaps (configurable).
 
-Bookings are **instant-confirm** by default: publishing a ride is the driver's acceptance of bookings within its terms. Optional per-ride driver approval exists (default off, `D-19`).
+Bookings on ordinary published journeys are **instant-confirm** by default: publishing a journey is the driver's acceptance of bookings within its terms. Optional per-ride driver approval exists (default off, `D-19`). **Joining an already operating or imminently departing journey always requires driver accept/reject confirmation**, because the driver must confirm that the pickup remains reachable and existing commitments are not disrupted.
 
-### 13.2 Seat holds and payment timing
+The system distinguishes at least three participation types:
 
-- Choosing a digital method creates a **seat hold** (default 10 minutes) while the passenger completes payment. The booking is confirmed only after the backend verifies payment.
+- `SCHEDULED` — booked against a Schedule Mode journey before departure.
+- `INSTANT` — booked through Instant Mode matching.
+- `JOINING_EXISTING` — a compatible passenger joining an already published or operating journey.
+
+### 13.2 Seat holds, driver confirmation and payment timing
+
+- Segment seat reservation is atomic and concurrency-safe. A multi-seat booking either reserves all required sections or fails without partial allocation.
+- Standard digital/wallet booking: choosing the payment method creates a **seat hold** (default 10 minutes) while the passenger completes payment. The booking is confirmed only after backend payment verification.
+- Standard cash booking: confirms immediately (no payment hold), subject to driver cash eligibility under lock.
+- Driver-confirmed joining or approval-required booking:
+  1. The request/booking enters `PENDING_DRIVER_APPROVAL` with seats temporarily reserved and a driver response deadline.
+  2. No payment is taken before driver acceptance.
+  3. If the driver accepts, cash confirms immediately; digital/wallet moves to `HELD` for the normal payment window.
+  4. If the driver rejects or the deadline expires, seats are released exactly once and the passenger is notified with alternatives.
 - Gateway mobile-money payments are treated as **immediate capture**, not authorise-then-capture, unless a provider confirms support for holds (`D-08`). Fares are collected at booking and refunded according to policy.
-- **Late payment confirmation:** if payment succeeds after the hold expired, the system confirms the booking if seats remain; otherwise it refunds automatically (to the original method, or as wallet credit where enabled and accepted) and notifies the passenger.
-- Choosing cash confirms immediately (no hold), subject to driver cash eligibility at that moment.
+- **Late payment confirmation:** if payment succeeds after the hold expired, the system confirms the booking if seats remain on all sections; otherwise it refunds automatically (to the original method, or as wallet credit where enabled and accepted) and notifies the passenger.
 - Wallet payment (where enabled) reserves the amount at confirmation and captures it at completion.
 
-### 13.3 Group booking
+### 13.3 Pickup-location agreement
 
-One booking may reserve several seats atomically. The booking records the booker and the number of travellers; traveller names are optional in MVP (required when booking for another person in `P2`).
+A booking stores the passenger's requested origin and the final boarding location separately. If the platform proposes a nearby alternative pickup place, it must show the walking distance/time and require explicit passenger acceptance. The confirmed booking must always identify the actual boarding place or point. Silence, grouping or driver acceptance never constitutes passenger consent to a moved pickup.
 
-### 13.4 Booking for another person — P2
+### 13.4 Group booking
+
+One booking may reserve several seats atomically across all affected sections. The booking records the booker and the number of travellers; traveller names are optional in MVP (required when booking for another person in `P2`).
+
+### 13.5 Booking for another person — P2
 
 The booker provides the traveller's name and phone; the traveller receives the pickup, driver and boarding details by SMS. The booker is never shown as the traveller.
 
-### 13.5 Waitlist — P2
+### 13.6 Waitlist — P2
 
-When a ride is full and the driver allows a waitlist: offer a freed seat to the next eligible passenger with an acceptance window (default 5 minutes), confirm only after acceptance and payment/cash confirmation, then move down the list on expiry. A seat is never offered to two passengers at once. **[AGREED]**
+When a journey section is full and the driver allows a waitlist: offer a freed seat to the next eligible passenger with an acceptance window (default 5 minutes), confirm only after acceptance and payment/cash confirmation, then move down the list on expiry. A seat is never offered to two passengers at once. **[AGREED]**
 
-### 13.6 Boarding verification
+### 13.7 Boarding verification
 
 - Each confirmed booking has a **4-digit boarding PIN** and a **QR code**. The driver scans or enters it, or (fallback) checks the passenger's name and booking from the manifest.
 - Verification works **offline**: the driver app downloads the manifest before departure, and codes can be validated locally; results sync later.
 - Boarding is recorded per booking (all seats on the booking board together in MVP).
+- Drop-off completion is recorded per booking so the seat is no longer counted on later sections and analytics can measure segment occupancy.
 
-### 13.7 Cancellations, driver waiting and no-shows [OPEN D-10 for values]
+### 13.8 Departure guarantees, conditional departures and cancellations [OPEN D-10 for values]
 
-The policy framework (all values configurable by ride type and category; shown before booking):
+For Schedule Mode, the driver and platform distinguish:
+
+- **Guaranteed departure** — the driver commits to depart at the confirmed time regardless of whether all seats are occupied. A driver must not cancel a confirmed guaranteed journey merely because they expected more passengers. Cancellation is treated as driver fault except for documented safety, vehicle breakdown or another approved reason, with reliability consequences and passenger refunds.
+- **Conditional departure** — operation depends on a configured minimum passenger count or minimum journey revenue. The condition and decision deadline are shown before booking. If the minimum is not reached by the deadline, the system notifies passengers then (not at departure), and the journey becomes `NOT_OPERATED` unless the driver explicitly chooses to operate anyway. Refunds and alternative-booking offers follow the configured policy. Because digital payment is captured at booking, an unmet condition triggers full refunds (or explicit acceptance of an alternative). Cash bookings create no commission liability when the journey is not operated.
+
+For Instant Mode, the configurable **matching window** is separate from the estimated driver pickup-arrival time. The passenger is told when matching expires and, only after a concrete acceptance, when the driver is expected to arrive.
+
+The cancellation policy framework remains configurable by journey type and category and is shown before booking:
 
 | Event | Default starting rule |
 |---|---|
 | Passenger cancels ≥ 60 min before departure (scheduled) | Free; full refund |
 | Passenger cancels < 60 min before departure | Cancellation fee up to a configured % of the fare, digital payments only |
 | Passenger cancels an instant booking within 2 min of booking | Free |
-| Passenger no-show (driver waited the configured grace period at the hub, default 3 min car / 5 min minibus) | Digital: fare not refunded (driver paid per policy). Cash: no fee collected; counts towards a reliability restriction |
+| Passenger no-show (driver waited the configured grace period at the pickup, default 3 min car / 5 min minibus) | Digital: fare not refunded (driver paid per policy). Cash: no fee collected; counts towards a reliability restriction |
 | Repeated cash no-shows (default 2 within 30 days) | Passenger must pay digitally for future bookings for a configured period |
 | Driver cancels or no-shows | Full refund; passenger offered alternatives; driver reliability penalty; repeated events lead to review |
-| Ride not operated because minimum occupancy was not reached by the deadline | Full refund; passengers notified at the deadline (not at departure) |
+| Ride not operated because a disclosed minimum condition was not reached by the deadline | Full refund; passengers notified at the deadline (not at departure) |
 
 Cash passengers cannot be charged a fee in practice, so reliability restrictions replace fees. The consumer terms must describe fees clearly (see the regulatory review).
 
 ## 14. Fares and pricing
 
-### 14.1 Principles
+### 14.1 Platform-controlled pricing principles
 
+- The platform pricing engine controls fare calculation in the initial release. Drivers do **not** set arbitrary passenger prices, and the MVP does not include open bidding.
 - Fares are fixed and shown before booking, per seat and in total, in ETB, **including all taxes and fees** (consumer law, REG-16). **[AGREED]**
 - Every completed paid booking produces an immediate electronic receipt in Amharic and English, designed to become a compliant tax invoice when required (REG-15).
 - Fares are rounded to the configured rounding step (default 1 ETB).
-- The fare quote, the commission rule version and any discounts are **snapshotted on the booking**; later configuration changes never change a confirmed booking. **[AGREED]**
-- Commission is configurable by category, corridor, campaign or driver programme. **[AGREED]**
+- For shared journeys, each passenger is charged for their own pickup-to-drop-off travel section, not for the vehicle's whole journey.
+- The fare quote, pricing-rule versions, commission rule version and any discounts are **snapshotted on the booking**; later configuration changes never change a confirmed booking. **[AGREED]**
+- Commission is configurable by category, route, direction, campaign or driver programme. **[AGREED]**
+- Drivers retain the right to accept or reject a proposed journey or opportunity after seeing the economics. Rejection is not a pricing negotiation.
 
-### 14.2 Fare models
+### 14.2 Pricing-engine inputs and fare models
 
-- **MVP:** admin-controlled **corridor fare tables** — a per-seat price for each pickup/drop-off stop pair (or zone pair) and vehicle category. Larger vehicles may have a lower per-seat fare. **[AGREED]**
-- **Distance-based fallback:** base + per km + per minute with minimum and maximum, per category. Used for request offers on pins or off-table pairs.
-- **Driver adjustment:** drivers may adjust the published fare within a configured band around the reference fare (default ±15%); never unbounded. **[AGREED]**
+The pricing engine considers:
+
+- Passenger pickup and drop-off locations or route offsets.
+- Route distance and estimated journey duration for the passenger's section.
+- Registered route, direction and time period.
+- Vehicle category.
+- Journey type (`SCHEDULE` or `INSTANT`).
+- Relevant pricing rules, including minimum and maximum fares.
+- Approved promotions and discounts.
+- Road-network distance/time where available, with route-table fallback when routing is degraded.
+
+Fare models:
+
+- **MVP:** admin-controlled **route fare tables** — a per-seat price for each pickup/drop-off location pair (or zone pair) and vehicle category. Larger vehicles may have a lower per-seat fare. **[AGREED]**
+- **Distance-based fallback:** base + per km + per minute with minimum and maximum, per category and journey type. Used for passenger-confirmed pins or off-table pairs.
+- **Bounded driver adjustment:** drivers may adjust the reference fare only within a configurable band (default ±15% unless `D-34` sets it lower), and the platform can set the band to zero for strict fixed pricing. This is not open bidding because the platform calculates the reference fare, bounds and final quote. **[AGREED, constrained by platform control]**
 - **Fuel-price review:** Ethiopian fuel prices change periodically. The fare-table workflow supports a quick, approved, versioned re-pricing (for example applying a percentage change across a category), effective from a date, without affecting existing bookings.
 - **Campaign adjustments and group discounts** are applied on top of the reference fare and shown in the quote.
 
-### 14.3 Commission base [RECOMMENDATION, OPEN D-09]
+### 14.3 Directional pricing and incentives
+
+The pricing architecture supports configurable rules by route, direction and time period. For example, operations may discount return-direction passenger fares during hours when return demand is weak, or run a driver campaign for completing eligible return journeys.
+
+Rules:
+
+- Directional variation must be transparent in the passenger quote and subject to administrator-defined minimum/maximum fares and approval.
+- Directional campaigns use only the existing driver reward types `CASH_REWARD` and `COMMISSION_FREE_JOURNEY`. No additional driver reward type may be introduced without explicit approval. **[AGREED]**
+- Passenger promotions remain campaign-funded promotional value; they never become withdrawable cash.
+- The finance/admin dashboard reports promotion and reward expenditure against commission revenue, gateway costs and contribution margin by route, direction and period.
+
+### 14.4 Commission base [RECOMMENDATION, OPEN D-09]
 
 - Commission is computed on the **fare agreed with the driver** (the fare before platform-funded promotions).
 - **Platform-funded** discounts and promotional credits (cashback redemption, wallet credit, platform group discounts) do **not** reduce the driver's earnings or the commission base; the platform bears them.
-- **Driver-funded** discounts (a driver choosing a lower fare) reduce the fare and therefore the commission base.
+- **Driver-funded** discounts (a driver choosing a lower fare inside the permitted band) reduce the fare and therefore the commission base.
 - Each campaign records `funded_by = PLATFORM | DRIVER`.
 
-### 14.4 Minimum occupancy
+### 14.5 Departure and occupancy conditions
 
-Configurable per corridor/category/ride; never universal. **[AGREED]** When used, the passenger sees the condition and the decision deadline (default 30 minutes before departure). If the minimum is not met by the deadline, the driver may choose to operate anyway or the ride becomes `NOT_OPERATED`, with refunds and alternatives.
+Configurable per route/category/ride; never universal. **[AGREED]** A conditional departure may use minimum passenger count or minimum journey revenue. When used, the passenger sees the condition and decision deadline before booking. If the minimum is not met by the deadline, the driver may choose to operate anyway or the ride becomes `NOT_OPERATED`, with refunds and alternatives. Guaranteed departures do not use these conditions.
 
-### 14.5 Detour controls (`P2` joining, `P3` flexible) [AGREED]
+### 14.6 Driver earnings transparency
 
-Configurable maximum added time (illustrative 10 min), distance (3 km), extra stops (3), allowed zones, driver confirmation and existing-passenger consent for material changes.
+Before publishing a journey, accepting a request or accepting a demand-aggregation opportunity, the driver sees:
 
-### 14.6 Tax display [OPEN D-14]
+- Total proposed passenger revenue.
+- Platform commission and applicable taxes/fees where confirmed.
+- Expected net driver earnings.
+- Any applicable reward or commission-free-journey effect.
+- Relevant detour, distance and duration assumptions.
+
+Estimates are clearly labelled and never guarantee occupancy or future demand. **[AGREED]**
+
+### 14.7 Detour controls [AGREED]
+
+Configurable maximum added time (illustrative 10 min), road distance (3 km), extra stops (3), allowed zones, driver confirmation and existing-passenger protection. Maximum pickup distance and maximum route detour are independent settings. In the MVP, material disruption to an existing passenger blocks the match; consent-based material-change handling is `P2`.
+
+### 14.8 Tax display [OPEN D-14]
 
 The VAT rate is 15% **[VERIFIED — primary]**. Whether VAT applies only to Condo Ride's commission (the earlier treatment) or to the **full passenger fare** (reported under VAT Regulation 570/2025 and a 2026 Ministry of Revenues position, both unconfirmed) is a **pre-pilot gate** (REG-13). The pricing engine supports both regimes, disabled until configured. The business must model fares under both before launch: full-fare VAT would raise prices or cut driver income, and would add VAT on cash fares to the driver's cash liability.
 
@@ -524,25 +774,50 @@ The VAT rate is 15% **[VERIFIED — primary]**. Whether VAT applies only to Cond
 
 ### 15.1 Onboarding
 
-Application → document upload (camera capture, compressed) → review by a verification officer (approve / request changes / reject, with reasons) → vehicle approval with verified passenger capacity → short in-app orientation (safety, cash rules, commission, boarding) → approved. Document expiry reminders at 30, 14 and 3 days.
+Application → document upload (camera capture, compressed) → review by a verification officer (approve / request changes / reject, with reasons) → vehicle approval with verified passenger capacity → short in-app orientation (safety, cash rules, commission, boarding, mode conflict rules) → approved. Document expiry reminders at 30, 14 and 3 days.
 
-### 15.2 Availability and instant matching
+### 15.2 Mode availability and conflict management
 
-Drivers set recurring or one-off availability windows (days, times, service area or corridor, vehicle) and a live **Available / Offline** toggle with an optional intended destination ("heading to Bole"). Opting in to instant matching and request notifications is explicit and reversible. Availability is not a promise: the driver confirms every concrete offer. **[AGREED]**
+- The driver enables Schedule Mode and Instant Mode independently. Each mode has its own default vehicle, route-selection preference, service locations/areas, notification preference, maximum pickup distance and maximum route detour.
+- Drivers set recurring or one-off availability windows separately by mode (days, times, service area or intended route/direction, vehicle) and use a live **Available / Offline** toggle for Instant Mode. Live location sharing is explicit and visible while enabled.
+- The driver may use both modes, but the backend applies journey-conflict rules using confirmed bookings, pending offers, estimated completion time and a configurable preparation buffer.
+- Availability is not a promise: the driver confirms every concrete instant request, joining request or demand-aggregation opportunity. **[AGREED]**
 
-### 15.3 Publishing a ride
+### 15.3 Publishing or starting a journey
 
-Select corridor (or create a proposed corridor for operations approval), pickup/drop-off stops, departure (or "leaving in N minutes"), vehicle, seats offered (≤ approved capacity), fare (reference fare ± band), allowed payment methods (cash may be enabled at any time, but new cash bookings are accepted only while the driver is cash-eligible), minimum occupancy, booking cutoff and conditions (luggage). Paired return ride and recurring options are available from the same flow.
+**Schedule Mode:**
 
-### 15.4 Running a ride
+1. Select one or more eligible initial collection locations.
+2. Select departure date/time or “leaving in N minutes”.
+3. Select vehicle and seats offered (≤ approved capacity).
+4. Choose `DRIVER_SELECTED` route or `FIRST_ACCEPTED_REQUEST`.
+5. Enable additional pickup/drop-off locations the driver is willing to serve.
+6. Review platform-calculated fares, payment methods, departure policy, booking cutoff, minimum passenger/revenue condition if any, and distance/detour limits.
+7. Optionally create a linked but independent return journey or recurring schedule.
 
-Manifest (offline-capable) → "Ready to depart" → boarding verification per booking → mark no-shows after the grace period → start ride → live location shared with booked passengers and trusted-contact links → drop-offs → confirm cash collected per cash booking → complete ride. The completion screen shows the commission, any commission-free reward applied, and the updated liability and cash eligibility.
+**Instant Mode:**
 
-### 15.5 Earnings forecast
+1. Select vehicle and seats available.
+2. Enable live location sharing and the matching window.
+3. Choose `DRIVER_SELECTED` route/direction or `FIRST_ACCEPTED_REQUEST`.
+4. Configure maximum pickup distance and route detour within platform caps.
+5. Review compatible requests or demand opportunities.
 
-Before publishing or accepting an offer, show estimated earnings from confirmed bookings and the remaining seats at the current fare, minus commission and plus applicable rewards. Clearly label estimates; never guarantee occupancy. **[AGREED]**
+### 15.4 Reviewing and accepting demand
 
-### 15.6 Driver dashboard and wallet [AGREED]
+Before accepting a request or journey opportunity, the driver sees passenger pickup(s), destination(s), pickup sequence, distance and ETA to pickup, proposed route and direction, estimated journey duration, required seats, existing commitments, detour impact, total passenger revenue, commission and expected net earnings. The driver can accept or reject. Acceptance of the first request under `FIRST_ACCEPTED_REQUEST` establishes the route lock subject to passenger confirmation.
+
+For joining passengers, the driver sees the effect on existing passengers and must explicitly accept or reject. The system does not offer requests that violate route compatibility, seat-section capacity or configured detour limits.
+
+### 15.5 Running a ride
+
+Manifest (offline-capable) → “Ready to depart” or start pickup navigation → boarding verification per booking → mark no-shows after the grace period → start/continue ride → live location shared with booked passengers and trusted-contact links → ordered drop-offs → confirm cash collected per cash booking → complete ride. The completion screen shows the commission, any commission-free reward applied, and the updated liability and cash eligibility.
+
+### 15.6 Earnings forecast
+
+Before publishing or accepting an offer/opportunity, show estimated earnings from confirmed bookings and the seats included in the proposal at the current fare, minus commission and plus applicable rewards. Clearly label estimates; never guarantee occupancy or return demand. **[AGREED]**
+
+### 15.7 Driver dashboard and wallet [AGREED]
 
 Shown separately, never as one ambiguous balance:
 
@@ -550,7 +825,7 @@ Shown separately, never as one ambiguous balance:
 - **Prepaid balance** — the driver's deposits available to settle commission.
 - **Commission owed** — outstanding cash-ride commission, with a list of the rides it came from.
 - **Cash-ride eligibility** — eligible or restricted, with progress against both thresholds (for example "6 of 10 unsettled cash rides; 640 of 1,000 ETB") and warnings at 80%.
-- Settlement actions (pay now, top up the prepaid balance), payout history, reward progress, upcoming rides, verification status.
+- Settlement actions (pay now, top up the prepaid balance), payout history, reward progress, upcoming outbound/return journeys, verification status and active mode state.
 
 ## 16. Payments, wallets and financial rules
 
@@ -657,13 +932,13 @@ After qualifying, the driver earns a configured number of commission-free comple
 
 ### 18.3 Qualification rules
 
-Configurable per programme: name, type, threshold (for example completed eligible rides, occupied seats, on-time rides), period (weekly, monthly, rolling N days, campaign), award amount or journey count, eligible drivers/categories/corridors/communities/time windows, minimum occupancy and reliability conditions, dates, budget cap, award expiry, and stacking.
+Configurable per programme: name, type, threshold (for example completed eligible rides, occupied seats, on-time rides), period (weekly, monthly, rolling N days, campaign), award amount or journey count, eligible drivers/categories/routes/communities/time windows, minimum occupancy and reliability conditions, dates, budget cap, award expiry, and stacking.
 
 Only legitimate completed journeys with at least one paid or cash-collected booking count. Cancelled, refunded, fraudulent, self-booked or disqualified journeys never count. Awards are issued exactly once even when events are retried. Other incentives (peak hour, occupancy, reliability, referral, route launch) must be expressed as one of these two outcomes. **[AGREED]**
 
 ## 19. Passenger incentives
 
-Mechanisms, each with eligibility, corridors, communities, categories, dates, minimum paid fare, per-user caps, budget, expiry, stacking, reversal handling and `funded_by`:
+Mechanisms, each with eligibility, routes, communities, categories, dates, minimum paid fare, per-user caps, budget, expiry, stacking, reversal handling and `funded_by`:
 
 - **Cashback** (MVP) — fixed or percentage promotional credit after an eligible completed paid ride.
 - **Referral reward** (MVP) — for a genuine new passenger after their configured number of completed paid rides; the referrer and optionally the referee are rewarded. Abuse controls cover duplicate phones and devices, self-referral and reversals.
@@ -699,21 +974,21 @@ Channels: in-app inbox, push, and SMS fallback for critical events. Critical (SM
 
 A web console with role-based, audited access:
 
-1. **Dashboard** — live rides, today's bookings, unmet requests, outstanding liabilities, alerts.
-2. **Communities and places** — communities, hubs, landmarks, aliases (AM/EN), boarding instructions.
-3. **Corridors and pricing** — corridors and stop versions, fare tables (with approval and effective dates), commission rules, policies.
-4. **Drivers and vehicles** — onboarding queue, document review, capacity approval, suspensions, performance.
+1. **Dashboard** — live journeys by mode and state, today's bookings, unmet requests, open journey opportunities, outstanding liabilities, directional demand imbalance and alerts.
+2. **Communities, places and zones** — communities, hubs, landmarks, aliases (AM/EN), boarding instructions, pickup zones and hub compliance.
+3. **Routes and pricing** — registered routes, directional metadata, reverse-route links, versions, ordered route locations, pickup/drop-off permissions, fare tables, directional pricing rules, commission rules and policies.
+4. **Drivers and vehicles** — onboarding queue, document review, capacity approval, mode configuration oversight, suspensions and performance.
 5. **Passengers** — accounts, restrictions, support history (credit eligibility visible but inert).
-6. **Ride monitoring** — map and list by state; manual intervention (cancel, reassign passengers to another ride with consent, complete on behalf of a driver with evidence) with audit.
-7. **Bookings** — status, seat inventory, cancellations, no-shows, cash disputes.
-8. **Demand** — open requests, unmet searches by corridor and time, request clusters for manual driver recruitment.
+6. **Ride monitoring** — map and list by operating mode, route-selection status and lifecycle state; manual intervention (cancel, reassign passengers to another ride with consent, complete on behalf of a driver with evidence) with audit.
+7. **Bookings** — status, participation type, segment seat inventory, boarding/drop-off state, cancellations, no-shows and cash disputes.
+8. **Demand and opportunities** — open requests, unmet searches by route/direction/time, grouped request clusters, journey opportunities, driver dispatch responses, passenger confirmation status and manual driver recruitment.
 9. **Payments and wallets** — payment intents, provider events, refunds, wallet ledgers.
 10. **Driver finance** — liabilities by ride and age, prepaid balances, settlements, payouts, cash-eligibility status and overrides.
 11. **Reconciliation** — provider settlement imports, exceptions, resolution workflow.
-12. **Rewards and campaigns** — programmes, budgets, progress, awards, waivers, reversals.
+12. **Rewards and campaigns** — programmes, budgets, progress, awards, waivers, reversals, directional campaigns and expenditure against contribution margin.
 13. **Support and safety** — cases, incidents, SOS events, escalation.
-14. **Analytics** — demand, occupancy, repeat usage, driver supply, revenue and incentive cost.
-15. **Configuration** — feature flags, limits, policies, providers, notification templates.
+14. **Analytics** — directional demand, supply, occupancy, repeat usage, driver supply, revenue, incentive cost and unmatched demand.
+15. **Configuration** — feature flags, platform limits, driver-adjustable limit caps, matching weights, detour policies, departure policies, providers and notification templates.
 16. **Regulatory reporting** — exports and read-only access for the Transport Bureau and Ministry data-sharing obligations (trips, vehicles, drivers, GPS trails, REG-01/REG-02); driver earnings exports for tax authorities when lawfully requested; data-protection request log (access, erasure) and breach register (REG-08).
 
 Manual financial changes require a reason and, above a configured amount, dual approval. Admins can never overwrite a balance; all changes are ledger entries. **[AGREED]**
@@ -722,9 +997,11 @@ Manual financial changes require a reason and, above a configured amount, dual a
 
 **Passenger:** search-to-booking conversion per path (Browse, Find me a ride, Request a ride); time to book; repeat rate (7- and 30-day); rides per active passenger; recurring-booking retention; cancellation and no-show rates; digital payment share; promotion redemption and referral conversion.
 
-**Driver:** approved and active drivers; activation time; completed rides per active driver; average occupied seats per ride and occupancy rate; earnings per ride and per active hour; on-time rate; cancellation rate; offer response rate and time; outstanding commission and settlement age; drivers restricted from cash; reward cost per completed ride.
+**Driver:** approved and active drivers; activation time; completed rides per active driver; average occupied seats per route section and occupancy rate; earnings per ride and per active hour; on-time rate; cancellation rate; offer/opportunity response rate and time; outstanding commission and settlement age; drivers restricted from cash; reward cost per completed ride.
 
-**Marketplace:** completed rides by community, corridor, time and category; searches with no result; requests created, offered and fulfilled; minutes to first offer; unfilled seats; GMV, commission, refunds, gateway fees, incentive cost; liability write-offs.
+**Marketplace:** completed rides by community, route, direction, time and category; searches with no result; requests created, grouped, offered and fulfilled; minutes to first offer; opportunity acceptance and passenger-confirmation rates; unfilled seats by section; GMV, commission, refunds, gateway fees, incentive cost, contribution margin and liability write-offs.
+
+**Directional demand and supply (MVP):** passenger requests by direction; completed journeys by direction; available seats by direction; average occupancy; unmatched passenger requests; driver availability; average fares; driver earnings; cancelled journeys; and demand imbalance between outbound and return directions. Reports are sliceable by route, community, time period and vehicle category. Operations uses them to identify underserved directions, recruit drivers and design transparent promotions.
 
 Launch targets are set after pilot baselines (`D-22`). Downloads and registrations are never the only measure.
 
@@ -732,12 +1009,12 @@ Launch targets are set after pilot baselines (`D-22`). Downloads and registratio
 
 The full plan, dependencies and exit criteria are in the roadmap document.
 
-- **Phase 0 — Validation and readiness (before build completes):** legal opinion on transport licensing, payments/wallet, tax and data protection; merchant onboarding with Chapa and ArifPay; corridor research in 2–3 condominium sites; driver recruitment; gazetteer of hubs; support and safety procedures.
-- **Phase 1 — MVP pilot:** everything marked MVP in Section 5.1, on 2–3 communities and a handful of corridors.
-- **Phase 2 — Growth:** waitlist, commute groups, booking for others, in-progress joining, segment-aware seats, multi-occurrence checkout, Afaan Oromo, assistant role, wallet credit and group discount, passenger deposited wallet if cleared, return-trip suggestions.
-- **Phase 3 — Advanced:** flexible pooling, request clustering, commuter passes, corporate accounts, family wallet, loyalty tiers, passenger credit only after approval, new cities.
+- **Phase 0 — Validation and readiness (before build completes):** legal opinion on transport licensing, payments/wallet, tax and data protection; merchant onboarding with Chapa and ArifPay; route/demand research in 2–3 condominium sites; driver recruitment; gazetteer of hubs, pickup zones and route locations; support and safety procedures.
+- **Phase 1 — MVP pilot:** everything marked MVP in Section 5.1, on 2–3 communities and a small set of registered routes. This includes the two driver modes, both route-selection strategies for single journeys, multiple collection points, segment-aware inventory, deterministic basic demand aggregation, basic reverse-direction matching, directional analytics and strictly constrained joining of existing journeys.
+- **Phase 2 — Growth:** waitlist, commute groups, booking for others, recurring first-accepted-request schedules, material-change passenger consent, broader multi-zone aggregation, finer point-level inventory, multi-occurrence checkout, Afaan Oromo, assistant role, wallet credit and group discount, passenger deposited wallet if cleared, routed walking distances and enhanced return-demand optimisation.
+- **Phase 3 — Advanced:** flexible pooling, dynamic multi-stop insertion optimisation, commuter passes, corporate accounts, family wallet, loyalty tiers, passenger credit only after approval, new cities.
 
-**Why this MVP cut [RECOMMENDATION]:** version 1.1 put almost every capability in Phase 1. The pilot's purpose is to prove repeat commuting demand, driver economics and cash-commission control on fixed corridors. Waitlists, commute groups, in-progress joining and segment inventory add significant state complexity without being needed to test those hypotheses. All three agreed discovery paths, both reward types, both gateways and the full cash-commission rules stay in the MVP.
+**Why this MVP cut [RECOMMENDATION]:** the pilot must prove the two-mode marketplace, route-locking behaviour, segment inventory and demand aggregation because these are core to the product's matching economics. It still avoids machine learning and complex dynamic route optimisation: grouping and joining use transparent configurable rules, bounded candidate sets and conservative constraints. Flexible arbitrary-stop pooling, advanced insertion optimisation and material-change negotiation are deferred.
 
 ## 25. Acceptance criteria for critical flows
 
@@ -745,13 +1022,13 @@ Phase tags show when each criterion must pass.
 
 | ID | Criterion | Phase |
 |---|---|---|
-| AC-01 | A verified driver publishes a future fixed-corridor ride with an approved vehicle; offered seats cannot exceed approved capacity. | MVP |
-| AC-02 | A passenger browses rides and filters by newly published, scheduled, departing soon and available seats. | MVP |
-| AC-03 | A passenger searches for tomorrow morning, compares rides with fare, pickup time, walking distance and remaining seats, and books one or more seats. | MVP |
-| AC-04 | Concurrent bookings cannot reserve the same last seat or exceed capacity. | MVP |
-| AC-05 | Find me a ride returns ranked, explained published-ride candidates based on direction, time, seats, walking distance and fare — not the nearest vehicle. | MVP |
-| AC-06 | Find me a ride notifies only eligible, opted-in, available, direction-compatible drivers (and only cash-eligible drivers for cash passengers). | MVP |
-| AC-07 | No driver is assigned, no booking confirmed and no payment taken until the passenger explicitly accepts a concrete ride or offer. | MVP |
+| AC-01 | A verified driver publishes a Schedule Mode journey with one or more eligible collection points and an approved vehicle; offered seats cannot exceed approved capacity. | MVP |
+| AC-02 | A passenger browses rides and filters by newly published, scheduled, departing soon, on the way (where enabled) and available seats. | MVP |
+| AC-03 | A passenger searches for tomorrow morning, compares rides with fare, pickup time, walking distance and remaining seats for their section, and books one or more seats. | MVP |
+| AC-04 | Concurrent bookings cannot reserve the same last seat or exceed capacity on any route section; a seat freed by an earlier drop-off can be booked on a later compatible section. | MVP |
+| AC-05 | Find me a ride returns ranked, explained published-journey candidates based on route/direction, time, section seats, walking distance and fare — not the nearest vehicle. | MVP |
+| AC-06 | Find me a ride notifies only eligible, opted-in, available, route/direction-compatible drivers (and only cash-eligible drivers for cash passengers). | MVP |
+| AC-07 | No driver is assigned, no booking confirmed and no payment taken until the passenger explicitly accepts a concrete ride or offer, including demand-aggregation proposals. | MVP |
 | AC-08 | With no acceptable result, a passenger creates a request without re-entering criteria; drivers respond with concrete offers; the passenger accepts or declines; other offers are superseded. | MVP |
 | AC-09 | Accepting an offer runs the normal booking flow; expired, withdrawn or stale offers are rejected with refreshed alternatives. | MVP |
 | AC-10 | A recurring schedule generates independent instances; generation is idempotent; cancelling one instance does not affect others. | MVP |
@@ -767,29 +1044,46 @@ Phase tags show when each criterion must pass.
 | AC-20 | Webhook retries, duplicate callbacks, refunds and replays never create duplicate ledger postings. | MVP |
 | AC-21 | Boarding verification works with no connectivity and syncs correctly afterwards. | MVP |
 | AC-22 | All passenger-facing times can be shown in Ethiopian or international time, and the convention is always indicated. | MVP |
-| AC-23 | Admins configure fares, commission, policies, cash limits, matching weights and reward rules without deployment; sensitive actions are permissioned and audited. | MVP |
-| AC-24 | An expired mandatory document blocks new publishing and offers. | MVP |
-| AC-25 | Screens never present a candidate or offer as confirmed; booking, payment and refund states are clearly distinguished. | MVP |
+| AC-23 | Admins configure fares, commission, directional pricing rules, policies, cash limits, pickup/detour limits, matching weights and reward rules without deployment; sensitive actions are permissioned and audited. | MVP |
+| AC-24 | An expired mandatory document blocks new publishing, instant availability and offers. | MVP |
+| AC-25 | Screens never present a candidate, grouped request or offer as confirmed; booking, payment and refund states are clearly distinguished. | MVP |
 | AC-26 | Waitlist promotion never double-offers a seat. | P2 |
-| AC-27 | In-progress joining is offered only when the driver permits it and route, detour and seat constraints hold. | P2 |
+| AC-27 | Joining an existing journey is offered only when the driver permits it and pickup-ahead, route, direction, detour and segment-seat constraints hold; the driver can accept or reject. | MVP |
 | AC-28 | Passenger deposited wallet top-ups, holds, captures and refunds keep deposited and promotional funds distinct. | P2 (gated) |
+| AC-29 | Schedule Mode and Instant Mode can be enabled independently; when both are enabled, conflicting journey commitments are not proposed or accepted. | MVP |
+| AC-30 | Under `FIRST_ACCEPTED_REQUEST`, driver acceptance establishes the intended route; passenger failure to confirm releases or recalculates the lock when no other commitment depends on it. | MVP |
+| AC-31 | After a route is selected or locked, incompatible or opposite-direction requests are never proposed to the driver. | MVP |
+| AC-32 | Instant Mode clearly distinguishes the matching window from the estimated driver pickup-arrival time. | MVP |
+| AC-33 | Basic demand aggregation groups only compatible requests and shows drivers passenger count, sequence, route, duration, distance, fares, commission, net earnings and detours. | MVP |
+| AC-34 | After a driver accepts an opportunity, passengers receive concrete proposals and must confirm before seats or payment are committed; declines/expiry trigger recalculation or release. | MVP |
+| AC-35 | Guaranteed and conditional departures are distinguished before booking; conditional failure is decided and communicated by the deadline with refunds. | MVP |
+| AC-36 | A passenger is never silently moved to another pickup; alternatives show walking distance/time and require explicit acceptance. | MVP |
+| AC-37 | Outbound and return journeys have independent bookings, inventory, pricing, cancellation and completion even when linked. | MVP |
+| AC-38 | Directional analytics report demand, completed journeys, seats, occupancy, unmatched requests, availability, fares, earnings, cancellations and outbound/return imbalance. | MVP |
+| AC-39 | Drivers cannot set arbitrary fares or bid; any adjustment remains within the configured platform band, and the driver sees net earnings before acceptance. | MVP |
+| AC-40 | Matching uses road-network distance/time where available; degraded straight-line estimates are labelled and never override hard compatibility rules. | MVP |
 
 ## 26. Assumptions and open decisions
 
-All open decisions (`D-xx`), with options, recommendation, owner and validation evidence, are in the decision register. Key product decisions before the pilot: legal operating model and eligible vehicle types (`D-01`, `D-03`), launch communities and corridors (`D-02`), wallet structure (`D-05`), fares and commission (`D-09`), cancellation and no-show values (`D-10`), payout method (`D-13`) and tax treatment (`D-14`).
+All open decisions (`D-xx`), with options, recommendation, owner and validation evidence, are in the decision register. Key product decisions before the pilot: legal operating model and eligible vehicle types (`D-01`, `D-03`), launch communities and routes (`D-02`), wallet structure (`D-05`), fares and commission (`D-09`), cancellation and no-show values (`D-10`), payout method (`D-13`), tax treatment (`D-14`), matching and distance-limit defaults (`D-29`, `D-31`), demand-aggregation grouping and confirmation thresholds (`D-32`), recurring route-undecided schedules (`D-33`) and the driver fare-adjustment band (`D-34`).
 
 ## 27. Definition of a successful MVP
 
 The MVP is ready for a controlled pilot when:
 
-- Passengers reliably discover and book shared rides through Browse, Find me a ride and Request a ride, with no silent assignment.
+- Passengers reliably discover and book shared rides through Browse, Find me a ride and Request a ride, with no silent assignment or silent pickup relocation.
+- Drivers can operate Schedule Mode and Instant Mode independently or together, with enforceable journey-conflict rules.
+- Both route-selection strategies work for single journeys, including contingent route locking, passenger confirmation and correct lock release.
 - Drivers publish, run and complete rides with approved vehicles, including recurring schedules and recurring seat bookings.
-- Seat inventory stays correct under concurrency.
-- Fare, commission and settlement calculations are reproducible from snapshots.
+- Segment-based seat inventory stays correct under concurrency and supports passengers boarding and alighting on different sections.
+- Basic deterministic demand aggregation produces explainable opportunities, driver acceptance and passenger confirmation without premature booking or charging.
+- Compatible passengers can join existing journeys only within route, pickup-ahead, seat, pickup-distance and detour constraints, with driver confirmation.
+- Outbound and return journeys are independent even when linked, and directional analytics are available to operations.
+- Fare, directional pricing, commission and settlement calculations are reproducible from snapshots; drivers see net earnings before acceptance and cannot set arbitrary prices.
 - Chapa and ArifPay payments, refunds and driver payouts work end-to-end in the provider sandbox and in a limited live test.
 - Cash liabilities, both thresholds and all three settlement paths work and are enforced server-side.
-- Reward issuance is accurate and idempotent.
-- Operations can verify drivers, monitor rides, handle refunds and disputes, and reconcile daily.
+- Reward issuance is accurate and idempotent, using only `CASH_REWARD` and `COMMISSION_FREE_JOURNEY`.
+- Operations can verify drivers, configure routes and locations, monitor rides and opportunities, handle refunds and disputes, analyse directional demand and reconcile daily.
 - Offline boarding, SMS fallback and Ethiopian time display work on low-end Android devices.
 - Safety, support and incident procedures are staffed and tested.
 - Counsel has confirmed the legal conditions for the pilot, and the regulatory gates are recorded.

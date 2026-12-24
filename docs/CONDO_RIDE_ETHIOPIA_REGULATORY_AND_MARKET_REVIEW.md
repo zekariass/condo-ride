@@ -1,6 +1,6 @@
 # Condo Ride — Ethiopia Regulatory and Market Review
 
-**Version:** 2.0 (new document)
+**Version:** 2.1 (updated for the two-mode operating model)
 **Research date:** 2026-12-07
 **Status:** Desk research to brief Ethiopian legal counsel and tax advisers. **This is not legal advice.** Every item marked *Unverified* or *Counsel* must be confirmed before Condo Ride relies on it (decision `D-01`).
 **Related:** [Product requirements](CONDO_RIDE_PRODUCT_REQUIREMENTS.md) · [Payments and financial architecture](CONDO_RIDE_PAYMENTS_AND_FINANCIAL_ARCHITECTURE.md) · [Decision register](CONDO_RIDE_ROADMAP_AND_DECISION_REGISTER.md)
@@ -65,9 +65,10 @@ Source: scanned gazette copy, https://mesfinbelachew.net/proclamations/1274_2022
 
 ### 2.3 Fit of Condo Ride's model to transport rules (analysis — Counsel)
 
-- **Scheduled per-seat shared rides on fixed corridors** resemble both ride-hailing and scheduled public transport. Counsel must confirm which permit category applies. The Bureau may view fixed-corridor, per-seat, scheduled service as public transport (a route service) rather than ride-hailing.
+- **Scheduled per-seat shared rides on registered routes** resemble both ride-hailing and scheduled public transport. Counsel must confirm which permit category applies. The Bureau may view directional, per-seat, scheduled service as public transport (a route service) rather than ride-hailing.
+- **Instant Mode and route-undecided matching look more like conventional ride-hailing** because the driver may start without a fixed destination route and the first accepted passenger can establish the route. Counsel must confirm that the same permit covers both operating modes, including bounded pickup detours and passengers joining an existing journey.
 - **Recurring commute services for residents** might fit a contract or staff-transport permit if organised with identifiable groups (for example corporate or community contracts). This could be the most defensible minibus model (`D-03`).
-- Pickup hub selection must respect the stopping restrictions (REG-04).
+- Pickup hub and pickup-zone selection must respect the stopping restrictions (REG-04). Grouping nearby pickup points operationally does not remove the need for each actual boarding place to be lawful and identifiable.
 
 ## 3. Data protection detail — Proclamation No. 1321/2024 (Secondary)
 
@@ -135,7 +136,7 @@ Sources: ONPS/09/2023, https://nbe.gov.et/files/onps-09-2023-payment-instrument-
 | Mobile money | telebirr about 58.6M users (H1 FY2025/26) to about 60.6M; M-Pesa Ethiopia about 29M registered (about 5.7M 90-day active). CBE Birr figures not verified. | Secondary |
 | Fuel prices | Several increases in 2025–26, while minibus tariffs stayed frozen | Secondary |
 
-**Pricing implication [ASSUMPTION].** Condo Ride's per-seat shared fare must sit between the minibus tariff (single digits to tens of birr) and a private ride-hailing trip (a base fare of about ETB 130 plus distance). Corridor research in Phase 0 must establish willingness to pay (`D-09`).
+**Pricing implication [ASSUMPTION].** Condo Ride's per-seat shared fare must sit between the minibus tariff (single digits to tens of birr) and a private ride-hailing trip (a base fare of about ETB 130 plus distance). Route and directional research in Phase 0 must establish willingness to pay, including weaker return-direction demand (`D-09`).
 
 ## 7. Pre-pilot regulatory gates
 
@@ -153,7 +154,7 @@ These must be closed, with evidence recorded in the decision register, before re
 ## 8. Questions for counsel
 
 1. The text and number of the 2022 Addis Ababa ride-hailing proclamation and the current Bureau directive: licence conditions, data sharing, fares and commission, and vehicle and driver rules.
-2. Which permit category fits fixed-corridor, per-seat, scheduled shared rides (ride-hailing, route service or contract transport)?
+2. Which permit category fits registered-route, per-seat, scheduled shared rides, and does the same category cover Instant Mode, first-accepted-request route establishment, bounded detours and passengers joining existing journeys?
 3. Status of the January 2026 draft city regulation (terminals, GPS, vehicle ID).
 4. Whether privately registered cars may carry paying or cost-sharing passengers.
 5. Whether minibuses can be chartered or contracted through an app for off-route corridors, and under which permit.
