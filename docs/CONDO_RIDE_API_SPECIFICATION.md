@@ -40,11 +40,13 @@
 
 ### 1.4 Idempotency
 
-Every state-changing endpoint marked **(I)** requires the `Idempotency-Key: <uuid>` header.
+Every state-changing endpoint marked **(I)** requires the `Idempotency-Key: <uuid>` header (16–64 characters of `A-Z a-z 0-9 -`; clients send a UUID). A missing or malformed key returns `400 IDEMPOTENCY_KEY_REQUIRED`.
 
-- The server stores `(user, endpoint, key) → request hash, response` for 24 hours.
-- Repeating a request with the same key and body returns the stored response.
+- The server stores `(caller, method, path, key) → request hash, response` for 24 hours. Keys are scoped per caller, so two users cannot collide.
+- Repeating a request with the same key and body returns the stored response, including business errors (4xx), with the header `Idempotent-Replayed: true`.
 - Reusing the same key with a different body returns `409 IDEMPOTENCY_KEY_REUSED`.
+- A repeat that arrives while the first request is still running returns `409 REQUEST_IN_PROGRESS`; retry after a short delay.
+- Server errors (5xx) are not stored, so the same key can be retried.
 - The mobile offline queue relies on this for safe replay.
 
 ### 1.5 Errors (RFC 9457 problem details)
@@ -62,6 +64,11 @@ Every state-changing endpoint marked **(I)** requires the `Idempotency-Key: <uui
 ```
 
 `detail` is localised. Clients branch on `code`, never on the text.
+
+- Every response carries `X-Correlation-Id`. A client may send its own (8–64 characters of `A-Z a-z 0-9 . _ -`); otherwise the server creates one. The same value appears in `correlationId`.
+- Validation failures add `errors: [{ "field": "seats", "message": "…" }]`.
+- `title` and `detail` follow `Accept-Language` (`am`, `en`; English until the Amharic catalogue is reviewed).
+- 5xx responses never include internal details.
 
 ### 1.6 Concurrency and rate limits
 
@@ -85,7 +92,7 @@ Every state-changing endpoint marked **(I)** requires the `Idempotency-Key: <uui
 | GET/POST/PATCH/DELETE | `/v1/me/saved-routes` | Saved routes and **route alerts** (each saved route has an `alertsEnabled` flag) |
 | POST | `/v1/me/consents` | Record consent grants and withdrawals |
 | POST | `/v1/me/data-export`, `/v1/me/deletion-request` | Data subject rights |
-| GET | `/v1/app-config` | Minimum app version, feature flags visible to the client, policy texts, emergency numbers |
+| GET | `/v1/app-config` | Public, cacheable for 5 minutes. `minSupportedVersion`, `latestVersion`, `languages` (`am`, `en`), `defaultLanguage` (`am`), `features` (client-visible flags only, `{key: boolean}`), `policies` (`termsVersion`, `privacyVersion`), `emergencyNumbers` (`[{key, number}]`) |
 
 ### 2.2 Reference data
 
@@ -538,10 +545,14 @@ The server authorises every `SUBSCRIBE`. WebSocket messages are hints: clients r
 | Code | HTTP | Meaning |
 |---|---|---|
 | `VALIDATION_FAILED` | 400 | Field errors in `errors[]` |
+| `MALFORMED_REQUEST` | 400 | Unreadable body, wrong parameter type or missing parameter |
+| `IDEMPOTENCY_KEY_REQUIRED` | 400 | Missing or malformed `Idempotency-Key` on an (I) endpoint |
 | `UNAUTHENTICATED` / `TOKEN_EXPIRED` | 401 | |
 | `FORBIDDEN` / `NOT_OWNER` | 403 | Role or ownership check failed |
 | `NOT_FOUND` | 404 | Also returned for resources the caller may not see (avoids enumeration) |
 | `IDEMPOTENCY_KEY_REUSED` | 409 | |
+| `REQUEST_IN_PROGRESS` | 409 | The first request with this idempotency key has not finished |
+| `METHOD_NOT_ALLOWED` / `NOT_ACCEPTABLE` / `UNSUPPORTED_MEDIA_TYPE` / `PAYLOAD_TOO_LARGE` / `PRECONDITION_FAILED` | 405 / 406 / 415 / 413 / 412 | HTTP-level errors |
 | `SEATS_UNAVAILABLE`, `RIDE_NOT_BOOKABLE`, `BOOKING_CUTOFF_PASSED`, `DUPLICATE_ACTIVE_BOOKING`, `OVERLAPPING_BOOKING` | 409 | Booking conflicts |
 | `QUOTE_EXPIRED`, `QUOTE_CHANGED` | 409 | Re-quote required |
 | `CASH_NOT_AVAILABLE` | 409 | Driver cash-ineligible or the ride is digital-only |
@@ -557,6 +568,7 @@ The server authorises every `SUBSCRIBE`. WebSocket messages are hints: clients r
 | `FEATURE_DISABLED` | 403 | Flag-gated capability (for example wallet top-ups) |
 | `RATE_LIMITED` | 429 | |
 | `PENDING_APPROVAL` | 202 | Admin dual control |
+| `INTERNAL_ERROR` / `SERVICE_UNAVAILABLE` | 500 / 503 | Unexpected failure; quote the `correlationId` to support |
 
 ## 5. Security requirements per endpoint
 

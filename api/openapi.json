@@ -1,0 +1,99 @@
+{
+  "openapi" : "3.1.0",
+  "info" : {
+    "description" : "Route-based, schedule-first ride sharing. See docs/CONDO_RIDE_API_SPECIFICATION.md.",
+    "title" : "Condo Ride API",
+    "version" : "v1"
+  },
+  "servers" : [ {
+    "description" : "Same origin",
+    "url" : "/"
+  } ],
+  "paths" : {
+    "/v1/app-config" : {
+      "get" : {
+        "operationId" : "getAppConfig",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AppConfig"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Minimum app version, visible feature flags, policy versions and emergency numbers",
+        "tags" : [ "App config" ]
+      }
+    }
+  },
+  "components" : {
+    "schemas" : {
+      "AppConfig" : {
+        "type" : "object",
+        "properties" : {
+          "defaultLanguage" : {
+            "type" : "string"
+          },
+          "emergencyNumbers" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EmergencyNumber"
+            }
+          },
+          "features" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "boolean"
+            }
+          },
+          "languages" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "latestVersion" : {
+            "type" : "string"
+          },
+          "minSupportedVersion" : {
+            "type" : "string"
+          },
+          "policies" : {
+            "$ref" : "#/components/schemas/Policies"
+          }
+        },
+        "required" : [ "defaultLanguage", "emergencyNumbers", "features", "languages", "latestVersion", "minSupportedVersion", "policies" ]
+      },
+      "EmergencyNumber" : {
+        "type" : "object",
+        "properties" : {
+          "key" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "number" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "key", "number" ]
+      },
+      "Policies" : {
+        "type" : "object",
+        "properties" : {
+          "privacyVersion" : {
+            "type" : "string"
+          },
+          "termsVersion" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "privacyVersion", "termsVersion" ]
+      }
+    }
+  }
+}

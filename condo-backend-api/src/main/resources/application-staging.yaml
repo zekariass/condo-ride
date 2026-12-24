@@ -1,0 +1,6 @@
+# Staging: provider sandboxes, anonymised data. All connection settings come from the environment
+# (CONDO_DB_URL, CONDO_DB_USER, CONDO_DB_PASSWORD, CONDO_REDIS_URL, …).
+
+springdoc:
+  api-docs:
+    enabled: true

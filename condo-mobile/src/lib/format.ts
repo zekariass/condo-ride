@@ -1,0 +1,97 @@
+/**
+ * The single formatting utility for money, times and dates (technical design §17).
+ * Screens never format these values themselves.
+ */
+import { addisParts, gregorianToEthiopian, toEthiopianClock, type DayPeriod } from './ethiopian';
+
+export type Language = 'am' | 'en';
+export type ClockStyle = 'ethiopian' | 'international';
+export type CalendarStyle = 'ethiopian' | 'gregorian';
+
+export interface DisplayPrefs {
+  language: Language;
+  clock: ClockStyle;
+  calendar: CalendarStyle;
+}
+
+/** The API money object (API specification §1.2). */
+export interface Money {
+  amountMinor: number;
+  currency: string;
+}
+
+/** ETB 120 / ETB 120.50 in English; 120 ብር / 120.50 ብር in Amharic. Santim are shown only when non-zero. */
+export function formatMoney(money: Money, language: Language): string {
+  if (!Number.isSafeInteger(money.amountMinor)) throw new RangeError('amountMinor must be a safe integer');
+  const negative = money.amountMinor < 0;
+  const abs = Math.abs(money.amountMinor);
+  const major = Math.floor(abs / 100);
+  const minor = abs % 100;
+  const number = `${groupThousands(major)}${minor === 0 ? '' : `.${String(minor).padStart(2, '0')}`}`;
+  const sign = negative ? '−' : '';
+  if (money.currency === 'ETB') {
+    return language === 'am' ? `${sign}${number} ብር` : `${sign}ETB ${number}`;
+  }
+  return `${sign}${money.currency} ${number}`;
+}
+
+const PERIOD_AM: Record<DayPeriod, string> = { morning: 'ጠዋት', afternoon: 'ከሰዓት', evening: 'ማታ', night: 'ሌሊት' };
+const PERIOD_EN: Record<DayPeriod, string> = { morning: 'morning', afternoon: 'afternoon', evening: 'evening', night: 'night' };
+
+/**
+ * Time of an instant in Addis Ababa.
+ * international: "07:30" · ethiopian (am): "ጠዋት 1:30" · ethiopian (en): "1:30 morning"
+ */
+export function formatTime(instant: Date | string, prefs: Pick<DisplayPrefs, 'clock' | 'language'>): string {
+  const { hour, minute } = addisParts(toDate(instant));
+  const mm = String(minute).padStart(2, '0');
+  if (prefs.clock === 'international') {
+    return `${String(hour).padStart(2, '0')}:${mm}`;
+  }
+  const eth = toEthiopianClock(hour, minute);
+  return prefs.language === 'am'
+    ? `${PERIOD_AM[eth.period]} ${eth.hour}:${mm}`
+    : `${eth.hour}:${mm} ${PERIOD_EN[eth.period]}`;
+}
+
+const ETH_MONTHS_AM = ['መስከረም', 'ጥቅምት', 'ኅዳር', 'ታኅሣሥ', 'ጥር', 'የካቲት', 'መጋቢት', 'ሚያዝያ', 'ግንቦት', 'ሰኔ', 'ሐምሌ', 'ነሐሴ', 'ጳጉሜን'];
+const ETH_MONTHS_EN = ['Meskerem', 'Tikimt', 'Hidar', 'Tahsas', 'Tir', 'Yekatit', 'Megabit', 'Miyazya', 'Ginbot', 'Sene', 'Hamle', 'Nehase', 'Pagume'];
+const GREG_MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const GREG_MONTHS_AM = ['ጃንዩወሪ', 'ፌብሩወሪ', 'ማርች', 'ኤፕሪል', 'ሜይ', 'ጁን', 'ጁላይ', 'ኦገስት', 'ሴፕቴምበር', 'ኦክቶበር', 'ኖቬምበር', 'ዲሴምበር'];
+const WEEKDAYS_AM = ['እሑድ', 'ሰኞ', 'ማክሰኞ', 'ረቡዕ', 'ሐሙስ', 'ዓርብ', 'ቅዳሜ'];
+const WEEKDAYS_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/**
+ * Date of an instant in Addis Ababa, with weekday.
+ * ethiopian (am): "ረቡዕ ታኅሣሥ 15 2019" · ethiopian (en): "Wed 15 Tahsas 2019" · gregorian (en): "Wed 24 Dec 2026"
+ */
+export function formatDate(instant: Date | string, prefs: Pick<DisplayPrefs, 'calendar' | 'language'>): string {
+  const { date, weekday } = addisParts(toDate(instant));
+  const am = prefs.language === 'am';
+  const wd = am ? WEEKDAYS_AM[weekday] : WEEKDAYS_EN[weekday];
+  if (prefs.calendar === 'ethiopian') {
+    const eth = gregorianToEthiopian(date);
+    const month = (am ? ETH_MONTHS_AM : ETH_MONTHS_EN)[eth.month - 1];
+    return am ? `${wd} ${month} ${eth.day} ${eth.year}` : `${wd} ${eth.day} ${month} ${eth.year}`;
+  }
+  const month = (am ? GREG_MONTHS_AM : GREG_MONTHS_EN)[date.month - 1];
+  return am ? `${wd} ${month} ${date.day} ${date.year}` : `${wd} ${date.day} ${month} ${date.year}`;
+}
+
+/** Morning / afternoon / evening greeting key by Addis local hour. */
+export function greetingPeriod(instant: Date): 'morning' | 'afternoon' | 'evening' {
+  const { hour } = addisParts(instant);
+  if (hour >= 4 && hour < 12) return 'morning';
+  if (hour >= 12 && hour < 17) return 'afternoon';
+  return 'evening';
+}
+
+function toDate(instant: Date | string): Date {
+  const d = typeof instant === 'string' ? new Date(instant) : instant;
+  if (Number.isNaN(d.getTime())) throw new RangeError('invalid instant');
+  return d;
+}
+
+function groupThousands(n: number): string {
+  return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}

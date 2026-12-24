@@ -1,0 +1,26 @@
+# Local development against infra/docker-compose.yml:
+#   docker compose -f infra/docker-compose.yml up -d
+#   ./mvnw spring-boot:run -Dspring-boot.run.profiles=local
+# Credentials below are the throwaway docker-compose ones.
+
+spring:
+  datasource:
+    url: jdbc:postgresql://127.0.0.1:55432/condoride
+    username: condoride
+    password: condoride
+  data:
+    redis:
+      url: redis://127.0.0.1:56379
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+
+logging:
+  structured:
+    format:
+      console: ""
+  level:
+    com.condoride: DEBUG

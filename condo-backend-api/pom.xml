@@ -11,24 +11,33 @@
 	<groupId>com.condoride</groupId>
 	<artifactId>condo-backend-api</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
-	<name/>
-	<description/>
-	<url/>
-	<licenses>
-		<license/>
-	</licenses>
-	<developers>
-		<developer/>
-	</developers>
-	<scm>
-		<connection/>
-		<developerConnection/>
-		<tag/>
-		<url/>
-	</scm>
+	<name>condo-backend-api</name>
+	<description>Condo Ride backend: modular monolith (Spring Boot, jOOQ, PostGIS)</description>
+
 	<properties>
 		<java.version>25</java.version>
+		<spring-modulith.version>2.2.0</spring-modulith.version>
+		<springdoc.version>3.3.1</springdoc.version>
+		<jts.version>1.20.0</jts.version>
+		<archunit.version>1.5.1</archunit.version>
+		<!-- jOOQ codegen profile: database that Flyway migrates and jOOQ reads (see scripts/jooq-codegen.sh) -->
+		<codegen.db.url>jdbc:postgresql://127.0.0.1:55432/condoride_codegen</codegen.db.url>
+		<codegen.db.user>condoride</codegen.db.user>
+		<codegen.db.password>condoride</codegen.db.password>
 	</properties>
+
+	<dependencyManagement>
+		<dependencies>
+			<dependency>
+				<groupId>org.springframework.modulith</groupId>
+				<artifactId>spring-modulith-bom</artifactId>
+				<version>${spring-modulith.version}</version>
+				<type>pom</type>
+				<scope>import</scope>
+			</dependency>
+		</dependencies>
+	</dependencyManagement>
+
 	<dependencies>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -78,12 +87,37 @@
 			<groupId>org.flywaydb</groupId>
 			<artifactId>flyway-database-postgresql</artifactId>
 		</dependency>
-
 		<dependency>
 			<groupId>org.postgresql</groupId>
 			<artifactId>postgresql</artifactId>
 			<scope>runtime</scope>
 		</dependency>
+
+		<!-- Module boundaries + transactional outbox (event publication registry) -->
+		<dependency>
+			<groupId>org.springframework.modulith</groupId>
+			<artifactId>spring-modulith-starter-core</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.modulith</groupId>
+			<artifactId>spring-modulith-starter-jdbc</artifactId>
+		</dependency>
+
+		<!-- OpenAPI 3.1 contract (api/openapi.json) -->
+		<dependency>
+			<groupId>org.springdoc</groupId>
+			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+			<version>${springdoc.version}</version>
+		</dependency>
+
+		<!-- Geometry types for PostGIS columns (custom jOOQ binding, no PostGIS JDBC extension needed) -->
+		<dependency>
+			<groupId>org.locationtech.jts</groupId>
+			<artifactId>jts-core</artifactId>
+			<version>${jts.version}</version>
+		</dependency>
+
+		<!-- Tests -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-actuator-test</artifactId>
@@ -139,6 +173,32 @@
 			<artifactId>spring-boot-starter-websocket-test</artifactId>
 			<scope>test</scope>
 		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-testcontainers</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.testcontainers</groupId>
+			<artifactId>testcontainers-junit-jupiter</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.testcontainers</groupId>
+			<artifactId>testcontainers-postgresql</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.modulith</groupId>
+			<artifactId>spring-modulith-starter-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>com.tngtech.archunit</groupId>
+			<artifactId>archunit-junit5</artifactId>
+			<version>${archunit.version}</version>
+			<scope>test</scope>
+		</dependency>
 	</dependencies>
 
 	<build>
@@ -147,7 +207,163 @@
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
 			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<configuration>
+					<!-- Mockito attaches its agent at runtime; allow it explicitly (JEP 451). -->
+					<argLine>-XX:+EnableDynamicAgentLoading -Xshare:off</argLine>
+				</configuration>
+			</plugin>
+			<!-- jOOQ classes are generated from the migrated schema and checked in (src/main/jooq). -->
+			<plugin>
+				<groupId>org.codehaus.mojo</groupId>
+				<artifactId>build-helper-maven-plugin</artifactId>
+				<executions>
+					<execution>
+						<id>add-jooq-sources</id>
+						<phase>generate-sources</phase>
+						<goals>
+							<goal>add-source</goal>
+						</goals>
+						<configuration>
+							<sources>
+								<source>src/main/jooq</source>
+							</sources>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
 		</plugins>
 	</build>
 
+	<profiles>
+		<!--
+			Regenerates src/main/jooq from the Flyway migrations. Run through scripts/jooq-codegen.sh, which
+			recreates the codegen database first. CI runs the same script and fails if the output differs.
+		-->
+		<profile>
+			<id>jooq-codegen</id>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.flywaydb</groupId>
+						<artifactId>flyway-maven-plugin</artifactId>
+						<version>${flyway.version}</version>
+						<executions>
+							<execution>
+								<id>migrate-codegen-db</id>
+								<phase>generate-sources</phase>
+								<goals>
+									<goal>migrate</goal>
+								</goals>
+							</execution>
+						</executions>
+						<configuration>
+							<url>${codegen.db.url}</url>
+							<user>${codegen.db.user}</user>
+							<password>${codegen.db.password}</password>
+							<locations>
+								<location>filesystem:src/main/resources/db/migration</location>
+							</locations>
+						</configuration>
+						<dependencies>
+							<dependency>
+								<groupId>org.flywaydb</groupId>
+								<artifactId>flyway-database-postgresql</artifactId>
+								<version>${flyway.version}</version>
+							</dependency>
+							<dependency>
+								<groupId>org.postgresql</groupId>
+								<artifactId>postgresql</artifactId>
+								<version>${postgresql.version}</version>
+							</dependency>
+						</dependencies>
+					</plugin>
+					<plugin>
+						<groupId>org.jooq</groupId>
+						<artifactId>jooq-codegen-maven</artifactId>
+						<version>${jooq.version}</version>
+						<executions>
+							<execution>
+								<id>jooq-codegen</id>
+								<phase>generate-sources</phase>
+								<goals>
+									<goal>generate</goal>
+								</goals>
+							</execution>
+						</executions>
+						<configuration>
+							<jdbc>
+								<driver>org.postgresql.Driver</driver>
+								<url>${codegen.db.url}</url>
+								<user>${codegen.db.user}</user>
+								<password>${codegen.db.password}</password>
+							</jdbc>
+							<generator>
+								<database>
+									<name>org.jooq.meta.postgres.PostgresDatabase</name>
+									<!-- One schema per module (technical design §6.3); public, quartz and PostGIS internals are excluded. -->
+									<schemata>
+										<schema><inputSchema>platform</inputSchema></schema>
+										<schema><inputSchema>identity</inputSchema></schema>
+										<schema><inputSchema>passenger</inputSchema></schema>
+										<schema><inputSchema>driver</inputSchema></schema>
+										<schema><inputSchema>fleet</inputSchema></schema>
+										<schema><inputSchema>geo</inputSchema></schema>
+										<schema><inputSchema>ride</inputSchema></schema>
+										<schema><inputSchema>booking</inputSchema></schema>
+										<schema><inputSchema>demand</inputSchema></schema>
+										<schema><inputSchema>pricing</inputSchema></schema>
+										<schema><inputSchema>payment</inputSchema></schema>
+										<schema><inputSchema>ledger</inputSchema></schema>
+										<schema><inputSchema>settlement</inputSchema></schema>
+										<schema><inputSchema>reward</inputSchema></schema>
+										<schema><inputSchema>notification</inputSchema></schema>
+										<schema><inputSchema>safety</inputSchema></schema>
+										<schema><inputSchema>admin</inputSchema></schema>
+										<schema><inputSchema>reporting</inputSchema></schema>
+									</schemata>
+									<includeRoutines>false</includeRoutines>
+									<includeUDTs>false</includeUDTs>
+									<includeDomains>false</includeDomains>
+									<forcedTypes>
+										<forcedType>
+											<name>INSTANT</name>
+											<includeTypes>timestamp\ with\ time\ zone|timestamptz</includeTypes>
+										</forcedType>
+										<forcedType>
+											<userType>org.locationtech.jts.geom.Geometry</userType>
+											<binding>com.condoride.api.platform.persistence.JtsGeometryBinding</binding>
+											<includeTypes>(geometry|geography).*</includeTypes>
+										</forcedType>
+									</forcedTypes>
+								</database>
+								<generate>
+									<records>true</records>
+									<pojos>false</pojos>
+									<daos>false</daos>
+									<fluentSetters>true</fluentSetters>
+									<javaTimeTypes>true</javaTimeTypes>
+									<generatedAnnotation>false</generatedAnnotation>
+									<comments>false</comments>
+								</generate>
+								<target>
+									<packageName>com.condoride.jooq</packageName>
+									<directory>src/main/jooq</directory>
+								</target>
+							</generator>
+						</configuration>
+						<dependencies>
+							<dependency>
+								<groupId>org.postgresql</groupId>
+								<artifactId>postgresql</artifactId>
+								<version>${postgresql.version}</version>
+							</dependency>
+						</dependencies>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+	</profiles>
 </project>

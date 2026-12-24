@@ -1,0 +1,7 @@
+# Production (hosted in Ethiopia, D-25). All connection settings and secrets come from the environment.
+# OpenAPI and Swagger UI stay disabled (application.yaml defaults).
+
+spring:
+  flyway:
+    # Migrations run as a separate step before rollout (technical design §26).
+    enabled: ${CONDO_FLYWAY_ON_STARTUP:false}

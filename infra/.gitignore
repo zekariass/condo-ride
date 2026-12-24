@@ -1,0 +1,2 @@
+# OSM extracts and OSRM preprocessed files (hundreds of MB; regenerate with osrm/prepare.sh)
+osrm/data/

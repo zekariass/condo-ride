@@ -1,0 +1,11 @@
+{
+  "identities": [
+    {
+      "name": "condoride-local",
+      "credentials": [
+        { "accessKey": "condoride-local", "secretKey": "condoride-local-secret" }
+      ],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}

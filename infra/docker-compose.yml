@@ -1,0 +1,67 @@
+# Condo Ride — local development services.
+#
+#   docker compose -f infra/docker-compose.yml up -d            # database, cache, object storage
+#   ./infra/osrm/prepare.sh                                      # once: download + preprocess the OSM extract
+#   docker compose -f infra/docker-compose.yml --profile routing up -d osrm
+#
+# Host ports are deliberately non-default (55xxx) so they never collide with other local projects.
+# Credentials here are for local development only. Real environments read secrets from the environment.
+
+name: condo-ride
+
+services:
+  postgres:
+    # Multi-arch build of the official PostGIS image (postgis/postgis is amd64-only).
+    # PostgreSQL 18: open-source jOOQ supports only the latest PostgreSQL release.
+    image: imresamu/postgis:18-3.6.1-bookworm
+    environment:
+      POSTGRES_DB: condoride
+      POSTGRES_USER: condoride
+      POSTGRES_PASSWORD: condoride
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      # PostgreSQL 18 images keep data under /var/lib/postgresql/18/docker.
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U condoride -d condoride"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:8.12.2-alpine
+    command: ["redis-server", "--appendonly", "no", "--save", ""]
+    ports:
+      - "127.0.0.1:56379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # S3-compatible object storage for driver documents and photos.
+  # MinIO no longer publishes container images; SeaweedFS speaks the same S3 API.
+  s3:
+    image: chrislusf/seaweedfs:4.59
+    command: ["server", "-dir=/data", "-s3", "-s3.port=8333", "-s3.config=/etc/seaweedfs/s3.json", "-master.volumeSizeLimitMB=256"]
+    ports:
+      - "127.0.0.1:58333:8333"
+    volumes:
+      - s3-data:/data
+      - ./s3/s3.json:/etc/seaweedfs/s3.json:ro
+
+  # Routing engine (car profile) on the OpenStreetMap Ethiopia extract.
+  # Needs the files produced by infra/osrm/prepare.sh, so it only starts with --profile routing.
+  osrm:
+    image: ghcr.io/project-osrm/osrm-backend:v26.11.0-debian
+    profiles: ["routing"]
+    command: ["osrm-routed", "--algorithm", "mld", "--max-table-size", "500", "/data/ethiopia-latest.osrm"]
+    ports:
+      - "127.0.0.1:55000:5000"
+    volumes:
+      - ./osrm/data:/data:ro
+
+volumes:
+  postgres-data:
+  s3-data:

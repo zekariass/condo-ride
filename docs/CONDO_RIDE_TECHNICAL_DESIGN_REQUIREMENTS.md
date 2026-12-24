@@ -55,8 +55,8 @@ The system must be:
 | Backend | Java 25, Spring Boot 4.2, Spring MVC (REST), Spring Security | In repo. |
 | Data access | jOOQ (code generated from Flyway-migrated schema) | In repo. Do not add JPA alongside it. |
 | Migrations | Flyway | In repo. |
-| Database | PostgreSQL 17+ with PostGIS 3.5+ and `pg_trgm` | **[RECOMMENDATION]** Pin to the managed/host-supported versions. |
-| Module boundaries + outbox | **Spring Modulith** (module verification, event publication registry as a transactional outbox) | **[RECOMMENDATION]** Adopt if compatible with Boot 4.2; otherwise implement the outbox table described in Section 11. |
+| Database | PostgreSQL 18 with PostGIS 3.6, `pg_trgm`, `pgcrypto`, `citext` | **[AGREED, M0]** Pinned to 18 because open-source jOOQ supports only the latest PostgreSQL release; the managed host must offer 18. Local image `imresamu/postgis:18-3.6.1-bookworm` (native arm64). |
+| Module boundaries + outbox | **Spring Modulith 2.2** (module verification, JDBC event publication registry in schema `platform` as the transactional outbox) plus an ArchUnit rule that each module uses only its own jOOQ schema | **[AGREED, M0]** Compatible with Boot 4.2. |
 | Scheduling | Quartz with JDBC job store (clustered) | In repo. |
 | Cache / transient state | Redis (latest driver locations, rate limits, short-lived caches, WebSocket fan-out) | In repo. Never authoritative for money, seats or eligibility. |
 | Real-time | Spring WebSocket (STOMP), with push notifications and polling fallback | In repo. |
@@ -69,9 +69,9 @@ The system must be:
 | Push | Expo push service or FCM/APNs direct, behind a `PushProvider` interface | |
 | SMS / OTP | Local Ethiopian SMS aggregator behind an `SmsProvider` interface | **[OPEN D-24]** Validate delivery to both Ethio Telecom and Safaricom numbers, Amharic Unicode support and sender ID registration. |
 | Payments | Chapa and ArifPay adapters behind `PaymentProvider` | **[AGREED]** See the payments document. |
-| Object storage | S3-compatible storage for documents and photos, server-side encryption, signed URLs | |
+| Object storage | S3-compatible storage for documents and photos, server-side encryption, signed URLs | Local: SeaweedFS S3 gateway (MinIO no longer publishes container images). |
 | Observability | Structured JSON logs, Micrometer metrics, OpenTelemetry traces, error tracking | |
-| API contract | OpenAPI 3.1 generated from the backend; TypeScript clients generated for mobile and admin | **[RECOMMENDATION]** |
+| API contract | OpenAPI 3.1 generated from the backend (springdoc 3.3) into `api/openapi.json`, checked in and diffed in CI; TypeScript types via `openapi-typescript` + `openapi-fetch` for mobile and admin | **[AGREED, M0]** Every schema property is `required` unless nullable, so generated types are exact. |
 
 ## 5. High-level architecture
 
@@ -407,8 +407,7 @@ Because rows are always locked in ascending `seq`, concurrent overlapping reserv
 
 Every state change that has side effects writes an event in the same transaction:
 
-- With Spring Modulith: `@ApplicationModuleListener` handlers and the JDBC event publication registry, which persists events and republishes incomplete ones.
-- Without it: `platform.outbox_events(id, aggregate_type, aggregate_id, event_type, payload jsonb, occurred_at, available_at, attempts, published_at, last_error)`, polled by a worker using `FOR UPDATE SKIP LOCKED`.
+- Spring Modulith (adopted in M0): events published inside the transaction are stored in `platform.event_publication`; `@ApplicationModuleListener` handlers run after commit, asynchronously, in their own transaction. Completed publications are deleted. A clustered Quartz job (`outbox-resubmission`, every minute) re-submits publications that are still incomplete after one minute, so delivery is at least once.
 
 Consumers are idempotent: `platform.processed_events(consumer, event_id)` has a primary key on both columns, and financial consumers additionally use ledger idempotency keys.
 

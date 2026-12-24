@@ -1,3 +1,113 @@
+# Shared configuration. Profile files add environment specifics:
+#   local   — docker-compose services on 127.0.0.1:55xxx, readable logs, OpenAPI UI   (application-local.yaml)
+#   staging — provider sandboxes, JSON logs, OpenAPI docs                              (application-staging.yaml)
+#   prod    — JSON logs, no OpenAPI                                                    (application-prod.yaml)
+# Secrets never live in these files: staging and prod read them from the environment.
+
 spring:
   application:
     name: condo-backend-api
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${CONDO_DB_URL:}
+    username: ${CONDO_DB_USER:}
+    password: ${CONDO_DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: ${CONDO_DB_POOL_SIZE:20}
+  flyway:
+    locations: classpath:db/migration
+    # Migrations are forward-only and must never be cleaned.
+    clean-disabled: true
+    validate-migration-naming: true
+  jooq:
+    sql-dialect: postgres
+  data:
+    redis:
+      url: ${CONDO_REDIS_URL:}
+  quartz:
+    job-store-type: jdbc
+    jdbc:
+      initialize-schema: never
+    scheduler-name: condoride
+    overwrite-existing-jobs: true
+    wait-for-jobs-to-complete-on-shutdown: true
+    properties:
+      org.quartz.jobStore.driverDelegateClass: org.quartz.impl.jdbcjobstore.PostgreSQLDelegate
+      org.quartz.jobStore.tablePrefix: quartz.qrtz_
+      org.quartz.jobStore.isClustered: true
+      org.quartz.jobStore.misfireThreshold: 60000
+      org.quartz.scheduler.instanceId: AUTO
+      org.quartz.threadPool.threadCount: 5
+  modulith:
+    events:
+      jdbc:
+        schema: platform
+        schema-initialization:
+          enabled: false
+      # Completed publications are removed; events are a delivery mechanism, not the audit log.
+      completion-mode: delete
+      republish-outstanding-events-on-restart: false
+  messages:
+    basename: messages
+    fallback-to-system-locale: false
+  mvc:
+    problemdetails:
+      enabled: true
+  jackson:
+    default-property-inclusion: non_null
+  servlet:
+    multipart:
+      enabled: false
+
+server:
+  port: ${PORT:8095}
+  shutdown: graceful
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+  info:
+    env:
+      enabled: false
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+  writer-with-order-by-keys: true
+  writer-with-default-pretty-printer: true
+  default-produces-media-type: application/json
+
+logging:
+  structured:
+    format:
+      console: ecs
+
+condoride:
+  app:
+    min-supported-version: 0.1.0
+    latest-version: 0.1.0
+    terms-version: "2026-12-draft"
+    privacy-version: "2026-12-draft"
+    # Ethiopian emergency lines. Verify during Phase 0 before the pilot.
+    emergency-numbers:
+      - key: police
+        number: "991"
+      - key: ambulance
+        number: "907"
+      - key: fire
+        number: "939"

@@ -1,0 +1,40 @@
+@import "tailwindcss";
+
+/*
+ * Condo Ride brand tokens (Figma JF5ua71Lp0QpCaSaQte2sj, Option A: teal + amber, Inter).
+ * Same values as condo-mobile/src/theme/tokens.ts and condo-website/app/globals.css; change all three together.
+ */
+@theme {
+  --color-teal: #0d7377;
+  --color-teal-dark: #085053;
+  --color-teal-light: #c8ebec;
+  --color-teal-bg: #e8f5f5;
+  --color-amber: #f5a623;
+  --color-amber-dark: #a86400;
+  --color-amber-light: #fff1d6;
+  --color-ink: #1a2026;
+  --color-muted: #6b7280;
+  --color-line: #e5e7eb;
+  --color-canvas: #f3f4f6;
+  --color-danger: #c62828;
+  --color-danger-light: #fdecec;
+  --color-success: #1e7b4f;
+  --color-success-light: #e3f4ea;
+
+  /* Admin console sidebar (A01). */
+  --color-sidebar: #0f2426;
+  --color-sidebar-text: #c9d8d9;
+  --color-sidebar-muted: #8fa9ab;
+  --color-sidebar-heading: #6e8b8d;
+
+  --font-sans: var(--font-inter), var(--font-ethiopic), ui-sans-serif, system-ui, sans-serif;
+
+  --radius-card: 16px;
+  --radius-control: 10px;
+  --shadow-card: 0 4px 12px rgb(26 32 38 / 0.08);
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+}

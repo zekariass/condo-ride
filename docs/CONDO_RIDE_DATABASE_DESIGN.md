@@ -1,7 +1,7 @@
 # Condo Ride — Database Design
 
 **Version:** 3.0
-**Target:** PostgreSQL 17+ with the PostGIS 3.5+, `pg_trgm`, `pgcrypto` and `citext` extensions; Flyway migrations; jOOQ code generation. The DDL below is grouped by module for reading. Migrations must create tables in dependency order (for example, `geo` and `fleet` before the `driver` tables that reference them).
+**Target:** PostgreSQL 18 with PostGIS 3.6 (pinned in M0: open-source jOOQ supports only the latest PostgreSQL release), plus the `pg_trgm`, `pgcrypto` and `citext` extensions; Flyway migrations; jOOQ code generation. The DDL below is grouped by module for reading. Migrations must create tables in dependency order (for example, `geo` and `fleet` before the `driver` tables that reference them).
 **Related:** [Technical design §6, §8, §10](CONDO_RIDE_TECHNICAL_DESIGN_REQUIREMENTS.md) · [Payments and financial architecture](CONDO_RIDE_PAYMENTS_AND_FINANCIAL_ARCHITECTURE.md) · [API specification](CONDO_RIDE_API_SPECIFICATION.md)
 
 This document is the schema contract. The DDL is **normative for structure, constraints and key indexes**. Column lists may grow during implementation, but constraints that protect correctness (marked ★) must not be removed without an architecture decision.
@@ -1026,25 +1026,32 @@ CREATE TABLE admin.policy_settings (
   UNIQUE (key, scope_type, scope_id, version)
 );
 CREATE TABLE admin.feature_flags (
-  key text PRIMARY KEY, enabled boolean NOT NULL, scope jsonb, updated_by uuid, updated_at timestamptz NOT NULL
+  key text PRIMARY KEY CHECK (key ~ '^[a-z][a-z0-9_]*$'), enabled boolean NOT NULL,
+  client_visible boolean NOT NULL DEFAULT false,  -- returned to the apps by GET /v1/app-config; the server still enforces it
+  description text NOT NULL, scope jsonb, updated_by uuid, updated_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE platform.outbox_events (        -- only if Spring Modulith's event_publication registry is not used
-  id uuid PRIMARY KEY, aggregate_type text NOT NULL, aggregate_id uuid NOT NULL,
-  event_type text NOT NULL, event_version smallint NOT NULL, payload jsonb NOT NULL,
-  occurred_at timestamptz NOT NULL, available_at timestamptz NOT NULL DEFAULT now(),
-  attempts int NOT NULL DEFAULT 0, published_at timestamptz, last_error text
+-- Transactional outbox = Spring Modulith's JDBC event publication registry (adopted in M0, migration V2).
+CREATE TABLE platform.event_publication (
+  id uuid PRIMARY KEY, listener_id text NOT NULL, event_type text NOT NULL, serialized_event text NOT NULL,
+  publication_date timestamptz NOT NULL, completion_date timestamptz,
+  status text, completion_attempts int, last_resubmission_date timestamptz
 );
-CREATE INDEX ON platform.outbox_events (available_at) WHERE published_at IS NULL;
+CREATE INDEX ON platform.event_publication USING hash (serialized_event);
+CREATE INDEX ON platform.event_publication (completion_date);
 CREATE TABLE platform.processed_events (
   consumer text NOT NULL, event_id uuid NOT NULL, processed_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (consumer, event_id)
 );
 CREATE TABLE platform.idempotency_records (
   scope text NOT NULL, key text NOT NULL, request_hash text NOT NULL,
-  response_status int, response_body jsonb, created_at timestamptz NOT NULL DEFAULT now(), expires_at timestamptz NOT NULL,
-  PRIMARY KEY (scope, key)                    -- scope = user id + endpoint
+  response_status int,                        -- NULL while the first request is still in progress
+  response_body text, content_type text,      -- replayed byte-for-byte (problem+json as well as JSON)
+  created_at timestamptz NOT NULL DEFAULT now(), expires_at timestamptz NOT NULL,
+  PRIMARY KEY (scope, key)                    -- scope = caller + method + path
 );
+CREATE INDEX ON platform.idempotency_records (expires_at);
+-- Quartz tables live in the quartz schema (quartz.qrtz_*, migration V3).
 ```
 
 ## 16. Disabled and later schemas

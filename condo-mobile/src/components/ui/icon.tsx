@@ -1,0 +1,31 @@
+import { SymbolView, type SymbolViewProps } from 'expo-symbols';
+import type { ColorValue } from 'react-native';
+
+import { colors } from '@/theme/tokens';
+
+/** The app's icon set: SF Symbols on iOS, Material Symbols on Android and web. */
+const ICONS = {
+  home: { ios: 'house', android: 'home', web: 'home' },
+  ticket: { ios: 'ticket', android: 'confirmation_number', web: 'confirmation_number' },
+  bell: { ios: 'bell', android: 'notifications', web: 'notifications' },
+  person: { ios: 'person', android: 'person', web: 'person' },
+  calendar: { ios: 'calendar', android: 'calendar_today', web: 'calendar_today' },
+  car: { ios: 'car', android: 'directions_car', web: 'directions_car' },
+  wallet: { ios: 'creditcard', android: 'account_balance_wallet', web: 'account_balance_wallet' },
+  search: { ios: 'magnifyingglass', android: 'search', web: 'search' },
+  globe: { ios: 'globe', android: 'language', web: 'language' },
+  clock: { ios: 'clock', android: 'schedule', web: 'schedule' },
+  bolt: { ios: 'bolt.fill', android: 'bolt', web: 'bolt' },
+  briefcase: { ios: 'briefcase', android: 'work', web: 'work' },
+  chevronRight: { ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' },
+  wifiOff: { ios: 'wifi.slash', android: 'wifi_off', web: 'wifi_off' },
+  check: { ios: 'checkmark.circle.fill', android: 'check_circle', web: 'check_circle' },
+  location: { ios: 'location', android: 'my_location', web: 'my_location' },
+  logout: { ios: 'rectangle.portrait.and.arrow.right', android: 'logout', web: 'logout' },
+} as const satisfies Record<string, SymbolViewProps['name']>;
+
+export type IconName = keyof typeof ICONS;
+
+export function Icon({ name, size = 22, color = colors.dark }: { name: IconName; size?: number; color?: ColorValue }) {
+  return <SymbolView name={ICONS[name]} size={size} tintColor={color} />;
+}

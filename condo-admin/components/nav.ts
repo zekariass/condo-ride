@@ -1,0 +1,72 @@
+import {
+  CalendarDays,
+  Car,
+  CircleHelp,
+  LayoutGrid,
+  Map as MapIcon,
+  Route,
+  Settings,
+  Tag,
+  Ticket,
+  Users,
+  Wallet,
+  Zap,
+  type LucideIcon,
+} from "lucide-react";
+
+export type NavItem = {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  /** Figma frame, when one exists. */
+  frame?: string;
+  /** IMPLEMENTATION_PLAN.md milestone that delivers the screen. */
+  milestone: string;
+  summary: string;
+};
+
+export type NavSection = { title: string; items: NavItem[] };
+
+/** Sidebar of A01 (Figma node 26:6). Order and labels follow the design. */
+export const NAV: NavSection[] = [
+  {
+    title: "Operations",
+    items: [
+      { href: "/", label: "Dashboard", icon: LayoutGrid, frame: "A01", milestone: "M7", summary: "Live KPIs, bookings by departure hour, route performance and delay alerts." },
+      { href: "/live-map", label: "Live map", icon: MapIcon, milestone: "M3", summary: "Trips in progress on their routes, with delay warnings." },
+      { href: "/routes", label: "Routes & stops", icon: Route, frame: "A03", milestone: "M1", summary: "Directional routes, ordered stops, pickup zones and service hours." },
+      { href: "/trips", label: "Schedules & trips", icon: CalendarDays, milestone: "M3", summary: "Published trips, departures and seat inventory per segment." },
+      { href: "/bookings", label: "Bookings", icon: Ticket, milestone: "M3", summary: "Seat bookings, cancellations and no-shows." },
+    ],
+  },
+  {
+    title: "People",
+    items: [
+      { href: "/drivers", label: "Drivers", icon: Car, frame: "A02", milestone: "M2", summary: "Driver applications, document verification and approvals." },
+      { href: "/passengers", label: "Passengers", icon: Users, milestone: "M1", summary: "Passenger accounts and their bookings." },
+      { href: "/support", label: "Support", icon: CircleHelp, milestone: "M7", summary: "Safety reports and support cases." },
+    ],
+  },
+  {
+    title: "Money",
+    items: [
+      { href: "/payments", label: "Payments & payouts", icon: Wallet, milestone: "M4", summary: "Cash commission balances, then digital payments and payouts (M6)." },
+      { href: "/pricing", label: "Pricing", icon: Tag, milestone: "M3", summary: "Platform-set fares: minimum plus distance, or fixed per route." },
+    ],
+  },
+  {
+    title: "System",
+    items: [
+      { href: "/peak-hours", label: "Peak hours & alerts", icon: Zap, milestone: "M5", summary: "Peak windows, demand alerts and driver invitations." },
+      { href: "/settings", label: "Settings", icon: Settings, milestone: "M1", summary: "Staff accounts, roles, feature flags and audit log." },
+    ],
+  },
+];
+
+export const NAV_ITEMS = NAV.flatMap((section) => section.items);
+
+export function navItem(href: string): NavItem {
+  const item = NAV_ITEMS.find((i) => i.href === href);
+  if (!item) throw new Error(`No nav item for ${href}`);
+  return item;
+}

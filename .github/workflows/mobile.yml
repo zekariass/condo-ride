@@ -1,0 +1,40 @@
+name: mobile
+
+on:
+  pull_request:
+    paths: ["condo-mobile/**", "api/openapi.json", ".github/workflows/mobile.yml"]
+  push:
+    branches: [main]
+    paths: ["condo-mobile/**", "api/openapi.json", ".github/workflows/mobile.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: condo-mobile
+
+jobs:
+  check:
+    name: typecheck, lint, test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: condo-mobile/package-lock.json
+      - run: npm ci
+      - name: API types match api/openapi.json
+        run: |
+          npm run api:types
+          git diff --exit-code -- src/api/schema.d.ts
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test -- --ci

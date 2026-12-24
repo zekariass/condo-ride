@@ -1,0 +1,75 @@
+name: backend
+
+on:
+  pull_request:
+    paths: ["condo-backend-api/**", "api/**", ".github/workflows/backend.yml"]
+  push:
+    branches: [main]
+    paths: ["condo-backend-api/**", "api/**", ".github/workflows/backend.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: condo-backend-api
+
+jobs:
+  verify:
+    name: verify (unit + Testcontainers) and OpenAPI diff
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+      - name: Maven verify
+        run: ./mvnw -B -ntp verify
+      - name: OpenAPI contract is up to date
+        # OpenApiExportTests rewrites api/openapi.json; a diff means the checked-in contract is stale.
+        working-directory: .
+        run: |
+          git status --porcelain -- api/openapi.json
+          git diff --exit-code -- api/openapi.json
+
+  jooq-codegen:
+    name: jOOQ generated code matches migrations
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgis:
+        image: imresamu/postgis:18-3.6.1-bookworm
+        env:
+          POSTGRES_DB: condoride
+          POSTGRES_USER: condoride
+          POSTGRES_PASSWORD: condoride
+        ports: ["55432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U condoride -d condoride"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+      - name: Install psql
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+      - name: Regenerate jOOQ classes
+        run: ./scripts/jooq-codegen.sh
+      - name: No drift
+        working-directory: .
+        run: |
+          test -z "$(git status --porcelain -- condo-backend-api/src/main/jooq)" || {
+            git status --porcelain -- condo-backend-api/src/main/jooq
+            echo "::error::src/main/jooq is stale. Run condo-backend-api/scripts/jooq-codegen.sh and commit the result."
+            exit 1
+          }
