@@ -1,7 +1,8 @@
 # Condo Ride — API Specification
 
-**Version:** 2.1
+**Version:** 3.0
 **Status:** Normative for conventions, resource model, critical contracts and error codes. The machine-readable OpenAPI 3.1 document is generated from the backend and published to `api/openapi.yaml`. Where it differs from this document, fix whichever one is wrong in the same pull request.
+**Date:** 2026-12-24
 **Related:** [Technical design](CONDO_RIDE_TECHNICAL_DESIGN_REQUIREMENTS.md) · [Database design](CONDO_RIDE_DATABASE_DESIGN.md) · [Payments](CONDO_RIDE_PAYMENTS_AND_FINANCIAL_ARCHITECTURE.md)
 
 ---
@@ -35,7 +36,7 @@
 ### 1.3 Authentication
 
 - `Authorization: Bearer <accessToken>` (JWT, 15 min). Refresh via `POST /v1/auth/token/refresh`.
-- **Capabilities.** `GET /v1/me` returns `roles` and `capabilities` (for example `CAN_PUBLISH_RIDES`, `CASH_ELIGIBLE`, `INSTANT_MATCHING_ENABLED`). The server enforces them on every call; the app uses them only to shape the UI.
+- **Capabilities.** `GET /v1/me` returns `roles` and `capabilities` (for example `CAN_PUBLISH_RIDES`, `CASH_ELIGIBLE`). The server enforces them on every call; the app uses them only to shape the UI.
 
 ### 1.4 Idempotency
 
@@ -80,7 +81,8 @@ Every state-changing endpoint marked **(I)** requires the `Idempotency-Key: <uui
 | GET/PATCH | `/v1/me` | Profile, language, time and calendar display |
 | PUT | `/v1/me/devices/{deviceId}` | Register a push token |
 | GET/POST/DELETE | `/v1/me/trusted-contacts` | Trusted contacts |
-| GET/POST/DELETE | `/v1/me/saved-places`, `/v1/me/saved-routes` | Saved places and route alerts |
+| GET/POST/DELETE | `/v1/me/saved-places` | Saved places |
+| GET/POST/PATCH/DELETE | `/v1/me/saved-routes` | Saved routes and **route alerts** (each saved route has an `alertsEnabled` flag) |
 | POST | `/v1/me/consents` | Record consent grants and withdrawals |
 | POST | `/v1/me/data-export`, `/v1/me/deletion-request` | Data subject rights |
 | GET | `/v1/app-config` | Minimum app version, feature flags visible to the client, policy texts, emergency numbers |
@@ -94,6 +96,7 @@ Every state-changing endpoint marked **(I)** requires the `Idempotency-Key: <uui
 | GET | `/v1/pickup-zones?communityId=` | Optional pickup-zone groupings; exact places remain authoritative |
 | GET | `/v1/routes?communityId=` | Active registered routes with direction, reverse-route link, versions and ordered route locations |
 | GET | `/v1/routes/{id}/locations` | Ordered route locations with pickup/drop-off permissions and offsets |
+| GET | `/v1/routes/{id}/timeline` | **Route timeline view**: upcoming departures on this route with seat availability, fares and ETAs |
 | GET | `/v1/vehicle-categories` | Categories |
 | POST | `/v1/communities/{id}/membership` | Join a community |
 
@@ -102,16 +105,12 @@ Every state-changing endpoint marked **(I)** requires the `Idempotency-Key: <uui
 | Method | Path | Purpose |
 |---|---|---|
 | POST | `/v1/rides/search` | **Browse rides**: filters `tab=NEW\|SCHEDULED\|DEPARTING_SOON\|ON_THE_WAY\|AVAILABLE_SEATS` |
-| POST | `/v1/matching/searches` | **Find me a ride**: ranked published rides, optional `askDrivers` |
-| GET | `/v1/matching/searches/{id}` | Refresh results, including live offers of the linked instant request |
-| GET | `/v1/rides/{rideId}` | Ride details for a passenger (public fields only, including route/direction and section availability) |
-| POST | `/v1/ride-requests` **(I)** | **Request a ride** (`mode=SCHEDULED`), or ask drivers (`mode=INSTANT`) |
-| GET | `/v1/ride-requests?status=` | My requests |
-| GET | `/v1/ride-requests/{id}` | Request with its offers and any active opportunity participation state |
-| POST | `/v1/ride-requests/{id}/cancel` **(I)** | Cancel a request |
-| POST | `/v1/ride-requests/{id}/pickup-alternatives/{placeId}/accept` **(I)** | Explicitly accept a proposed alternative pickup place |
-| POST | `/v1/ride-offers/{offerId}/accept` **(I)** | Accept an offer → booking |
-| POST | `/v1/ride-offers/{offerId}/decline` **(I)** | Decline an offer |
+| POST | `/v1/rides/smart-search` | **Smart search**: ranked published and active rides with trade-off explanations |
+| GET | `/v1/rides/smart-search/{searchId}` | Refresh Smart search results (rides may have changed since the original search) |
+| GET | `/v1/rides/{rideId}` | Ride details for a passenger (route, section availability, **waiting time and ETA** for active rides) |
+| GET | `/v1/rides/{rideId}/stops` | Planned stops with pickup/drop-off permissions, ETAs and **estimated waiting times** |
+
+Route alerts are managed through `/v1/me/saved-routes` (§2.1). When a matching ride is published, the system sends a push notification (and SMS fallback) to the passenger.
 
 ### 2.4 Bookings and payments (passenger)
 
@@ -145,31 +144,20 @@ Every state-changing endpoint marked **(I)** requires the `Idempotency-Key: <uui
 | GET | `/v1/driver/profile` | Verification status, document checklist, capabilities |
 | POST | `/v1/driver/documents` | Upload metadata → pre-signed upload URL; then `POST /v1/driver/documents/{id}/submit` |
 | POST/GET | `/v1/driver/vehicles` | Register and list vehicles; owner authorisation upload |
-| GET/PATCH | `/v1/driver/modes` | View/configure independent Schedule and Instant mode defaults and limits |
-| PUT | `/v1/driver/modes/{mode}` **(I)** | Enable or disable one mode (`SCHEDULE` or `INSTANT`) without affecting the other |
-| PUT | `/v1/driver/availability/status` **(I)** | `{state: AVAILABLE\|OFFLINE, vehicleId, routeSelection?}`; starting Instant Mode returns the `MATCHING` ride/session id |
-| GET/POST/DELETE | `/v1/driver/availability/windows` | Planned availability by mode, route/service area and vehicle |
-| PATCH | `/v1/driver/preferences` | `instantMatchingOptIn`, `requestNotificationsOptIn`, mode defaults |
+| PATCH | `/v1/driver/preferences` | Notification preferences, default vehicle, pickup/detour limits |
 | POST | `/v1/driver/locations` | Batched location points (rate-limited) |
-| POST | `/v1/driver/rides` **(I)** | Create/publish a Schedule Mode journey, or create a route-undecided matching journey |
+| POST | `/v1/driver/rides` **(I)** | **Publish a ride** on a registered route with departure time, pickup locations, seats, payment methods |
 | POST | `/v1/driver/recurring-schedules` **(I)** | Create a schedule (optionally with a linked but independent return) |
 | GET/PATCH | `/v1/driver/recurring-schedules/{id}` | Edit, pause or end |
-| GET | `/v1/driver/rides?scope=` | My rides, filterable by mode/status/direction |
-| GET | `/v1/driver/rides/{id}` | Ride detail: mode, route-selection state, collection/service locations, segment inventory, economics |
+| GET | `/v1/driver/rides?scope=` | My rides, filterable by status/direction |
+| GET | `/v1/driver/rides/{id}` | Ride detail: collection/service locations, segment inventory, economics |
 | GET | `/v1/driver/rides/{id}/manifest` | Passenger manifest with signed boarding payloads (cache offline) |
 | POST | `/v1/driver/rides/{id}/ready` **(I)** | → `READY_TO_DEPART` |
 | POST | `/v1/driver/rides/{id}/start` **(I)** | → `IN_PROGRESS` / start pickup operation |
 | POST | `/v1/driver/rides/{id}/events` **(I per event)** | Batched boarding, drop-off, no-show and cash-collection events (online or offline replay) |
 | POST | `/v1/driver/rides/{id}/complete` **(I)** | → `COMPLETED`; returns the earnings and liability summary |
 | POST | `/v1/driver/rides/{id}/cancel` **(I)** | Cancel with a reason |
-| GET | `/v1/driver/requests/inbox` | Compatible open requests (and instant dispatches), never route-incompatible requests |
-| POST | `/v1/driver/requests/{requestId}/offers` **(I)** | Submit an offer; on a route-undecided journey this establishes a contingent route lock |
-| POST | `/v1/driver/offers/{offerId}/withdraw` **(I)** | Withdraw an offer |
-| GET | `/v1/driver/opportunities` | Demand-aggregation opportunities compatible with this driver |
-| POST | `/v1/driver/opportunities/{opportunityId}/accept` **(I)** | Accept an opportunity; creates/attaches ride and passenger offers |
-| POST | `/v1/driver/opportunities/{opportunityId}/reject` **(I)** | Reject an opportunity |
-| POST | `/v1/driver/opportunities/{opportunityId}/confirm-revised` **(I)** | Accept revised economics after partial passenger confirmation |
-| POST | `/v1/driver/bookings/{bookingId}/accept` **(I)** | Accept a joining/approval-required booking |
+| POST | `/v1/driver/bookings/{bookingId}/accept` **(I)** | Accept an **en-route booking** requiring driver approval |
 | POST | `/v1/driver/bookings/{bookingId}/reject` **(I)** | Reject with a reason |
 | GET | `/v1/driver/earnings/estimate?rideDraft=…` | Earnings forecast including revenue, commission and net |
 | GET | `/v1/driver/wallet` | Earnings, prepaid, commission owed, cash eligibility |
@@ -211,11 +199,11 @@ Every state-changing endpoint marked **(I)** requires the `Idempotency-Key: <uui
 
 - **Operations:** `communities`, `places` (including the hub compliance check), `pickup-zones`, `routes` and versions/locations, reverse-route links, `fare-tables` (draft → approval → activate), `directional-pricing-rules`, `commission-rules`, `policies`, `feature-flags`, `notification-templates`.
 - **Drivers and passengers:** `drivers` (queue, review, approve, suspend), `vehicles` (approve capacity), `passengers` (restrict, unrestrict).
-- **Rides and demand:** `rides` (monitor by mode/route-selection state, cancel, complete-on-behalf with evidence), `bookings` (including segment allocations), `ride-requests` (open demand), `journey-opportunities` (inspect, intervene, manually recruit), directional demand clusters.
+- **Rides:** `rides` (monitor by status/route/direction, cancel, complete-on-behalf with evidence), `bookings` (including segment allocations and en-route participation tracking).
 - **Finance:** `payments`, `refunds` (create, approve, record manual), `payouts` (batches, approve), `liabilities` (adjust, reverse, write-off via approvals), `cash-positions` (override via approval), `ledger/journals` (read; manual journal via approval), `reconciliation` (runs, exceptions, resolve).
 - **Rewards:** `reward-programmes`, `campaigns`, `awards`, `waivers`, promotion/reward spend versus commission and contribution margin.
 - **Support and safety:** `support-cases`, `incidents`, `sos-events`.
-- **Reporting and audit:** `reports/*` including directional demand/supply, `regulatory-exports/*`, `audit-logs`, `approvals` (list, approve, reject).
+- **Reporting and audit:** `reports/*` including directional demand/supply, peak-hour demand heatmaps, unfulfilled route alerts, `regulatory-exports/*`, `audit-logs`, `approvals` (list, approve, reject).
 
 Every admin mutation writes to `admin.audit_logs`. Endpoints that move money create an `approval_request` when dual control applies, and return `202 PENDING_APPROVAL`.
 
@@ -236,7 +224,7 @@ Every admin mutation writes to `admin.audit_logs`. Endpoints that move money cre
 }
 ```
 
-`origin` and `destination` each accept either `placeId` or `point`. The same object is used by `/v1/rides/search`, `/v1/matching/searches` and `/v1/ride-requests` **[AGREED: criteria preserved across paths]**.
+`origin` and `destination` each accept either `placeId` or `point`. The same object is used by `/v1/rides/search` and `/v1/rides/smart-search` **[AGREED: criteria preserved across paths]**. Route alerts reuse the same criteria shape in their saved route definition.
 
 ### 3.2 Browse — `POST /v1/rides/search`
 
@@ -248,7 +236,7 @@ Request: `{ "criteria": {…}, "tab": "DEPARTING_SOON", "sort": "BEST_MATCH", "l
   "items": [{
     "candidateType": "PUBLISHED_RIDE",
     "rideId": "0193…",
-    "route": { "code": "AYT-BOL", "name": "Ayat → Bole", "direction": "OUTBOUND", "selectionStatus": "LOCKED" },
+    "route": { "code": "AYT-BOL", "name": "Ayat → Bole", "direction": "OUTBOUND" },
     "pickup":  { "placeId": "…", "name": "Ayat Site 2 Gate 3", "walkMeters": 240, "plannedDepartureAt": "2026-12-08T04:25:00Z" },
     "dropoff": { "placeId": "…", "name": "Bole Medhanialem", "walkMeters": 380, "plannedArrivalAt": "2026-12-08T05:10:00Z" },
     "vehicle": { "category": "CAR", "colour": "White", "model": "Toyota Vitz", "plateMasked": "3-A••••7" },
@@ -267,6 +255,12 @@ Request: `{ "criteria": {…}, "tab": "DEPARTING_SOON", "sort": "BEST_MATCH", "l
       "currentConfirmedPassengers": null,
       "currentCommittedRevenue": null
     },
+    "enRoute": {
+      "isEnRoute": false,
+      "waitingTimeMinutes": null,
+      "estimatedPickupAt": null,
+      "stopsAway": null
+    },
     "tabs": ["DEPARTING_SOON", "AVAILABLE_SEATS"],
     "score": 0.86,
     "reasons": ["PICKUP_IN_WINDOW", "WALK_240M"],
@@ -277,92 +271,66 @@ Request: `{ "criteria": {…}, "tab": "DEPARTING_SOON", "sort": "BEST_MATCH", "l
 }
 ```
 
-When there are no results, `emptyState` is `{ "code": "NO_MATCH", "actions": ["FIND_ME_A_RIDE", "REQUEST_A_RIDE", "WIDEN_WINDOW"] }`.
+When there are no results, `emptyState` is `{ "code": "NO_MATCH", "actions": ["SMART_SEARCH", "CREATE_ROUTE_ALERT", "WIDEN_WINDOW"] }`.
 
 For a conditional departure, `conditionalDeparture.status` is `CONDITIONAL` and the numeric/revenue fields and decision deadline are populated before booking. Passengers must never discover the condition only after paying.
 
-### 3.3 Find me a ride — `POST /v1/matching/searches` **(I)**
+For rides in `ON_THE_WAY` tab, the `enRoute` block is populated with real-time waiting time and ETA at the passenger's pickup stop.
 
-Request: `{ "criteria": {…}, "askDrivers": true }`
+### 3.3 Smart search — `POST /v1/rides/smart-search`
+
+Request: `{ "criteria": {…} }`
 
 ```json
 {
   "searchId": "0193…",
-  "publishedRides": [ { "candidateType": "PUBLISHED_RIDE", "...": "same shape as Browse" } ],
-  "driverOutreach": {
-    "status": "ASKING",
-    "rideRequestId": "0193…",
-    "driversAsked": 5,
-    "expiresAt": "2026-12-08T04:07:00Z"
-  },
-  "offers": []
+  "items": [{
+    "candidateType": "PUBLISHED_RIDE",
+    "rideId": "0193…",
+    "route": { "code": "AYT-BOL", "name": "Ayat → Bole", "direction": "OUTBOUND" },
+    "pickup": { "placeId": "…", "name": "Ayat Site 2 Gate 3", "walkMeters": 240, "plannedDepartureAt": "2026-12-08T04:25:00Z" },
+    "dropoff": { "placeId": "…", "name": "Bole Medhanialem", "walkMeters": 380, "plannedArrivalAt": "2026-12-08T05:10:00Z" },
+    "vehicle": { "category": "CAR", "colour": "White", "model": "Toyota Vitz", "plateMasked": "3-A••••7" },
+    "driver": { "firstName": "Dawit", "rating": 4.8, "verified": true },
+    "seatsAvailable": 3,
+    "seatsAvailableOnRequestedSections": 3,
+    "farePerSeat": { "amountMinor": 9000, "currency": "ETB" },
+    "total": { "amountMinor": 18000, "currency": "ETB" },
+    "paymentMethods": ["CASH", "GATEWAY"],
+    "enRoute": {
+      "isEnRoute": false,
+      "waitingTimeMinutes": null,
+      "estimatedPickupAt": null,
+      "stopsAway": null
+    },
+    "score": 0.92,
+    "reasons": ["PICKUP_IN_WINDOW", "SAME_ROUTE", "WALK_240M", "CHEAPEST"],
+    "tradeOffs": []
+  }],
+  "emptyState": null,
+  "nextCursor": null
 }
 ```
 
-- `driverOutreach.status` is one of `NOT_ELIGIBLE` (scheduled, outside the instant window, or no area coverage), `ASKING`, `OFFERS_AVAILABLE`, `NO_DRIVERS` or `EXPIRED`.
-- **Offers** arrive over WebSocket (`/user/queue/ride-requests/{id}`) and in `GET /v1/matching/searches/{id}`. Each offer looks like this:
+Smart search returns the same item shape as Browse but with richer ranking (`score`, `reasons[]`, `tradeOffs[]`). Results include both published and active rides. Active rides carry `enRoute` data with waiting time and ETA.
+
+- When there are no results, `emptyState` is `{ "code": "NO_MATCH", "actions": ["CREATE_ROUTE_ALERT", "WIDEN_WINDOW"] }`. The app offers to save the criteria as a route alert.
+- **No driver dispatch.** Smart search ranks existing rides; it does not contact or dispatch drivers. **Nothing in this response is a booking.** **[AGREED]**
+
+### 3.4 Route alerts
+
+Route alerts are saved routes with `alertsEnabled: true`, managed through the `/v1/me/saved-routes` endpoints.
+
+**Create a route alert — `POST /v1/me/saved-routes`**
 
 ```json
 {
-  "candidateType": "DRIVER_OFFER",
-  "offerId": "0193…",
-  "status": "PENDING",
-  "expiresAt": "2026-12-08T04:05:30Z",
-  "driver": { "firstName": "Hana", "rating": 4.9 },
-  "vehicle": { "category": "CAR", "colour": "Silver", "plateMasked": "3-B••••2" },
-  "pickup": { "name": "Ayat Site 2 Gate 1", "driverEtaMinutes": 6, "estimatedPickupAt": "2026-12-08T04:12:00Z" },
-  "route": { "code": "AYT-BOL", "direction": "OUTBOUND", "selectionStatus": "LOCKED" },
-  "dropoff": { "name": "Bole Medhanialem" },
-  "farePerSeat": { "amountMinor": 9500, "currency": "ETB" },
-  "paymentMethods": ["CASH", "GATEWAY"],
-  "confirmation": "REQUIRES_YOUR_ACCEPTANCE"
-}
-```
-
-- No driver identity is returned before an offer exists. **Nothing in this response is a booking.** **[AGREED]**
-
-### 3.4 Request a ride — `POST /v1/ride-requests` **(I)**
-
-Request: `{ "mode": "SCHEDULED", "criteria": {…}, "expiresAt": "2026-12-08T03:30:00Z", "fromSearchId": "0193…" }`
-
-Response `201`: `{ "id": "…", "status": "OPEN", "expiresAt": "…", "offers": [] }`.
-
-Errors: `REQUEST_LIMIT_REACHED`, `INVALID_WINDOW`, `AREA_NOT_SERVED`.
-
-### 3.5 Driver offer — `POST /v1/driver/requests/{requestId}/offers` **(I)**
-
-Existing journey (including a route-undecided Instant or Schedule Mode journey):
-
-```json
-{
-  "kind": "EXISTING_RIDE",
-  "rideId": "0193…",
-  "pickup": { "placeId": "…" },
-  "dropoff": { "placeId": "…" },
-  "routeVersionId": "…"
-}
-```
-
-- `routeVersionId` is omitted when the journey already has a selected/locked route. It is required only if the journey is `UNDECIDED` and more than one registered route can serve the request; otherwise the platform infers the single compatible route.
-- For a locked route, pickup and drop-off must be enabled, forward-order and compatible. For a route-undecided journey, submitting this offer is the driver's first acceptance and creates the contingent route lock in the same transaction.
-- The platform computes route offsets, pickup driving distance/time and journey detour using road-network routing. The driver cannot override those measurements.
-
-Proposed standalone ride (when the driver is not already operating a matching journey):
-
-```json
-{
-  "kind": "PROPOSED_RIDE",
-  "vehicleId": "…",
-  "operatingMode": "SCHEDULE",
-  "routeVersionId": "…",
-  "pickup": { "placeId": "…" },
-  "dropoff": { "placeId": "…" },
-  "departureAt": "2026-12-08T04:20:00Z",
-  "seatsOffered": 4,
-  "fareAdjustmentBps": 500,
-  "cashAllowed": true,
-  "maxPickupDistanceMeters": 2500,
-  "maxRouteDetourMeters": 3000
+  "originPlaceId": "0193…",
+  "destinationPlaceId": "0194…",
+  "daysOfWeek": 31,
+  "windowStart": "04:00:00",
+  "windowEnd": "05:00:00",
+  "alertsEnabled": true
 }
 ```
 
@@ -370,29 +338,22 @@ Response `201`:
 
 ```json
 {
-  "offerId": "…",
-  "fareQuote": {…},
-  "expiresAt": "…",
-  "routeSelection": {
-    "strategy": "FIRST_ACCEPTED_REQUEST",
-    "status": "LOCKED",
-    "routeVersionId": "…",
-    "pendingPassengerConfirmation": true
-  }
+  "id": "0193…",
+  "originPlaceId": "0193…",
+  "destinationPlaceId": "0194…",
+  "daysOfWeek": 31,
+  "windowStart": "04:00:00",
+  "windowEnd": "05:00:00",
+  "alertsEnabled": true,
+  "createdAt": "2026-12-08T03:30:00Z"
 }
 ```
 
-Errors: `DRIVER_NOT_ELIGIBLE`, `VEHICLE_NOT_APPROVED`, `CASH_NOT_AVAILABLE`, `SEATS_INSUFFICIENT`, `FARE_OUT_OF_BAND`, `REQUEST_NOT_OPEN`, `OFFER_ALREADY_PENDING`, `TOO_MANY_PENDING_OFFERS`, `ROUTE_REQUIRED`, `ROUTE_INCOMPATIBLE`, `OPPOSITE_DIRECTION`, `PICKUP_DISTANCE_EXCEEDED`, `DETOUR_LIMIT_EXCEEDED`, `JOURNEY_CONFLICT`.
+When a matching ride is published, the system evaluates active route alerts and sends push (and SMS fallback) notifications. The notification includes the ride summary and a deep link to the ride detail or booking screen.
 
-### 3.6 Accept an offer — `POST /v1/ride-offers/{offerId}/accept` **(I)**
+Operations sees aggregated unfulfilled-alert data to identify underserved routes and times and recruit drivers.
 
-Request: `{ "paymentMethod": "GATEWAY", "seats": 2 }`
-
-Response `201`, the same shape as booking creation (§3.7), plus `"rideRequestStatus": "ACCEPTED"`.
-
-Errors: `OFFER_EXPIRED`, `OFFER_NOT_PENDING`, `REQUEST_NOT_OPEN`, `DRIVER_NOT_ELIGIBLE`, `CASH_NOT_AVAILABLE`, `SEATS_UNAVAILABLE`, `QUOTE_CHANGED` (includes the new quote; the passenger must resend with `acceptedQuoteId`). Each error response includes refreshed `alternatives`.
-
-### 3.7 Create a booking — `POST /v1/bookings` **(I)**
+### 3.5 Create a booking — `POST /v1/bookings` **(I)**
 
 ```json
 {
@@ -403,12 +364,14 @@ Errors: `OFFER_EXPIRED`, `OFFER_NOT_PENDING`, `REQUEST_NOT_OPEN`, `DRIVER_NOT_EL
   "fareQuoteId": "0193…",
   "paymentMethod": "GATEWAY",
   "applyPromoCredit": true,
-  "source": "FIND_ME_A_RIDE",
+  "source": "SMART_SEARCH",
   "searchId": "0193…"
 }
 ```
 
 `pickup` and `dropoff` each use the shared `{placeId}` or `{point}` representation. For a route-location pickup, the server derives the route sequence/offset; for an exact pin, it projects the point onto the route, conservatively allocates the containing MVP segments and stores the exact boarding coordinates. `pickupSeq`/`dropoffSeq` remain accepted as a backwards-compatible shorthand where the client already has route-location sequences.
+
+`source` is one of `BROWSE`, `SMART_SEARCH`, `ROUTE_ALERT`, `RECURRING`, `WAITLIST` (P2), `ADMIN`.
 
 Response `201`:
 ```json
@@ -430,20 +393,23 @@ Response `201`:
     "paymentMethod": "GATEWAY",
     "paymentStatus": "PENDING",
     "cashCollectionStatus": "NOT_APPLICABLE",
-    "participationType": "SCHEDULED",
+    "participationType": "ADVANCE",
     "pickupRouteOffsetMeters": 1200,
-    "dropoffRouteOffsetMeters": 8900
+    "dropoffRouteOffsetMeters": 8900,
+    "enRoute": null
   },
   "nextAction": { "type": "PAY", "href": "/v1/bookings/…/payments" }
 }
 ```
 
 - A cash booking returns `status: CONFIRMED`, `paymentStatus: NOT_REQUIRED`, `cashCollectionStatus: PENDING`, `nextAction: null`, and includes `boarding: { "pin": "4821", "qrPayload": "…" }`.
-- For an instant or joining request requiring driver approval, the response can be `status: PENDING_DRIVER_APPROVAL` with `driverResponseExpiresAt`. Seats remain allocated while pending. A later `POST /v1/driver/bookings/{id}/accept` moves a cash booking directly to `CONFIRMED`, or a digital booking to `HELD` for payment.
-- The response always includes `participationType` (`SCHEDULED`, `INSTANT` or `JOINING_EXISTING`) and the final pickup/drop-off representation (`routeSeq` or exact pin plus route offsets). If the final pickup differs from the requested pickup, it is only accepted after explicit passenger consent and the response includes `pickupAlternativeAcceptedAt`.
+- For an **en-route booking** on an active ride requiring driver approval, the response can be `status: PENDING_DRIVER_APPROVAL` with `driverResponseExpiresAt`. Seats remain allocated while pending. A later `POST /v1/driver/bookings/{id}/accept` moves a cash booking directly to `CONFIRMED`, or a digital booking to `HELD` for payment.
+- `participationType` is `ADVANCE` (booked before departure) or `EN_ROUTE` (booked on an active ride at an upcoming stop).
+- For en-route bookings, the response includes `enRoute: { "waitingTimeMinutes": 8, "estimatedPickupAt": "2026-12-08T04:33:00Z", "stopsAway": 2 }`.
+- If the final pickup differs from the requested pickup, it is only accepted after explicit passenger consent and the response includes `pickupAlternativeAcceptedAt`.
 - Errors: `QUOTE_EXPIRED`, `SEATS_UNAVAILABLE`, `RIDE_NOT_BOOKABLE`, `BOOKING_CUTOFF_PASSED`, `INVALID_STOPS`, `ROUTE_INCOMPATIBLE`, `PICKUP_NOT_REACHABLE`, `DETOUR_LIMIT_EXCEEDED`, `PICKUP_DISTANCE_EXCEEDED`, `CASH_NOT_AVAILABLE`, `PAYMENT_METHOD_NOT_ALLOWED`, `PASSENGER_RESTRICTED`, `DIGITAL_PAYMENT_REQUIRED`, `DUPLICATE_ACTIVE_BOOKING`, `OVERLAPPING_BOOKING`.
 
-### 3.8 Start payment — `POST /v1/bookings/{id}/payments` **(I)**
+### 3.6 Start payment — `POST /v1/bookings/{id}/payments` **(I)**
 
 Request: `{ "provider": "AUTO", "method": "TELEBIRR", "flow": "DIRECT_CHARGE", "phone": "+251911234567" }`
 
@@ -459,7 +425,7 @@ Response `201` for hosted checkout: `{ "intentId": "…", "status": "PENDING", "
 - Calling again while an intent is `PENDING` returns the same intent.
 - Errors: `BOOKING_NOT_HELD`, `HOLD_EXPIRED`, `METHOD_UNAVAILABLE` (for example below the M-Pesa minimum), `PROVIDER_UNAVAILABLE` (the response suggests cash if the ride allows it).
 
-### 3.9 Driver ride events (offline-safe) — `POST /v1/driver/rides/{id}/events`
+### 3.7 Driver ride events (offline-safe) — `POST /v1/driver/rides/{id}/events`
 
 ```json
 {
@@ -475,7 +441,7 @@ Response `201` for hosted checkout: `{ "intentId": "…", "status": "PENDING", "
 - `eventId` is the idempotency key for each event.
 - Rejection codes: `INVALID_STATE`, `TIMESTAMP_IMPLAUSIBLE`, `NOT_AT_PICKUP` (no-show far from the stop; flagged for review rather than rejected), `CASH_AMOUNT_MISMATCH`.
 
-### 3.10 Complete a ride — `POST /v1/driver/rides/{id}/complete` **(I)**
+### 3.8 Complete a ride — `POST /v1/driver/rides/{id}/complete` **(I)**
 
 Response `200`:
 
@@ -502,7 +468,7 @@ Response `200`:
 
 Errors: `BOOKINGS_UNRESOLVED` (lists the bookings without boarded, no-show or cash status), `INVALID_STATE`.
 
-### 3.11 Driver wallet — `GET /v1/driver/wallet`
+### 3.9 Driver wallet — `GET /v1/driver/wallet`
 
 ```json
 {
@@ -517,48 +483,18 @@ Errors: `BOOKINGS_UNRESOLVED` (lists the bookings without boarded, no-show or ca
 }
 ```
 
-### 3.12 Driver modes — `GET/PATCH /v1/driver/modes`
+### 3.10 Publish a ride — `POST /v1/driver/rides` **(I)**
 
 ```json
 {
-  "modes": {
-    "SCHEDULE": {
-      "enabled": true,
-      "defaultVehicleId": "0193…",
-      "defaultRouteSelectionStrategy": "FIRST_ACCEPTED_REQUEST",
-      "maxPickupDistanceMeters": 2500,
-      "maxPickupTravelTimeSeconds": 900,
-      "maxRouteDetourMeters": 3000,
-      "maxRouteDetourTravelTimeSeconds": 600,
-      "platformCaps": { "maxPickupDistanceMeters": 5000, "maxRouteDetourMeters": 4000 }
-    },
-    "INSTANT": {
-      "enabled": false,
-      "defaultVehicleId": null,
-      "defaultRouteSelectionStrategy": null
-    }
-  }
-}
-```
-
-Driver values may only tighten platform caps. Enabling or disabling one mode must not change the other. Errors: `MODE_CONFLICT`, `LIMIT_EXCEEDS_PLATFORM_CAP`, `VEHICLE_NOT_APPROVED`.
-
-### 3.13 Create a Schedule Mode journey — `POST /v1/driver/rides` **(I)**
-
-```json
-{
-  "operatingMode": "SCHEDULE",
   "vehicleId": "0193…",
+  "routeVersionId": "0193…",
   "departureAt": "2026-12-09T04:30:00Z",
-  "routeSelectionStrategy": "FIRST_ACCEPTED_REQUEST",
-  "routeVersionId": null,
-  "initialCollectionPlaceIds": ["0193…", "0194…"],
   "serviceLocations": [
     { "placeId": "0193…", "pickup": true, "dropoff": false, "initialCollection": true },
     { "placeId": "0195…", "pickup": true, "dropoff": true }
   ],
   "seatsOffered": 4,
-  "fareAdjustmentBps": 0,
   "paymentMethods": ["CASH", "GATEWAY"],
   "departureCommitment": "CONDITIONAL",
   "minimumPassengers": 2,
@@ -571,71 +507,13 @@ Driver values may only tighten platform caps. Enabling or disabling one mode mus
 }
 ```
 
-For `DRIVER_SELECTED`, `routeVersionId` is required. For `FIRST_ACCEPTED_REQUEST`, it must be null. At least one initial collection place is required for Schedule Mode. Response includes the ride id, lifecycle status (`PUBLISHED` or `MATCHING`), route-selection status, fare/economic preview and policy snapshots.
+`routeVersionId` is **required** — all rides operate on a platform-defined registered route selected by the driver. At least one service location with `pickup: true` and `initialCollection: true` is required. Response includes the ride id, lifecycle status (`PUBLISHED`), fare/economic preview and policy snapshots.
 
-Errors: `COLLECTION_LOCATION_INVALID`, `ROUTE_REQUIRED`, `ROUTE_NOT_ALLOWED`, `JOURNEY_CONFLICT`, `SEATS_EXCEED_CAPACITY`, `FARE_OUT_OF_BAND`, `INVALID_DEPARTURE_POLICY`.
+Errors: `COLLECTION_LOCATION_INVALID`, `ROUTE_INCOMPATIBLE`, `JOURNEY_CONFLICT`, `SEATS_EXCEED_CAPACITY`, `INVALID_DEPARTURE_POLICY`.
 
-### 3.14 Instant availability — `PUT /v1/driver/availability/status` **(I)**
+### 3.11 En-route booking driver decision
 
-```json
-{
-  "state": "AVAILABLE",
-  "vehicleId": "0193…",
-  "routeSelectionStrategy": "FIRST_ACCEPTED_REQUEST",
-  "routeVersionId": null,
-  "matchingWindowSeconds": 300,
-  "maxPickupDistanceMeters": 2500,
-  "maxRouteDetourMeters": 3000,
-  "location": { "lat": 9.005, "lng": 38.79, "accuracyMeters": 20, "recordedAt": "2026-12-09T03:55:00Z" }
-}
-```
-
-Response:
-
-```json
-{
-  "state": "AVAILABLE",
-  "instantRideId": "0193…",
-  "rideStatus": "MATCHING",
-  "routeSelectionStatus": "UNDECIDED",
-  "matchingExpiresAt": "2026-12-09T04:00:00Z",
-  "locationSharing": true
-}
-```
-
-`matchingExpiresAt` is the request-matching window only. It is not a promised pickup-arrival time. Errors: `LOCATION_REQUIRED`, `LOCATION_STALE`, `JOURNEY_CONFLICT`, `DOCUMENT_EXPIRED`.
-
-### 3.15 Demand opportunity — driver contracts
-
-`GET /v1/driver/opportunities` returns grouped demand opportunities:
-
-```json
-{
-  "items": [{
-    "opportunityId": "0193…",
-    "mode": "INSTANT",
-    "status": "OPEN",
-    "expiresAt": "2026-12-09T04:05:00Z",
-    "passengerCount": 3,
-    "seatsRequired": 3,
-    "pickups": [{ "sequence": 1, "placeName": "Ayat Gate 3" }, { "sequence": 2, "placeName": "Summit" }],
-    "dropoffs": [{ "sequence": 1, "placeName": "Megenagna" }, { "sequence": 2, "placeName": "Bole" }],
-    "route": { "routeVersionId": "…", "name": "Ayat → Bole", "direction": "OUTBOUND" },
-    "estimatedDistanceMeters": 14200,
-    "estimatedDurationSeconds": 2400,
-    "detour": { "addedDistanceMeters": 1200, "addedDurationSeconds": 300 },
-    "totalPassengerFares": { "amountMinor": 27000, "currency": "ETB" },
-    "estimatedCommission": { "amountMinor": 3240, "currency": "ETB" },
-    "estimatedDriverNet": { "amountMinor": 23760, "currency": "ETB" }
-  }]
-}
-```
-
-`POST /v1/driver/opportunities/{id}/accept` is idempotent and transactional. Response includes the attached/created ride and the passenger offers created. Passenger bookings are **not** created until passengers accept those offers. Errors: `OPPORTUNITY_EXPIRED`, `OPPORTUNITY_ALREADY_ACCEPTED`, `JOURNEY_CONFLICT`, `ROUTE_INCOMPATIBLE`, `SEATS_INSUFFICIENT`.
-
-### 3.16 Joining-booking driver decision
-
-`POST /v1/driver/bookings/{bookingId}/accept` and `/reject` apply to bookings in `PENDING_DRIVER_APPROVAL`.
+`POST /v1/driver/bookings/{bookingId}/accept` and `/reject` apply to en-route bookings in `PENDING_DRIVER_APPROVAL`.
 
 ```json
 { "decisionNote": "Can collect at Summit without delaying confirmed passengers" }
@@ -643,31 +521,15 @@ Response:
 
 Acceptance response returns the booking in `HELD` for digital payment or `CONFIRMED` for cash. Rejection/expiry releases all segment allocations exactly once. Errors: `INVALID_STATE`, `PICKUP_NO_LONGER_REACHABLE`, `ROUTE_INCOMPATIBLE`, `DETOUR_LIMIT_EXCEEDED`, `SEATS_UNAVAILABLE`.
 
-### 3.17 Route lock release semantics
-
-Every offer/opportunity decision response affecting a `FIRST_ACCEPTED_REQUEST` journey includes:
-
-```json
-"routeSelection": {
-  "strategy": "FIRST_ACCEPTED_REQUEST",
-  "status": "LOCKED",
-  "routeVersionId": "…",
-  "pendingPassengerConfirmation": true
-}
-```
-
-If the dependent passenger confirmation fails and no other commitment exists, a subsequent authoritative fetch returns `status: "UNDECIDED"` and `routeVersionId: null` (or `SELECTED` for a driver-selected route). Clients must not infer route state from WebSocket hints; they must refetch the ride/offer.
-
-### 3.18 WebSocket topics
+### 3.12 WebSocket topics
 
 | Destination | Subscriber | Payload |
 |---|---|---|
 | `/topic/rides/{rideId}/location` | Booked passengers, trip-share viewers | `{lat, lng, heading, at}` (throttled) |
-| `/topic/rides/{rideId}/status` | Booked passengers, driver | Ride state and route-selection state changes |
+| `/topic/rides/{rideId}/status` | Booked passengers, driver | Ride state changes |
 | `/user/queue/bookings` | Passenger | Booking and payment state changes |
-| `/user/queue/ride-requests` | Passenger | Offer received, expired or superseded; opportunity proposal available |
-| `/user/queue/driver-dispatch` | Driver | New instant dispatch, request or journey opportunity; offer accepted or superseded |
-| `/user/queue/driver-route-lock` | Driver | Authoritative hint that a route lock changed; client must refetch |
+| `/user/queue/route-alerts` | Passenger | A matching ride was published for one of the passenger's route alerts |
+| `/user/queue/en-route-requests` | Driver | New en-route booking request requiring driver approval |
 
 The server authorises every `SUBSCRIBE`. WebSocket messages are hints: clients refetch the REST resource for the authoritative state.
 
@@ -684,13 +546,11 @@ The server authorises every `SUBSCRIBE`. WebSocket messages are hints: clients r
 | `QUOTE_EXPIRED`, `QUOTE_CHANGED` | 409 | Re-quote required |
 | `CASH_NOT_AVAILABLE` | 409 | Driver cash-ineligible or the ride is digital-only |
 | `DIGITAL_PAYMENT_REQUIRED`, `PASSENGER_RESTRICTED` | 403 | Passenger restrictions |
-| `OFFER_EXPIRED`, `OFFER_NOT_PENDING`, `REQUEST_NOT_OPEN` | 409 | Demand conflicts |
 | `DRIVER_NOT_ELIGIBLE`, `VEHICLE_NOT_APPROVED`, `DOCUMENT_EXPIRED` | 403 | Driver capability failures |
-| `FARE_OUT_OF_BAND`, `SEATS_EXCEED_CAPACITY`, `LIMIT_EXCEEDS_PLATFORM_CAP` | 422 | Driver input outside policy |
-| `ROUTE_INCOMPATIBLE`, `OPPOSITE_DIRECTION`, `PICKUP_NOT_REACHABLE`, `DETOUR_LIMIT_EXCEEDED`, `PICKUP_DISTANCE_EXCEEDED` | 409 | Route/distance hard-filter failures |
-| `JOURNEY_CONFLICT`, `MODE_CONFLICT` | 409 | Conflicting driver journey or mode commitment |
-| `OPPORTUNITY_EXPIRED`, `OPPORTUNITY_ALREADY_ACCEPTED`, `OPPORTUNITY_NOT_OPEN` | 409 | Demand-opportunity conflicts |
-| `COLLECTION_LOCATION_INVALID`, `ROUTE_REQUIRED`, `ROUTE_NOT_ALLOWED`, `INVALID_DEPARTURE_POLICY` | 422 | Journey publication validation |
+| `SEATS_EXCEED_CAPACITY` | 422 | Driver input outside policy |
+| `ROUTE_INCOMPATIBLE`, `PICKUP_NOT_REACHABLE`, `DETOUR_LIMIT_EXCEEDED`, `PICKUP_DISTANCE_EXCEEDED` | 409 | Route/distance hard-filter failures |
+| `JOURNEY_CONFLICT` | 409 | Conflicting driver journey commitment |
+| `COLLECTION_LOCATION_INVALID`, `INVALID_DEPARTURE_POLICY` | 422 | Journey publication validation |
 | `HOLD_EXPIRED`, `BOOKING_NOT_HELD`, `METHOD_UNAVAILABLE`, `PROVIDER_UNAVAILABLE` | 409 / 503 | Payment |
 | `PREPAID_LIMIT_EXCEEDED`, `PAYOUT_BELOW_MINIMUM`, `PAYOUT_DESTINATION_COOLING_OFF` | 422 | Driver finance |
 | `BOOKINGS_UNRESOLVED`, `INVALID_STATE` | 409 | Ride operations |
@@ -701,13 +561,13 @@ The server authorises every `SUBSCRIBE`. WebSocket messages are hints: clients r
 ## 5. Security requirements per endpoint
 
 - Every `/v1` handler resolves the resource and checks ownership or relationship before acting:
-  - a passenger may access only their own bookings and requests;
-  - a driver may access only their own rides, offers, wallet and the manifests of their rides;
-  - a passenger sees a driver's details only for a booked or offered ride.
+  - a passenger may access only their own bookings, saved routes and route alerts;
+  - a driver may access only their own rides, wallet and the manifests of their rides;
+  - a passenger sees a driver's details only for a booked ride.
 - Personal data in responses is minimal:
   - phone numbers only inside the contact window (product §20);
   - masked plates in search results, with the full plate after booking;
-  - no exact passenger pins in driver search lists, only the hub or the nearest landmark until an offer is accepted.
+  - no exact passenger pins in driver search lists, only the hub or the nearest landmark until booking is confirmed.
 - Webhook endpoints accept only `POST` with a size limit. They never return internal details, and they are processed with a verify call.
 
 ---

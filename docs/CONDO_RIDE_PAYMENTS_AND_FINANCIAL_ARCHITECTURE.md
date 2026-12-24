@@ -1,6 +1,6 @@
 # Condo Ride — Payments and Financial Architecture
 
-**Version:** 2.1 (supersedes v1.1 technical spec Sections 12–13 and product spec Section 15 for detail)
+**Version:** 3.0 (supersedes v1.1 technical spec Sections 12–13 and product spec Section 15 for detail)
 **Status:** Reviewed baseline. Provider facts were verified from official developer documentation on 2026-12-07 and must be re-confirmed during merchant onboarding (`D-08`).
 **Related:** [Product requirements §16–19](CONDO_RIDE_PRODUCT_REQUIREMENTS.md) · [Technical design](CONDO_RIDE_TECHNICAL_DESIGN_REQUIREMENTS.md) · [Database design §11–14](CONDO_RIDE_DATABASE_DESIGN.md) · [API specification](CONDO_RIDE_API_SPECIFICATION.md) · [Regulatory review](CONDO_RIDE_ETHIOPIA_REGULATORY_AND_MARKET_REVIEW.md)
 
@@ -15,7 +15,7 @@ All amounts in examples are **illustrative**. A 12% commission and the 200 ETB f
 3. **No ambiguous balances.** Passenger deposited money, passenger promotional credit, driver prepaid deposits, driver earnings, driver commission debt, funds held for future rides, provider clearing and platform revenue are separate accounts. **[AGREED]**
 4. **Integer money.** `bigint` santim (1 ETB = 100 santim) with a currency code on every amount; percentages in basis points.
 5. **Idempotency everywhere.** Every journal has a unique idempotency key derived from its business event (for example `RIDE_COMPLETED:{rideId}:EARNINGS`). Replays are no-ops.
-6. **Estimates are not accounting.** Expected earnings shown in a ride draft, offer or journey opportunity are pricing projections only. No ledger posting, liability, receivable, reward qualification or payable balance is created before the relevant booking/ride completion event.
+6. **Estimates are not accounting.** Expected earnings shown in a ride draft are pricing projections only. No ledger posting, liability, receivable, reward qualification or payable balance is created before the relevant booking/ride completion event.
 6. **Operational status ≠ accounting status.** Payment-intent state and ledger postings are separate, linked by references.
 7. **Provider independence.** The domain talks to a `PaymentProvider` port. Provider quirks live in adapters.
 
@@ -392,9 +392,8 @@ eligible = override_active
 
 ### 8.2 Enforcement points (all inside a transaction that locks the position row `FOR UPDATE`)
 
-1. Confirming a cash booking (Browse, Find me a ride, offer acceptance, recurring instance generation).
-2. A driver submitting a cash-capable offer, rechecked at acceptance.
-3. A driver publishing a ride with cash allowed. Allowed when ineligible, but the ride accepts digital only until the driver is eligible again; the UI explains this.
+1. Confirming a cash booking (Browse, Smart search, en-route booking, recurring instance generation).
+2. A driver publishing a ride with cash allowed. Allowed when ineligible, but the ride accepts digital only until the driver is eligible again; the UI explains this.
 
 ### 8.3 Ride completion order (one transaction per ride)
 
@@ -492,7 +491,7 @@ Separate accounts (2910 principal and receivable) and tables exist only behind a
 
 ## 13. Open items (see the decision register)
 
-`D-04` legal money-flow model · `D-05` passenger deposited wallet structure · `D-06` prepaid deposit refunds on exit · `D-08` provider capabilities (webhook key, refund windows, wallet payout codes, ArifPay refunds) · `D-09` commission rate, base and who bears gateway fees · `D-11` promotion redemption on cash rides · `D-13` payout schedule, minimum and fee bearer · `D-14` VAT and withholding · `D-34` driver fare-adjustment band under platform-controlled pricing.
+`D-04` legal money-flow model · `D-05` passenger deposited wallet structure · `D-06` prepaid deposit refunds on exit · `D-08` provider capabilities (webhook key, refund windows, wallet payout codes, ArifPay refunds) · `D-09` commission rate, base and who bears gateway fees · `D-11` promotion redemption on cash rides · `D-13` payout schedule, minimum and fee bearer · `D-14` VAT and withholding.
 
 ---
 

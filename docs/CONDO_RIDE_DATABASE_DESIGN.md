@@ -1,6 +1,6 @@
 # Condo Ride — Database Design
 
-**Version:** 2.1
+**Version:** 3.0
 **Target:** PostgreSQL 17+ with the PostGIS 3.5+, `pg_trgm`, `pgcrypto` and `citext` extensions; Flyway migrations; jOOQ code generation. The DDL below is grouped by module for reading. Migrations must create tables in dependency order (for example, `geo` and `fleet` before the `driver` tables that reference them).
 **Related:** [Technical design §6, §8, §10](CONDO_RIDE_TECHNICAL_DESIGN_REQUIREMENTS.md) · [Payments and financial architecture](CONDO_RIDE_PAYMENTS_AND_FINANCIAL_ARCHITECTURE.md) · [API specification](CONDO_RIDE_API_SPECIFICATION.md)
 
@@ -27,22 +27,20 @@ This document is the schema contract. The DDL is **normative for structure, cons
 identity.users ─┬─ identity.user_roles
                 ├─ passenger.passenger_profiles ── passenger.saved_places / saved_routes / trusted_contacts
                 └─ driver.driver_profiles ─┬─ driver.verification_documents
-                                           ├─ driver.driver_mode_settings
                                            ├─ driver.availability_windows
                                            ├─ driver.driver_presence (1:1)
                                            └─ fleet.driver_vehicle_authorisations ── fleet.vehicles ── fleet.vehicle_categories
-geo.communities ── geo.places (HUB|LANDMARK|DESTINATION) ── geo.place_aliases
+geo.communities ── geo.places (HUB|LANDMARK|DESTINATION|STOP) ── geo.place_aliases
 geo.pickup_zones ── geo.pickup_zone_places ── geo.places
 geo.routes ── geo.route_versions ── geo.route_locations ── geo.places ; geo.routes.reverse_route_id ── geo.routes
 ride.recurring_schedules ─< ride.recurring_schedule_locations
 ride.recurring_schedules ─< ride.rides ─< ride.ride_service_locations
-ride.rides ─< ride.ride_stops ; ride.rides ─< ride.ride_segments ; ride.rides ─< ride.ride_route_selection_history
+ride.rides ─< ride.ride_stops ; ride.rides ─< ride.ride_segments
 ride.rides ─< booking.bookings ─< booking.booking_travellers
 booking.bookings ─< booking.booking_segment_allocations >─ ride.ride_segments
 booking.recurring_seat_bookings ─< booking.bookings ; booking.recurring_seat_booking_skips
-demand.match_searches ; demand.ride_requests ─< demand.ride_request_dispatches ; demand.ride_requests ─< demand.ride_offers
-demand.journey_opportunities ─< demand.journey_opportunity_requests >─ demand.ride_requests
-demand.journey_opportunities ─< demand.journey_opportunity_dispatches
+demand.match_searches ; demand.route_alert_matches
+passenger.saved_routes ─> geo.routes                                   -- route alerts
 pricing.fare_tables ─< pricing.fare_table_entries ; pricing.distance_fare_rules ; pricing.directional_pricing_rules ; pricing.commission_rules ; pricing.fare_quotes
 payment.payment_intents ─< payment.payment_intent_targets ; payment.provider_events ; payment.refunds ; payment.payouts
 ledger.ledger_accounts ─< ledger.ledger_postings >─ ledger.ledger_journals ; ledger.account_balances ; ledger.wallet_holds
@@ -161,13 +159,21 @@ CREATE TABLE passenger.saved_places (
   location geography(Point,4326), private_note_enc bytea,     -- e.g. block/house: encrypted, never shared
   created_at timestamptz NOT NULL DEFAULT now()
 );
-CREATE TABLE passenger.saved_routes (
+CREATE TABLE passenger.saved_routes (                          -- route alerts: notify when a matching ride is published
   id uuid PRIMARY KEY, user_id uuid NOT NULL REFERENCES identity.users(id),
-  origin_place_id uuid NOT NULL REFERENCES geo.places(id), destination_place_id uuid NOT NULL REFERENCES geo.places(id),
+  route_id uuid NOT NULL REFERENCES geo.routes(id),            -- ★ always a platform-defined route
+  preferred_pickup_place_id uuid REFERENCES geo.places(id),    -- preferred stop within the route; null = any pickup stop
+  preferred_dropoff_place_id uuid REFERENCES geo.places(id),   -- preferred stop within the route; null = any dropoff stop
   days_of_week smallint NOT NULL CHECK (days_of_week BETWEEN 1 AND 127),   -- bitmask Mon=1..Sun=64
   window_start time NOT NULL, window_end time NOT NULL,
-  alerts_enabled boolean NOT NULL DEFAULT true, created_at timestamptz NOT NULL DEFAULT now()
+  seats smallint NOT NULL DEFAULT 1 CHECK (seats > 0),
+  alerts_enabled boolean NOT NULL DEFAULT true,
+  notify_channels text[] NOT NULL DEFAULT '{IN_APP,PUSH}',     -- which channels to use for alerts
+  status text NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE','PAUSED','DELETED')),
+  created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (user_id, route_id, days_of_week, window_start)      -- ★ no duplicate alerts for same route/window
 );
+CREATE INDEX ON passenger.saved_routes (route_id, days_of_week) WHERE status = 'ACTIVE' AND alerts_enabled = true;
 CREATE TABLE passenger.trusted_contacts (
   id uuid PRIMARY KEY, user_id uuid NOT NULL REFERENCES identity.users(id),
   name text NOT NULL, phone_e164 text NOT NULL, auto_share boolean NOT NULL DEFAULT false,
@@ -189,8 +195,7 @@ CREATE TABLE driver.driver_profiles (
   national_id_enc         bytea, national_id_hash text UNIQUE,
   fayda_verified_at       timestamptz,
   tin_enc                 bytea,
-  instant_matching_opt_in boolean NOT NULL DEFAULT false,
-  request_notifications_opt_in boolean NOT NULL DEFAULT false,
+  route_alert_notifications_opt_in boolean NOT NULL DEFAULT true,  -- receive notifications when passengers set alerts on routes the driver serves
   rating_avg numeric(3,2), rating_count int NOT NULL DEFAULT 0,
   completed_rides int NOT NULL DEFAULT 0, on_time_rides int NOT NULL DEFAULT 0,
   approved_at timestamptz, created_at timestamptz NOT NULL DEFAULT now(), version int NOT NULL DEFAULT 0
@@ -217,46 +222,25 @@ CREATE TABLE driver.driver_status_history (
   actor_type text NOT NULL, actor_id uuid, at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE driver.driver_mode_settings (          -- independent Schedule/Instant mode configuration
-  driver_id uuid NOT NULL REFERENCES driver.driver_profiles(user_id),
-  mode text NOT NULL CHECK (mode IN ('SCHEDULE','INSTANT')),
-  enabled boolean NOT NULL DEFAULT false,
-  default_vehicle_id uuid REFERENCES fleet.vehicles(id),
-  default_route_selection_strategy text CHECK (default_route_selection_strategy IN ('DRIVER_SELECTED','FIRST_ACCEPTED_REQUEST')),
-  notifications_enabled boolean NOT NULL DEFAULT true,
-  max_pickup_distance_m int,                         -- NULL = use scoped platform default; driver values may only tighten caps
-  max_pickup_travel_time_s int,
-  max_route_detour_distance_m int,
-  max_route_detour_travel_time_s int,
-  created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), version int NOT NULL DEFAULT 0,
-  PRIMARY KEY (driver_id, mode),
-  CHECK (max_pickup_distance_m IS NULL OR max_pickup_distance_m > 0),
-  CHECK (max_pickup_travel_time_s IS NULL OR max_pickup_travel_time_s > 0),
-  CHECK (max_route_detour_distance_m IS NULL OR max_route_detour_distance_m >= 0),
-  CHECK (max_route_detour_travel_time_s IS NULL OR max_route_detour_travel_time_s >= 0)
-);
-
 CREATE TABLE driver.availability_windows (
   id uuid PRIMARY KEY, driver_id uuid NOT NULL REFERENCES driver.driver_profiles(user_id),
   vehicle_id uuid REFERENCES fleet.vehicles(id),
   kind text NOT NULL CHECK (kind IN ('RECURRING','ONE_OFF')),
   days_of_week smallint, on_date date,
   start_time time NOT NULL, end_time time NOT NULL,
-  mode text NOT NULL DEFAULT 'SCHEDULE' CHECK (mode IN ('SCHEDULE','INSTANT')),
   route_id uuid REFERENCES geo.routes(id),
-  service_area_id uuid REFERENCES geo.service_areas(id),
   valid_from date NOT NULL, valid_until date,
   CHECK ((kind='RECURRING' AND days_of_week IS NOT NULL) OR (kind='ONE_OFF' AND on_date IS NOT NULL))
 );
 
-CREATE TABLE driver.driver_presence (                 -- authoritative-enough snapshot for matching; Redis holds the hot copy
+CREATE TABLE driver.driver_presence (                 -- authoritative-enough snapshot for search; Redis holds the hot copy
   driver_id          uuid PRIMARY KEY REFERENCES driver.driver_profiles(user_id),
   state              text NOT NULL CHECK (state IN ('OFFLINE','AVAILABLE','ON_RIDE')),
   vehicle_id         uuid REFERENCES fleet.vehicles(id),
   location           geography(Point,4326),
   heading_deg        smallint,
-  intended_destination geography(Point,4326),
-  selected_route_version_id uuid REFERENCES geo.route_versions(id),
+  current_ride_id    uuid,                             -- set when ON_RIDE; null otherwise
+  current_route_version_id uuid REFERENCES geo.route_versions(id),
   updated_at         timestamptz NOT NULL
 );
 CREATE INDEX ON driver.driver_presence USING gist (location) WHERE state = 'AVAILABLE';
@@ -336,7 +320,7 @@ CREATE TABLE geo.pickup_zone_places (
 
 CREATE TABLE geo.service_areas (
   id uuid PRIMARY KEY, name text NOT NULL, boundary geography(MultiPolygon,4326) NOT NULL,
-  instant_matching_enabled boolean NOT NULL DEFAULT false
+  status text NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('DRAFT','ACTIVE','PAUSED','RETIRED'))
 );
 
 CREATE TABLE geo.routes (                          -- platform-defined registered route template
@@ -377,19 +361,17 @@ CREATE TABLE ride.recurring_schedules (
   id uuid PRIMARY KEY,
   driver_id uuid NOT NULL REFERENCES driver.driver_profiles(user_id),
   vehicle_id uuid NOT NULL REFERENCES fleet.vehicles(id),
-  route_version_id uuid NOT NULL REFERENCES geo.route_versions(id),       -- MVP recurring schedules require DRIVER_SELECTED routes
+  route_version_id uuid NOT NULL REFERENCES geo.route_versions(id),
   direction_type text NOT NULL DEFAULT 'OTHER' CHECK (direction_type IN ('OUTBOUND','RETURN','OTHER')),
   days_of_week smallint NOT NULL CHECK (days_of_week BETWEEN 1 AND 127),
   departure_local_time time NOT NULL, timezone text NOT NULL DEFAULT 'Africa/Addis_Ababa',
   seats_offered smallint NOT NULL CHECK (seats_offered > 0),
-  fare_adjustment_bps int NOT NULL DEFAULT 0,
   cash_allowed boolean NOT NULL DEFAULT true, digital_allowed boolean NOT NULL DEFAULT true,
   booking_cutoff_minutes smallint NOT NULL DEFAULT 10,
   departure_commitment text NOT NULL DEFAULT 'GUARANTEED' CHECK (departure_commitment IN ('GUARANTEED','CONDITIONAL')),
   min_passengers smallint, min_journey_revenue_minor bigint,
   conditional_decision_minutes_before_departure smallint NOT NULL DEFAULT 30,
   max_pickup_distance_m int, max_pickup_travel_time_s int,
-  max_route_detour_distance_m int, max_route_detour_travel_time_s int,
   paired_schedule_id uuid REFERENCES ride.recurring_schedules(id),       -- convenience link only; inventory and status stay independent
   valid_from date NOT NULL, valid_until date,
   generated_until date,
@@ -413,53 +395,36 @@ CREATE TABLE ride.rides (
   driver_id uuid NOT NULL REFERENCES driver.driver_profiles(user_id),
   vehicle_id uuid NOT NULL REFERENCES fleet.vehicles(id),
   vehicle_category_code text NOT NULL REFERENCES fleet.vehicle_categories(code),
-  operating_mode text NOT NULL CHECK (operating_mode IN ('SCHEDULE','INSTANT')),
-  route_selection_strategy text NOT NULL CHECK (route_selection_strategy IN ('DRIVER_SELECTED','FIRST_ACCEPTED_REQUEST')),
-  route_selection_status text NOT NULL CHECK (route_selection_status IN ('UNDECIDED','SELECTED','LOCKED','ACTIVE','COMPLETED','RELEASED')),
-  route_version_id uuid REFERENCES geo.route_versions(id),
+  route_version_id uuid NOT NULL REFERENCES geo.route_versions(id),       -- ★ route is ALWAYS required; no undecided state
   route_direction_type text CHECK (route_direction_type IN ('OUTBOUND','RETURN','OTHER')),
   schedule_id uuid REFERENCES ride.recurring_schedules(id),
   occurrence_date date,
-  origin_offer_id uuid,                                    -- set when created from an accepted proposed offer
-  status text NOT NULL CHECK (status IN ('DRAFT','MATCHING','PUBLISHED','READY_TO_DEPART','IN_PROGRESS','COMPLETED','CANCELLED','NOT_OPERATED','EXPIRED')),
-  departure_at timestamptz,                                -- required for SCHEDULE; normally null for unmatched INSTANT
-  availability_started_at timestamptz,
-  matching_expires_at timestamptz,                         -- instant/route-undecided matching window
-  estimated_first_pickup_at timestamptz,                   -- ETA after first instant acceptance; distinct from matching expiry
+  status text NOT NULL CHECK (status IN ('DRAFT','PUBLISHED','READY_TO_DEPART','IN_PROGRESS','COMPLETED','CANCELLED','NOT_OPERATED')),
+  departure_at timestamptz NOT NULL,                                       -- ★ always required: this is a scheduled platform
   booking_cutoff_at timestamptz,
   seats_total smallint NOT NULL CHECK (seats_total > 0),
-  fare_table_id uuid, fare_adjustment_bps int NOT NULL DEFAULT 0,
+  fare_table_id uuid,
   cash_allowed boolean NOT NULL, digital_allowed boolean NOT NULL,
   departure_commitment text NOT NULL DEFAULT 'NOT_APPLICABLE' CHECK (departure_commitment IN ('GUARANTEED','CONDITIONAL','NOT_APPLICABLE')),
   min_passengers smallint, min_journey_revenue_minor bigint, conditional_deadline_at timestamptz,
   max_pickup_distance_m int NOT NULL CHECK (max_pickup_distance_m > 0),
   max_pickup_travel_time_s int NOT NULL CHECK (max_pickup_travel_time_s > 0),
-  max_route_detour_distance_m int NOT NULL CHECK (max_route_detour_distance_m >= 0),
-  max_route_detour_travel_time_s int NOT NULL CHECK (max_route_detour_travel_time_s >= 0),
-  allow_join_in_progress boolean NOT NULL DEFAULT false,
+  en_route_booking_enabled boolean NOT NULL DEFAULT true,                   -- whether passengers can book while ride is IN_PROGRESS
   requires_driver_approval boolean NOT NULL DEFAULT false,
-  route_lock_pending_confirmation boolean NOT NULL DEFAULT false,
-  route_locked_at timestamptz, route_released_at timestamptz, route_release_reason text,
-  actual_route_geometry geometry(LineString,4326),          -- derived from GPS trail; separate from the registered route
+  actual_route_geometry geometry(LineString,4326),                          -- derived from GPS trail; separate from the registered route
+  estimated_arrival jsonb,                                                  -- per-stop ETA snapshots; updated during IN_PROGRESS
   published_at timestamptz, started_at timestamptz, completed_at timestamptz,
   cancelled_at timestamptz, cancel_reason text,
   created_at timestamptz NOT NULL DEFAULT now(), version int NOT NULL DEFAULT 0,
   CHECK (cash_allowed OR digital_allowed),
-  CHECK ((operating_mode = 'SCHEDULE' AND departure_at IS NOT NULL) OR operating_mode = 'INSTANT'),
-  CHECK (
-    (route_selection_status = 'UNDECIDED' AND route_version_id IS NULL)
-    OR (route_selection_status IN ('SELECTED','LOCKED','ACTIVE','COMPLETED') AND route_version_id IS NOT NULL)
-    OR route_selection_status = 'RELEASED'
-  ),
-  CHECK (route_lock_pending_confirmation = false OR route_selection_status = 'LOCKED'),
   CHECK (departure_commitment <> 'CONDITIONAL' OR min_passengers IS NOT NULL OR min_journey_revenue_minor IS NOT NULL),
-  UNIQUE (schedule_id, occurrence_date)                     -- ★ idempotent generation
+  UNIQUE (schedule_id, occurrence_date)                                    -- ★ idempotent generation
 );
 CREATE INDEX rides_bookable_idx ON ride.rides (departure_at) WHERE status IN ('PUBLISHED','READY_TO_DEPART');
-CREATE INDEX rides_matching_idx ON ride.rides (operating_mode, status, matching_expires_at) WHERE status = 'MATCHING';
+CREATE INDEX rides_en_route_idx ON ride.rides (route_version_id, status) WHERE status = 'IN_PROGRESS' AND en_route_booking_enabled = true;
 CREATE INDEX ON ride.rides (driver_id, departure_at);
 CREATE INDEX ON ride.rides (route_version_id, status);
--- seats_total <= vehicle approved capacity is enforced in the application service at publish/acceptance time (and by trigger).
+-- seats_total <= vehicle approved capacity is enforced in the application service at publish time (and by trigger).
 
 CREATE TABLE ride.ride_service_locations (                 -- driver-enabled locations for this journey
   ride_id uuid NOT NULL REFERENCES ride.rides(id),
@@ -472,7 +437,7 @@ CREATE TABLE ride.ride_service_locations (                 -- driver-enabled loc
   CHECK (pickup_enabled OR dropoff_enabled)
 );
 CREATE INDEX ON ride.ride_service_locations (place_id, pickup_enabled);
--- Application invariant for Schedule Mode: at least one row with pickup_enabled=true and is_initial_collection=true.
+-- Application invariant: at least one row with pickup_enabled=true and is_initial_collection=true.
 
 CREATE TABLE ride.ride_stops (                             -- planned ordered locations after route establishment
   ride_id uuid NOT NULL REFERENCES ride.rides(id),
@@ -503,14 +468,6 @@ CREATE TABLE ride.ride_segments (                          -- authoritative segm
   CHECK (seats_reserved BETWEEN 0 AND capacity_seats)       -- ★ never overbook a route section
 );
 
-CREATE TABLE ride.ride_route_selection_history (
-  id uuid PRIMARY KEY, ride_id uuid NOT NULL REFERENCES ride.rides(id),
-  from_status text, to_status text NOT NULL,
-  from_route_version_id uuid, to_route_version_id uuid,
-  reason text, actor_type text NOT NULL CHECK (actor_type IN ('DRIVER','PASSENGER','STAFF','SYSTEM')), actor_id uuid,
-  correlation_id text, at timestamptz NOT NULL DEFAULT now()
-);
-
 CREATE TABLE ride.ride_status_history (
   id uuid PRIMARY KEY, ride_id uuid NOT NULL REFERENCES ride.rides(id),
   from_status text, to_status text NOT NULL, reason text,
@@ -535,10 +492,10 @@ CREATE TABLE booking.bookings (
   ride_id uuid NOT NULL REFERENCES ride.rides(id),
   booker_user_id uuid NOT NULL REFERENCES identity.users(id),
   status text NOT NULL CHECK (status IN ('HELD','PENDING_DRIVER_APPROVAL','CONFIRMED','BOARDED','COMPLETED','NO_SHOW','CANCELLED','EXPIRED','REJECTED')),
-  participation_type text NOT NULL CHECK (participation_type IN ('SCHEDULED','INSTANT','JOINING_EXISTING')),
+  participation_type text NOT NULL CHECK (participation_type IN ('ADVANCE','EN_ROUTE')),
   seats smallint NOT NULL CHECK (seats > 0),
 
-  pickup_seq smallint, dropoff_seq smallint,                    -- route-location sequence when applicable; null for exact pins
+  pickup_seq smallint, dropoff_seq smallint,                    -- route-location sequence; null for exact pins
   pickup_route_offset_m int NOT NULL, dropoff_route_offset_m int NOT NULL,
   requested_pickup_place_id uuid REFERENCES geo.places(id), requested_pickup_point geography(Point,4326) NOT NULL,
   pickup_place_id uuid REFERENCES geo.places(id), pickup_point geography(Point,4326) NOT NULL, -- actual agreed boarding location
@@ -546,8 +503,8 @@ CREATE TABLE booking.bookings (
   dropoff_place_id uuid REFERENCES geo.places(id), dropoff_point geography(Point,4326) NOT NULL,
   pickup_relocation_consent_at timestamptz,                     -- required when pickup differs from the requested place/point
 
-  source text NOT NULL CHECK (source IN ('BROWSE','FIND_ME_A_RIDE','REQUEST_OFFER','JOURNEY_OPPORTUNITY','RECURRING','WAITLIST','ADMIN')),
-  ride_offer_id uuid, recurring_seat_booking_id uuid,
+  source text NOT NULL CHECK (source IN ('BROWSE','SMART_SEARCH','ROUTE_ALERT','RECURRING','WAITLIST','ADMIN')),
+  recurring_seat_booking_id uuid,
   fare_quote_id uuid NOT NULL,
   fare_per_seat_minor bigint NOT NULL, fare_total_minor bigint NOT NULL,        -- driver fare (commission base)
   platform_discount_minor bigint NOT NULL DEFAULT 0, tax_minor bigint NOT NULL DEFAULT 0,
@@ -563,7 +520,9 @@ CREATE TABLE booking.bookings (
   boarding_pin_hash text NOT NULL,
   boarded_at timestamptz, boarding_method text CHECK (boarding_method IN ('PIN','QR','MANUAL')), boarding_offline boolean,
   dropped_off_at timestamptz,
-  policy_versions jsonb NOT NULL,                               -- cancellation, no-show, matching and detour policies used at booking time
+  estimated_pickup_at timestamptz,                               -- ETA for passenger waiting time display
+  estimated_dropoff_at timestamptz,                              -- ETA for arrival at destination
+  policy_versions jsonb NOT NULL,                               -- cancellation, no-show and detour policies used at booking time
   cancelled_at timestamptz, cancelled_by_type text, cancel_reason text,
   created_at timestamptz NOT NULL DEFAULT now(), confirmed_at timestamptz, version int NOT NULL DEFAULT 0,
   CHECK ((pickup_seq IS NULL) = (dropoff_seq IS NULL)),
@@ -628,116 +587,29 @@ CREATE UNIQUE INDEX ON booking.bookings (recurring_seat_booking_id, ride_id) WHE
 -- P2: booking.waitlist_entries. Segment inventory is MVP and no longer deferred.
 ```
 
-## 9. Demand (search, requests, offers, opportunities)
+## 9. Search and alerts
 
 ```sql
 CREATE TABLE demand.match_searches (            -- analytics + explanation; purged after 90 days
   id uuid PRIMARY KEY, passenger_user_id uuid NOT NULL REFERENCES identity.users(id),
-  path text NOT NULL CHECK (path IN ('BROWSE','FIND_ME_A_RIDE')),
+  path text NOT NULL CHECK (path IN ('BROWSE','SMART_SEARCH')),
   criteria jsonb NOT NULL, weights_version int, result_count int NOT NULL,
   top_results jsonb, created_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE demand.ride_requests (
+CREATE TABLE demand.route_alert_matches (        -- tracks which ride publications triggered which route alerts
   id uuid PRIMARY KEY,
-  passenger_user_id uuid NOT NULL REFERENCES identity.users(id),
-  mode text NOT NULL CHECK (mode IN ('INSTANT','SCHEDULED')),
-  status text NOT NULL CHECK (status IN ('OPEN','OFFERED','ACCEPTED','FULFILLED','CANCELLED','EXPIRED')),
-  origin_place_id uuid REFERENCES geo.places(id), origin_point geography(Point,4326) NOT NULL,
-  destination_place_id uuid REFERENCES geo.places(id), destination_point geography(Point,4326) NOT NULL,
-  window_start timestamptz NOT NULL, window_end timestamptz NOT NULL,
-  time_semantics text NOT NULL CHECK (time_semantics IN ('LEAVE_AFTER','ARRIVE_BY','AROUND')),
-  seats smallint NOT NULL CHECK (seats > 0),
-  vehicle_category_code text REFERENCES fleet.vehicle_categories(code),
-  max_fare_per_seat_minor bigint, max_walk_m int NOT NULL DEFAULT 500,
-  payment_preference text NOT NULL CHECK (payment_preference IN ('CASH','DIGITAL','ANY')),
-  source_search_id uuid REFERENCES demand.match_searches(id),
-  expires_at timestamptz NOT NULL,
-  accepted_offer_id uuid, booking_id uuid,
-  created_at timestamptz NOT NULL DEFAULT now(), version int NOT NULL DEFAULT 0,
-  CHECK (window_start < window_end)
+  saved_route_id uuid NOT NULL REFERENCES passenger.saved_routes(id),
+  ride_id uuid NOT NULL REFERENCES ride.rides(id),
+  passenger_user_id uuid NOT NULL,
+  matched_at timestamptz NOT NULL DEFAULT now(),
+  notification_sent boolean NOT NULL DEFAULT false,
+  notification_sent_at timestamptz,
+  booking_id uuid REFERENCES booking.bookings(id),     -- set if the passenger booked after this alert
+  UNIQUE (saved_route_id, ride_id)                      -- ★ no duplicate alerts for the same ride
 );
-CREATE INDEX ON demand.ride_requests USING gist (origin_point) WHERE status IN ('OPEN','OFFERED');
-CREATE INDEX ON demand.ride_requests (expires_at) WHERE status IN ('OPEN','OFFERED');
-CREATE UNIQUE INDEX ON demand.ride_requests (passenger_user_id) WHERE status IN ('OPEN','OFFERED') AND mode = 'INSTANT';   -- one live instant request
-
-CREATE TABLE demand.ride_request_dispatches (
-  request_id uuid NOT NULL REFERENCES demand.ride_requests(id),
-  driver_id uuid NOT NULL REFERENCES driver.driver_profiles(user_id),
-  batch_no smallint NOT NULL, notified_at timestamptz NOT NULL, seen_at timestamptz,
-  rank_score numeric, eta_s int,
-  PRIMARY KEY (request_id, driver_id)                                  -- ★ no duplicate notification
-);
-
-CREATE TABLE demand.ride_offers (
-  id uuid PRIMARY KEY,
-  request_id uuid NOT NULL REFERENCES demand.ride_requests(id),
-  driver_id uuid NOT NULL REFERENCES driver.driver_profiles(user_id),
-  vehicle_id uuid NOT NULL REFERENCES fleet.vehicles(id),
-  ride_id uuid REFERENCES ride.rides(id),                              -- existing ride, or ride created on acceptance
-  journey_opportunity_id uuid,                                         -- grouped-demand source; cross-checked in the application because offer/opportunity references are cyclic
-  kind text NOT NULL CHECK (kind IN ('EXISTING_RIDE','PROPOSED_RIDE')),
-  status text NOT NULL CHECK (status IN ('PENDING','ACCEPTED','DECLINED','WITHDRAWN','EXPIRED','SUPERSEDED','FAILED')),
-  snapshot jsonb NOT NULL,                     -- route version, stops/offsets, pickup/drop-off, departure/ETA, seats, vehicle, payment methods, detours
-  fare_quote_id uuid NOT NULL, fare_per_seat_minor bigint NOT NULL,
-  cash_allowed boolean NOT NULL,
-  expires_at timestamptz NOT NULL, failure_reason text,
-  created_at timestamptz NOT NULL DEFAULT now(), decided_at timestamptz,
-  CHECK (kind <> 'EXISTING_RIDE' OR ride_id IS NOT NULL)
-);
-CREATE UNIQUE INDEX ON demand.ride_offers (request_id, driver_id) WHERE status = 'PENDING';       -- ★ one pending offer per driver per request
-CREATE UNIQUE INDEX ON demand.ride_offers (request_id) WHERE status = 'ACCEPTED';               -- ★ at most one accepted offer
-CREATE INDEX ON demand.ride_offers (expires_at) WHERE status = 'PENDING';
-
-CREATE TABLE demand.journey_opportunities (                 -- deterministic grouped demand proposal
-  id uuid PRIMARY KEY,
-  mode text NOT NULL CHECK (mode IN ('SCHEDULE','INSTANT')),
-  status text NOT NULL CHECK (status IN ('DRAFT','OPEN','DRIVER_ACCEPTED','PASSENGER_CONFIRMATION','CONFIRMED','PARTIALLY_CONFIRMED','EXPIRED','CANCELLED','FAILED')),
-  route_version_id uuid REFERENCES geo.route_versions(id),
-  direction_type text CHECK (direction_type IN ('OUTBOUND','RETURN','OTHER')),
-  pickup_window_start timestamptz NOT NULL, pickup_window_end timestamptz NOT NULL,
-  passenger_count int NOT NULL CHECK (passenger_count > 0),
-  seats_required smallint NOT NULL CHECK (seats_required > 0),
-  estimated_distance_m int, estimated_duration_s int,
-  max_added_pickup_distance_m int, max_added_pickup_time_s int,
-  max_added_route_distance_m int, max_added_route_time_s int,
-  total_passenger_fares_minor bigint NOT NULL DEFAULT 0,
-  estimated_commission_minor bigint NOT NULL DEFAULT 0,
-  estimated_driver_net_minor bigint NOT NULL DEFAULT 0,
-  currency char(3) NOT NULL DEFAULT 'ETB',
-  algorithm_version int NOT NULL, grouping_criteria jsonb NOT NULL,
-  accepted_driver_id uuid REFERENCES driver.driver_profiles(user_id),
-  ride_id uuid REFERENCES ride.rides(id),
-  driver_response_expires_at timestamptz,
-  passenger_confirmation_expires_at timestamptz,
-  created_at timestamptz NOT NULL DEFAULT now(), expires_at timestamptz NOT NULL, version int NOT NULL DEFAULT 0,
-  CHECK (pickup_window_start < pickup_window_end)
-);
-CREATE INDEX journey_opportunities_open_idx ON demand.journey_opportunities (mode, status, expires_at) WHERE status IN ('OPEN','DRIVER_ACCEPTED','PASSENGER_CONFIRMATION');
-
-CREATE TABLE demand.journey_opportunity_requests (
-  opportunity_id uuid NOT NULL REFERENCES demand.journey_opportunities(id),
-  request_id uuid NOT NULL REFERENCES demand.ride_requests(id),
-  pickup_sequence smallint NOT NULL, dropoff_sequence smallint NOT NULL,
-  proposed_fare_quote_id uuid,
-  status text NOT NULL CHECK (status IN ('INCLUDED','PASSENGER_NOTIFIED','CONFIRMED','DECLINED','EXPIRED','REMOVED')),
-  created_at timestamptz NOT NULL DEFAULT now(), decided_at timestamptz,
-  PRIMARY KEY (opportunity_id, request_id),
-  CHECK (dropoff_sequence > pickup_sequence)
-);
-CREATE UNIQUE INDEX one_active_opportunity_per_request ON demand.journey_opportunity_requests (request_id)
-  WHERE status IN ('INCLUDED','PASSENGER_NOTIFIED');       -- ★ a request belongs to at most one active proposal
-
-CREATE TABLE demand.journey_opportunity_dispatches (
-  opportunity_id uuid NOT NULL REFERENCES demand.journey_opportunities(id),
-  driver_id uuid NOT NULL REFERENCES driver.driver_profiles(user_id),
-  batch_no smallint NOT NULL,
-  status text NOT NULL DEFAULT 'NOTIFIED' CHECK (status IN ('NOTIFIED','ACCEPTED','REJECTED','EXPIRED','SUPERSEDED')),
-  notified_at timestamptz NOT NULL, expires_at timestamptz NOT NULL, responded_at timestamptz,
-  rank_score numeric,
-  PRIMARY KEY (opportunity_id, driver_id)                  -- ★ no duplicate driver dispatch
-);
-CREATE UNIQUE INDEX one_accepted_opportunity_driver ON demand.journey_opportunity_dispatches (opportunity_id) WHERE status = 'ACCEPTED';
+CREATE INDEX ON demand.route_alert_matches (ride_id) WHERE notification_sent = false;
+CREATE INDEX ON demand.route_alert_matches (passenger_user_id, matched_at DESC);
 ```
 
 ## 10. Pricing
@@ -748,7 +620,6 @@ CREATE TABLE pricing.fare_tables (
   vehicle_category_code text NOT NULL REFERENCES fleet.vehicle_categories(code),
   version int NOT NULL, status text NOT NULL CHECK (status IN ('DRAFT','PENDING_APPROVAL','ACTIVE','RETIRED')),
   effective_from timestamptz NOT NULL, effective_to timestamptz,
-  driver_adjust_min_bps int NOT NULL DEFAULT -1500, driver_adjust_max_bps int NOT NULL DEFAULT 1500,  -- platform may set both to 0
   rounding_step_minor bigint NOT NULL DEFAULT 100,
   created_by uuid, approved_by uuid, change_note text,
   UNIQUE (route_id, vehicle_category_code, version)
@@ -761,7 +632,6 @@ CREATE TABLE pricing.fare_table_entries (
 );
 CREATE TABLE pricing.distance_fare_rules (
   id uuid PRIMARY KEY, vehicle_category_code text NOT NULL REFERENCES fleet.vehicle_categories(code),
-  journey_type text NOT NULL DEFAULT 'ANY' CHECK (journey_type IN ('ANY','SCHEDULE','INSTANT')),
   version int NOT NULL, base_minor bigint NOT NULL, per_km_minor bigint NOT NULL, per_min_minor bigint NOT NULL,
   min_fare_minor bigint NOT NULL, max_fare_minor bigint NOT NULL, rounding_step_minor bigint NOT NULL DEFAULT 100,
   effective_from timestamptz NOT NULL, effective_to timestamptz, status text NOT NULL
@@ -773,7 +643,6 @@ CREATE TABLE pricing.directional_pricing_rules (             -- transparent dire
   direction_type text CHECK (direction_type IN ('OUTBOUND','RETURN','OTHER')),
   community_id uuid REFERENCES geo.communities(id),
   vehicle_category_code text REFERENCES fleet.vehicle_categories(code),
-  journey_type text NOT NULL DEFAULT 'ANY' CHECK (journey_type IN ('ANY','SCHEDULE','INSTANT')),
   days_of_week smallint CHECK (days_of_week BETWEEN 1 AND 127),
   start_time time, end_time time,
   adjustment_bps int NOT NULL DEFAULT 0,
@@ -798,9 +667,8 @@ CREATE TABLE pricing.commission_rules (
 );
 CREATE TABLE pricing.fare_quotes (
   id uuid PRIMARY KEY,
-  context text NOT NULL CHECK (context IN ('RIDE','OFFER','REQUEST_ESTIMATE','JOURNEY_OPPORTUNITY')),
-  ride_id uuid, offer_id uuid, passenger_user_id uuid,
-  operating_mode text CHECK (operating_mode IN ('SCHEDULE','INSTANT')),
+  context text NOT NULL CHECK (context IN ('RIDE','ROUTE_ALERT_ESTIMATE')),
+  ride_id uuid, passenger_user_id uuid,
   direction_type text CHECK (direction_type IN ('OUTBOUND','RETURN','OTHER')),
   vehicle_category_code text NOT NULL, seats smallint NOT NULL,
   from_place_id uuid, to_place_id uuid,
@@ -1197,8 +1065,8 @@ CREATE TABLE platform.idempotency_records (
 | Allocations never exceed outstanding | Row lock + `CHECK (outstanding_minor >= 0)` |
 | Exactly two driver reward types | `CHECK` on `reward_type` |
 | No pickups at unchecked hubs | `CHECK` on `geo.places` |
-| Route locks cannot reference no route | `CHECK` on `rides`; route-lock reconciliation job |
-| A request belongs to at most one active opportunity | Partial unique index on `journey_opportunity_requests` |
+| Route always required on rides | `NOT NULL` on `ride.rides.route_version_id` |
+| No duplicate route alerts per ride | `UNIQUE (saved_route_id, ride_id)` on `demand.route_alert_matches` |
 | Route locations have at least one pickup/drop-off capability | `CHECK` on `geo.route_locations` |
 | Dual control | `CHECK` on `approval_requests` |
 
@@ -1208,6 +1076,7 @@ CREATE TABLE platform.idempotency_records (
 |---|---|
 | `ride_location_points` | 90 days (partition drop) |
 | `match_searches` | 90 days |
+| `route_alert_matches` | 12 months |
 | OTP challenges | 30 days |
 | `notification.messages` | 12 months |
 | `provider_events` | 24 months |
