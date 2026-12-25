@@ -7,11 +7,13 @@ import java.time.Year;
 import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 import com.condoride.api.admin.application.AuditEntry;
 import com.condoride.api.admin.application.AuditTrail;
@@ -96,11 +98,18 @@ public class VehicleService implements Vehicles {
 
 	@Override
 	public List<VehicleView> ofDriver(UUID driverId) {
-		List<DrivenVehicle> rows = vehicles.ofDriver(driverId, today());
-		Map<UUID, List<DriverRef>> drivers = vehicles.drivers(rows.stream().map(row -> row.vehicle().getId()).toList());
+		return ofDrivers(List.of(driverId)).getOrDefault(driverId, List.of());
+	}
+
+	@Override
+	public Map<UUID, List<VehicleView>> ofDrivers(Collection<UUID> driverIds) {
+		List<DrivenVehicle> rows = vehicles.ofDrivers(driverIds, today());
+		Map<UUID, List<DriverRef>> drivers = vehicles
+			.drivers(rows.stream().map(row -> row.vehicle().getId()).distinct().toList());
 		return rows.stream()
-			.map(row -> view(row.vehicle(), row.relation(), drivers.getOrDefault(row.vehicle().getId(), List.of())))
-			.toList();
+			.collect(Collectors.groupingBy(DrivenVehicle::driverId, Collectors.mapping(
+					row -> view(row.vehicle(), row.relation(), drivers.getOrDefault(row.vehicle().getId(), List.of())),
+					Collectors.toList())));
 	}
 
 	@Override

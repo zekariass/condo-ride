@@ -1223,6 +1223,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/bookings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Upcoming bookings soonest first, or past ones newest first */
+        get: operations["listMyBookings"];
+        put?: never;
+        /** Book what a quote describes; cash is confirmed at once */
+        post: operations["createBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bookings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One of my bookings, with PIN and QR code while it is confirmed */
+        get: operations["getMyBooking"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bookings/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel before the ride starts, as previewed; QUOTE_CHANGED (409) when the preview no longer holds */
+        post: operations["cancelMyBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bookings/{id}/cancellation-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fee and refund if cancelled now; changes nothing */
+        get: operations["previewBookingCancellation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/communities": {
         parameters: {
             query?: never;
@@ -1483,6 +1552,23 @@ export interface paths {
         patch: operations["updateMyVehicle"];
         trace?: never;
     };
+    "/v1/fare-quotes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The price of a section of a ride, valid for some minutes; reserves no seats */
+        post: operations["createFareQuote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me": {
         parameters: {
             query?: never;
@@ -1569,6 +1655,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/rides/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bookable rides from near the origin to near the destination, best match first */
+        post: operations["searchRides"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rides/{rideId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A ride for one section and number of seats, before booking */
+        get: operations["getRide"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rides/{rideId}/stops": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stops of a ride in order, with planned times and free seats */
+        get: operations["listRideStops"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/routes": {
         parameters: {
             query?: never;
@@ -1595,6 +1732,23 @@ export interface paths {
         };
         /** Ordered locations of an active route with pickup/drop-off permissions and offsets */
         get: operations["listRouteLocations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/routes/{id}/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Departures of an active route that can be booked, soonest first */
+        get: operations["getRouteTimeline"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1658,6 +1812,96 @@ export interface components {
             latestVersion: string;
             minSupportedVersion: string;
             policies: components["schemas"]["Policies"];
+        };
+        BoardingCode: {
+            pin: string;
+            qrPayload: string;
+        };
+        Booking: {
+            boarding?: components["schemas"]["BoardingCode"] | null;
+            cancelReason?: string | null;
+            cancellable: boolean;
+            /** Format: date-time */
+            cancelledAt?: string | null;
+            /** @enum {string|null} */
+            cancelledBy?: "PASSENGER" | "DRIVER" | "SYSTEM" | "STAFF" | null;
+            /** @enum {string} */
+            cashCollectionStatus: "NOT_APPLICABLE" | "PENDING" | "COLLECTED" | "NOT_COLLECTED" | "DISPUTED";
+            code: string;
+            /** Format: date-time */
+            createdAt: string;
+            dropoff: components["schemas"]["BookingStop"];
+            fare: components["schemas"]["BookingFare"];
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            participationType: "ADVANCE" | "EN_ROUTE";
+            /** @enum {string} */
+            paymentMethod: "CASH" | "GATEWAY" | "WALLET";
+            /** @enum {string} */
+            paymentStatus: "NOT_REQUIRED" | "PENDING" | "PAID" | "PARTIALLY_REFUNDED" | "REFUNDED" | "FAILED";
+            pickup: components["schemas"]["BookingStop"];
+            ride: components["schemas"]["BookingRide"];
+            /** Format: int32 */
+            seats: number;
+            /** @enum {string} */
+            status: "HELD" | "PENDING_DRIVER_APPROVAL" | "CONFIRMED" | "BOARDED" | "COMPLETED" | "NO_SHOW" | "CANCELLED" | "EXPIRED" | "REJECTED";
+        };
+        BookingCancellation: {
+            previewToken: string;
+            reason?: string | null;
+        };
+        BookingDriver: {
+            firstName: string;
+        };
+        BookingFare: {
+            farePerSeat: components["schemas"]["Money"];
+            payable: components["schemas"]["Money"];
+            platformDiscount: components["schemas"]["Money"];
+            tax: components["schemas"]["Money"];
+            total: components["schemas"]["Money"];
+        };
+        BookingRide: {
+            /** Format: date-time */
+            departureAt: string;
+            driver: components["schemas"]["BookingDriver"];
+            /** Format: uuid */
+            id: string;
+            route: components["schemas"]["RideRoute"];
+            /** @enum {string} */
+            status: "DRAFT" | "PUBLISHED" | "READY_TO_DEPART" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | "NOT_OPERATED";
+            vehicle: components["schemas"]["BookingVehicle"];
+        };
+        BookingStop: {
+            /** Format: date-time */
+            at: string;
+            instructionsAm?: string | null;
+            instructionsEn?: string | null;
+            location: components["schemas"]["LatLng"];
+            nameAm: string;
+            nameEn: string;
+            /** Format: uuid */
+            placeId: string;
+            /** Format: int32 */
+            seq: number;
+        };
+        BookingVehicle: {
+            categoryCode: string;
+            colourAm?: string | null;
+            colourEn: string;
+            make: string;
+            model: string;
+            plate: string;
+        };
+        CancellationPreview: {
+            countsAgainstPassenger: boolean;
+            /** Format: date-time */
+            expiresAt: string;
+            fee: components["schemas"]["Money"];
+            /** Format: date-time */
+            freeUntil?: string | null;
+            previewToken: string;
+            refund: components["schemas"]["Money"];
         };
         CodeSent: {
             /** Format: uuid */
@@ -1755,6 +1999,10 @@ export interface components {
         };
         CursorPageAdminVehicle: {
             items: components["schemas"]["AdminVehicle"][];
+            nextCursor: string;
+        };
+        CursorPageBooking: {
+            items: components["schemas"]["Booking"][];
             nextCursor: string;
         };
         CursorPageDriverQueueItem: {
@@ -2050,6 +2298,22 @@ export interface components {
             /** Format: uuid */
             toPlaceId: string;
         };
+        FareQuote: {
+            /** Format: date-time */
+            expiresAt: string;
+            farePerSeat: components["schemas"]["Money"];
+            lines: components["schemas"]["FareQuoteLine"][];
+            payable: components["schemas"]["Money"];
+            platformDiscount: components["schemas"]["Money"];
+            /** Format: uuid */
+            quoteId: string;
+            tax: components["schemas"]["Money"];
+            total: components["schemas"]["Money"];
+        };
+        FareQuoteLine: {
+            amount: components["schemas"]["Money"];
+            code: string;
+        };
         FareTable: {
             approvedByName?: string | null;
             categoryCode: string;
@@ -2163,6 +2427,19 @@ export interface components {
             amountMinor: number;
             currency: string;
         };
+        NewBooking: {
+            /** Format: uuid */
+            fareQuoteId: string;
+            /**
+             * @description Only CASH for now
+             * @enum {string}
+             */
+            paymentMethod: "CASH" | "GATEWAY" | "WALLET";
+            /** Format: uuid */
+            searchId?: string | null;
+            /** @enum {string} */
+            source: "BROWSE" | "SMART_SEARCH" | "ROUTE_ALERT";
+        };
         NewCommunity: {
             centroid: components["schemas"]["LatLng"];
             /**
@@ -2180,6 +2457,16 @@ export interface components {
             status?: "PLANNED" | "PILOT" | "ACTIVE" | "PAUSED" | null;
             subcity?: string | null;
             woreda?: string | null;
+        };
+        NewFareQuote: {
+            /** Format: uuid */
+            dropoffPlaceId: string;
+            /** Format: uuid */
+            pickupPlaceId: string;
+            /** Format: uuid */
+            rideId: string;
+            /** Format: int32 */
+            seats: number;
         };
         NewPickupZone: {
             centroid: components["schemas"]["LatLng"];
@@ -2333,6 +2620,25 @@ export interface components {
         OtpRequest: {
             deviceId: string;
             phone: string;
+        };
+        PassengerRideStop: {
+            dropoff: boolean;
+            instructionsAm?: string | null;
+            instructionsEn?: string | null;
+            location: components["schemas"]["LatLng"];
+            nameAm: string;
+            nameEn: string;
+            pickup: boolean;
+            /** Format: uuid */
+            placeId: string;
+            /** Format: date-time */
+            plannedArrivalAt: string;
+            /** Format: date-time */
+            plannedDepartureAt: string;
+            /** Format: int32 */
+            seatsFreeFromHere?: number | null;
+            /** Format: int32 */
+            seq: number;
         };
         PickupZone: {
             centroid: components["schemas"]["LatLng"];
@@ -2531,6 +2837,54 @@ export interface components {
         RideCancellation: {
             reason: string;
         };
+        RideCancellationPolicy: {
+            cashFree: boolean;
+            /** Format: int32 */
+            feePercent: number;
+            /** Format: int32 */
+            freeUntilMinutes: number;
+        };
+        RideConditionalDeparture: {
+            committedRevenue: components["schemas"]["Money"];
+            /** Format: int32 */
+            confirmedPassengers: number;
+            /** Format: date-time */
+            decisionDeadlineAt: string;
+            minimumJourneyRevenue?: components["schemas"]["Money"] | null;
+            /** Format: int32 */
+            minimumPassengers?: number | null;
+        };
+        RideDetails: {
+            bookable: boolean;
+            /** Format: date-time */
+            bookingCutoffAt: string;
+            cancellationPolicy: components["schemas"]["RideCancellationPolicy"];
+            /** @enum {string} */
+            candidateType: "PUBLISHED_RIDE";
+            conditionalDeparture?: components["schemas"]["RideConditionalDeparture"] | null;
+            /** @enum {string} */
+            departureCommitment: "GUARANTEED" | "CONDITIONAL";
+            driver: components["schemas"]["RideResultDriver"];
+            dropoff: components["schemas"]["RideResultStop"];
+            farePerSeat: components["schemas"]["Money"];
+            geometry: components["schemas"]["LineGeometry"];
+            /** @enum {string|null} */
+            notBookableReason?: "CUTOFF_PASSED" | "FULL" | "NOT_AVAILABLE" | "OWN_RIDE" | null;
+            paymentMethods: ("CASH" | "GATEWAY")[];
+            pickup: components["schemas"]["RideResultStop"];
+            reasons: string[];
+            /** Format: uuid */
+            rideId: string;
+            route: components["schemas"]["RideResultRoute"];
+            /** Format: int32 */
+            seatsAvailable: number;
+            /** @enum {string} */
+            status: "DRAFT" | "PUBLISHED" | "READY_TO_DEPART" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | "NOT_OPERATED";
+            stops: components["schemas"]["PassengerRideStop"][];
+            tabs: components["schemas"]["RideSearchTab"][];
+            total: components["schemas"]["Money"];
+            vehicle: components["schemas"]["RideResultVehicle"];
+        };
         RideDraft: {
             /** Format: date-time */
             departureAt: string;
@@ -2555,6 +2909,64 @@ export interface components {
             driverNet: components["schemas"]["Money"];
             passengerFares: components["schemas"]["Money"];
         };
+        RideResult: {
+            /** @enum {string} */
+            candidateType: "PUBLISHED_RIDE";
+            conditionalDeparture?: components["schemas"]["RideConditionalDeparture"] | null;
+            /** @enum {string} */
+            departureCommitment: "GUARANTEED" | "CONDITIONAL";
+            driver: components["schemas"]["RideResultDriver"];
+            dropoff: components["schemas"]["RideResultStop"];
+            farePerSeat: components["schemas"]["Money"];
+            paymentMethods: ("CASH" | "GATEWAY")[];
+            pickup: components["schemas"]["RideResultStop"];
+            reasons: string[];
+            /** Format: uuid */
+            rideId: string;
+            route: components["schemas"]["RideResultRoute"];
+            /** Format: int32 */
+            seatsAvailable: number;
+            tabs: components["schemas"]["RideSearchTab"][];
+            total: components["schemas"]["Money"];
+            vehicle: components["schemas"]["RideResultVehicle"];
+        };
+        RideResultDriver: {
+            firstName: string;
+            /** Format: double */
+            rating?: number | null;
+            verified: boolean;
+        };
+        RideResultRoute: {
+            code: string;
+            /** @enum {string} */
+            directionType: "OUTBOUND" | "RETURN" | "OTHER";
+            /** Format: uuid */
+            id: string;
+            nameAm: string;
+            nameEn: string;
+        };
+        RideResultStop: {
+            /** Format: date-time */
+            at: string;
+            location: components["schemas"]["LatLng"];
+            nameAm: string;
+            nameEn: string;
+            /** Format: uuid */
+            placeId: string;
+            /** Format: int32 */
+            seq: number;
+            /** Format: int32 */
+            walkMeters?: number | null;
+        };
+        RideResultVehicle: {
+            categoryCode: string;
+            colourAm?: string | null;
+            colourEn: string;
+            make: string;
+            model: string;
+            /** @example 3-AA••••7 */
+            plateMasked: string;
+        };
         RideRoute: {
             code: string;
             /** @enum {string} */
@@ -2563,6 +2975,69 @@ export interface components {
             id: string;
             nameAm: string;
             nameEn: string;
+        };
+        RideSearchCriteria: {
+            destination: components["schemas"]["RideSearchSpot"];
+            maxFarePerSeat?: components["schemas"]["Money"] | null;
+            /**
+             * Format: int32
+             * @description To the pickup and from the drop-off; default 500
+             */
+            maxWalkMeters?: number | null;
+            origin: components["schemas"]["RideSearchSpot"];
+            /**
+             * @description Default ANY
+             * @enum {string|null}
+             */
+            paymentPreference?: "CASH" | "ANY" | null;
+            /** Format: int32 */
+            seats: number;
+            /** @description Category code; absent for any */
+            vehicleCategory?: string | null;
+            /** @description Default: from now to the end of tomorrow in Addis Ababa */
+            window?: components["schemas"]["RideSearchWindow"] | null;
+        };
+        RideSearchEmptyState: {
+            actions: ("WIDEN_WINDOW" | "INCREASE_WALK")[];
+            /** @enum {string} */
+            code: "NO_MATCH";
+        };
+        RideSearchPage: {
+            emptyState?: components["schemas"]["RideSearchEmptyState"] | null;
+            items: components["schemas"]["RideResult"][];
+            nextCursor?: string | null;
+            /** Format: uuid */
+            searchId: string;
+        };
+        RideSearchRequest: {
+            criteria: components["schemas"]["RideSearchCriteria"];
+            /** @description nextCursor of the previous page; send the same criteria and tab with it */
+            cursor?: string | null;
+            /**
+             * Format: int32
+             * @description Default 20
+             */
+            limit?: number | null;
+            /** @description Absent: every ride that fits */
+            tab?: components["schemas"]["RideSearchTab"] | null;
+        };
+        RideSearchSpot: {
+            /** Format: uuid */
+            placeId?: string | null;
+            point?: components["schemas"]["LatLng"] | null;
+        };
+        /** @enum {string} */
+        RideSearchTab: "NEW" | "SCHEDULED" | "DEPARTING_SOON" | "ON_THE_WAY" | "AVAILABLE_SEATS";
+        RideSearchWindow: {
+            /** Format: date-time */
+            end: string;
+            /**
+             * @description Default LEAVE_AFTER
+             * @enum {string|null}
+             */
+            semantics?: "LEAVE_AFTER" | "ARRIVE_BY" | "AROUND" | null;
+            /** Format: date-time */
+            start: string;
         };
         RideSectionFare: {
             farePerSeat: components["schemas"]["Money"];
@@ -2611,6 +3086,18 @@ export interface components {
             make: string;
             model: string;
             plate: string;
+        };
+        RouteDeparture: {
+            /** Format: date-time */
+            departureAt: string;
+            /** @enum {string} */
+            departureCommitment: "GUARANTEED" | "CONDITIONAL";
+            farePerSeatFullRoute: components["schemas"]["Money"];
+            /** Format: uuid */
+            rideId: string;
+            /** Format: int32 */
+            seatsAvailable: number;
+            vehicleCategoryCode: string;
         };
         RouteDetail: {
             code: string;
@@ -4915,6 +5402,130 @@ export interface operations {
             };
         };
     };
+    listMyBookings: {
+        parameters: {
+            query?: {
+                scope?: "upcoming" | "past";
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CursorPageBooking"];
+                };
+            };
+        };
+    };
+    createBooking: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description One key per intended action; send the same key when repeating a request. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewBooking"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Booking"];
+                };
+            };
+        };
+    };
+    getMyBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Booking"];
+                };
+            };
+        };
+    };
+    cancelMyBooking: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description One key per intended action; send the same key when repeating a request. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookingCancellation"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Booking"];
+                };
+            };
+        };
+    };
+    previewBookingCancellation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CancellationPreview"];
+                };
+            };
+        };
+    };
     listCommunities: {
         parameters: {
             query?: never;
@@ -5382,6 +5993,30 @@ export interface operations {
             };
         };
     };
+    createFareQuote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewFareQuote"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FareQuote"];
+                };
+            };
+        };
+    };
     getMe: {
         parameters: {
             query?: never;
@@ -5524,6 +6159,80 @@ export interface operations {
             };
         };
     };
+    searchRides: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RideSearchRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RideSearchPage"];
+                };
+            };
+        };
+    };
+    getRide: {
+        parameters: {
+            query?: {
+                /** @description Default: the first pickup */
+                pickupPlaceId?: string;
+                /** @description Default: the last drop-off */
+                dropoffPlaceId?: string;
+                seats?: number;
+            };
+            header?: never;
+            path: {
+                rideId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RideDetails"];
+                };
+            };
+        };
+    };
+    listRideStops: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rideId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PassengerRideStop"][];
+                };
+            };
+        };
+    };
     listRoutes: {
         parameters: {
             query?: {
@@ -5564,6 +6273,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RouteLocation"][];
+                };
+            };
+        };
+    };
+    getRouteTimeline: {
+        parameters: {
+            query?: {
+                /** @description First day, in Addis Ababa; default today */
+                from?: string;
+                days?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RouteDeparture"][];
                 };
             };
         };

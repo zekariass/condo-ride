@@ -4,6 +4,7 @@
 package com.condoride.jooq.pricing.tables;
 
 
+import com.condoride.jooq.booking.tables.Bookings.BookingsPath;
 import com.condoride.jooq.identity.tables.Users.UsersPath;
 import com.condoride.jooq.pricing.Indexes;
 import com.condoride.jooq.pricing.Keys;
@@ -309,6 +310,19 @@ public class FareQuotes extends TableImpl<FareQuotesRecord> {
             _users = new UsersPath(this, Keys.FARE_QUOTES__FARE_QUOTES_PASSENGER_FKEY, null);
 
         return _users;
+    }
+
+    private transient BookingsPath _bookings;
+
+    /**
+     * Get the implicit to-many join path to the <code>booking.bookings</code>
+     * table
+     */
+    public BookingsPath bookings() {
+        if (_bookings == null)
+            _bookings = new BookingsPath(this, null, com.condoride.jooq.booking.Keys.BOOKINGS__BOOKINGS_FARE_QUOTE_FKEY.getInverseKey());
+
+        return _bookings;
     }
 
     @Override

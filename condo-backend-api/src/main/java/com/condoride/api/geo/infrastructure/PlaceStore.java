@@ -74,6 +74,17 @@ public class PlaceStore {
 		return places.stream().collect(Collectors.toMap(PlaceView::id, place -> place));
 	}
 
+	/** ACTIVE places within {@code radiusM} straight-line metres, with their distance in metres. */
+	public Map<UUID, Double> within(Point point, double radiusM) {
+		Field<?> centre = DSL.val(point, PLACES.LOCATION.getDataType());
+		Field<Double> distance = DSL.field("ST_Distance({0}, {1}::geography)", Double.class, PLACES.LOCATION, centre);
+		return db.select(PLACES.ID, distance)
+			.from(PLACES)
+			.where(PLACES.STATUS.eq(PlaceStatus.ACTIVE.name()))
+			.and(DSL.condition("ST_DWithin({0}, {1}::geography, {2})", PLACES.LOCATION, centre, DSL.val(radiusM)))
+			.fetchMap(PLACES.ID, distance);
+	}
+
 	/** Existing ids among {@code ids}. */
 	public List<UUID> existing(Collection<UUID> ids) {
 		if (ids.isEmpty()) {

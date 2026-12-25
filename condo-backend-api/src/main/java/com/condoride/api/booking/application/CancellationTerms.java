@@ -1,0 +1,121 @@
+package com.condoride.api.booking.application;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.UUID;
+
+import com.condoride.api.booking.application.BookingProperties.CancellationPolicy;
+import com.condoride.api.booking.application.BookingTypes.PaymentStatus;
+import com.condoride.api.booking.application.BookingViews.CancellationPreview;
+import com.condoride.api.platform.crypto.FieldCipher;
+import com.condoride.api.platform.money.Money;
+import com.condoride.api.platform.web.problem.ApiException;
+import com.condoride.api.platform.web.problem.ErrorCode;
+import com.condoride.jooq.booking.tables.records.BookingsRecord;
+import org.jooq.JSONB;
+import tools.jackson.databind.json.JsonMapper;
+
+import org.springframework.stereotype.Component;
+
+/**
+ * What a passenger's cancellation costs, under the policy the booking was made with (product requirements §13.7). The
+ * preview token is an HMAC over the booking, the outcome shown and an expiry, so what the passenger agreed to is what
+ * happens, and nothing has to be stored.
+ */
+@Component
+public class CancellationTerms {
+
+	private static final String TOKEN_PURPOSE = "booking.cancellation-preview";
+
+	private final BookingProperties properties;
+
+	private final FieldCipher cipher;
+
+	private final JsonMapper json;
+
+	private final Clock clock;
+
+	CancellationTerms(BookingProperties properties, FieldCipher cipher, JsonMapper json, Clock clock) {
+		this.properties = properties;
+		this.cipher = cipher;
+		this.json = json;
+		this.clock = clock;
+	}
+
+	/** The policy a booking made now gets. Whoever shows it before the booking reads it here. */
+	public Terms current() {
+		CancellationPolicy policy = properties.cancellationPolicy();
+		// Not a setting: no cash passes through the platform, so there is nothing to keep back.
+		return new Terms(policy.version(), policy.freeUntilMinutes(), policy.feePercent(), true);
+	}
+
+	/** For {@code bookings.policy_versions}: values as well as the version, because configuration keeps no history. */
+	JSONB snapshot() {
+		return JSONB.valueOf(json.writeValueAsString(new Policies(properties.cancellationPolicy())));
+	}
+
+	CancellationPreview preview(BookingsRecord booking, Instant departureAt) {
+		Instant now = clock.instant();
+		Outcome outcome = outcome(booking, departureAt, now);
+		Instant expiresAt = Instant.ofEpochSecond(now.plus(properties.cancellationPreviewTtl()).getEpochSecond());
+		return new CancellationPreview(token(booking.getId(), outcome, expiresAt.getEpochSecond()), expiresAt,
+				outcome.fee(), outcome.refund(), now.isAfter(outcome.freeUntil()) ? null : outcome.freeUntil(),
+				outcome.late());
+	}
+
+	/** {@code QUOTE_CHANGED} unless the token is unexpired and cancelling still means what its preview said. */
+	void requireAgreed(BookingsRecord booking, Instant departureAt, String token, Instant now) {
+		long expiresAt;
+		try {
+			expiresAt = Long.parseLong(token.substring(0, Math.max(0, token.indexOf('.'))));
+		}
+		catch (NumberFormatException ex) {
+			throw new ApiException(ErrorCode.QUOTE_CHANGED);
+		}
+		String expected = token(booking.getId(), outcome(booking, departureAt, now), expiresAt);
+		if (expiresAt <= now.getEpochSecond() || !MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8),
+				token.getBytes(StandardCharsets.UTF_8))) {
+			throw new ApiException(ErrorCode.QUOTE_CHANGED);
+		}
+	}
+
+	/** Only money that was paid can be kept or given back, so both are zero for cash. */
+	private Outcome outcome(BookingsRecord booking, Instant departureAt, Instant now) {
+		CancellationPolicy policy = json.readValue(booking.getPolicyVersions().data(), Policies.class).cancellation();
+		Instant freeUntil = departureAt.minus(Duration.ofMinutes(policy.freeUntilMinutes()));
+		boolean late = now.isAfter(freeUntil);
+		Money zero = Money.zero(booking.getCurrency());
+		if (!PaymentStatus.PAID.name().equals(booking.getPaymentStatus())) {
+			return new Outcome(zero, zero, freeUntil, late);
+		}
+		Money paid = new Money(booking.getPassengerPayableMinor(), booking.getCurrency());
+		Money fee = late ? paid.basisPoints(policy.feePercent() * 100L) : zero;
+		return new Outcome(fee, paid.minus(fee), freeUntil, late);
+	}
+
+	private String token(UUID bookingId, Outcome outcome, long expiresAtSecond) {
+		String shown = String.join("|", bookingId.toString(), Long.toString(outcome.fee().amountMinor()),
+				Long.toString(outcome.refund().amountMinor()), Boolean.toString(outcome.late()),
+				Long.toString(expiresAtSecond));
+		return expiresAtSecond + "." + cipher.keyedHash(shown, TOKEN_PURPOSE);
+	}
+
+	/**
+	 * @param freeUntilMinutes free until this long before departure
+	 * @param feePercent of what the passenger paid, afterwards
+	 * @param cashFree cash bookings never cost a fee; late ones still count against the passenger
+	 */
+	public record Terms(int version, int freeUntilMinutes, int feePercent, boolean cashFree) {
+	}
+
+	private record Outcome(Money fee, Money refund, Instant freeUntil, boolean late) {
+	}
+
+	/** Other policies of the booking (no-show, detour) join it here. */
+	private record Policies(CancellationPolicy cancellation) {
+	}
+
+}

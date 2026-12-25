@@ -1,0 +1,148 @@
+package com.condoride.api.demand.application;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+import com.condoride.api.booking.application.CancellationTerms;
+import com.condoride.api.demand.application.SearchCommands.Tab;
+import com.condoride.api.geo.application.LatLng;
+import com.condoride.api.geo.application.LineGeometry;
+import com.condoride.api.geo.application.RouteCatalog.Route;
+import com.condoride.api.platform.money.Money;
+import com.condoride.api.ride.application.RideStatus;
+import com.condoride.api.ride.application.RideTypes.DepartureCommitment;
+import com.condoride.api.ride.application.RideTypes.PaymentMethod;
+import io.swagger.v3.oas.annotations.media.Schema;
+
+/**
+ * What a passenger sees of rides before booking (API specification §2.2, §2.3, §3.2). Of the driver only the first
+ * name, of the plate only its outline: never an id, a phone number, the last name or the whole plate.
+ */
+public final class DiscoveryViews {
+
+	private DiscoveryViews() {
+	}
+
+	@Schema(name = "RideSearchPage")
+	public record SearchPage(UUID searchId, List<RideResult> items, @Schema(nullable = true) EmptyState emptyState,
+			@Schema(types = { "string", "null" }) String nextCursor) {
+	}
+
+	/** @param actions what may help, best first */
+	@Schema(name = "RideSearchEmptyState")
+	public record EmptyState(@Schema(allowableValues = "NO_MATCH") String code, List<EmptyAction> actions) {
+	}
+
+	@Schema(name = "RideSearchEmptyAction")
+	public enum EmptyAction {
+
+		WIDEN_WINDOW, INCREASE_WALK
+
+	}
+
+	/**
+	 * One ride on the best pickup and drop-off for the search.
+	 *
+	 * @param seatsAvailable on the whole section from pickup to drop-off
+	 * @param total for the seats asked for
+	 * @param conditionalDeparture for CONDITIONAL departures only; show it before booking
+	 * @param reasons PICKUP_IN_WINDOW, ARRIVES_IN_WINDOW, WALK_&lt;metres&gt;M, CHEAPEST, FILLS_MINIMUM; ignore others
+	 */
+	@Schema(name = "RideResult")
+	public record RideResult(@Schema(allowableValues = "PUBLISHED_RIDE") String candidateType, UUID rideId,
+			ResultRoute route, ResultStop pickup, ResultStop dropoff, ResultVehicle vehicle, ResultDriver driver,
+			int seatsAvailable, Money farePerSeat, Money total, List<PaymentMethod> paymentMethods,
+			DepartureCommitment departureCommitment, @Schema(nullable = true) ConditionalDeparture conditionalDeparture,
+			List<Tab> tabs, List<String> reasons) {
+	}
+
+	@Schema(name = "RideResultRoute")
+	public record ResultRoute(UUID id, String code, String nameEn, String nameAm,
+			@Schema(allowableValues = { "OUTBOUND", "RETURN", "OTHER" }) String directionType) {
+
+		static ResultRoute of(Route route) {
+			return new ResultRoute(route.id(), route.code(), route.nameEn(), route.nameAm(), route.directionType());
+		}
+
+	}
+
+	/**
+	 * @param walkMeters approximate: straight line × 1.3; only in search results
+	 * @param at planned departure from the pickup, planned arrival at the drop-off
+	 */
+	@Schema(name = "RideResultStop")
+	public record ResultStop(int seq, UUID placeId, String nameEn, String nameAm, LatLng location,
+			@Schema(types = { "integer", "null" }) Integer walkMeters, Instant at) {
+	}
+
+	@Schema(name = "RideResultVehicle")
+	public record ResultVehicle(String categoryCode, String make, String model, String colourEn,
+			@Schema(types = { "string", "null" }) String colourAm,
+			@Schema(example = "3-AA••••7") String plateMasked) {
+	}
+
+	/** @param rating absent until ratings exist */
+	@Schema(name = "RideResultDriver")
+	public record ResultDriver(String firstName, boolean verified,
+			@Schema(types = { "number", "null" }) Double rating) {
+	}
+
+	/** The ride only departs when its minimum is reached by {@code decisionDeadlineAt}. */
+	@Schema(name = "RideConditionalDeparture")
+	public record ConditionalDeparture(@Schema(types = { "integer", "null" }) Integer minimumPassengers,
+			@Schema(nullable = true) Money minimumJourneyRevenue, Instant decisionDeadlineAt, int confirmedPassengers,
+			Money committedRevenue) {
+	}
+
+	/**
+	 * {@link RideResult} for the chosen section, plus the whole ride.
+	 *
+	 * @param notBookableReason present exactly when {@code bookable} is false
+	 * @param geometry the line of the whole route
+	 */
+	@Schema(name = "RideDetails")
+	public record RideDetails(@Schema(allowableValues = "PUBLISHED_RIDE") String candidateType, UUID rideId,
+			ResultRoute route, ResultStop pickup, ResultStop dropoff, ResultVehicle vehicle, ResultDriver driver,
+			int seatsAvailable, Money farePerSeat, Money total, List<PaymentMethod> paymentMethods,
+			DepartureCommitment departureCommitment, @Schema(nullable = true) ConditionalDeparture conditionalDeparture,
+			List<Tab> tabs, List<String> reasons, RideStatus status, boolean bookable,
+			@Schema(types = { "string", "null" }) NotBookableReason notBookableReason, Instant bookingCutoffAt,
+			List<PassengerStop> stops, LineGeometry geometry, CancellationPolicy cancellationPolicy) {
+	}
+
+	public enum NotBookableReason {
+
+		CUTOFF_PASSED, FULL, NOT_AVAILABLE, OWN_RIDE
+
+	}
+
+	/** @param cashFree cancelling a cash booking never costs anything */
+	@Schema(name = "RideCancellationPolicy")
+	public record CancellationPolicy(int freeUntilMinutes, int feePercent, boolean cashFree) {
+
+		static CancellationPolicy of(CancellationTerms.Terms terms) {
+			return new CancellationPolicy(terms.freeUntilMinutes(), terms.feePercent(), terms.cashFree());
+		}
+
+	}
+
+	/**
+	 * @param pickup whether this ride collects here; both flags are false where it passes without serving the stop
+	 * @param seatsFreeFromHere on the way to the next stop; absent at the last one
+	 */
+	@Schema(name = "PassengerRideStop")
+	public record PassengerStop(int seq, UUID placeId, String nameEn, String nameAm, LatLng location,
+			@Schema(types = { "string", "null" }) String instructionsEn,
+			@Schema(types = { "string", "null" }) String instructionsAm, Instant plannedArrivalAt,
+			Instant plannedDepartureAt, boolean pickup, boolean dropoff,
+			@Schema(types = { "integer", "null" }) Integer seatsFreeFromHere) {
+	}
+
+	/** @param seatsAvailable over the whole route; 0 when only shorter sections still have seats */
+	@Schema(name = "RouteDeparture")
+	public record Departure(UUID rideId, Instant departureAt, String vehicleCategoryCode, int seatsAvailable,
+			Money farePerSeatFullRoute, DepartureCommitment departureCommitment) {
+	}
+
+}

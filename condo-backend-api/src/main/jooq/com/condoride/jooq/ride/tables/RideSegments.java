@@ -4,6 +4,7 @@
 package com.condoride.jooq.ride.tables;
 
 
+import com.condoride.jooq.booking.tables.BookingSegmentAllocations.BookingSegmentAllocationsPath;
 import com.condoride.jooq.ride.Keys;
 import com.condoride.jooq.ride.Ride;
 import com.condoride.jooq.ride.tables.RideStops.RideStopsPath;
@@ -215,6 +216,19 @@ public class RideSegments extends TableImpl<RideSegmentsRecord> {
             _rideSegmentsStartFkey = new RideStopsPath(this, Keys.RIDE_SEGMENTS__RIDE_SEGMENTS_START_FKEY, null);
 
         return _rideSegmentsStartFkey;
+    }
+
+    private transient BookingSegmentAllocationsPath _bookingSegmentAllocations;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>booking.booking_segment_allocations</code> table
+     */
+    public BookingSegmentAllocationsPath bookingSegmentAllocations() {
+        if (_bookingSegmentAllocations == null)
+            _bookingSegmentAllocations = new BookingSegmentAllocationsPath(this, null, com.condoride.jooq.booking.Keys.BOOKING_SEGMENT_ALLOCATIONS__BOOKING_SEGMENT_ALLOCATIONS_SEGMENT_FKEY.getInverseKey());
+
+        return _bookingSegmentAllocations;
     }
 
     @Override

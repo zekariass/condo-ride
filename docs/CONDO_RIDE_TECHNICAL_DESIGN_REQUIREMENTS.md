@@ -229,7 +229,7 @@ Active states for seat inventory are `HELD`, `PENDING_DRIVER_APPROVAL`, `CONFIRM
 | `HELD` → `CONFIRMED` | Payment verified | `BookingConfirmed` |
 | `HELD` → `EXPIRED` | Hold-expiry job | Segment seats released exactly once |
 | `EXPIRED` → `CONFIRMED` | Late payment success and segment seats still free | Otherwise automatic refund (Section 8.4) |
-| `CONFIRMED` → `CANCELLED` | Passenger, driver (ride cancelled), operations, system | Cancellation policy computes refund; segment seats released |
+| `HELD` / `PENDING_DRIVER_APPROVAL` / `CONFIRMED` → `CANCELLED` | Passenger before the ride starts, driver (ride cancelled), operations, system | Cancellation policy computes refund; segment seats released. A cancelled ride also cancels `BOARDED` bookings |
 | `CONFIRMED` → `BOARDED` | Driver/assistant verifies PIN/QR (online or offline) | Offline events carry device time and are accepted if within ride window |
 | `CONFIRMED` → `NO_SHOW` | Driver after grace period at pickup | Driver must be within configured distance of pickup, else flagged for review |
 | `BOARDED` → `COMPLETED` | Drop-off confirmation or ride completion | Cash booking requires `cash_collection_status ∈ {COLLECTED, NOT_COLLECTED}` |
@@ -294,7 +294,8 @@ States: `CREATED`, `PENDING`, `SUCCEEDED`, `FAILED`, `EXPIRED`, `CANCELLED`. Ver
 2. For a point, find candidate places within the passenger's walking distance: `ST_DWithin(place.location, :point, :maxWalkMeters)` on `geography`, ordered by distance (GiST index). Include pickup-zone membership as grouping metadata, not as a replacement for the exact place.
 3. Walking distance is straight-line × a configurable detour factor (default 1.3) in MVP; routed walking distance in P2. The UI labels it as approximate when not routed.
 4. If a passenger's exact point cannot be served, alternative nearby pickup locations may be returned with walking distance/time. They are advisory until the passenger explicitly selects one. Never rewrite the passenger's pickup silently.
-5. If the passenger accepts an exact pin pickup, store both the requested point and final boarding point. For inventory, conservatively allocate the complete route sections overlapped by the point-to-point journey; finer sub-section inventory is P2.
+5. The limit is on the walking distance, so the search radius is `maxWalkMeters` divided by the factor. A `placeId` finds that stop (0 m) and the stops around it. A stop within reach of both ends serves only the nearer end: otherwise two such stops could match a ride going the opposite way.
+6. If the passenger accepts an exact pin pickup, store both the requested point and final boarding point. For inventory, conservatively allocate the complete route sections overlapped by the point-to-point journey; finer sub-section inventory is P2.
 
 ### 9.3 Route-compatibility hard filters
 
@@ -321,17 +322,20 @@ Policy scopes are driver > route > category > community > global. Drivers can ti
 ### 9.4 Published-ride candidate generation
 
 ```sql
--- conceptual; implemented with jOOQ
+-- conceptual; implemented with jOOQ in ride.infrastructure.RideSearchStore
 SELECT r.id, ps.seq AS pickup_seq, ds.seq AS dropoff_seq, ...
 FROM ride.rides r
-JOIN ride.ride_stops ps ON ps.ride_id = r.id AND ps.place_id = ANY(:originPlaceIds) AND ps.pickup_allowed
-JOIN ride.ride_stops ds ON ds.ride_id = r.id AND ds.place_id = ANY(:destPlaceIds) AND ds.dropoff_allowed
+JOIN ride.ride_stops ps ON ps.ride_id = r.id AND ps.place_id = ANY(:originPlaceIds)
+JOIN ride.ride_service_locations pl ON pl.ride_id = r.id AND pl.place_id = ps.place_id AND pl.pickup_enabled   -- the ride's own choice
+JOIN ride.ride_stops ds ON ds.ride_id = r.id AND ds.place_id = ANY(:destPlaceIds)
+JOIN ride.ride_service_locations dl ON dl.ride_id = r.id AND dl.place_id = ds.place_id AND dl.dropoff_enabled
 WHERE r.status IN ('PUBLISHED','READY_TO_DEPART')
   AND ps.seq < ds.seq
   AND ps.planned_departure_at BETWEEN :windowStart AND :windowEnd
-  AND (r.booking_cutoff_at IS NULL OR r.booking_cutoff_at > now())
+  AND r.booking_cutoff_at > now()
+  AND r.driver_id <> :passenger
   AND (:category IS NULL OR r.vehicle_category_code = :category)
-  AND (:payment <> 'CASH' OR (r.cash_allowed AND driver_cash_eligible(r.driver_id)))
+  AND (:payment <> 'CASH' OR r.cash_allowed)                 -- driver cash eligibility joins in M4
   AND (
     SELECT min(seg.capacity_seats - seg.seats_reserved)
       FROM ride.ride_segments seg
@@ -343,13 +347,21 @@ WHERE r.status IN ('PUBLISHED','READY_TO_DEPART')
 
 Indexes: `ride_stops (place_id, planned_departure_at)`, partial index on `rides (status, departure_at)` where bookable, and `ride_segments (ride_id, seq)`. Point-based searches first resolve candidate places or compute route offsets and then apply the same segment check.
 
+The pairs nearest to the wanted time come first, at most `condoride.demand.max-sections` (1000). Each step after the query reads for all candidates at once, so the number of statements does not depend on the number of rides:
+
+1. `PublishEligibility.checkAll`: driver, this vehicle and every required document valid on the departure day in Addis Ababa; route `ACTIVE`.
+2. `Fares.priceAvailable`: one read of the rules in effect over the whole time span, then each section is priced at its own pickup time. A section without a fare is left out and logged.
+3. The best pair per ride (least walking, then earliest), then the ranking of §9.5.
+
+The ranked ride ids are stored with the search (`demand.match_searches`), at most `max-results` (100). Later pages follow that order and run the same checks again for those rides only.
+
 **En-route candidate generation** uses the same structure but queries rides in `IN_PROGRESS` where `en_route_booking_enabled = true`, with the additional reachability and detour checks from Section 9.3.
 
-Time semantics: *leave after* — pickup ≥ window start; *arrive by* — planned arrival at drop-off ≤ target; *around* — |pickup − target| ≤ half window.
+Time semantics: the pickup lies inside the window for *leave after* (target: its start) and *around* (target: its middle, so |pickup − target| ≤ half window); for *arrive by* the planned arrival at the drop-off does (target: its end).
 
 ### 9.5 Ranking (Smart Search; also the default Browse sort)
 
-`score = Σ wᵢ · sᵢ`, each `sᵢ ∈ [0,1]`. Weights live in configuration (`matching.weights.*`), are versioned, and the version is stored with each search for analysis.
+`score = Σ wᵢ · sᵢ`, each `sᵢ ∈ [0,1]`. Weights live in configuration (`condoride.demand.weights`), are versioned, and the version is stored with each search for analysis.
 
 | Factor | Signal `sᵢ` | Default weight |
 |---|---|---|
@@ -360,6 +372,8 @@ Time semantics: *leave after* — pickup ≥ window start; *arrive by* — plann
 | Fare | `(maxFare − fare) / (maxFare − minFare)` within the result set (1 if all equal) | 0.15 |
 | Reliability | Bayesian on-time rate: `(onTime + α) / (rides + α + β)`, prior α=8, β=2 | 0.10 |
 | Occupancy fill | Rewards rides close to minimum conditions or with confirmed passengers | 0.10 |
+
+Browse (M3b) uses the factors that have data: time, both walks, fare and occupancy fill. Route fit is the same for every published ride and reliability has no history yet; the remaining weights keep their values. For *arrive by*, time fit compares the drop-off. Occupancy fill is the share of the minimum already reached for a conditional ride (of both minimums, the lower share), otherwise confirmed passengers ÷ offered seats.
 
 Each result returns `reasons[]` (for example `PICKUP_IN_WINDOW`, `SAME_ROUTE`, `WALK_250M`, `CHEAPEST`, `FILLS_MINIMUM`) and `tradeOffs[]` (for example `LEAVES_12_MIN_LATER`, `ADDS_4_MIN_DETOUR`). Ties are broken by earlier departure, then a stable random seed per search, to avoid always favouring the same driver. **[AGREED fairness]**
 
@@ -382,6 +396,8 @@ For saved routes, a ride matches if both the origin and destination lie within a
 
 Re-check: ride bookable; driver and vehicle eligible; no conflicting journey; route/direction still compatible; pickup still reachable (en-route); detours within limits (en-route); segment seats free (atomic allocation); fare quote not expired, re-quoting if it is and requiring consent if the fare increased; cash eligibility under lock. Stale results fail gracefully with refreshed alternatives. **[AGREED]**
 
+For advance bookings `booking.application.Bookability` does this for quotes (no locks) and bookings (under the ride lock). Driver, vehicle, documents and route are read without locks: publishing locks driver → vehicle → ride, so taking them after the ride could deadlock. Nothing is lost: suspending a driver cancels the rides under the ride lock, and a booking that got in just before is cancelled with the ride. Cash eligibility is the port `CashEligibility`, which always says yes until settlement (M4) implements it.
+
 ## 10. Seat inventory and booking consistency
 
 Segment-aware inventory is the MVP model. A journey-level count is not authoritative.
@@ -396,19 +412,20 @@ Segment-aware inventory is the MVP model. A journey-level count is not authorita
 One database transaction:
 
 ```text
+take the passenger's advisory transaction lock
 lock the ride row FOR UPDATE
-validate bookability, cutoff, route compatibility and active booking duplication
+validate active booking duplication, quote, bookability, cutoff, stops, overlapping bookings, payment method
 determine segment range [firstSegment, lastSegment]
 lock affected ride_segments rows in ascending seq order
 for each row:
-  if seats_reserved + requestedSeats > seats_total: rollback / no rows committed
-insert booking_segment_allocations(booking_id, segment_seq, seats, ACTIVE)
+  if seats_reserved + requestedSeats > capacity_seats: rollback / no rows committed
 increment each segment's seats_reserved by requestedSeats
 insert booking in HELD / PENDING_DRIVER_APPROVAL / CONFIRMED
+insert booking_segment_allocations(booking_id, segment_seq, seats, ACTIVE)
 write history + outbox event
 ```
 
-Because rows are always locked in ascending `seq`, concurrent overlapping reservations serialise without deadlock. A multi-segment, multi-seat reservation is all-or-nothing.
+Because rows are always locked in ascending `seq`, concurrent overlapping reservations serialise without deadlock. A multi-segment, multi-seat reservation is all-or-nothing. The passenger's lock comes first so that one person cannot book two overlapping rides at the same moment. The order everywhere is passenger → ride → bookings → segments.
 
 The ride module offers these steps to booking through `ride.application.Rides`:
 
@@ -423,7 +440,8 @@ All three need an active transaction (`MANDATORY`).
 - Release happens in the same transaction as the booking transition from an active state (`HELD`, `PENDING_DRIVER_APPROVAL`, `CONFIRMED`, `BOARDED`) to an inactive one.
 - The transition uses `UPDATE … WHERE id = :booking AND status IN (active) RETURNING`; a duplicate cancellation finds no row and releases nothing.
 - The same transaction marks allocation rows `RELEASED` and decrements segment counters.
-- Seat holds expire through a Quartz job every 30 seconds (`HELD`/`PENDING_DRIVER_APPROVAL` with expired deadlines), processed in batches with `FOR UPDATE SKIP LOCKED`.
+- Seat holds expire through a Quartz job every 30 seconds (`hold-expiry`, `HELD`/`PENDING_DRIVER_APPROVAL` with expired deadlines). It finds up to 100 rides with lapsed bookings without locking, then handles each ride in its own transaction: the ride row first, then its lapsed bookings `FOR UPDATE SKIP LOCKED`. Locking bookings before the ride would deadlock with a cancellation.
+- `RideCancelled` cancels the ride's active bookings (`RideCancellationListener`), without a fee. The consumer is idempotent, and takes the ride lock. A booking that races with the cancellation is either refused with `RIDE_NOT_BOOKABLE` or committed before it, and then found by the consumer.
 
 ### 10.3 Section reuse and points
 
@@ -452,7 +470,7 @@ Consumers are idempotent: `platform.processed_events(consumer, event_id)` has a 
 | Job | Frequency | Notes |
 |---|---|---|
 | Recurring ride generation (`schedule-generation`) | Hourly | Details below the table. Also generates recurring seat bookings (M3b) |
-| Seat-hold expiry | 30 s | |
+| Seat-hold expiry (`hold-expiry`) | 30 s | §10.2. Also covers `PENDING_DRIVER_APPROVAL` until the job below exists |
 | Driver response deadline expiry | 15 s | For en-route bookings awaiting driver approval |
 | Route alert matching (catch-up) | 1 min | Finds unmatched published rides and evaluates alerts |
 | Ride transitions (ready-to-depart, conditional-departure deadline, not-operated, stale ride alerts) | 1 min | |
@@ -463,6 +481,7 @@ Consumers are idempotent: `platform.processed_events(consumer, event_id)` has a 
 | Cash position recompute (safety net) | Hourly | Recomputes from liabilities; alerts on drift |
 | Reward period close and award issuance | Hourly / at period end | |
 | Document expiry reminders and suspension | Daily | |
+| Search log purge (`search-purge`) | Daily | `demand.match_searches` older than `condoride.demand.search-retention` (90 days) |
 | Location trail retention purge | Daily | |
 | Analytics aggregates | Hourly / daily | |
 
@@ -477,6 +496,8 @@ Consumers are idempotent: `platform.processed_events(consumer, event_id)` has a 
 `RidePublished`, `RideReadyToDepart`, `RideStarted`, `RideCompleted`, `RideCancelled`, `RideNotOperated`, `ScheduleInstancesGenerated`, `BookingHeld`, `BookingPendingDriverApproval`, `BookingDriverAccepted`, `BookingDriverRejected`, `BookingConfirmed`, `BookingCancelled`, `BookingExpired`, `PassengerBoarded`, `PassengerDroppedOff`, `PassengerNoShow`, `CashCollectionRecorded`, `CashCollectionDisputed`, `RouteAlertMatched`, `RouteAlertNotified`, `DriverApproved`, `DriverSuspended`, `DriverDocumentExpiring`, `DriverDocumentExpired`, `PaymentSucceeded`, `PaymentFailed`, `RefundCompleted`, `PayoutCompleted`, `PayoutFailed`, `DriverDepositPosted`, `CommissionLiabilityCreated`, `CommissionLiabilitySettled`, `DriverCashEligibilityChanged`, `DriverRewardQualified`, `DriverRewardAwarded`, `CommissionWaived`, `PassengerRewardAwarded`, `PassengerRewardReversed`, `SosTriggered`, `IncidentReported`.
 
 Each event has `eventId` (UUID), `type`, `version`, `occurredAt`, `aggregateId`, `correlationId`, `actor` and a payload. Treat event schemas as versioned contracts.
+
+`BookingConfirmed`, `BookingCancelled` and `BookingExpired` carry ids, seats, statuses and reason codes; never a PIN, a QR payload or the passenger's words.
 
 ## 12. Pricing engine
 
@@ -590,6 +611,8 @@ The full design is in the payments document. Key decisions:
 - Phone numbers are masked in the UI and revealed only within the contact window.
 - **Encryption:** TLS 1.2+ everywhere; encrypted database storage and backups; field-level encryption (application-managed keys in a KMS or secret manager) for national ID numbers, licence numbers, payout account numbers and document metadata. Document files live in private object storage with short-lived signed URLs.
   - **Document numbers:** AES-256-GCM through `FieldCipher`, bound to the row. Uniqueness uses `FieldCipher.keyedHash` (HMAC-SHA256 with a key derived from `CONDO_DATA_ENCRYPTION_KEY`), so rotating that key also means recomputing the hashes. Numbers are never logged or audited; only the officer's driver detail returns them.
+  - **Boarding codes:** the PIN is encrypted with `FieldCipher`, bound to the booking. QR payloads are signed with Ed25519 (API specification §3.5) using `CONDO_BOARDING_SIGNING_KEY`: 32 random bytes in base64 (`openssl rand -base64 32`). Under `local` and `test` a missing key is replaced by a throwaway one; elsewhere the application does not start without it. Neither code appears in logs or events.
+  - **Stored idempotent responses** (`platform.idempotency_records`) are encrypted with `FieldCipher` too, because a booking response contains the codes.
   - **Object storage** (`platform.storage.ObjectStorage`, S3 adapter, path-style): one private bucket, random keys without personal data. Configure it with `CONDO_S3_ENDPOINT`, `CONDO_S3_PUBLIC_ENDPOINT` (the host phones and browsers reach, used in signed URLs; defaults to the endpoint), `CONDO_S3_REGION` (default `us-east-1`), `CONDO_S3_BUCKET`, `CONDO_S3_ACCESS_KEY` and `CONDO_S3_SECRET_KEY`. The application does not start without endpoint, bucket and keys. Only the `local` profile creates the bucket (`condoride-private` on SeaweedFS).
 - **Retention (proposed, `D-21`):** ride location trails 90 days; KYC documents for the duration of the driver relationship plus the legally required period; financial records for the statutory period (assume 10 years until confirmed); OTP logs 30 days. A daily job (`OtpPurgeJob`) deletes sign-in codes and staff MFA challenges older than 30 days, refresh-token families whose every token expired more than 30 days ago (rotated and revoked tokens of a live family stay for reuse detection), and staff sessions expired more than 30 days ago.
 - **Data subject rights:** export and deletion workflows (deletion = pseudonymisation where financial or legal retention applies).
@@ -637,6 +660,7 @@ The full design is in the payments document. Key decisions:
 - `admin.policy_settings(key, scope_type, scope_id, value jsonb, version, effective_from, created_by, approved_by)`, resolved from the most specific scope (driver > route > category > community > global). Every booking or quote stores the policy versions it used.
 - Feature flags (`admin.feature_flags`) for: en-route booking (per route), exact-pin service, the passenger deposited wallet, promotion redemption on cash rides, waitlist, ArifPay availability, passenger credit (kill switch, off in every environment until `D-07` is approved). Segment inventory is core schema, not an optional flag.
 - Deployment configuration that is not a policy setting stays in `application.yaml` and the environment: operator types and required documents (`condoride.driver.*`) and object storage (`condoride.storage.*`, §20.3).
+- Until `admin.policy_settings` exists, the cancellation policy is `condoride.booking.cancellation-policy` (`version`, `free-until-minutes`, `fee-percent`). Raise the version with any change. Each booking stores all three, and other modules show the policy through `booking.application.CancellationTerms.current()`.
 - Configuration changes are audited; finance-relevant changes (commission, cash thresholds) require an approver.
 
 ## 23. Performance, scalability and resilience

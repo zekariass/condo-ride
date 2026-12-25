@@ -61,17 +61,20 @@ public class VehicleStore {
 				VEHICLE_CATEGORIES.CODE.eq(code).and(VEHICLE_CATEGORIES.ACTIVE.isTrue()));
 	}
 
-	/** Vehicles the driver may drive on {@code today}, oldest first, with the driver's relation. */
-	public List<DrivenVehicle> ofDriver(UUID driverId, LocalDate today) {
+	/** Vehicles each of the drivers may drive on {@code today}, oldest first, with the driver's relation. */
+	public List<DrivenVehicle> ofDrivers(Collection<UUID> driverIds, LocalDate today) {
+		if (driverIds.isEmpty()) {
+			return List.of();
+		}
 		return db.select(VEHICLES.fields())
-			.select(DRIVER_VEHICLE_AUTHORISATIONS.RELATION)
+			.select(DRIVER_VEHICLE_AUTHORISATIONS.DRIVER_ID, DRIVER_VEHICLE_AUTHORISATIONS.RELATION)
 			.from(VEHICLES)
 			.join(DRIVER_VEHICLE_AUTHORISATIONS)
 			.on(DRIVER_VEHICLE_AUTHORISATIONS.VEHICLE_ID.eq(VEHICLES.ID))
-			.where(DRIVER_VEHICLE_AUTHORISATIONS.DRIVER_ID.eq(driverId))
+			.where(DRIVER_VEHICLE_AUTHORISATIONS.DRIVER_ID.in(driverIds))
 			.and(inForce(today))
 			.orderBy(VEHICLES.CREATED_AT, VEHICLES.ID)
-			.fetch(row -> new DrivenVehicle(row.into(VEHICLES),
+			.fetch(row -> new DrivenVehicle(row.get(DRIVER_VEHICLE_AUTHORISATIONS.DRIVER_ID), row.into(VEHICLES),
 					Relation.valueOf(row.get(DRIVER_VEHICLE_AUTHORISATIONS.RELATION))));
 	}
 
@@ -178,7 +181,7 @@ public class VehicleStore {
 				.or(DRIVER_VEHICLE_AUTHORISATIONS.VALID_UNTIL.ge(today)));
 	}
 
-	public record DrivenVehicle(VehiclesRecord vehicle, Relation relation) {
+	public record DrivenVehicle(UUID driverId, VehiclesRecord vehicle, Relation relation) {
 	}
 
 }

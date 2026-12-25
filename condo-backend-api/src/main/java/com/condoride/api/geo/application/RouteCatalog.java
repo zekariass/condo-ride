@@ -51,6 +51,19 @@ public class RouteCatalog {
 		return version == null ? Optional.empty() : Optional.of(load(List.of(version)).get(version.getId()));
 	}
 
+	/** Every version of an ACTIVE route, past ones included; empty for any other route. */
+	public List<UUID> versionsOfActive(UUID routeId) {
+		return routes.find(routeId)
+			.filter(route -> RouteStatus.ACTIVE.name().equals(route.getStatus()))
+			.map(route -> routes.versionIds(routeId))
+			.orElse(List.of());
+	}
+
+	/** The line of an existing version. */
+	public LineGeometry geometry(UUID versionId) {
+		return LineGeometry.of(routes.versionsByIds(List.of(versionId)).getFirst().getGeometry());
+	}
+
 	private Map<UUID, RouteVersion> load(List<RouteVersionsRecord> versions) {
 		Set<UUID> routeIds = versions.stream().map(RouteVersionsRecord::getRouteId).collect(Collectors.toSet());
 		Map<UUID, RoutesRecord> byId = routes.findByIds(routeIds)

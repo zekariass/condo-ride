@@ -181,6 +181,12 @@ class FaresTests {
 			.extracting(price -> price.farePerSeat().amountMinor())
 			.containsExactly(10_000L, 12_000L);
 
+		// One without a fare (no entry for this pair, no distance rule) does not fail the others, and the order stays.
+		assertThat(fares.priceAvailable(
+				List.of(section(0, 3, start), section(0, 1, start), section(0, 3, start.minusSeconds(1))), 1))
+			.extracting(price -> price.map(found -> found.farePerSeat().amountMinor()).orElse(null))
+			.containsExactly(12_000L, null, 10_000L);
+
 		// Replacing the scheduled version before it starts: it never takes effect.
 		table(13_000, start);
 		assertThat(fareAt(start.minusNanos(1000))).isEqualTo(10_000);

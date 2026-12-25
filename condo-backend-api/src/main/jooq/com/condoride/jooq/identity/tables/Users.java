@@ -4,6 +4,8 @@
 package com.condoride.jooq.identity.tables;
 
 
+import com.condoride.jooq.booking.tables.Bookings.BookingsPath;
+import com.condoride.jooq.demand.tables.MatchSearches.MatchSearchesPath;
 import com.condoride.jooq.driver.tables.DriverProfiles.DriverProfilesPath;
 import com.condoride.jooq.fleet.tables.DriverVehicleAuthorisations.DriverVehicleAuthorisationsPath;
 import com.condoride.jooq.fleet.tables.Vehicles.VehiclesPath;
@@ -210,6 +212,32 @@ public class Users extends TableImpl<UsersRecord> {
     @Override
     public List<UniqueKey<UsersRecord>> getUniqueKeys() {
         return Arrays.asList(Keys.USERS_PHONE_E164_KEY);
+    }
+
+    private transient BookingsPath _bookings;
+
+    /**
+     * Get the implicit to-many join path to the <code>booking.bookings</code>
+     * table
+     */
+    public BookingsPath bookings() {
+        if (_bookings == null)
+            _bookings = new BookingsPath(this, null, com.condoride.jooq.booking.Keys.BOOKINGS__BOOKINGS_BOOKER_FKEY.getInverseKey());
+
+        return _bookings;
+    }
+
+    private transient MatchSearchesPath _matchSearches;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>demand.match_searches</code> table
+     */
+    public MatchSearchesPath matchSearches() {
+        if (_matchSearches == null)
+            _matchSearches = new MatchSearchesPath(this, null, com.condoride.jooq.demand.Keys.MATCH_SEARCHES__MATCH_SEARCHES_PASSENGER_FKEY.getInverseKey());
+
+        return _matchSearches;
     }
 
     private transient DriverProfilesPath _driverProfiles;

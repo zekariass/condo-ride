@@ -2,8 +2,6 @@ package com.condoride.api.pricing.application;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -11,6 +9,8 @@ import java.util.UUID;
 
 import com.condoride.api.platform.id.Ids;
 import com.condoride.api.platform.money.Money;
+import com.condoride.api.platform.web.problem.ApiException;
+import com.condoride.api.platform.web.problem.ErrorCode;
 import com.condoride.api.pricing.application.PriceRules.Priced;
 import com.condoride.api.pricing.application.PriceRules.RuleRefs;
 import com.condoride.api.pricing.application.PriceRules.RuleSet;
@@ -50,15 +50,20 @@ class PlatformFares implements Fares {
 		return priceAll(List.of(section), seats).getFirst();
 	}
 
-	/** Reads the rules once per distinct trip, so sections with their own pickup times are priced correctly too. */
 	@Override
 	public List<Price> priceAll(List<Section> sections, int seats) {
-		Map<Trip, RuleSet> known = new HashMap<>();
-		List<Price> prices = new ArrayList<>(sections.size());
-		for (Section section : sections) {
-			prices.add(known.computeIfAbsent(trip(section), rules::inEffect).price(section, seats).price());
-		}
-		return List.copyOf(prices);
+		return priceAvailable(sections, seats).stream()
+			.map(price -> price.orElseThrow(() -> new ApiException(ErrorCode.FARE_NOT_AVAILABLE)))
+			.toList();
+	}
+
+	/** Each section is priced with the rules at its own pickup time, picked from one read of them all. */
+	@Override
+	public List<Optional<Price>> priceAvailable(List<Section> sections, int seats) {
+		Map<Trip, RuleSet> known = rules.inEffect(sections.stream().map(PlatformFares::trip).toList());
+		return sections.stream()
+			.map(section -> known.get(trip(section)).tryPrice(section, seats).map(Priced::price))
+			.toList();
 	}
 
 	@Override

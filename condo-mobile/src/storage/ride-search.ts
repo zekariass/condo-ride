@@ -1,0 +1,48 @@
+/**
+ * The passenger's last searches, the route they look at most recently and a booking still waiting for its answer, in
+ * the key-value store. Kept per person and removed at sign-out: where someone travels is nobody else's business.
+ */
+import Storage from 'expo-sqlite/kv-store';
+
+import type { BookingAttempt } from '@/riding/book';
+import type { RecentTrip } from '@/riding/search';
+
+const KEY = 'riding.v1';
+
+interface Stored {
+  userId: string;
+  recents: RecentTrip[];
+  routeId?: string;
+  attempt: BookingAttempt | null;
+}
+
+function read(userId: string): Stored {
+  try {
+    const stored = JSON.parse(Storage.getItemSync(KEY) ?? 'null') as Stored | null;
+    if (stored?.userId === userId) return stored;
+  } catch {
+    // Unreadable: start again.
+  }
+  return { userId, recents: [], attempt: null };
+}
+
+const write = (userId: string, patch: Partial<Stored>) => Storage.setItemSync(KEY, JSON.stringify({ ...read(userId), ...patch }));
+
+function writeIfPossible(userId: string, patch: Partial<Stored>): void {
+  try {
+    write(userId, patch);
+  } catch {
+    // Storage full: only a convenience is lost.
+  }
+}
+
+export const rideSearchStore = {
+  recents: (userId: string) => read(userId).recents,
+  setRecents: (userId: string, recents: RecentTrip[]) => writeIfPossible(userId, { recents }),
+  routeId: (userId: string) => read(userId).routeId,
+  setRouteId: (userId: string, routeId: string) => writeIfPossible(userId, { routeId }),
+  attempt: (userId: string) => read(userId).attempt,
+  /** Throws when it cannot be written: a booking is not sent without its key on the phone. */
+  setAttempt: (userId: string, attempt: BookingAttempt | null) => write(userId, { attempt }),
+  clear: () => Storage.removeItemSync(KEY),
+};

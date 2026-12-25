@@ -68,6 +68,7 @@ function RootNavigator() {
         </Stack.Protected>
         <Stack.Protected guard={signedIn && !driving}>
           <Stack.Screen name="(passenger)" />
+          <Stack.Screen name="riding" />
         </Stack.Protected>
         <Stack.Protected guard={driving}>
           <Stack.Screen name="(driver)" />

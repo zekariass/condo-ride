@@ -37,6 +37,9 @@ const ICONS = {
   repeat: { ios: 'repeat', android: 'repeat', web: 'repeat' },
   route: { ios: 'point.topleft.down.to.point.bottomright.curvepath', android: 'route', web: 'route' },
   cash: { ios: 'banknote', android: 'payments', web: 'payments' },
+  swap: { ios: 'arrow.up.arrow.down', android: 'swap_vert', web: 'swap_vert' },
+  walk: { ios: 'figure.walk', android: 'directions_walk', web: 'directions_walk' },
+  close: { ios: 'xmark', android: 'close', web: 'close' },
   logout: { ios: 'rectangle.portrait.and.arrow.right', android: 'logout', web: 'logout' },
 } as const satisfies Record<string, SymbolViewProps['name']>;
 

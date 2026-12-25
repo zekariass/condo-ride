@@ -1,0 +1,73 @@
+package com.condoride.api.booking.application;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+import com.condoride.api.booking.infrastructure.BookingStore;
+import com.condoride.api.ride.application.Rides;
+import com.condoride.jooq.booking.tables.records.BookingsRecord;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * Ends bookings whose payment or driver's answer did not come in time (technical design §10.2). It looks for the rides
+ * concerned without locking, then works ride by ride, each in its own transaction: the ride first and its bookings
+ * after it, as everywhere. Locking bookings first would deadlock with a passenger who cancels at that moment.
+ */
+@Component
+class HoldExpiry {
+
+	static final int BATCH = 100;
+
+	private static final Logger log = LoggerFactory.getLogger(HoldExpiry.class);
+
+	private final BookingStore bookings;
+
+	private final Rides rides;
+
+	private final BookingTransitions transitions;
+
+	private final TransactionTemplate tx;
+
+	private final Clock clock;
+
+	HoldExpiry(BookingStore bookings, Rides rides, BookingTransitions transitions, TransactionTemplate tx,
+			Clock clock) {
+		this.bookings = bookings;
+		this.rides = rides;
+		this.transitions = transitions;
+		this.tx = tx;
+		this.clock = clock;
+	}
+
+	/** At most {@link #BATCH} rides per round; what is left waits 30 seconds. */
+	void run() {
+		int expired = 0;
+		for (UUID rideId : bookings.ridesWithLapsedHolds(clock.instant(), BATCH)) {
+			try {
+				expired += expire(rideId);
+			}
+			catch (RuntimeException ex) {
+				log.error("Could not expire holds of ride {}", rideId, ex);
+			}
+		}
+		if (expired > 0) {
+			log.info("{} bookings expired", expired);
+		}
+	}
+
+	private int expire(UUID rideId) {
+		return tx.execute(status -> {
+			rides.lock(rideId);
+			Instant now = clock.instant();
+			List<BookingsRecord> lapsed = bookings.lockLapsed(rideId, now);
+			return (int) lapsed.stream().filter(booking -> transitions.expire(booking, now)).count();
+		});
+	}
+
+}

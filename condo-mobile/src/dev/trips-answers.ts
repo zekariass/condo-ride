@@ -94,7 +94,7 @@ function route(id: string, code: string, stops: [keyof typeof PLACES, number][],
 }
 
 const weekdays = [1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, start: '05:30', end: '21:00' }));
-const ROUTES: Route[] = [
+export const ROUTES: Route[] = [
   route('r-12', 'R-12', [['ayat', 0], ['ayatSq', 8], ['cmc', 17], ['megenagna', 32], ['meskel', 50]], 'r-12b'),
   route('r-12b', 'R-12B', [['meskel', 0], ['megenagna', 18], ['cmc', 35], ['ayatSq', 46], ['ayat', 55]], 'r-12', { directionType: 'RETURN' }),
   route('r-07', 'R-07', [['summit', 0], ['megenagna', 20], ['bole', 35]], undefined, { serviceWindows: weekdays }),

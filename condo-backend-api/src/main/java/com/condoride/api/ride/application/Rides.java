@@ -1,7 +1,9 @@
 package com.condoride.api.ride.application;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -19,6 +21,9 @@ import com.condoride.api.ride.application.RideTypes.DepartureCommitment;
 public interface Rides {
 
 	Optional<Ride> find(UUID rideId);
+
+	/** By ride id, with one query per table; unknown ids are left out. */
+	Map<UUID, Ride> findAll(Collection<UUID> rideIds);
 
 	/** Locks the ride until the transaction ends and returns it as it is then. Requires an active transaction. */
 	Optional<Ride> lock(UUID rideId);
@@ -45,7 +50,7 @@ public interface Rides {
 			String directionType, RideStatus status, Instant departureAt, Instant arrivalAt, Instant bookingCutoffAt,
 			int seatsTotal, boolean cashAllowed, boolean digitalAllowed, boolean enRouteBookingEnabled,
 			DepartureCommitment departureCommitment, Integer minimumPassengers, Money minimumJourneyRevenue,
-			Instant conditionalDeadlineAt, List<Stop> stops, List<Segment> segments) {
+			Instant conditionalDeadlineAt, List<Stop> stops, List<Segment> segments, Instant publishedAt) {
 	}
 
 	/** @param pickup whether this ride collects here ({@code dropoff} likewise), within what the route allows */

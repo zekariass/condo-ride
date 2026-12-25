@@ -4,6 +4,7 @@
 package com.condoride.jooq.ride.tables;
 
 
+import com.condoride.jooq.booking.tables.Bookings.BookingsPath;
 import com.condoride.jooq.geo.tables.Places.PlacesPath;
 import com.condoride.jooq.ride.Indexes;
 import com.condoride.jooq.ride.Keys;
@@ -223,6 +224,32 @@ public class RideStops extends TableImpl<RideStopsRecord> {
             _rides = new RidesPath(this, Keys.RIDE_STOPS__RIDE_STOPS_RIDE_FKEY, null);
 
         return _rides;
+    }
+
+    private transient BookingsPath _bookingsDropoffStopFkey;
+
+    /**
+     * Get the implicit to-many join path to the <code>booking.bookings</code>
+     * table, via the <code>bookings_dropoff_stop_fkey</code> key
+     */
+    public BookingsPath bookingsDropoffStopFkey() {
+        if (_bookingsDropoffStopFkey == null)
+            _bookingsDropoffStopFkey = new BookingsPath(this, null, com.condoride.jooq.booking.Keys.BOOKINGS__BOOKINGS_DROPOFF_STOP_FKEY.getInverseKey());
+
+        return _bookingsDropoffStopFkey;
+    }
+
+    private transient BookingsPath _bookingsPickupStopFkey;
+
+    /**
+     * Get the implicit to-many join path to the <code>booking.bookings</code>
+     * table, via the <code>bookings_pickup_stop_fkey</code> key
+     */
+    public BookingsPath bookingsPickupStopFkey() {
+        if (_bookingsPickupStopFkey == null)
+            _bookingsPickupStopFkey = new BookingsPath(this, null, com.condoride.jooq.booking.Keys.BOOKINGS__BOOKINGS_PICKUP_STOP_FKEY.getInverseKey());
+
+        return _bookingsPickupStopFkey;
     }
 
     private transient RideSegmentsPath _rideSegmentsEndFkey;

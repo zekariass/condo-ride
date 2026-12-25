@@ -27,10 +27,10 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  * Approved drivers, vehicles and active routes for the ride tests, written straight to the database: the screens that
  * create them have their own tests. Everything is new per call, so tests do not meet each other's rides.
  */
-final class RideFixtures {
+public final class RideFixtures {
 
 	/** Seconds from the first stop of {@link #route()} to the last one: 5 stops, 10 minutes and 3 km apart. */
-	static final int DURATION_S = 2400;
+	public static final int DURATION_S = 2400;
 
 	private static final LocalDate FAR = LocalDate.of(2099, 1, 1);
 
@@ -42,7 +42,7 @@ final class RideFixtures {
 
 	private final UUID staffId;
 
-	RideFixtures(MockMvc mvc, DSLContext db, AccessTokens tokens) {
+	public RideFixtures(MockMvc mvc, DSLContext db, AccessTokens tokens) {
 		this.mvc = mvc;
 		this.db = db;
 		this.tokens = tokens;
@@ -66,14 +66,14 @@ final class RideFixtures {
 	}
 
 	/** @param vehicle an approved car with 4 seats, registered by the driver */
-	record Driver(UUID id, UUID vehicle, String bearer) {
+	public record Driver(UUID id, UUID vehicle, String bearer) {
 	}
 
 	/** @param places in route order */
-	record Route(UUID id, UUID versionId, List<UUID> places) {
+	public record Route(UUID id, UUID versionId, List<UUID> places) {
 	}
 
-	Driver driver() {
+	public Driver driver() {
 		UUID id = UUID.randomUUID();
 		db.execute("INSERT INTO identity.users (id, phone_e164, first_name, last_name) VALUES (?, ?, 'Abel', 'Tesfaye')", id,
 				"+2519" + ThreadLocalRandom.current().nextInt(10_000_000, 99_999_999));
@@ -88,7 +88,7 @@ final class RideFixtures {
 				"Bearer " + tokens.issueForUser(id, List.of("PASSENGER", "DRIVER")).value());
 	}
 
-	UUID vehicle(UUID driverId, String category, int seats) {
+	public UUID vehicle(UUID driverId, String category, int seats) {
 		UUID id = UUID.randomUUID();
 		db.execute("INSERT INTO fleet.vehicles (id, category_code, plate_code, plate_region, plate_number, make, model, "
 				+ "colour_en, model_year, approved_passenger_seats, status, registered_by, created_at, details_changed_at) "
@@ -102,7 +102,7 @@ final class RideFixtures {
 	}
 
 	/** Lets a second driver use the vehicle, with the owner's authorisation. */
-	void share(UUID vehicleId, UUID driverId) {
+	public void share(UUID vehicleId, UUID driverId) {
 		link(driverId, vehicleId, "AUTHORISED_DRIVER");
 		document(driverId, "VEHICLE", vehicleId, "OWNER_AUTHORISATION");
 	}
@@ -120,13 +120,13 @@ final class RideFixtures {
 				ownerId, uploadedBy, type, "documents/" + id, FAR.toString(), staffId);
 	}
 
-	void setExpiry(UUID uploadedBy, String type, LocalDate lastDay) {
+	public void setExpiry(UUID uploadedBy, String type, LocalDate lastDay) {
 		db.execute("UPDATE driver.verification_documents SET expires_on = ?::date WHERE uploaded_by = ? AND document_type = ?",
 				lastDay.toString(), uploadedBy, type);
 	}
 
 	/** An ACTIVE route with 5 stops: the first only for pickup, the last only for drop-off, the others for both. */
-	Route route() {
+	public Route route() {
 		UUID id = UUID.randomUUID();
 		String code = "RT-" + id.toString().substring(0, 8).toUpperCase();
 		db.execute("INSERT INTO geo.routes (id, code, name_en, name_am, direction_type, status) "
@@ -138,7 +138,7 @@ final class RideFixtures {
 		return new Route(id, version(id, 1, places), places);
 	}
 
-	UUID place(int index) {
+	public UUID place(int index) {
 		UUID id = UUID.randomUUID();
 		db.execute("INSERT INTO geo.places (id, place_type, name_en, name_am, location, pickup_allowed, dropoff_allowed, "
 				+ "stop_compliance_checked_at) VALUES (?, 'STOP', ?, ?, ST_MakePoint(38.7 + ?::int * 0.02, 9.01)::geography, "
@@ -147,7 +147,7 @@ final class RideFixtures {
 	}
 
 	/** Effective since yesterday, or since {@code number} minutes later for later versions. */
-	UUID version(UUID routeId, int number, List<UUID> places) {
+	public UUID version(UUID routeId, int number, List<UUID> places) {
 		UUID id = UUID.randomUUID();
 		int last = places.size() - 1;
 		db.execute("INSERT INTO geo.route_versions (id, route_id, version, geometry, distance_m, typical_duration_s, "
@@ -162,52 +162,52 @@ final class RideFixtures {
 		return id;
 	}
 
-	void serviceWindow(Route route, int weekday, String start, String end) {
+	public void serviceWindow(Route route, int weekday, String start, String end) {
 		db.execute("INSERT INTO geo.route_service_windows (route_id, weekday, starts_at, ends_at) "
 				+ "VALUES (?, ?::smallint, ?::time, ?::time)", route.id(), weekday, start, end);
 	}
 
 	// ------------------------------------------------------------------------------------------------ time
 
-	static LocalDate today() {
+	public static LocalDate today() {
 		return LocalDate.now(TimeConfig.ADDIS_ABABA);
 	}
 
-	static Instant addis(LocalDate day, String time) {
+	public static Instant addis(LocalDate day, String time) {
 		return day.atTime(LocalTime.parse(time)).atZone(TimeConfig.ADDIS_ABABA).toInstant();
 	}
 
 	/** 07:00 in Addis Ababa, this many days from now. */
-	static Instant morning(int daysAhead) {
+	public static Instant morning(int daysAhead) {
 		return addis(today().plusDays(daysAhead), "07:00");
 	}
 
 	// ------------------------------------------------------------------------------------------------ requests
 
-	static String draft(Driver driver, Route route, Instant departureAt, int seats) {
+	public static String draft(Driver driver, Route route, Instant departureAt, int seats) {
 		return """
 				{"vehicleId":"%s","routeVersionId":"%s","departureAt":"%s","seatsOffered":%d}""".formatted(
 				driver.vehicle(), route.versionId(), departureAt, seats);
 	}
 
-	static String ride(Driver driver, Route route, Instant departureAt, int seats) {
+	public static String ride(Driver driver, Route route, Instant departureAt, int seats) {
 		return with(draft(driver, route, departureAt, seats), "\"paymentMethods\":[\"CASH\"]");
 	}
 
-	static String with(String json, String member) {
+	public static String with(String json, String member) {
 		return json.substring(0, json.length() - 1) + "," + member + "}";
 	}
 
-	static String locations(String... locations) {
+	public static String locations(String... locations) {
 		return "\"serviceLocations\":[" + String.join(",", locations) + "]";
 	}
 
-	static String location(UUID placeId, boolean pickup, boolean dropoff, boolean initial) {
+	public static String location(UUID placeId, boolean pickup, boolean dropoff, boolean initial) {
 		return "{\"placeId\":\"%s\",\"pickup\":%s,\"dropoff\":%s,\"initialCollection\":%s}".formatted(placeId, pickup,
 				dropoff, initial);
 	}
 
-	ResultActions as(Driver driver, MockHttpServletRequestBuilder request, String json) throws Exception {
+	public ResultActions as(Driver driver, MockHttpServletRequestBuilder request, String json) throws Exception {
 		request.header(HttpHeaders.AUTHORIZATION, driver.bearer()).header("Idempotency-Key", UUID.randomUUID().toString());
 		if (!json.isEmpty()) {
 			request.contentType(MediaType.APPLICATION_JSON).content(json);
@@ -215,12 +215,12 @@ final class RideFixtures {
 		return mvc.perform(request);
 	}
 
-	static String body(ResultActions result) throws Exception {
+	public static String body(ResultActions result) throws Exception {
 		return result.andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
 	}
 
 	/** Runs the tasks at the same moment, each on its own thread, and returns their results in order. */
-	static <T> List<T> together(List<Callable<T>> tasks) throws Exception {
+	public static <T> List<T> together(List<Callable<T>> tasks) throws Exception {
 		CountDownLatch start = new CountDownLatch(1);
 		try (var threads = Executors.newFixedThreadPool(tasks.size())) {
 			List<Future<T>> running = new ArrayList<>();

@@ -12,6 +12,8 @@ import { queryClient } from '@/api/queries';
 import type { components } from '@/api/schema';
 import { useI18n } from '@/i18n/i18n';
 import type { DisplayPrefs } from '@/lib/format';
+import { savedBookings } from '@/riding/saved-bookings';
+import { rideSearchStore } from '@/storage/ride-search';
 
 import { authTokens } from './auth-tokens';
 import { restoreSession, type Restored } from './restore';
@@ -86,6 +88,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const endLocally = useCallback(() => {
     queryClient.clear();
+    // PINs, QR codes and where this person travels do not stay on the phone.
+    void savedBookings.clear();
+    rideSearchStore.clear();
     setSession({ status: 'signedOut' });
   }, []);
 
@@ -126,9 +131,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const onRestored = useEffectEvent((restored: Restored) => {
     if (!restored) {
+      void savedBookings.clear();
       setSession({ status: 'signedOut' });
       return;
     }
+    savedBookings.open(restored.user.id);
     // Offline (last profile seen): keep this phone's choices; requests refresh again when the network is back.
     showSignedIn(restored.user);
     if (restored.fromServer) adoptPreferences(prefsOf(restored.user));
@@ -165,6 +172,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           // A returning person gets the choices saved on their account.
           adoptPreferences(server);
         }
+        savedBookings.open(result.user.id);
         setSession({ status: 'signedIn', user: result.user, mode: 'passenger' });
       },
       switchMode(mode) {
@@ -182,6 +190,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         }
         await authTokens.clear();
         endLocally();
+        await savedBookings.clear();
       },
       savePreferences(prefs) {
         if (session.status === 'signedIn') void pushPreferences(prefs);

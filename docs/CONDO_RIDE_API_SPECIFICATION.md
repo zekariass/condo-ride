@@ -109,7 +109,7 @@ Shapes: bilingual names are `nameEn` / `nameAm`; points are `{lat, lng}`; route 
 | GET | `/v1/pickup-zones?communityId=` | ACTIVE pickup-zone groupings `[{id, communityId, nameEn, nameAm, centroid, status, placeIds}]`; exact places remain authoritative |
 | GET | `/v1/routes?communityId=` | ACTIVE routes that have a version in effect, as `RouteDetail` (see §2.9): direction, reverse-route link, current version, geometry, ordered locations and service windows |
 | GET | `/v1/routes/{id}/locations` | Ordered locations of the current version of an ACTIVE route: `[{seq, placeId, place:{nameEn, nameAm, type, location}, offsetM, typicalOffsetS, pickupAllowed, dropoffAllowed}]`; `NOT_FOUND` for other routes |
-| GET | `/v1/routes/{id}/timeline` | **Route timeline view**: upcoming departures on this route with seat availability, fares and ETAs |
+| GET | `/v1/routes/{id}/timeline` | **Route timeline view**: departures of an ACTIVE route that can be booked, with seats and full-route fare (§3.2.1) |
 | GET | `/v1/vehicle-categories` | Active categories `[{code, nameEn, nameAm, defaultMaxSeats}]`, smallest first (ETag). `defaultMaxSeats` is a default only; each vehicle's capacity comes from verification |
 | POST | `/v1/communities/{id}/membership` | Join a community |
 
@@ -117,11 +117,11 @@ Shapes: bilingual names are `nameEn` / `nameAm`; points are `{lat, lng}`; route 
 
 | Method | Path | Purpose |
 |---|---|---|
-| POST | `/v1/rides/search` | **Browse rides**: filters `tab=NEW\|SCHEDULED\|DEPARTING_SOON\|ON_THE_WAY\|AVAILABLE_SEATS` |
+| POST | `/v1/rides/search` | **Browse rides**: filters `tab=NEW\|SCHEDULED\|DEPARTING_SOON\|ON_THE_WAY\|AVAILABLE_SEATS` (§3.2) |
 | POST | `/v1/rides/smart-search` | **Smart search**: ranked published and active rides with trade-off explanations |
 | GET | `/v1/rides/smart-search/{searchId}` | Refresh Smart search results (rides may have changed since the original search) |
-| GET | `/v1/rides/{rideId}` | Ride details for a passenger (route, section availability, **waiting time and ETA** for active rides) |
-| GET | `/v1/rides/{rideId}/stops` | Planned stops with pickup/drop-off permissions, ETAs and **estimated waiting times** |
+| GET | `/v1/rides/{rideId}` | Ride details for a passenger: route, section, fare, seats, whether and why not it can be booked (§3.2.1). **Waiting time and ETA** of active rides come with M3c |
+| GET | `/v1/rides/{rideId}/stops` | Planned stops with this ride's pickups and drop-offs and free seats (§3.2.1). ETAs and **estimated waiting times** come with M3c |
 
 Route alerts are managed through `/v1/me/saved-routes` (§2.1). When a matching ride is published, the system sends a push notification (and SMS fallback) to the passenger.
 
@@ -129,12 +129,12 @@ Route alerts are managed through `/v1/me/saved-routes` (§2.1). When a matching 
 
 | Method | Path | Purpose |
 |---|---|---|
-| POST | `/v1/fare-quotes` | Quote for `{rideId, pickupSeq, dropoffSeq, seats}` |
+| POST | `/v1/fare-quotes` | Quote for `{rideId, pickupPlaceId, dropoffPlaceId, seats}`; reserves nothing (§3.5). 30 per minute |
 | POST | `/v1/bookings` **(I)** | Create a booking from a quote and payment method |
-| GET | `/v1/bookings?scope=upcoming\|past` | My bookings |
-| GET | `/v1/bookings/{id}` | Booking with payment, boarding and cash state |
-| GET | `/v1/bookings/{id}/cancellation-preview` | Fee and refund if cancelled now |
-| POST | `/v1/bookings/{id}/cancel` **(I)** | Cancel; requires a `previewToken` so the fee shown is the fee charged |
+| GET | `/v1/bookings?scope=upcoming\|past` | My bookings, `{items, nextCursor?}` (`limit` 20, max 100). Upcoming (default): active and not yet arrived, soonest first. Past: all others, newest first |
+| GET | `/v1/bookings/{id}` | Booking (§3.5) with payment, boarding and cash state; somebody else's is `NOT_FOUND` |
+| GET | `/v1/bookings/{id}/cancellation-preview` | `{previewToken, expiresAt, fee, refund, freeUntil?, countsAgainstPassenger}` if cancelled now (§3.5) |
+| POST | `/v1/bookings/{id}/cancel` **(I)** | Cancel with `{previewToken, reason?}`, so the fee shown is the fee charged → Booking |
 | POST | `/v1/bookings/{id}/payments` **(I)** | Start or resume payment for a `HELD` booking |
 | GET | `/v1/payments/{intentId}` | Payment status (the app polls this after checkout or a push prompt) |
 | POST | `/v1/bookings/{id}/cash-dispute` **(I)** | Dispute cash collection (within 24 h) |
@@ -390,18 +390,30 @@ Reading and previewing need `FINANCE_OFFICER`, `FINANCE_APPROVER` or `OPERATIONS
   "destination": { "point": { "lat": 8.9958, "lng": 38.7890 } },
   "window": { "start": "2026-12-08T04:00:00Z", "end": "2026-12-08T05:00:00Z", "semantics": "LEAVE_AFTER" },
   "seats": 2,
-  "vehicleCategory": "ANY",
+  "vehicleCategory": "CAR",
   "maxFarePerSeat": { "amountMinor": 15000, "currency": "ETB" },
   "maxWalkMeters": 500,
   "paymentPreference": "CASH"
 }
 ```
 
-`origin` and `destination` each accept either `placeId` or `point`. The same object is used by `/v1/rides/search` and `/v1/rides/smart-search` **[AGREED: criteria preserved across paths]**. Route alerts reuse the same criteria shape in their saved route definition.
+`origin`, `destination` and `seats` (1–60) are required. The same object is used by `/v1/rides/search` and `/v1/rides/smart-search` **[AGREED: criteria preserved across paths]**. Route alerts reuse the same criteria shape in their saved route definition.
+
+| Member | Rule |
+|---|---|
+| `origin`, `destination` | Exactly one of `placeId` (an ACTIVE place) and `point`. A place means that stop plus the other stops within walking distance of it. The two places must differ |
+| `window` | Both ends included. Default: from now to the end of tomorrow in Addis Ababa. At most 7 days long, ending in the future and starting at most 30 days ahead |
+| `window.semantics` | `LEAVE_AFTER` (default) and `AROUND`: the pickup time lies in the window, wanted near its start or its middle. `ARRIVE_BY`: the drop-off time lies in the window, wanted near its end |
+| `vehicleCategory` | A category code; absent for any |
+| `maxFarePerSeat` | ETB; absent for any |
+| `maxWalkMeters` | To the pickup, and from the drop-off: 0–2000, default 500. Walking distance = straight line × 1.3; label it as approximate |
+| `paymentPreference` | `CASH` (only rides that accept cash) or `ANY` (default) |
+
+Anything else is `VALIDATION_FAILED` with `errors[{field}]`, for example `criteria.window.end`.
 
 ### 3.2 Browse — `POST /v1/rides/search`
 
-Request: `{ "criteria": {…}, "tab": "DEPARTING_SOON", "sort": "BEST_MATCH", "limit": 20 }`
+Request: `{ "criteria": {…}, "tab": "DEPARTING_SOON", "limit": 20, "cursor": "…" }`. Only `criteria` is required; `limit` is 1–50 (default 20). The order is always best match first (technical design §9.5). Answers `200`. At most 60 searches per user and minute, pages included (`RATE_LIMITED`).
 
 ```json
 {
@@ -409,46 +421,58 @@ Request: `{ "criteria": {…}, "tab": "DEPARTING_SOON", "sort": "BEST_MATCH", "l
   "items": [{
     "candidateType": "PUBLISHED_RIDE",
     "rideId": "0193…",
-    "route": { "code": "AYT-BOL", "name": "Ayat → Bole", "direction": "OUTBOUND" },
-    "pickup":  { "placeId": "…", "name": "Ayat Site 2 Gate 3", "walkMeters": 240, "plannedDepartureAt": "2026-12-08T04:25:00Z" },
-    "dropoff": { "placeId": "…", "name": "Bole Medhanialem", "walkMeters": 380, "plannedArrivalAt": "2026-12-08T05:10:00Z" },
-    "vehicle": { "category": "CAR", "colour": "White", "model": "Toyota Vitz", "plateMasked": "3-A••••7" },
-    "driver":  { "firstName": "Dawit", "rating": 4.8, "verified": true },
+    "route": { "id": "…", "code": "AYT-BOL", "nameEn": "Ayat → Bole", "nameAm": "አያት → ቦሌ", "directionType": "OUTBOUND" },
+    "pickup":  { "seq": 0, "placeId": "…", "nameEn": "Ayat Site 2 Gate 3", "nameAm": "…", "location": { "lat": 9.0207, "lng": 38.8786 }, "walkMeters": 240, "at": "2026-12-08T04:25:00Z" },
+    "dropoff": { "seq": 4, "placeId": "…", "nameEn": "Bole Medhanialem", "nameAm": "…", "location": { "lat": 8.9958, "lng": 38.7890 }, "walkMeters": 380, "at": "2026-12-08T05:10:00Z" },
+    "vehicle": { "categoryCode": "CAR", "make": "Toyota", "model": "Vitz", "colourEn": "White", "colourAm": "ነጭ", "plateMasked": "3-AA••••7" },
+    "driver":  { "firstName": "Dawit", "verified": true },
     "seatsAvailable": 3,
-    "seatsAvailableOnRequestedSections": 3,
-    "departureCommitment": "GUARANTEED",
     "farePerSeat": { "amountMinor": 9000, "currency": "ETB" },
     "total":       { "amountMinor": 18000, "currency": "ETB" },
-    "paymentMethods": ["CASH", "GATEWAY"],
+    "paymentMethods": ["CASH"],
+    "departureCommitment": "CONDITIONAL",
     "conditionalDeparture": {
-      "status": "NOT_APPLICABLE",
-      "minimumPassengers": null,
-      "minimumJourneyRevenue": null,
-      "decisionDeadlineAt": null,
-      "currentConfirmedPassengers": null,
-      "currentCommittedRevenue": null
-    },
-    "enRoute": {
-      "isEnRoute": false,
-      "waitingTimeMinutes": null,
-      "estimatedPickupAt": null,
-      "stopsAway": null
+      "minimumPassengers": 3,
+      "decisionDeadlineAt": "2026-12-08T03:55:00Z",
+      "confirmedPassengers": 1,
+      "committedRevenue": { "amountMinor": 9000, "currency": "ETB" }
     },
     "tabs": ["DEPARTING_SOON", "AVAILABLE_SEATS"],
-    "score": 0.86,
-    "reasons": ["PICKUP_IN_WINDOW", "WALK_240M"],
-    "tradeOffs": []
+    "reasons": ["PICKUP_IN_WINDOW", "WALK_240M", "FILLS_MINIMUM"]
   }],
-  "emptyState": null,
-  "nextCursor": null
+  "nextCursor": "…"
 }
 ```
 
-When there are no results, `emptyState` is `{ "code": "NO_MATCH", "actions": ["SMART_SEARCH", "CREATE_ROUTE_ALERT", "WIDEN_WINDOW"] }`.
+- **One result per ride**, on its best pair of stops: the least walking, then the earliest. `pickup.at` is the planned departure there, `dropoff.at` the planned arrival. `seatsAvailable` counts on that section only.
+- **Only rides that can be booked now**: `PUBLISHED` or `READY_TO_DEPART`, before the cutoff, enough seats on every requested section, stops this ride serves, and driver, vehicle, documents and route still valid on the departure day. Drivers do not see their own rides. A ride whose section has no fare is left out.
+- **Tabs**: `NEW` published in the last 12 hours; `DEPARTING_SOON` departs within 30 minutes; `SCHEDULED` departs later than that; `AVAILABLE_SEATS` every result; `ON_THE_WAY` is empty until started rides can be joined (M3c). Without `tab`: every ride that fits. Each item lists its own `tabs`.
+- **`conditionalDeparture`** is present exactly for `CONDITIONAL` departures, with one or both of `minimumPassengers` and `minimumJourneyRevenue`. Show it before booking: passengers must never discover the condition later.
+- **`driver.rating`** stays absent until ratings exist.
+- **`reasons`**: `PICKUP_IN_WINDOW` or `ARRIVES_IN_WINDOW`, `WALK_<metres>M` (to the pickup), `CHEAPEST` (when fares differ), `FILLS_MINIMUM` (these seats complete the minimum of a conditional ride). Ignore unknown ones.
+- **No results**: `items` is empty and `emptyState` is `{ "code": "NO_MATCH", "actions": ["WIDEN_WINDOW", "INCREASE_WALK"] }`, with only the actions that can still help. `SMART_SEARCH` and `CREATE_ROUTE_ALERT` join them in M5.
+- **Paging**: send the same `criteria` and `tab` with `cursor`; a cursor for other criteria, or of another user, is `VALIDATION_FAILED`. All pages follow the order of the first one and share its `searchId`, so nothing is repeated or skipped. Seats, fares and validity are read again, and a ride that can no longer be booked is dropped, so a page may end the list early. One search pages through at most 100 rides.
 
-For a conditional departure, `conditionalDeparture.status` is `CONDITIONAL` and the numeric/revenue fields and decision deadline are populated before booking. Passengers must never discover the condition only after paying.
+From M3c, default results also contain rides on the way (`candidateType: EN_ROUTE_RIDE` with an `enRoute` block: waiting time, ETA at the pickup, stops away); booking them needs the driver's acceptance.
 
-Default results mix rides that have not started with rides on the way. For a ride on the way, `enRoute.isEnRoute` is `true` and booking it needs the driver's acceptance. For these rides, the `enRoute` block is populated with real-time waiting time and ETA at the passenger's pickup stop.
+#### 3.2.1 Ride details, stops and timeline
+
+`GET /v1/rides/{rideId}?pickupPlaceId=&dropoffPlaceId=&seats=` returns the members of a search result for that section (default: first pickup, last drop-off, 1 seat; no `walkMeters`, empty `reasons`) plus:
+
+| Member | Meaning |
+|---|---|
+| `status` | Ride status |
+| `bookable`, `notBookableReason` | The reason is present exactly when `bookable` is false: `OWN_RIDE`, `NOT_AVAILABLE` (started, or driver, vehicle, documents or route no longer valid), `CUTOFF_PASSED` or `FULL` (not enough seats for this section), checked in this order |
+| `bookingCutoffAt` | |
+| `stops` | As below |
+| `geometry` | GeoJSON line of the ride's route version |
+| `cancellationPolicy` | `{freeUntilMinutes, feePercent, cashFree: true}` |
+
+A place where this ride does not collect, or does not drop off after the pickup, is `VALIDATION_FAILED` on that parameter. A section without a fare is `FARE_NOT_AVAILABLE`. Drafts and rides that ended or were cancelled are `NOT_FOUND`, unless the caller has a booking on them.
+
+`GET /v1/rides/{rideId}/stops` → `[{seq, placeId, nameEn, nameAm, location, instructionsEn?, instructionsAm?, plannedArrivalAt, plannedDepartureAt, pickup, dropoff, seatsFreeFromHere?}]` in order, with the same visibility. `seatsFreeFromHere` counts on the way to the next stop and is absent at the last one.
+
+`GET /v1/routes/{id}/timeline?from=&days=` → `[{rideId, departureAt, vehicleCategoryCode, seatsAvailable, farePerSeatFullRoute, departureCommitment}]`, soonest first. `from` is a calendar day in Addis Ababa (`2026-12-08`, default today) and `days` 1–7 (default 2) counts from it. Only rides that can be booked (as in search), on any version of the route. `seatsAvailable` is over the whole route: 0 when only shorter sections still have seats. `NOT_FOUND` for a route that is not ACTIVE.
 
 ### 3.3 Smart search — `POST /v1/rides/smart-search`
 
@@ -528,59 +552,76 @@ Operations sees aggregated unfulfilled-alert data to identify underserved routes
 
 ### 3.5 Create a booking — `POST /v1/bookings` **(I)**
 
+First a quote, `POST /v1/fare-quotes`:
+
+```json
+{ "rideId": "0193…", "pickupPlaceId": "…", "dropoffPlaceId": "…", "seats": 2 }
+```
+
+Response `201` (valid for 10 minutes; `lines` are per seat):
 ```json
 {
-  "rideId": "0193…",
-  "pickup": { "placeId": "…" },
-  "dropoff": { "placeId": "…" },
-  "seats": 2,
-  "fareQuoteId": "0193…",
-  "paymentMethod": "GATEWAY",
-  "applyPromoCredit": true,
-  "source": "SMART_SEARCH",
-  "searchId": "0193…"
+  "quoteId": "0193…",
+  "expiresAt": "2026-12-08T03:52:00Z",
+  "farePerSeat": { "amountMinor": 9000, "currency": "ETB" },
+  "lines": [ { "code": "DISTANCE", "amount": { "amountMinor": 9000, "currency": "ETB" } } ],
+  "total": { "amountMinor": 18000, "currency": "ETB" },
+  "platformDiscount": { "amountMinor": 0, "currency": "ETB" },
+  "tax": { "amountMinor": 0, "currency": "ETB" },
+  "payable": { "amountMinor": 18000, "currency": "ETB" }
 }
 ```
 
-`pickup` and `dropoff` each use the shared `{placeId}` or `{point}` representation. For a route-location pickup, the server derives the route sequence/offset; for an exact pin, it projects the point onto the route, conservatively allocates the containing MVP segments and stores the exact boarding coordinates. `pickupSeq`/`dropoffSeq` remain accepted as a backwards-compatible shorthand where the client already has route-location sequences.
+It makes the same checks as the booking, but reserves nothing: the booking checks everything again.
 
-`source` is one of `BROWSE`, `SMART_SEARCH`, `ROUTE_ALERT`, `RECURRING`, `WAITLIST` (P2), `ADMIN`.
+Then the booking. Ride, section and seats come from the quote:
+```json
+{ "fareQuoteId": "0193…", "paymentMethod": "CASH", "source": "SMART_SEARCH", "searchId": "0193…" }
+```
 
-Response `201`:
+`source` is `BROWSE`, `SMART_SEARCH` or `ROUTE_ALERT`; the server itself also stores `RECURRING`, `WAITLIST` (P2) and `ADMIN`. `searchId` is optional.
+
+Response `201` (absent members are left out):
 ```json
 {
-  "booking": {
-    "id": "…",
-    "code": "CR-7KQ2M",
-    "status": "HELD",
-    "holdExpiresAt": "2026-12-08T03:52:00Z",
-    "seats": 2,
-    "pickup": {…},
-    "dropoff": {…},
-    "fare": {
-      "driverFare": { "amountMinor": 18000, "currency": "ETB" },
-      "promoApplied": { "amountMinor": 2000, "currency": "ETB" },
-      "tax": { "amountMinor": 0, "currency": "ETB" },
-      "youPay": { "amountMinor": 16000, "currency": "ETB" }
-    },
-    "paymentMethod": "GATEWAY",
-    "paymentStatus": "PENDING",
-    "cashCollectionStatus": "NOT_APPLICABLE",
-    "participationType": "ADVANCE",
-    "pickupRouteOffsetMeters": 1200,
-    "dropoffRouteOffsetMeters": 8900,
-    "enRoute": null
+  "id": "0193…",
+  "code": "CR-7KQ2M",
+  "status": "CONFIRMED",
+  "ride": {
+    "id": "0193…",
+    "status": "PUBLISHED",
+    "route": { "id": "…", "code": "R-01", "nameEn": "Jemo to Bole", "nameAm": "ከጀሞ ወደ ቦሌ", "directionType": "OUTBOUND" },
+    "departureAt": "2026-12-08T04:00:00Z",
+    "vehicle": { "categoryCode": "SEDAN", "make": "Toyota", "model": "Vitz", "colourEn": "White", "colourAm": "ነጭ", "plate": "3 AA A12345" },
+    "driver": { "firstName": "Abel" }
   },
-  "nextAction": { "type": "PAY", "href": "/v1/bookings/…/payments" }
+  "pickup": { "seq": 1, "placeId": "…", "nameEn": "…", "nameAm": "…", "location": { "lat": 8.96, "lng": 38.71 }, "instructionsEn": "Under the bridge", "at": "2026-12-08T04:10:00Z" },
+  "dropoff": { "seq": 3, "placeId": "…", "nameEn": "…", "nameAm": "…", "location": { "lat": 8.99, "lng": 38.78 }, "at": "2026-12-08T04:30:00Z" },
+  "seats": 2,
+  "fare": { "farePerSeat": {…}, "total": {…}, "platformDiscount": {…}, "tax": {…}, "payable": {…} },
+  "paymentMethod": "CASH",
+  "paymentStatus": "NOT_REQUIRED",
+  "cashCollectionStatus": "PENDING",
+  "participationType": "ADVANCE",
+  "boarding": { "pin": "4821", "qrPayload": "v1.….…" },
+  "cancellable": true,
+  "createdAt": "2026-12-07T15:00:00Z"
 }
 ```
 
-- A cash booking returns `status: CONFIRMED`, `paymentStatus: NOT_REQUIRED`, `cashCollectionStatus: PENDING`, `nextAction: null`, and includes `boarding: { "pin": "4821", "qrPayload": "…" }`.
-- For an **en-route booking** on an active ride requiring driver approval, the response can be `status: PENDING_DRIVER_APPROVAL` with `driverResponseExpiresAt`. Seats remain allocated while pending. A later `POST /v1/driver/bookings/{id}/accept` moves a cash booking directly to `CONFIRMED`, or a digital booking to `HELD` for payment.
-- `participationType` is `ADVANCE` (booked before departure) or `EN_ROUTE` (booked on an active ride at an upcoming stop).
-- For en-route bookings, the response includes `enRoute: { "waitingTimeMinutes": 8, "estimatedPickupAt": "2026-12-08T04:33:00Z", "stopsAway": 2 }`.
-- If the final pickup differs from the requested pickup, it is only accepted after explicit passenger consent and the response includes `pickupAlternativeAcceptedAt`.
-- Errors: `QUOTE_EXPIRED`, `SEATS_UNAVAILABLE`, `RIDE_NOT_BOOKABLE`, `BOOKING_CUTOFF_PASSED`, `INVALID_STOPS`, `ROUTE_INCOMPATIBLE`, `PICKUP_NOT_REACHABLE`, `DETOUR_LIMIT_EXCEEDED`, `PICKUP_DISTANCE_EXCEEDED`, `CASH_NOT_AVAILABLE`, `PAYMENT_METHOD_NOT_ALLOWED`, `PASSENGER_RESTRICTED`, `DIGITAL_PAYMENT_REQUIRED`, `DUPLICATE_ACTIVE_BOOKING`, `OVERLAPPING_BOOKING`.
+- A cancelled booking also has `cancelledAt`, `cancelledBy` (`PASSENGER`, `DRIVER`, `SYSTEM`, `STAFF`) and `cancelReason`: the passenger's own words, `DRIVER_CANCELLED`, or `RIDE_CANCELLED` for every other reason (that a driver was suspended is not disclosed).
+- Cash only until digital payment is built (M6): `GATEWAY` and `WALLET` are refused with `PAYMENT_METHOD_NOT_ALLOWED`. A digital booking will be `HELD` with a payment to start (§3.6).
+- The fare charged is always the quote's. A quote belongs to one passenger (otherwise `NOT_FOUND`), expires, and is used once; both later cases are `QUOTE_EXPIRED`.
+- The full plate is shown because the passenger must find the car. The driver's first name is the one verified with the documents; the last name and phone number are not shown.
+- `boarding` is present only while the booking is `CONFIRMED`. `qrPayload` is `v1.<payload>.<signature>`: payload = base64url JSON `{b: bookingId, r: rideId, s: seats, exp: epoch seconds}` with `exp` 3 hours after the planned arrival; signature = base64url Ed25519 over the ASCII text `v1.<payload>`.
+- Errors: `QUOTE_EXPIRED`, `SEATS_UNAVAILABLE`, `RIDE_NOT_BOOKABLE` (ride, driver, vehicle, documents or route no longer valid, or the caller's own ride), `BOOKING_CUTOFF_PASSED`, `INVALID_STOPS`, `CASH_NOT_AVAILABLE`, `PAYMENT_METHOD_NOT_ALLOWED`, `DUPLICATE_ACTIVE_BOOKING`, `OVERLAPPING_BOOKING`. A quote also returns `FARE_NOT_AVAILABLE` and `RATE_LIMITED`.
+- Later: exact pins (`pickupAlternativeAcceptedAt`, `ROUTE_INCOMPATIBLE`, `PICKUP_DISTANCE_EXCEEDED`), promotional credit, and passenger restrictions (`PASSENGER_RESTRICTED`, `DIGITAL_PAYMENT_REQUIRED`).
+- Later (M3c), en-route bookings: `participationType: EN_ROUTE` and `status: PENDING_DRIVER_APPROVAL` with `driverResponseExpiresAt`; seats stay allocated while pending. `POST /v1/driver/bookings/{id}/accept` moves a cash booking to `CONFIRMED` and a digital one to `HELD`. The response adds `enRoute: { "waitingTimeMinutes": 8, "estimatedPickupAt": "2026-12-08T04:33:00Z", "stopsAway": 2 }`; errors `PICKUP_NOT_REACHABLE`, `DETOUR_LIMIT_EXCEEDED`.
+
+**Cancelling.** The preview's token is valid for 5 minutes. `cancel` answers `QUOTE_CHANGED` when the token is wrong, expired or of another booking, or when the fee, the refund or `countsAgainstPassenger` has changed since: show a new preview. Both answer `INVALID_STATE` once the ride has started or the booking has ended.
+
+- Free until 60 minutes before the ride's departure (`freeUntil`, absent once it has passed). After that a paid booking loses the late fee (percentage to be decided, `D-10`). Cash has no fee and no refund, but a late cancellation has `countsAgainstPassenger: true`.
+- The policy the passenger booked under applies, even if it changes later.
 
 ### 3.6 Start payment — `POST /v1/bookings/{id}/payments` **(I)**
 
@@ -761,10 +802,11 @@ The server authorises every `SUBSCRIBE`. WebSocket messages are hints: clients r
 | `IDEMPOTENCY_KEY_REUSED` | 409 | |
 | `REQUEST_IN_PROGRESS` | 409 | The first request with this idempotency key has not finished |
 | `METHOD_NOT_ALLOWED` / `NOT_ACCEPTABLE` / `UNSUPPORTED_MEDIA_TYPE` / `PAYLOAD_TOO_LARGE` / `PRECONDITION_FAILED` | 405 / 406 / 415 / 413 / 412 | HTTP-level errors |
-| `SEATS_UNAVAILABLE`, `RIDE_NOT_BOOKABLE`, `BOOKING_CUTOFF_PASSED`, `DUPLICATE_ACTIVE_BOOKING`, `OVERLAPPING_BOOKING` | 409 | Booking conflicts |
-| `QUOTE_EXPIRED`, `QUOTE_CHANGED` | 409 | Re-quote required |
+| `SEATS_UNAVAILABLE`, `RIDE_NOT_BOOKABLE`, `BOOKING_CUTOFF_PASSED`, `INVALID_STOPS`, `DUPLICATE_ACTIVE_BOOKING`, `OVERLAPPING_BOOKING` | 409 | Booking conflicts. `INVALID_STOPS`: the ride does not collect and drop off at these places in this order |
+| `QUOTE_EXPIRED`, `QUOTE_CHANGED` | 409 | Re-quote required. `QUOTE_EXPIRED` also for a quote that was already used; `QUOTE_CHANGED` for a cancellation preview that no longer holds |
 | `FARE_NOT_AVAILABLE` | 409 | No fare table entry or distance rule, or no commission rule, is in effect for the section at the pickup time |
-| `CASH_NOT_AVAILABLE` | 409 | Driver cash-ineligible or the ride is digital-only |
+| `CASH_NOT_AVAILABLE` | 409 | The driver may not take cash at the moment |
+| `PAYMENT_METHOD_NOT_ALLOWED` | 409 | The ride does not accept this method, or it is not available yet (`GATEWAY`, `WALLET` until M6) |
 | `DIGITAL_PAYMENT_REQUIRED`, `PASSENGER_RESTRICTED` | 403 | Passenger restrictions |
 | `DRIVER_NOT_ELIGIBLE`, `VEHICLE_NOT_APPROVED`, `DOCUMENT_EXPIRED` | 403 | Driver capability failures |
 | `SEATS_EXCEED_CAPACITY` | 422 | More seats offered than the vehicle is approved for |

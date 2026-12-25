@@ -53,6 +53,10 @@ public class RideStore {
 		return db.selectFrom(RIDES).where(RIDES.ID.eq(id)).fetchOptional();
 	}
 
+	public List<RidesRecord> findAll(Collection<UUID> ids) {
+		return db.selectFrom(RIDES).where(RIDES.ID.in(ids)).fetch();
+	}
+
 	public Optional<RidesRecord> lock(UUID id) {
 		return db.selectFrom(RIDES).where(RIDES.ID.eq(id)).forUpdate().fetchOptional();
 	}

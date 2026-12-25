@@ -266,6 +266,11 @@ class RecurringScheduleTests {
 			}
 
 			@Override
+			public List<java.util.Optional<Price>> priceAvailable(List<Section> sections, int seats) {
+				return fares.priceAvailable(sections, seats);
+			}
+
+			@Override
 			public Quote quote(UUID passengerId, UUID rideId, Section section, int seats) {
 				return fares.quote(passengerId, rideId, section, seats);
 			}

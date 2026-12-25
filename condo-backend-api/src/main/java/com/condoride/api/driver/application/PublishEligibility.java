@@ -1,9 +1,14 @@
 package com.condoride.api.driver.application;
 
 import java.time.LocalDate;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import com.condoride.api.driver.application.Checklists.Checklist;
+import com.condoride.api.driver.application.Checklists.Papers;
 import com.condoride.api.driver.application.Checklists.VehicleDocuments;
 import com.condoride.api.driver.domain.DriverProfile;
 import com.condoride.api.driver.domain.DriverStatus;
@@ -44,6 +49,26 @@ public class PublishEligibility {
 	}
 
 	/**
+	 * {@link #check} for many rides, with the same few queries however many there are. Every trip gets an answer.
+	 */
+	public Map<Trip, Standing> checkAll(Collection<Trip> trips) {
+		if (trips.isEmpty()) {
+			return Map.of();
+		}
+		Map<UUID, Papers> papers = checklists
+			.papers(profiles.findAll(trips.stream().map(Trip::driverId).collect(Collectors.toSet())));
+		Map<Trip, Standing> standings = new HashMap<>();
+		for (Trip trip : trips) {
+			Papers known = papers.get(trip.driverId());
+			standings.computeIfAbsent(trip, missing -> known == null
+					? new Standing(null, new Eligibility(null, Blocker.DRIVER_NOT_APPROVED))
+					: new Standing(known.profile().firstName(),
+							evaluate(checklists.of(known, trip.day()), trip.vehicleId())));
+		}
+		return standings;
+	}
+
+	/**
 	 * {@link #check}, holding the driver and then the vehicle until the transaction ends. Two rides of the same driver
 	 * or vehicle are therefore published one after the other, and neither can lose its approval in between.
 	 */
@@ -58,7 +83,10 @@ public class PublishEligibility {
 	}
 
 	private Eligibility evaluate(DriverProfile profile, UUID vehicleId, LocalDate day) {
-		Checklist checklist = checklists.of(profile, day);
+		return evaluate(checklists.of(profile, day), vehicleId);
+	}
+
+	private static Eligibility evaluate(Checklist checklist, UUID vehicleId) {
 		VehicleDocuments vehicle = checklist.vehicles()
 			.stream()
 			.filter(candidate -> candidate.vehicle().id().equals(vehicleId))
@@ -97,6 +125,14 @@ public class PublishEligibility {
 		/** The driver's operator type does not allow this vehicle category. */
 		VEHICLE_CATEGORY, VEHICLE_DOCUMENTS
 
+	}
+
+	/** @param day the departure day in Addis Ababa */
+	public record Trip(UUID driverId, UUID vehicleId, LocalDate day) {
+	}
+
+	/** @param driverFirstName as verified with the driver's documents; the only part of the name passengers see */
+	public record Standing(String driverFirstName, Eligibility eligibility) {
 	}
 
 	/**

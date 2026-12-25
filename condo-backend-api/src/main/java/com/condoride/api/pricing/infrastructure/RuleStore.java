@@ -75,6 +75,16 @@ public class RuleStore {
 			.collect(Collectors.toMap(Rule::scope, rule -> rule));
 	}
 
+	/** The rules of these scopes in effect at some moment from {@code first} to {@code last}. */
+	public List<Rule> inEffectBetween(RuleKind kind, Collection<String> scopes, Instant first, Instant last) {
+		return db.selectFrom(kind.table)
+			.where(kind.scope.in(scopes))
+			.and(kind.status.in(APPROVED))
+			.and(kind.effectiveFrom.le(last))
+			.and(kind.effectiveTo.isNull().or(kind.effectiveTo.gt(first)))
+			.fetch(row -> rule(kind, row));
+	}
+
 	public Map<UUID, List<FareTableEntriesRecord>> entries(Collection<UUID> fareTableIds) {
 		return db.selectFrom(FARE_TABLE_ENTRIES)
 			.where(FARE_TABLE_ENTRIES.FARE_TABLE_ID.in(fareTableIds))
@@ -83,19 +93,19 @@ public class RuleStore {
 			.collect(Collectors.groupingBy(FareTableEntriesRecord::getFareTableId));
 	}
 
-	/** Every approved directional rule in effect at {@code at}; the caller matches them to the trip. */
-	public List<DirectionalRule> directionalRules(Instant at) {
+	/** Every approved directional rule in effect at some moment from {@code first} to {@code last}. */
+	public List<DirectionalPeriod> directionalRulesBetween(Instant first, Instant last) {
 		var r = DIRECTIONAL_PRICING_RULES;
 		return db.selectFrom(r)
 			.where(r.STATUS.in(APPROVED))
-			.and(r.EFFECTIVE_FROM.le(at))
-			.and(r.EFFECTIVE_TO.isNull().or(r.EFFECTIVE_TO.gt(at)))
-			.fetch(row -> new DirectionalRule(row.getId(), row.getRouteId(), row.getDirectionType(),
+			.and(r.EFFECTIVE_FROM.le(last))
+			.and(r.EFFECTIVE_TO.isNull().or(r.EFFECTIVE_TO.gt(first)))
+			.fetch(row -> new DirectionalPeriod(new DirectionalRule(row.getId(), row.getRouteId(), row.getDirectionType(),
 					row.getCommunityId(), row.getVehicleCategoryCode(),
 					row.getDaysOfWeek() == null ? null : row.getDaysOfWeek().intValue(), row.getStartTime(),
 					row.getEndTime(), new Adjustment(row.getAdjustmentBps(), row.getFixedAdjustmentMinor(),
 							row.getMinFareMinor(), row.getMaxFareMinor()),
-					row.getPriority(), row.getEffectiveFrom()));
+					row.getPriority(), row.getEffectiveFrom()), row.getEffectiveTo()));
 	}
 
 	// ---------------------------------------------------------------------------------------------- changes
@@ -217,6 +227,19 @@ public class RuleStore {
 				row.get(kind.approvedBy), Set.of(row.get(kind.contributorIds)), row.get(kind.createdAt), row);
 	}
 
+	private static boolean contains(Instant from, Instant to, Instant at) {
+		return !from.isAfter(at) && (to == null || to.isAfter(at));
+	}
+
+	/** @param effectiveTo {@code null} while no end is known */
+	public record DirectionalPeriod(DirectionalRule rule, Instant effectiveTo) {
+
+		public boolean contains(Instant at) {
+			return RuleStore.contains(rule.effectiveFrom(), effectiveTo, at);
+		}
+
+	}
+
 	/**
 	 * The life-cycle columns of a rule.
 	 *
@@ -226,6 +249,11 @@ public class RuleStore {
 	public record Rule(UUID id, String scope, int version, String status, Instant effectiveFrom, Instant effectiveTo,
 			String changeNote, String returnReason, UUID createdBy, UUID submittedBy, UUID approvedBy,
 			Set<UUID> contributors, Instant createdAt, Record content) {
+
+		/** Going by the period only: effectiveFrom ≤ at &lt; effectiveTo. */
+		public boolean inEffectAt(Instant at) {
+			return contains(effectiveFrom, effectiveTo, at);
+		}
 
 		private UUID[] contributorsWith(UUID staffId) {
 			return Stream.concat(contributors.stream(), Stream.ofNullable(staffId)).distinct().toArray(UUID[]::new);

@@ -5,6 +5,7 @@ package com.condoride.jooq.geo.tables;
 
 
 import com.condoride.api.platform.persistence.JtsGeometryBinding;
+import com.condoride.jooq.booking.tables.Bookings.BookingsPath;
 import com.condoride.jooq.geo.Geo;
 import com.condoride.jooq.geo.Indexes;
 import com.condoride.jooq.geo.Keys;
@@ -257,6 +258,32 @@ public class Places extends TableImpl<PlacesRecord> {
             _staffUsers = new StaffUsersPath(this, Keys.PLACES__PLACES_COMPLIANCE_CHECKED_BY_FKEY, null);
 
         return _staffUsers;
+    }
+
+    private transient BookingsPath _bookingsDropoffPlaceFkey;
+
+    /**
+     * Get the implicit to-many join path to the <code>booking.bookings</code>
+     * table, via the <code>bookings_dropoff_place_fkey</code> key
+     */
+    public BookingsPath bookingsDropoffPlaceFkey() {
+        if (_bookingsDropoffPlaceFkey == null)
+            _bookingsDropoffPlaceFkey = new BookingsPath(this, null, com.condoride.jooq.booking.Keys.BOOKINGS__BOOKINGS_DROPOFF_PLACE_FKEY.getInverseKey());
+
+        return _bookingsDropoffPlaceFkey;
+    }
+
+    private transient BookingsPath _bookingsPickupPlaceFkey;
+
+    /**
+     * Get the implicit to-many join path to the <code>booking.bookings</code>
+     * table, via the <code>bookings_pickup_place_fkey</code> key
+     */
+    public BookingsPath bookingsPickupPlaceFkey() {
+        if (_bookingsPickupPlaceFkey == null)
+            _bookingsPickupPlaceFkey = new BookingsPath(this, null, com.condoride.jooq.booking.Keys.BOOKINGS__BOOKINGS_PICKUP_PLACE_FKEY.getInverseKey());
+
+        return _bookingsPickupPlaceFkey;
     }
 
     private transient PickupZonePlacesPath _pickupZonePlaces;

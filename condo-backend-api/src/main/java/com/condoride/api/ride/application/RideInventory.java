@@ -1,5 +1,6 @@
 package com.condoride.api.ride.application;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -14,6 +15,7 @@ import com.condoride.api.ride.application.RideTypes.DepartureCommitment;
 import com.condoride.api.ride.infrastructure.RideStore;
 import com.condoride.jooq.ride.tables.records.RideSegmentsRecord;
 import com.condoride.jooq.ride.tables.records.RideServiceLocationsRecord;
+import com.condoride.jooq.ride.tables.records.RideStopsRecord;
 import com.condoride.jooq.ride.tables.records.RidesRecord;
 
 import org.springframework.stereotype.Service;
@@ -32,6 +34,11 @@ class RideInventory implements Rides {
 	@Override
 	public Optional<Ride> find(UUID rideId) {
 		return store.find(rideId).map(this::view);
+	}
+
+	@Override
+	public Map<UUID, Ride> findAll(Collection<UUID> rideIds) {
+		return views(store.findAll(rideIds));
 	}
 
 	@Override
@@ -74,20 +81,31 @@ class RideInventory implements Rides {
 	}
 
 	private Ride view(RidesRecord ride) {
-		List<UUID> id = List.of(ride.getId());
-		Map<UUID, RideServiceLocationsRecord> locations = store.serviceLocations(id)
-			.getOrDefault(ride.getId(), List.of())
-			.stream()
+		return views(List.of(ride)).get(ride.getId());
+	}
+
+	private Map<UUID, Ride> views(List<RidesRecord> rides) {
+		List<UUID> ids = rides.stream().map(RidesRecord::getId).toList();
+		Map<UUID, List<RideServiceLocationsRecord>> locations = store.serviceLocations(ids);
+		Map<UUID, List<RideStopsRecord>> stops = store.stops(ids);
+		Map<UUID, List<RideSegmentsRecord>> segments = store.segments(ids);
+		return rides.stream()
+			.map(ride -> view(ride, locations.getOrDefault(ride.getId(), List.of()),
+					stops.getOrDefault(ride.getId(), List.of()), segments.getOrDefault(ride.getId(), List.of())))
+			.collect(Collectors.toMap(Ride::id, Function.identity()));
+	}
+
+	private static Ride view(RidesRecord ride, List<RideServiceLocationsRecord> serviceLocations,
+			List<RideStopsRecord> rideStops, List<RideSegmentsRecord> rideSegments) {
+		Map<UUID, RideServiceLocationsRecord> locations = serviceLocations.stream()
 			.collect(Collectors.toMap(RideServiceLocationsRecord::getPlaceId, Function.identity()));
-		List<Stop> stops = store.stops(id).getOrDefault(ride.getId(), List.of()).stream().map(stop -> {
+		List<Stop> stops = rideStops.stream().map(stop -> {
 			RideServiceLocationsRecord location = locations.get(stop.getPlaceId());
 			return new Stop(stop.getSeq(), stop.getPlaceId(), stop.getOffsetM(), stop.getPlannedArrivalAt(),
 					stop.getPlannedDepartureAt(), location != null && location.getPickupEnabled(),
 					location != null && location.getDropoffEnabled());
 		}).toList();
-		List<Segment> segments = store.segments(id)
-			.getOrDefault(ride.getId(), List.of())
-			.stream()
+		List<Segment> segments = rideSegments.stream()
 			.map(segment -> new Segment(segment.getSeq(), segment.getCapacitySeats(), segment.getSeatsReserved()))
 			.toList();
 		return new Ride(ride.getId(), ride.getDriverId(), ride.getVehicleId(), ride.getVehicleCategoryCode(),
@@ -98,7 +116,7 @@ class RideInventory implements Rides {
 				ride.getMinPassengers() == null ? null : ride.getMinPassengers().intValue(),
 				ride.getMinJourneyRevenueMinor() == null ? null
 						: new Money(ride.getMinJourneyRevenueMinor(), ride.getCurrency()),
-				ride.getConditionalDeadlineAt(), stops, segments);
+				ride.getConditionalDeadlineAt(), stops, segments, ride.getPublishedAt());
 	}
 
 }

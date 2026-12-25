@@ -3,11 +3,15 @@ package com.condoride.api.driver.application;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import com.condoride.api.driver.application.DriverProperties.OperatorTypeSettings;
 import com.condoride.api.driver.domain.DocumentStatus;
@@ -63,17 +67,41 @@ class Checklists {
 
 	/** As it will stand on {@code day}, going by the documents approved so far. */
 	Checklist of(DriverProfile profile, LocalDate day) {
-		List<VehicleView> own = vehicles.ofDriver(profile.userId())
-			.stream()
-			.filter(vehicle -> vehicle.status() != Status.RETIRED)
-			.toList();
-		List<VerificationDocument> stored = documents.current(profile.userId(),
-				own.stream().map(VehicleView::id).toList());
+		return of(papers(List.of(profile)).get(profile.userId()), day);
+	}
+
+	/** What the checklists of these drivers are made of, by driver id, with the same few queries however many there are. */
+	Map<UUID, Papers> papers(Collection<DriverProfile> profiles) {
+		List<UUID> driverIds = profiles.stream().map(DriverProfile::userId).toList();
+		Map<UUID, List<VehicleView>> byDriver = vehicles.ofDrivers(driverIds);
+		List<VerificationDocument> stored = documents.current(driverIds,
+				byDriver.values().stream().flatMap(List::stream).map(VehicleView::id).distinct().toList());
+		Map<UUID, List<VerificationDocument>> byOwner = stored.stream()
+			.collect(Collectors.groupingBy(VerificationDocument::ownerId));
+		return profiles.stream().collect(Collectors.toMap(DriverProfile::userId, profile -> {
+			List<VehicleView> own = byDriver.getOrDefault(profile.userId(), List.of())
+				.stream()
+				.filter(vehicle -> vehicle.status() != Status.RETIRED)
+				.toList();
+			return new Papers(profile, own,
+					byOwner.getOrDefault(profile.userId(), List.of())
+						.stream()
+						.filter(document -> document.ownerType() == OwnerType.DRIVER)
+						.toList(),
+					own.stream()
+						.map(VehicleView::id)
+						.collect(Collectors.toMap(Function.identity(), id -> byOwner.getOrDefault(id, List.of()))));
+		}));
+	}
+
+	/** As it will stand on {@code day}, going by the documents approved so far. */
+	Checklist of(Papers papers, LocalDate day) {
+		DriverProfile profile = papers.profile();
 		OperatorTypeSettings type = operatorTypes.get(profile.operatorType());
-		List<Slot> driverSlots = slots(type, OwnerType.DRIVER, null, null,
-				stored.stream().filter(document -> document.ownerType() == OwnerType.DRIVER).toList(), day);
-		List<VehicleDocuments> vehicleDocuments = own.stream()
-			.map(vehicle -> ofVehicle(profile, vehicle, vehicle.relation(), stored, day))
+		List<Slot> driverSlots = slots(type, OwnerType.DRIVER, null, null, papers.own(), day);
+		List<VehicleDocuments> vehicleDocuments = papers.vehicles()
+			.stream()
+			.map(vehicle -> ofVehicle(profile, vehicle, vehicle.relation(), papers.ofVehicles().get(vehicle.id()), day))
 			.toList();
 		return new Checklist(profile, driverSlots, vehicleDocuments, day);
 	}
@@ -181,6 +209,15 @@ class Checklists {
 
 	static String plate(VehicleView vehicle) {
 		return vehicle.plateCode() + " " + vehicle.plateRegion() + " " + vehicle.plateNumber();
+	}
+
+	/**
+	 * @param vehicles the driver's vehicles that are not retired
+	 * @param own the driver's own documents
+	 * @param ofVehicles every document of each vehicle, by vehicle id
+	 */
+	record Papers(DriverProfile profile, List<VehicleView> vehicles, List<VerificationDocument> own,
+			Map<UUID, List<VerificationDocument>> ofVehicles) {
 	}
 
 	/**

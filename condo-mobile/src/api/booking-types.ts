@@ -1,0 +1,42 @@
+/** Names for the generated search and booking schemas (`npm run api:types`). */
+import type { components } from './schema';
+
+type Schemas = components['schemas'];
+
+export type Place = Schemas['PlaceMatch'];
+export type Money = Schemas['Money'];
+
+/** The window is at most 7 days long and starts at most 30 days ahead. For ARRIVE_BY it applies to the drop-off time. */
+export type SearchCriteria = Schemas['RideSearchCriteria'];
+export type SearchWindow = Schemas['RideSearchWindow'];
+export type WindowSemantics = NonNullable<SearchWindow['semantics']>;
+export type SearchPoint = Schemas['RideSearchSpot'];
+export type SearchTab = Schemas['RideSearchTab'];
+/** A cursor goes only with the criteria and tab of the page it came from. */
+export type SearchRequest = Schemas['RideSearchRequest'];
+/** `emptyState` is also on a later page that turns out empty. */
+export type SearchPage = Schemas['RideSearchPage'];
+export type EmptyAction = Schemas['RideSearchEmptyState']['actions'][number];
+
+/** `seatsAvailable` is on the requested section; walking distances are approximate. */
+export type RideResult = Schemas['RideResult'];
+export type SectionEnd = Schemas['RideResultStop'];
+export type ConditionalDeparture = Schemas['RideConditionalDeparture'];
+/** `seatsFreeFromHere`: from this stop to the next one; absent at the last stop. */
+export type PassengerRideStop = Schemas['PassengerRideStop'];
+export type RideDetails = Schemas['RideDetails'];
+export type NotBookableReason = NonNullable<RideDetails['notBookableReason']>;
+/** Seats and fare are for the full route. */
+export type TimelineRide = Schemas['RouteDeparture'];
+
+export type QuoteRequest = Schemas['NewFareQuote'];
+/** `lines` are per seat. */
+export type FareQuote = Schemas['FareQuote'];
+
+export type NewBooking = Schemas['NewBooking'];
+export type Booking = Schemas['Booking'];
+export type BookingStatus = Booking['status'];
+export type BookingEnd = Schemas['BookingStop'];
+/** Only while CONFIRMED. Never logged, never in plain storage (src/riding/saved-bookings.ts). */
+export type Boarding = Schemas['BoardingCode'];
+export type CancellationPreview = Schemas['CancellationPreview'];

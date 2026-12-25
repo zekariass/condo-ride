@@ -164,6 +164,13 @@ public class RouteStore {
 			.fetch();
 	}
 
+	public List<UUID> versionIds(UUID routeId) {
+		return db.select(ROUTE_VERSIONS.ID)
+			.from(ROUTE_VERSIONS)
+			.where(ROUTE_VERSIONS.ROUTE_ID.eq(routeId))
+			.fetch(ROUTE_VERSIONS.ID);
+	}
+
 	public int nextVersion(UUID routeId) {
 		Integer max = db.select(DSL.max(ROUTE_VERSIONS.VERSION))
 			.from(ROUTE_VERSIONS)

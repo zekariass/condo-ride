@@ -1,0 +1,265 @@
+/** Pieces of the passenger's ride and booking screens (Figma P03a–P08a, P13a–d). */
+import { Pressable, StyleSheet, View } from 'react-native';
+import { useRouter } from 'expo-router';
+
+import type { Booking, PassengerRideStop, RideResult, TimelineRide } from '@/api/booking-types';
+import { Divider, Overline } from '@/components/trips/parts';
+import { AppText, Card, Icon, StatusPill } from '@/components/ui';
+import { useI18n } from '@/i18n/i18n';
+import { formatMoney, formatTime, isoDateInAddis } from '@/lib/format';
+import { bookingStatus, colourOf, conditionTitle, freeText, seatsText, walkText } from '@/riding/texts';
+import { colors, radius, spacing, touchTarget } from '@/theme/tokens';
+import { dayText, nameOf } from '@/trips/texts';
+
+/** The teal ring where the passenger gets on, the amber square where they get off. */
+export function StopMark({ end }: { end?: boolean }) {
+  return <View style={[styles.mark, end && styles.markEnd]} />;
+}
+
+interface End {
+  nameEn: string;
+  nameAm: string;
+  at: string;
+  walkMeters?: number | null;
+}
+
+/** Pickup and drop-off with their times and, from a search, the walk to each. */
+export function Section({ from, to, times = true }: { from: End; to: End; times?: boolean }) {
+  const i18n = useI18n();
+  const { m, language } = i18n;
+  return (
+    <View style={styles.section}>
+      {[from, to].map((stop, i) => {
+        const walk = walkText(stop.walkMeters, m);
+        return (
+          <View key={i} style={styles.sectionRow} accessible accessibilityLabel={`${i ? m.riding.getOff : m.riding.getOn}: ${nameOf(stop, language)}, ${formatTime(stop.at, i18n)}${walk ? `, ${walk}` : ''}`}>
+            <View style={styles.markSlot}>
+              <StopMark end={i === 1} />
+            </View>
+            <View style={styles.flex}>
+              <AppText variant="bodyStrong">{nameOf(stop, language)}</AppText>
+              {walk ? (
+                <AppText variant="caption" color={colors.gray}>
+                  {walk}
+                </AppText>
+              ) : null}
+            </View>
+            {times || i === 1 ? (
+              <AppText variant="caption" color={colors.gray}>
+                {formatTime(stop.at, i18n)}
+              </AppText>
+            ) : null}
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+export function RideCard({ ride, now, onPress }: { ride: RideResult; now: Date; onPress: () => void }) {
+  const i18n = useI18n();
+  const { m, language } = i18n;
+  const day = dayText(isoDateInAddis(ride.pickup.at), now, m, i18n);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${day}, ${formatTime(ride.pickup.at, i18n)}. ${nameOf(ride.pickup, language)} – ${nameOf(ride.dropoff, language)}. ${formatMoney(ride.farePerSeat, language)} ${m.trips.perSeat}. ${freeText(ride.seatsAvailable, m)}`}
+      onPress={onPress}>
+      <Card style={styles.card}>
+        <View style={styles.spreadTop}>
+          <View style={styles.flex}>
+            <AppText variant="title">{formatTime(ride.pickup.at, i18n)}</AppText>
+            <AppText variant="caption" color={colors.gray}>
+              {`${day} · ${ride.route.code}`}
+            </AppText>
+          </View>
+          <View style={styles.end}>
+            <AppText variant="heading" color={colors.teal}>
+              {formatMoney(ride.farePerSeat, language)}
+            </AppText>
+            <AppText variant="micro" color={colors.gray}>
+              {m.trips.perSeat}
+            </AppText>
+          </View>
+        </View>
+        {ride.conditionalDeparture ? <StatusPill tone="amber" label={conditionTitle(ride.conditionalDeparture, m)} /> : null}
+        <Section from={ride.pickup} to={ride.dropoff} times={false} />
+        <Divider />
+        <View style={styles.spread}>
+          <View style={styles.flex}>
+            <AppText variant="captionStrong">{ride.driver.verified ? `${ride.driver.firstName} · ${m.riding.verified}` : ride.driver.firstName}</AppText>
+            <AppText variant="caption" color={colors.gray}>
+              {`${ride.vehicle.make} ${ride.vehicle.model} · ${colourOf(ride.vehicle, language)}`}
+            </AppText>
+          </View>
+          <AppText variant="captionStrong" color={colors.teal}>
+            {freeText(ride.seatsAvailable, m)}
+          </AppText>
+          <Icon name="chevronRight" size={16} color={colors.gray} />
+        </View>
+      </Card>
+    </Pressable>
+  );
+}
+
+export function DepartureRow({ ride, now, onPress }: { ride: TimelineRide; now: Date; onPress: () => void }) {
+  const i18n = useI18n();
+  const { m, language } = i18n;
+  const day = isoDateInAddis(ride.departureAt);
+  const time = formatTime(ride.departureAt, i18n);
+  const detail = [
+    day === isoDateInAddis(now) ? null : dayText(day, now, m, i18n),
+    freeText(ride.seatsAvailable, m),
+    ride.departureCommitment === 'CONDITIONAL' ? m.riding.conditional : null,
+  ].filter(Boolean).join(' · ');
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${time}. ${detail}. ${formatMoney(ride.farePerSeatFullRoute, language)}`} onPress={onPress} style={styles.departure}>
+      <View style={styles.flex}>
+        <AppText variant="bodyStrong">{time}</AppText>
+        <AppText variant="caption" color={colors.gray}>
+          {detail}
+        </AppText>
+      </View>
+      <AppText variant="bodyStrong" color={colors.teal}>
+        {formatMoney(ride.farePerSeatFullRoute, language)}
+      </AppText>
+      <Icon name="chevronRight" size={16} color={colors.gray} />
+    </Pressable>
+  );
+}
+
+export function useOpenBooking(): (booking: Booking) => void {
+  const router = useRouter();
+  return (booking) => router.push({ pathname: '/riding/booking/[id]', params: { id: booking.id } });
+}
+
+export function BookingCard({ booking, now, next }: { booking: Booking; now: Date; /** The next ride on Home: framed, with its day. */ next?: boolean }) {
+  const i18n = useI18n();
+  const { m, language } = i18n;
+  const open = useOpenBooking();
+  const status = bookingStatus(booking.status, m);
+  const day = dayText(isoDateInAddis(booking.pickup.at), now, m, i18n);
+  const time = formatTime(booking.pickup.at, i18n);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${day}, ${time}. ${nameOf(booking.pickup, language)} – ${nameOf(booking.dropoff, language)}. ${status.label}`}
+      onPress={() => open(booking)}>
+      <Card style={next ? styles.next : styles.card}>
+        <View style={styles.spreadTop}>
+          <View style={styles.flex}>
+            <AppText variant="title">{time}</AppText>
+            {next ? (
+              <AppText variant="caption" color={colors.gray}>
+                {day}
+              </AppText>
+            ) : null}
+          </View>
+          <StatusPill tone={status.tone} label={status.label} />
+        </View>
+        <Section from={booking.pickup} to={booking.dropoff} times={false} />
+        <Divider />
+        <View style={styles.spread}>
+          <AppText variant="captionStrong" color={colors.gray} style={styles.flex}>
+            {`${booking.code} · ${seatsText(booking.seats, m)}`}
+          </AppText>
+          <AppText variant="bodyStrong" color={colors.teal}>
+            {formatMoney(booking.fare.payable, language)}
+          </AppText>
+        </View>
+      </Card>
+    </Pressable>
+  );
+}
+
+/** Every stop of the ride as a line; the passenger's section stands out. */
+export function StopsLine({ stops, from, to }: { stops: PassengerRideStop[]; from: number; to: number }) {
+  const i18n = useI18n();
+  const { m, language, clock } = i18n;
+  return (
+    <View>
+      {stops.map((stop, i) => {
+        const inside = stop.seq >= from && stop.seq <= to;
+        const own = stop.seq === from || stop.seq === to;
+        const instructions = (language === 'am' && stop.instructionsAm) || stop.instructionsEn;
+        const detail = stop.seq === from ? [m.riding.youGetOn, instructions].filter(Boolean).join(' · ') : stop.seq === to ? m.riding.youGetOff : null;
+        return (
+          <View key={stop.seq} style={styles.stop} accessible>
+            <AppText variant="captionStrong" color={colors.gray} style={clock === 'ethiopian' ? styles.stopTimeWide : styles.stopTime}>
+              {formatTime(i === stops.length - 1 || stop.seq === to ? stop.plannedArrivalAt : stop.plannedDepartureAt, i18n)}
+            </AppText>
+            <View style={styles.rail}>
+              <View style={[styles.line, i === 0 && styles.hidden, stop.seq > from && stop.seq <= to && styles.lineOn]} />
+              {own ? <StopMark end={stop.seq === to} /> : <View style={[styles.pass, inside && styles.passOn]} />}
+              <View style={[styles.line, i === stops.length - 1 && styles.hidden, stop.seq >= from && stop.seq < to && styles.lineOn]} />
+            </View>
+            <View style={styles.stopText}>
+              <AppText variant={own ? 'bodyStrong' : 'body'} color={own ? colors.dark : colors.gray}>
+                {nameOf(stop, language)}
+              </AppText>
+              {detail ? (
+                <AppText variant="caption" color={colors.gray}>
+                  {detail}
+                </AppText>
+              ) : null}
+            </View>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+/** Heading of a card with a way to change what it shows. */
+export function CardHead({ title, action, onPress }: { title: string; action?: string; onPress?: () => void }) {
+  return (
+    <View style={styles.spread}>
+      <View style={styles.flex}>
+        <Overline>{title}</Overline>
+      </View>
+      {action ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={`${action}: ${title}`} hitSlop={14} onPress={onPress}>
+          <AppText variant="captionStrong" color={colors.teal}>
+            {action}
+          </AppText>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+export function SeatsLine({ seats }: { seats: number }) {
+  const { m } = useI18n();
+  return (
+    <AppText variant="title" align="center" style={styles.count} accessibilityLabel={seatsText(seats, m)}>
+      {seats}
+    </AppText>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  end: { alignItems: 'flex-end' },
+  card: { gap: spacing.md },
+  next: { gap: spacing.md, borderWidth: 1.5, borderColor: colors.teal },
+  spread: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  spreadTop: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
+  section: { gap: spacing.sm },
+  sectionRow: { flexDirection: 'row', gap: spacing.md },
+  markSlot: { height: 21, justifyContent: 'center' },
+  mark: { width: 12, height: 12, borderRadius: 6, borderWidth: 3, borderColor: colors.teal, backgroundColor: colors.white },
+  markEnd: { borderRadius: 2, borderColor: colors.amber, backgroundColor: colors.amber },
+  departure: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: touchTarget + spacing.md },
+  stop: { flexDirection: 'row', gap: spacing.md, minHeight: 40 },
+  stopTime: { width: 42, alignSelf: 'center' },
+  /** "10:45 afternoon" goes on two lines. */
+  stopTimeWide: { width: 70, alignSelf: 'center' },
+  stopText: { flex: 1, justifyContent: 'center', paddingVertical: spacing.xs },
+  rail: { width: 12, alignItems: 'center' },
+  line: { flex: 1, width: 3, backgroundColor: colors.line },
+  lineOn: { backgroundColor: colors.teal },
+  hidden: { opacity: 0 },
+  pass: { width: 8, height: 8, borderRadius: radius.pill, backgroundColor: colors.line },
+  passOn: { backgroundColor: colors.teal },
+  count: { minWidth: 28 },
+});

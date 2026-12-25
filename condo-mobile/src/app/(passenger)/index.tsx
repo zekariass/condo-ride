@@ -1,117 +1,167 @@
-import { useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { useAppConfig } from '@/api/queries';
-import { AppText, Card, EmptyState, Icon, StatusPill } from '@/components/ui';
+import type { Route } from '@/api/ride-types';
+import { useTimeline, useUpcomingBookings, useUserId } from '@/api/bookings';
+import { useRoutes } from '@/api/rides';
+import { Loading } from '@/components/driver/parts';
+import { BookingCard, DepartureRow } from '@/components/riding/parts';
+import { Divider, LinkCard, LoadFailed } from '@/components/trips/parts';
+import { AppText, Card, Chip, EmptyState, Icon } from '@/components/ui';
 import { useI18n } from '@/i18n/i18n';
-import { formatDate, greetingPeriod } from '@/lib/format';
+import { greetingPeriod } from '@/lib/format';
+import { toParam } from '@/riding/params';
+import { newSearch } from '@/riding/search';
 import { useSession } from '@/session/session';
-import { colors, radius, shadow, spacing } from '@/theme/tokens';
+import { rideSearchStore } from '@/storage/ride-search';
+import { colors, radius, spacing, touchTarget } from '@/theme/tokens';
+import { useFresh, useNow, usePull } from '@/trips/hooks';
+import { nameOf } from '@/trips/texts';
+
+const DEPARTURES = 6;
 
 /**
- * P03 Home (Figma node 15:4). M0 shell: map area, greeting sheet, "Where to?" entry and an empty
- * "Departing soon" list. Search (P04) and live rides arrive in M3; the map library is chosen in the M0 spike.
+ * P03 Home (Figma 15:4, 77:50): where to, the next ride booked and what leaves soon on the passenger's usual route.
+ * The live map and rides on their way come with M3c, once a map library is chosen (W-9).
  */
 export default function Home() {
-  const { m, language, calendar } = useI18n();
+  const { m, language } = useI18n();
   const { session } = useSession();
-  const config = useAppConfig();
-  const now = useMemo(() => new Date(), []);
+  const router = useRouter();
+  const userId = useUserId();
+  const now = useNow();
+  const upcoming = useUpcomingBookings();
+  const routes = useRoutes();
+  const [chosen, setChosen] = useState<string>();
+  // What the phone remembers changes on other screens.
+  const [kept, setKept] = useState(() => remembered(userId));
+  useFocusEffect(useCallback(() => setKept(remembered(userId)), [userId]));
 
-  const greeting = {
-    morning: m.home.greetingMorning,
-    afternoon: m.home.greetingAfternoon,
-    evening: m.home.greetingEvening,
-  }[greetingPeriod(now)];
+  const next = upcoming.bookings?.find((booking) => Date.parse(booking.dropoff.at) > now.getTime());
+  const active = (routes.data ?? []).filter((route) => route.status === 'ACTIVE' && route.locations.length > 1);
+  const usual = [chosen, kept.routeId, next?.ride.route.id].find((id) => active.some((route) => route.id === id)) ?? active[0]?.id;
+  const timeline = useTimeline(usual);
+  useFresh(upcoming.query.refetch);
+  const pull = usePull(() => Promise.all([upcoming.query.refetch(), routes.refetch(), ...(usual ? [timeline.refetch()] : [])]));
+  const departures = (timeline.data ?? []).filter((ride) => Date.parse(ride.departureAt) > now.getTime()).slice(0, DEPARTURES);
+
+  const greeting = { morning: m.home.greetingMorning, afternoon: m.home.greetingAfternoon, evening: m.home.greetingEvening }[greetingPeriod(now)];
   const name = session.status === 'signedIn' ? (session.user.firstName ?? '') : '';
 
+  const choose = (route: Route) => {
+    setChosen(route.id);
+    if (userId) rideSearchStore.setRouteId(userId, route.id);
+  };
+  const failed = routes.isError && !routes.data ? routes : timeline.isError && !timeline.data ? timeline : null;
+
   return (
-    <View style={styles.root}>
-      <SafeAreaView edges={['top']} style={styles.map}>
-        <View style={styles.mapTop}>
-          {config.isSuccess ? (
-            <StatusPill label={m.home.serverOnline} tone="success" icon="check" />
-          ) : config.isError ? (
-            <StatusPill label={m.home.serverOffline} tone="danger" icon="wifiOff" />
-          ) : null}
-        </View>
-        <View style={styles.mapCenter}>
-          <Icon name="location" size={28} color={colors.teal} />
-          <AppText variant="caption" color={colors.gray}>
-            {m.home.mapPlaceholder}
+    <SafeAreaView edges={['top']} style={styles.safe}>
+      <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl {...pull} />}>
+        <View style={styles.hello}>
+          <AppText variant="title" accessibilityRole="header">
+            {name ? `${greeting}, ${name}` : greeting}
+          </AppText>
+          <AppText variant="body" color={colors.gray}>
+            {m.home.subtitle}
           </AppText>
         </View>
-      </SafeAreaView>
 
-      <View style={styles.sheet}>
-        <View style={styles.grabber} />
-        <AppText variant="title" accessibilityRole="header">
-          {name ? `${greeting}, ${name}` : greeting}
-        </AppText>
-        <AppText variant="body" color={colors.gray}>
-          {m.home.subtitle}
-        </AppText>
+        {kept.unanswered ? <LinkCard icon="alert" title={m.riding.unansweredTitle} detail={m.riding.unansweredBody} onPress={() => router.push('/riding/confirm')} /> : null}
 
-        <View style={styles.search} accessibilityRole="search" accessibilityState={{ disabled: true }}>
-          <Icon name="search" />
-          <AppText variant="heading" style={styles.flex}>
-            {m.home.whereTo}
-          </AppText>
-          <View style={styles.when}>
-            <Icon name="calendar" size={16} color={colors.teal} />
-            <AppText variant="captionStrong">{m.home.today}</AppText>
+        <View>
+          <Pressable accessibilityRole="search" accessibilityLabel={m.home.whereTo} onPress={() => router.push('/riding/search')} style={({ pressed }) => [styles.search, pressed && styles.pressed]}>
+            <Icon name="search" />
+            <AppText variant="heading" style={styles.flex}>
+              {m.home.whereTo}
+            </AppText>
+          </Pressable>
+          {kept.recents.map(({ from, to }) => (
+            <Pressable
+              key={`${from.id} ${to.id}`}
+              accessibilityRole="button"
+              accessibilityLabel={`${nameOf(from, language)} → ${nameOf(to, language)}`}
+              onPress={() => router.push({ pathname: '/riding/results', params: { search: toParam({ ...newSearch(new Date()), from, to, days: 3 }) } })}
+              style={styles.recent}>
+              <Icon name="clock" size={18} color={colors.teal} />
+              <AppText variant="body" numberOfLines={1} style={styles.flex}>
+                {`${nameOf(from, language)} → ${nameOf(to, language)}`}
+              </AppText>
+              <Icon name="chevronRight" size={16} color={colors.gray} />
+            </Pressable>
+          ))}
+        </View>
+
+        {next ? (
+          <View style={styles.group}>
+            <AppText variant="heading">{m.riding.nextRide}</AppText>
+            <BookingCard booking={next} now={now} next />
           </View>
+        ) : null}
+
+        <View style={styles.group}>
+          <AppText variant="heading">{m.riding.departures}</AppText>
+          {active.length > 1 ? (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.chips} accessibilityRole="radiogroup">
+              {[...active].sort((a, b) => Number(b.id === kept.routeId) - Number(a.id === kept.routeId)).map((route) => (
+                <Chip key={route.id} label={nameOf(route, language)} selected={route.id === usual} onPress={() => choose(route)} />
+              ))}
+            </ScrollView>
+          ) : active[0] ? (
+            <AppText variant="caption" color={colors.gray}>
+              {nameOf(active[0], language)}
+            </AppText>
+          ) : null}
+          {failed ? (
+            <LoadFailed title={m.riding.resultsFailed} error={failed.error} busy={failed.isFetching} onRetry={() => void failed.refetch()} />
+          ) : routes.isPending || (usual && timeline.isPending) ? (
+            <Loading />
+          ) : departures.length === 0 ? (
+            <Card>
+              <EmptyState icon="car" title={m.riding.noDepartures} body={m.riding.noDeparturesBody} />
+            </Card>
+          ) : (
+            <Card style={styles.departures}>
+              {departures.map((ride, i) => (
+                <View key={ride.rideId}>
+                  {i > 0 ? <Divider /> : null}
+                  <DepartureRow ride={ride} now={now} onPress={() => router.push({ pathname: '/riding/ride/[id]', params: { id: ride.rideId } })} />
+                </View>
+              ))}
+            </Card>
+          )}
         </View>
-
-        <AppText variant="caption" color={colors.gray}>
-          {formatDate(now, { calendar, language })}
-          {config.data?.features.en_route_booking ? ` · ${m.home.enRouteOn}` : ''}
-        </AppText>
-
-        <AppText variant="heading">{m.home.ridesNearYou}</AppText>
-        <Card>
-          <EmptyState icon="car" title={m.common.comingSoon} body={m.home.noRidesYet} />
-        </Card>
-      </View>
-    </View>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
+function remembered(userId: string | null) {
+  if (!userId) return { recents: [], unanswered: false };
+  return { recents: rideSearchStore.recents(userId), routeId: rideSearchStore.routeId(userId), unanswered: rideSearchStore.attempt(userId) !== null };
+}
+
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.bg },
+  safe: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1 },
-  map: { flex: 0.42, backgroundColor: colors.tealBg },
-  mapTop: { alignItems: 'flex-start', paddingHorizontal: spacing.xl, paddingTop: spacing.sm },
-  mapCenter: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.xs },
-  sheet: {
-    flex: 0.58,
-    marginTop: -spacing.xl,
-    backgroundColor: colors.white,
-    borderTopLeftRadius: radius.xl,
-    borderTopRightRadius: radius.xl,
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.sm,
-    gap: spacing.md,
-    ...shadow.sheet,
-  },
-  grabber: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: colors.line, marginBottom: spacing.sm },
+  content: { padding: spacing.xl, gap: spacing.xl },
+  hello: { gap: spacing.xs },
   search: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    backgroundColor: colors.bg,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.line,
     borderRadius: radius.md,
     paddingHorizontal: spacing.lg,
     minHeight: 56,
   },
-  when: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    backgroundColor: colors.white,
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-  },
+  pressed: { opacity: 0.85 },
+  recent: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: touchTarget, paddingHorizontal: spacing.lg },
+  group: { gap: spacing.md },
+  bleed: { marginHorizontal: -spacing.xl, flexGrow: 0 },
+  chips: { gap: spacing.sm, paddingHorizontal: spacing.xl },
+  departures: { paddingVertical: spacing.xs },
 });

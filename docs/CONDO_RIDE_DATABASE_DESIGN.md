@@ -672,6 +672,8 @@ CREATE INDEX ON ride.ride_location_points (ride_id, recorded_at);
 
 ## 8. Bookings
 
+`V14__booking.sql` creates the first four tables. The boarding PIN is encrypted, not hashed: the passenger must be able to read it again, and four digits can be guessed from any hash.
+
 ```sql
 CREATE TABLE booking.bookings (
   id uuid PRIMARY KEY,
@@ -682,18 +684,15 @@ CREATE TABLE booking.bookings (
   participation_type text NOT NULL CHECK (participation_type IN ('ADVANCE','EN_ROUTE')),
   seats smallint NOT NULL CHECK (seats > 0),
 
-  pickup_seq smallint, dropoff_seq smallint,                    -- route-location sequence; null for exact pins
+  pickup_seq smallint NOT NULL, dropoff_seq smallint NOT NULL,  -- each with ride_id: FK to ride.ride_stops(ride_id, seq)
+  pickup_place_id uuid NOT NULL REFERENCES geo.places(id), dropoff_place_id uuid NOT NULL REFERENCES geo.places(id),
   pickup_route_offset_m int NOT NULL, dropoff_route_offset_m int NOT NULL,
-  requested_pickup_place_id uuid REFERENCES geo.places(id), requested_pickup_point geography(Point,4326) NOT NULL,
-  pickup_place_id uuid REFERENCES geo.places(id), pickup_point geography(Point,4326) NOT NULL, -- actual agreed boarding location
-  requested_dropoff_place_id uuid REFERENCES geo.places(id), requested_dropoff_point geography(Point,4326) NOT NULL,
-  dropoff_place_id uuid REFERENCES geo.places(id), dropoff_point geography(Point,4326) NOT NULL,
-  pickup_relocation_consent_at timestamptz,                     -- required when pickup differs from the requested place/point
+  pickup_at timestamptz NOT NULL, dropoff_at timestamptz NOT NULL,   -- planned times of the two stops; used by the overlap check
 
   source text NOT NULL CHECK (source IN ('BROWSE','SMART_SEARCH','ROUTE_ALERT','RECURRING','WAITLIST','ADMIN')),
-  recurring_seat_booking_id uuid,
-  fare_quote_id uuid NOT NULL,
-  fare_per_seat_minor bigint NOT NULL, fare_total_minor bigint NOT NULL,        -- driver fare (commission base)
+  search_id uuid,                                               -- demand.match_searches, without a key: searches are purged after 90 days
+  fare_quote_id uuid NOT NULL UNIQUE REFERENCES pricing.fare_quotes(id),        -- ★ a quote is used once
+  fare_per_seat_minor bigint NOT NULL, fare_total_minor bigint NOT NULL,        -- copied from the quote; driver fare (commission base)
   platform_discount_minor bigint NOT NULL DEFAULT 0, tax_minor bigint NOT NULL DEFAULT 0,
   passenger_payable_minor bigint NOT NULL,
   currency char(3) NOT NULL DEFAULT 'ETB',
@@ -704,52 +703,63 @@ CREATE TABLE booking.bookings (
       CHECK (cash_collection_status IN ('NOT_APPLICABLE','PENDING','COLLECTED','NOT_COLLECTED','DISPUTED')),
   hold_expires_at timestamptz,
   driver_response_expires_at timestamptz,
-  boarding_pin_hash text NOT NULL,
-  boarded_at timestamptz, boarding_method text CHECK (boarding_method IN ('PIN','QR','MANUAL')), boarding_offline boolean,
-  dropped_off_at timestamptz,
-  estimated_pickup_at timestamptz,                               -- ETA for passenger waiting time display
-  estimated_dropoff_at timestamptz,                              -- ETA for arrival at destination
-  policy_versions jsonb NOT NULL,                               -- cancellation, no-show and detour policies used at booking time
-  cancelled_at timestamptz, cancelled_by_type text, cancel_reason text,
+  boarding_pin_enc bytea NOT NULL,                              -- AES-256-GCM (FieldCipher), bound to the booking id
+  policy_versions jsonb NOT NULL,                               -- cancellation policy used at booking time, version and values
+  cancelled_at timestamptz, cancelled_by_type text CHECK (cancelled_by_type IN ('PASSENGER','DRIVER','SYSTEM','STAFF')), cancel_reason text,
   created_at timestamptz NOT NULL DEFAULT now(), confirmed_at timestamptz, version int NOT NULL DEFAULT 0,
-  CHECK ((pickup_seq IS NULL) = (dropoff_seq IS NULL)),
-  CHECK (pickup_seq IS NULL OR pickup_seq < dropoff_seq),
-  CHECK (pickup_route_offset_m < dropoff_route_offset_m),                     -- ★ forward direction only
+  UNIQUE (id, ride_id),                                         -- target of the allocations' key
+  CHECK (pickup_seq < dropoff_seq),                             -- ★ forward direction only
+  CHECK (pickup_route_offset_m <= dropoff_route_offset_m),      -- equal when two stops share an offset
+  CHECK (pickup_at <= dropoff_at),
+  CHECK (fare_total_minor = fare_per_seat_minor * seats),
+  CHECK (passenger_payable_minor = fare_total_minor - platform_discount_minor + tax_minor),
+  CHECK (commission_minor BETWEEN 0 AND fare_total_minor),
   CHECK ((payment_method = 'CASH') = (cash_collection_status <> 'NOT_APPLICABLE')),
   CHECK (status <> 'HELD' OR hold_expires_at IS NOT NULL),
-  CHECK (status <> 'PENDING_DRIVER_APPROVAL' OR driver_response_expires_at IS NOT NULL)
+  CHECK (status <> 'PENDING_DRIVER_APPROVAL' OR driver_response_expires_at IS NOT NULL),
+  CHECK (status NOT IN ('CONFIRMED','BOARDED','COMPLETED','NO_SHOW') OR confirmed_at IS NOT NULL),
+  CHECK ((status = 'CANCELLED') = (cancelled_at IS NOT NULL) AND (cancelled_at IS NULL) = (cancelled_by_type IS NULL))
 );
 CREATE UNIQUE INDEX bookings_one_active_per_ride ON booking.bookings (ride_id, booker_user_id)
   WHERE status IN ('HELD','PENDING_DRIVER_APPROVAL','CONFIRMED','BOARDED');                    -- ★ no duplicate active booking
-CREATE INDEX ON booking.bookings (ride_id) WHERE status IN ('HELD','PENDING_DRIVER_APPROVAL','CONFIRMED','BOARDED');
 CREATE INDEX ON booking.bookings (hold_expires_at) WHERE status = 'HELD';
 CREATE INDEX ON booking.bookings (driver_response_expires_at) WHERE status = 'PENDING_DRIVER_APPROVAL';
-CREATE INDEX ON booking.bookings (booker_user_id, created_at DESC);
+CREATE INDEX ON booking.bookings (booker_user_id, pickup_at, id);
 
 CREATE TABLE booking.booking_segment_allocations (           -- exact seat occupation by route section
-  booking_id uuid NOT NULL REFERENCES booking.bookings(id),
+  booking_id uuid NOT NULL,
   ride_id uuid NOT NULL,
   segment_seq smallint NOT NULL,
   seats smallint NOT NULL CHECK (seats > 0),
   status text NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE','RELEASED')),
   created_at timestamptz NOT NULL DEFAULT now(), released_at timestamptz,
   PRIMARY KEY (booking_id, segment_seq),
-  FOREIGN KEY (ride_id, segment_seq) REFERENCES ride.ride_segments(ride_id, seq)
+  FOREIGN KEY (booking_id, ride_id) REFERENCES booking.bookings(id, ride_id),    -- ★ always the booking's own ride
+  FOREIGN KEY (ride_id, segment_seq) REFERENCES ride.ride_segments(ride_id, seq),
+  CHECK ((status = 'RELEASED') = (released_at IS NOT NULL))
 );
-CREATE INDEX booking_segment_allocations_release_idx ON booking.booking_segment_allocations (ride_id, segment_seq) WHERE status = 'ACTIVE';
--- Application/trigger invariant: booking_segment_allocations.ride_id must equal the parent booking.ride_id.
+CREATE INDEX booking_segment_allocations_active_idx ON booking.booking_segment_allocations (ride_id, segment_seq) WHERE status = 'ACTIVE';
 
-CREATE TABLE booking.booking_travellers (
+CREATE TABLE booking.booking_travellers (                    -- optional names; nothing writes them yet
   booking_id uuid NOT NULL REFERENCES booking.bookings(id), seq smallint NOT NULL,
   name text, phone_e164 text, is_booker boolean NOT NULL,
   PRIMARY KEY (booking_id, seq)
 );
 CREATE TABLE booking.booking_status_history (
   id uuid PRIMARY KEY, booking_id uuid NOT NULL REFERENCES booking.bookings(id),
-  from_status text, to_status text NOT NULL, reason text, actor_type text NOT NULL, actor_id uuid,
-  device_recorded_at timestamptz, correlation_id text, at timestamptz NOT NULL DEFAULT now()
+  from_status text, to_status text NOT NULL, reason text,
+  actor_type text NOT NULL CHECK (actor_type IN ('PASSENGER','DRIVER','STAFF','SYSTEM')), actor_id uuid,
+  device_recorded_at timestamptz, correlation_id text, at timestamptz NOT NULL DEFAULT now(),
+  CHECK ((actor_type = 'SYSTEM') = (actor_id IS NULL))
 );
+CREATE INDEX ON booking.booking_status_history (booking_id, at);
 
+-- Not in V14, each comes with the feature that uses it:
+--   boarded_at, boarding_method (PIN, QR, MANUAL), boarding_offline, dropped_off_at,
+--   estimated_pickup_at, estimated_dropoff_at                                          (M3c)
+--   requested pickup/drop-off place and point, exact points, pickup_relocation_consent_at  (exact pins;
+--   pickup_seq and dropoff_seq then become optional)
+--   recurring_seat_booking_id and the two tables below                                 (recurring seat bookings)
 CREATE TABLE booking.recurring_seat_bookings (
   id uuid PRIMARY KEY,
   passenger_user_id uuid NOT NULL REFERENCES identity.users(id),
@@ -777,14 +787,18 @@ CREATE UNIQUE INDEX ON booking.bookings (recurring_seat_booking_id, ride_id) WHE
 ## 9. Search and alerts
 
 ```sql
-CREATE TABLE demand.match_searches (            -- analytics + explanation; purged after 90 days
+CREATE TABLE demand.match_searches (            -- V15; analytics + paging; purged daily after 90 days
   id uuid PRIMARY KEY, passenger_user_id uuid NOT NULL REFERENCES identity.users(id),
   path text NOT NULL CHECK (path IN ('BROWSE','SMART_SEARCH')),
-  criteria jsonb NOT NULL, weights_version int, result_count int NOT NULL,
-  top_results jsonb, created_at timestamptz NOT NULL DEFAULT now()
+  criteria jsonb NOT NULL,                       -- {tab, criteria} with the window used; exact points rounded to 3 decimals (about 100 m)
+  weights_version int, result_count int NOT NULL CHECK (result_count >= 0),
+  top_results jsonb,                             -- ride ids, best first (at most 100): the order every page follows
+  created_at timestamptz NOT NULL DEFAULT now()
 );
+CREATE INDEX ON demand.match_searches (created_at);
+CREATE INDEX ON demand.match_searches (passenger_user_id);
 
-CREATE TABLE demand.route_alert_matches (        -- tracks which ride publications triggered which route alerts
+CREATE TABLE demand.route_alert_matches (        -- M5; tracks which ride publications triggered which route alerts
   id uuid PRIMARY KEY,
   saved_route_id uuid NOT NULL REFERENCES passenger.saved_routes(id),
   ride_id uuid NOT NULL REFERENCES ride.rides(id),
@@ -1258,7 +1272,7 @@ CREATE TABLE platform.processed_events (
 CREATE TABLE platform.idempotency_records (
   scope text NOT NULL, key text NOT NULL, request_hash text NOT NULL,
   response_status int,                        -- NULL while the first request is still in progress
-  response_body text, content_type text,      -- replayed byte-for-byte (problem+json as well as JSON)
+  response_body text, content_type text,      -- replayed byte-for-byte (problem+json as well as JSON); body encrypted (FieldCipher)
   created_at timestamptz NOT NULL DEFAULT now(), expires_at timestamptz NOT NULL,
   PRIMARY KEY (scope, key)                    -- scope = caller + method + path
 );
@@ -1277,7 +1291,10 @@ CREATE INDEX ON platform.idempotency_records (expires_at);
 |---|---|
 | Seats never exceed capacity on any section | `CHECK` on `ride_segments`, ordered row locks, atomic multi-segment updates; `seats_total ≤ vehicle.approved_passenger_seats` at publish |
 | A driver or vehicle has no two rides at the same time | Driver and vehicle row locks around the overlap check at publish |
+| Segment counters equal the active allocations | Same transaction under the ride lock; the race tests compare them after every run |
 | One active booking per passenger per ride | Partial unique index |
+| A passenger has no two active bookings at the same time | Advisory transaction lock per passenger around the overlap check |
+| A fare quote is booked at most once | `UNIQUE (fare_quote_id)` |
 | Journals balance | Deferred constraint trigger, plus the nightly check |
 | Balances equal the ledger | Same-transaction update, plus the nightly comparison |
 | One liability and one waiver per ride | `UNIQUE (ride_id)` |

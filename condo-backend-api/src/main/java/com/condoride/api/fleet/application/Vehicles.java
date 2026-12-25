@@ -1,7 +1,9 @@
 package com.condoride.api.fleet.application;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -21,6 +23,9 @@ public interface Vehicles {
 
 	/** Vehicles this driver is currently authorised to drive, oldest first. */
 	List<VehicleView> ofDriver(UUID driverId);
+
+	/** {@link #ofDriver} for several drivers at once, by driver id; drivers without a vehicle are left out. */
+	Map<UUID, List<VehicleView>> ofDrivers(Collection<UUID> driverIds);
 
 	/** Sets the approved seats and status, with an audit row. Requires an active transaction. */
 	VehicleView approve(UUID vehicleId, int passengerSeats, UUID staffId);

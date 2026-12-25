@@ -16,6 +16,8 @@ interface Props {
   /** 0–1. */
   progress?: number;
   action?: { label: string; onPress: () => void; disabled?: boolean; loading?: boolean };
+  /** Instead of `action`, when one button is not enough. */
+  footer?: ReactNode;
   /** Shown above the action. */
   error?: string | null;
   refreshControl?: React.ComponentProps<typeof ScrollView>['refreshControl'];
@@ -24,7 +26,7 @@ interface Props {
   children: ReactNode;
 }
 
-export function StepScreen({ title, subtitle, progress, action, error, refreshControl, topOn, children }: Props) {
+export function StepScreen({ title, subtitle, progress, action, footer, error, refreshControl, topOn, children }: Props) {
   const { m } = useI18n();
   const goBack = useLeave();
   const { bottom } = useSafeAreaInsets();
@@ -39,7 +41,7 @@ export function StepScreen({ title, subtitle, progress, action, error, refreshCo
     const timer = setTimeout(() => scroll.current?.scrollToEnd({ animated: false }), 2500);
     return () => clearTimeout(timer);
   }, [toEnd]);
-  const hasFooter = !!action || !!error;
+  const hasFooter = !!action || !!footer || !!error;
   return (
     <SafeAreaView edges={['top']} style={styles.safe}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -79,6 +81,7 @@ export function StepScreen({ title, subtitle, progress, action, error, refreshCo
               </AppText>
             ) : null}
             {action ? <Button variant="secondary" {...action} /> : null}
+            {footer}
           </View>
         ) : null}
       </KeyboardAvoidingView>

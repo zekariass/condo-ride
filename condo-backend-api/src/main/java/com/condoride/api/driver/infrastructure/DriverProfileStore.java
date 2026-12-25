@@ -2,6 +2,7 @@ package com.condoride.api.driver.infrastructure;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -57,6 +58,13 @@ public class DriverProfileStore {
 		return db.selectFrom(DRIVER_PROFILES)
 			.where(DRIVER_PROFILES.USER_ID.eq(userId))
 			.fetchOptional(DriverProfileStore::toProfile);
+	}
+
+	/** Unknown ids are left out. */
+	public List<DriverProfile> findAll(Collection<UUID> userIds) {
+		return db.selectFrom(DRIVER_PROFILES)
+			.where(DRIVER_PROFILES.USER_ID.in(userIds))
+			.fetch(DriverProfileStore::toProfile);
 	}
 
 	/** Every change of a profile or its documents holds this lock, so driver and officers take turns. */

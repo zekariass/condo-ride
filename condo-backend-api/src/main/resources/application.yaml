@@ -175,6 +175,32 @@ condoride:
   pricing:
     # How long a passenger may book at a quoted fare (technical design §12).
     quote-ttl: 10m
+  booking:
+    # Passenger cancellations (product requirements §13.7, values open: D-10). Every booking keeps a copy of the policy
+    # it was made under; raise the version with any change. The fee applies to digital payments only.
+    cancellation-policy:
+      version: 1
+      free-until-minutes: 60
+      fee-percent: 50
+    cancellation-preview-ttl: 5m
+    quotes-per-passenger: { max: 30, window: 1m }
+    # Ed25519 private key that signs boarding QR codes: base64 of 32 bytes, `openssl rand -base64 32`. Required outside
+    # the local and test profiles, which use a throwaway key when it is empty.
+    boarding-signing-key: ${CONDO_BOARDING_SIGNING_KEY:}
+    boarding-code-grace: 3h
+  demand:
+    # Search (technical design §9). What counts as newly published and as departing soon:
+    newly-published: 12h
+    departing-soon: 30m
+    default-walk-meters: 500
+    # Walking distance = straight line x this, shown as approximate.
+    walk-detour-factor: 1.3
+    max-sections: 1000
+    max-results: 100
+    searches-per-user: { max: 60, window: 1m }
+    search-retention: 90d
+    # Ranking (technical design §9.5). Raise the version with every change: it is stored with each search.
+    weights: { version: 1, time: 0.25, origin-walk: 0.15, destination-walk: 0.10, fare: 0.15, fill: 0.10 }
   sms:
     # none (default until D-24 picks an aggregator) | dev-inbox (local and tests only)
     provider: ${CONDO_SMS_PROVIDER:none}

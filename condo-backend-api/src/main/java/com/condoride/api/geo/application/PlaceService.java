@@ -104,6 +104,11 @@ public class PlaceService {
 		return places.find(id).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
 	}
 
+	/** Places by id, whatever their status; unknown ids are left out. */
+	public Map<UUID, PlaceView> findAll(Collection<UUID> ids) {
+		return places.findAll(ids);
+	}
+
 	/** English names by place id, whatever the place's status; unknown ids are left out. For other modules' staff views. */
 	public Map<UUID, String> namesEn(Collection<UUID> ids) {
 		return places.findAll(ids)

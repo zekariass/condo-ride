@@ -4,6 +4,7 @@
 package com.condoride.jooq.ride.tables;
 
 
+import com.condoride.jooq.booking.tables.Bookings.BookingsPath;
 import com.condoride.jooq.driver.tables.DriverProfiles.DriverProfilesPath;
 import com.condoride.jooq.fleet.tables.VehicleCategories.VehicleCategoriesPath;
 import com.condoride.jooq.fleet.tables.Vehicles.VehiclesPath;
@@ -369,6 +370,19 @@ public class Rides extends TableImpl<RidesRecord> {
             _vehicles = new VehiclesPath(this, Keys.RIDES__RIDES_VEHICLE_FKEY, null);
 
         return _vehicles;
+    }
+
+    private transient BookingsPath _bookings;
+
+    /**
+     * Get the implicit to-many join path to the <code>booking.bookings</code>
+     * table
+     */
+    public BookingsPath bookings() {
+        if (_bookings == null)
+            _bookings = new BookingsPath(this, null, com.condoride.jooq.booking.Keys.BOOKINGS__BOOKINGS_RIDE_FKEY.getInverseKey());
+
+        return _bookings;
     }
 
     private transient RideServiceLocationsPath _rideServiceLocations;

@@ -22,6 +22,12 @@ public interface Fares {
 	/** {@link #price} for several sections of one route, category and time, reading the rules once. Same order. */
 	List<Price> priceAll(List<Section> sections, int seats);
 
+	/**
+	 * {@link #priceAll} for sections of any routes, categories and times, still reading the rules once. A section
+	 * without a fare gives an empty result instead of failing the others. Same order.
+	 */
+	List<Optional<Price>> priceAvailable(List<Section> sections, int seats);
+
 	/** Prices and stores a quote for a passenger; it expires after {@code pricing.quote-ttl} (10 minutes). */
 	Quote quote(UUID passengerId, UUID rideId, Section section, int seats);
 

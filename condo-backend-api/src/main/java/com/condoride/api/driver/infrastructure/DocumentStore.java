@@ -69,9 +69,9 @@ public class DocumentStore {
 				DSL.val("driver.document-number:" + type + ":" + hash))).fetch();
 	}
 
-	/** Everything except superseded documents of a driver and these vehicles, oldest first. */
-	public List<VerificationDocument> current(UUID driverId, Collection<UUID> vehicleIds) {
-		return current(owner(OwnerType.DRIVER, List.of(driverId)).or(owner(OwnerType.VEHICLE, vehicleIds)));
+	/** Everything except superseded documents of these drivers and vehicles, oldest first. */
+	public List<VerificationDocument> current(Collection<UUID> driverIds, Collection<UUID> vehicleIds) {
+		return current(owner(OwnerType.DRIVER, driverIds).or(owner(OwnerType.VEHICLE, vehicleIds)));
 	}
 
 	public List<VerificationDocument> currentOfVehicle(UUID vehicleId) {

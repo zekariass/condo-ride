@@ -1,0 +1,45 @@
+package com.condoride.api.booking.application;
+
+import java.time.Duration;
+
+import com.condoride.api.platform.ratelimit.RateLimiter.Limit;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.validation.annotation.Validated;
+
+/**
+ * Booking settings ({@code condoride.booking}).
+ *
+ * @param cancellationPolicy the policy new bookings are made under; each booking keeps its own copy
+ * @param cancellationPreviewTtl how long a passenger may take to agree to a cancellation preview
+ * @param quotesPerPassenger fare quotes per passenger; every booking needs a new one, so this limits bookings too
+ * @param boardingSigningKey base64 of the 32-byte Ed25519 private key that signs boarding QR codes, or blank
+ * ({@link BoardingCodes})
+ * @param boardingCodeGrace boarding QR codes stay valid this long after the ride's planned arrival
+ */
+@Validated
+@ConfigurationProperties("condoride.booking")
+public record BookingProperties(@NotNull @Valid CancellationPolicy cancellationPolicy, @NotNull Duration cancellationPreviewTtl,
+		@NotNull Limit quotesPerPassenger, String boardingSigningKey, @NotNull Duration boardingCodeGrace) {
+
+	/** Never prints the key. */
+	@Override
+	public String toString() {
+		return "BookingProperties[cancellationPolicy=" + cancellationPolicy + "]";
+	}
+
+	/**
+	 * Passenger cancellations (product requirements §13.7). Change {@code version} together with any value.
+	 *
+	 * @param freeUntilMinutes free until this long before departure
+	 * @param feePercent of what the passenger paid, afterwards; digital payments only
+	 */
+	public record CancellationPolicy(@Min(1) int version, @Min(0) int freeUntilMinutes,
+			@Min(0) @Max(100) int feePercent) {
+	}
+
+}
