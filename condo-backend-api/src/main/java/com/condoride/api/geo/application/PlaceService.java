@@ -2,10 +2,13 @@ package com.condoride.api.geo.application;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import com.condoride.api.admin.application.AuditTrail;
 import com.condoride.api.geo.application.GeoCommands.AliasInput;
@@ -99,6 +102,14 @@ public class PlaceService {
 
 	public PlaceView get(UUID id) {
 		return places.find(id).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+	}
+
+	/** English names by place id, whatever the place's status; unknown ids are left out. For other modules' staff views. */
+	public Map<UUID, String> namesEn(Collection<UUID> ids) {
+		return places.findAll(ids)
+			.values()
+			.stream()
+			.collect(Collectors.toMap(PlaceView::id, PlaceView::nameEn));
 	}
 
 	public PlaceView create(Actor actor, NewPlace request) {

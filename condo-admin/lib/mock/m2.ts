@@ -77,6 +77,10 @@ function seedAccounts(): Account[] {
       mfaEnrolled: false,
       lastSignedInAt: undefined,
     }),
+    // M3a pricing (lib/mock/m3a.ts).
+    a("5a000000-0000-4000-8000-000000000011", "finance@condoride.et", "Liya Mengistu", [G("FINANCE_OFFICER")]),
+    a("5a000000-0000-4000-8000-000000000012", "approver@condoride.et", "Tewodros Kassa", [G("FINANCE_APPROVER")]),
+    a("5a000000-0000-4000-8000-000000000013", "pricing@condoride.et", "Rahel Desta", [G("OPERATIONS_MANAGER"), G("FINANCE_OFFICER"), G("FINANCE_APPROVER")]),
   ];
 }
 

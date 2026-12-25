@@ -43,6 +43,17 @@ import type {
   VehiclePage,
   VehicleQuery,
 } from "./api-types-m2";
+import type {
+  CommissionRule,
+  CommissionRuleRequest,
+  DistanceRule,
+  DistanceRuleRequest,
+  FarePreview,
+  FarePreviewRequest,
+  FareTable,
+  FareTableQuery,
+  FareTableRequest,
+} from "./api-types-m3a";
 
 const A = "/admin/v1";
 
@@ -61,6 +72,9 @@ export const staffAuth = {
 
 /** The signed-in staff member, once per request. Staff tokens last 8 h with no refresh; a 401 goes to /login. */
 export const getMe = cache(() => api<StaffProfile>("GET", `${A}/me`));
+
+/** The time of this request, once, so a page and what it derives agree on which prices are live. */
+export const getNow = cache(async () => Date.now());
 
 /** 204; revokes the person's other sessions and ends `mustChangePassword`. */
 export function changeOwnPassword(body: PasswordChangeRequest) {
@@ -215,4 +229,44 @@ export function staffAction(staffId: string, action: StaffAction) {
 
 export function resetStaffPassword(staffId: string) {
   return api<TemporaryPassword>("POST", `${A}/staff/${id(staffId)}/reset-password`);
+}
+
+// ---------- Pricing (FINANCE_OFFICER edits and submits; FINANCE_APPROVER decides; OPERATIONS_MANAGER reads) ----------
+
+/** Newest version first. */
+export function listFareTables(q: FareTableQuery = {}) {
+  return api<FareTable[]>("GET", `${A}/fare-tables`, { query: q });
+}
+
+export function getFareTable(tableId: string) {
+  return api<FareTable>("GET", `${A}/fare-tables/${id(tableId)}`);
+}
+
+export const listDistanceRules = cache(() => api<DistanceRule[]>("GET", `${A}/distance-rules`));
+
+export const listCommissionRules = cache(() => api<CommissionRule[]>("GET", `${A}/commission-rules`));
+
+/** A new DRAFT without an id, else replaces the draft (DRAFT only, 409 otherwise). */
+export function saveFareTable(tableId: string | null, body: FareTableRequest) {
+  return tableId ? api<FareTable>("PUT", `${A}/fare-tables/${id(tableId)}`, { body }) : api<FareTable>("POST", `${A}/fare-tables`, { body });
+}
+
+export function saveDistanceRule(ruleId: string | null, body: DistanceRuleRequest) {
+  return ruleId ? api<DistanceRule>("PUT", `${A}/distance-rules/${id(ruleId)}`, { body }) : api<DistanceRule>("POST", `${A}/distance-rules`, { body });
+}
+
+export function saveCommissionRule(ruleId: string | null, body: CommissionRuleRequest) {
+  return ruleId ? api<CommissionRule>("PUT", `${A}/commission-rules/${id(ruleId)}`, { body }) : api<CommissionRule>("POST", `${A}/commission-rules`, { body });
+}
+
+export type PricingKind = "fare-tables" | "distance-rules" | "commission-rules";
+
+/** 403 when approving something you created or submitted; 409 INVALID_STATE (with `detail`) when the status moved on. */
+export function pricingAction(kind: PricingKind, ruleId: string, action: "submit" | "approve" | "return", reason?: string) {
+  return api<unknown>("POST", `${A}/${kind}/${id(ruleId)}/${action}`, { body: reason === undefined ? {} : { reason } });
+}
+
+/** Every allowed section with its price and source. 409 FARE_NOT_AVAILABLE while no rule prices the route. */
+export function previewFares(body: FarePreviewRequest) {
+  return api<FarePreview>("POST", `${A}/fares/preview`, { body });
 }

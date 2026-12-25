@@ -8,6 +8,10 @@ import com.condoride.jooq.fleet.Fleet;
 import com.condoride.jooq.fleet.Keys;
 import com.condoride.jooq.fleet.tables.Vehicles.VehiclesPath;
 import com.condoride.jooq.fleet.tables.records.VehicleCategoriesRecord;
+import com.condoride.jooq.pricing.tables.DirectionalPricingRules.DirectionalPricingRulesPath;
+import com.condoride.jooq.pricing.tables.DistanceFareRules.DistanceFareRulesPath;
+import com.condoride.jooq.pricing.tables.FareTables.FareTablesPath;
+import com.condoride.jooq.ride.tables.Rides.RidesPath;
 
 import java.util.Arrays;
 import java.util.Collection;
@@ -166,6 +170,57 @@ public class VehicleCategories extends TableImpl<VehicleCategoriesRecord> {
             _vehicles = new VehiclesPath(this, null, Keys.VEHICLES__VEHICLES_CATEGORY_FKEY.getInverseKey());
 
         return _vehicles;
+    }
+
+    private transient DirectionalPricingRulesPath _directionalPricingRules;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>pricing.directional_pricing_rules</code> table
+     */
+    public DirectionalPricingRulesPath directionalPricingRules() {
+        if (_directionalPricingRules == null)
+            _directionalPricingRules = new DirectionalPricingRulesPath(this, null, com.condoride.jooq.pricing.Keys.DIRECTIONAL_PRICING_RULES__DIRECTIONAL_PRICING_RULES_CATEGORY_FKEY.getInverseKey());
+
+        return _directionalPricingRules;
+    }
+
+    private transient DistanceFareRulesPath _distanceFareRules;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>pricing.distance_fare_rules</code> table
+     */
+    public DistanceFareRulesPath distanceFareRules() {
+        if (_distanceFareRules == null)
+            _distanceFareRules = new DistanceFareRulesPath(this, null, com.condoride.jooq.pricing.Keys.DISTANCE_FARE_RULES__DISTANCE_FARE_RULES_CATEGORY_FKEY.getInverseKey());
+
+        return _distanceFareRules;
+    }
+
+    private transient FareTablesPath _fareTables;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>pricing.fare_tables</code> table
+     */
+    public FareTablesPath fareTables() {
+        if (_fareTables == null)
+            _fareTables = new FareTablesPath(this, null, com.condoride.jooq.pricing.Keys.FARE_TABLES__FARE_TABLES_CATEGORY_FKEY.getInverseKey());
+
+        return _fareTables;
+    }
+
+    private transient RidesPath _rides;
+
+    /**
+     * Get the implicit to-many join path to the <code>ride.rides</code> table
+     */
+    public RidesPath rides() {
+        if (_rides == null)
+            _rides = new RidesPath(this, null, com.condoride.jooq.ride.Keys.RIDES__RIDES_VEHICLE_CATEGORY_FKEY.getInverseKey());
+
+        return _rides;
     }
 
     @Override

@@ -14,6 +14,10 @@ import com.condoride.jooq.identity.tables.StaffMfaChallenges.StaffMfaChallengesP
 import com.condoride.jooq.identity.tables.StaffRoleAssignments.StaffRoleAssignmentsPath;
 import com.condoride.jooq.identity.tables.StaffSessions.StaffSessionsPath;
 import com.condoride.jooq.identity.tables.records.StaffUsersRecord;
+import com.condoride.jooq.pricing.tables.CommissionRules.CommissionRulesPath;
+import com.condoride.jooq.pricing.tables.DirectionalPricingRules.DirectionalPricingRulesPath;
+import com.condoride.jooq.pricing.tables.DistanceFareRules.DistanceFareRulesPath;
+import com.condoride.jooq.pricing.tables.FareTables.FareTablesPath;
 
 import java.time.Instant;
 import java.util.Arrays;
@@ -279,6 +283,160 @@ public class StaffUsers extends TableImpl<StaffUsersRecord> {
             _staffSessions = new StaffSessionsPath(this, null, Keys.STAFF_SESSIONS__STAFF_SESSIONS_STAFF_ID_FKEY.getInverseKey());
 
         return _staffSessions;
+    }
+
+    private transient CommissionRulesPath _commissionRulesApprovedByFkey;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>pricing.commission_rules</code> table, via the
+     * <code>commission_rules_approved_by_fkey</code> key
+     */
+    public CommissionRulesPath commissionRulesApprovedByFkey() {
+        if (_commissionRulesApprovedByFkey == null)
+            _commissionRulesApprovedByFkey = new CommissionRulesPath(this, null, com.condoride.jooq.pricing.Keys.COMMISSION_RULES__COMMISSION_RULES_APPROVED_BY_FKEY.getInverseKey());
+
+        return _commissionRulesApprovedByFkey;
+    }
+
+    private transient CommissionRulesPath _commissionRulesCreatedByFkey;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>pricing.commission_rules</code> table, via the
+     * <code>commission_rules_created_by_fkey</code> key
+     */
+    public CommissionRulesPath commissionRulesCreatedByFkey() {
+        if (_commissionRulesCreatedByFkey == null)
+            _commissionRulesCreatedByFkey = new CommissionRulesPath(this, null, com.condoride.jooq.pricing.Keys.COMMISSION_RULES__COMMISSION_RULES_CREATED_BY_FKEY.getInverseKey());
+
+        return _commissionRulesCreatedByFkey;
+    }
+
+    private transient CommissionRulesPath _commissionRulesSubmittedByFkey;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>pricing.commission_rules</code> table, via the
+     * <code>commission_rules_submitted_by_fkey</code> key
+     */
+    public CommissionRulesPath commissionRulesSubmittedByFkey() {
+        if (_commissionRulesSubmittedByFkey == null)
+            _commissionRulesSubmittedByFkey = new CommissionRulesPath(this, null, com.condoride.jooq.pricing.Keys.COMMISSION_RULES__COMMISSION_RULES_SUBMITTED_BY_FKEY.getInverseKey());
+
+        return _commissionRulesSubmittedByFkey;
+    }
+
+    private transient DirectionalPricingRulesPath _directionalPricingRulesApprovedByFkey;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>pricing.directional_pricing_rules</code> table, via the
+     * <code>directional_pricing_rules_approved_by_fkey</code> key
+     */
+    public DirectionalPricingRulesPath directionalPricingRulesApprovedByFkey() {
+        if (_directionalPricingRulesApprovedByFkey == null)
+            _directionalPricingRulesApprovedByFkey = new DirectionalPricingRulesPath(this, null, com.condoride.jooq.pricing.Keys.DIRECTIONAL_PRICING_RULES__DIRECTIONAL_PRICING_RULES_APPROVED_BY_FKEY.getInverseKey());
+
+        return _directionalPricingRulesApprovedByFkey;
+    }
+
+    private transient DirectionalPricingRulesPath _directionalPricingRulesCreatedByFkey;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>pricing.directional_pricing_rules</code> table, via the
+     * <code>directional_pricing_rules_created_by_fkey</code> key
+     */
+    public DirectionalPricingRulesPath directionalPricingRulesCreatedByFkey() {
+        if (_directionalPricingRulesCreatedByFkey == null)
+            _directionalPricingRulesCreatedByFkey = new DirectionalPricingRulesPath(this, null, com.condoride.jooq.pricing.Keys.DIRECTIONAL_PRICING_RULES__DIRECTIONAL_PRICING_RULES_CREATED_BY_FKEY.getInverseKey());
+
+        return _directionalPricingRulesCreatedByFkey;
+    }
+
+    private transient DistanceFareRulesPath _distanceFareRulesApprovedByFkey;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>pricing.distance_fare_rules</code> table, via the
+     * <code>distance_fare_rules_approved_by_fkey</code> key
+     */
+    public DistanceFareRulesPath distanceFareRulesApprovedByFkey() {
+        if (_distanceFareRulesApprovedByFkey == null)
+            _distanceFareRulesApprovedByFkey = new DistanceFareRulesPath(this, null, com.condoride.jooq.pricing.Keys.DISTANCE_FARE_RULES__DISTANCE_FARE_RULES_APPROVED_BY_FKEY.getInverseKey());
+
+        return _distanceFareRulesApprovedByFkey;
+    }
+
+    private transient DistanceFareRulesPath _distanceFareRulesCreatedByFkey;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>pricing.distance_fare_rules</code> table, via the
+     * <code>distance_fare_rules_created_by_fkey</code> key
+     */
+    public DistanceFareRulesPath distanceFareRulesCreatedByFkey() {
+        if (_distanceFareRulesCreatedByFkey == null)
+            _distanceFareRulesCreatedByFkey = new DistanceFareRulesPath(this, null, com.condoride.jooq.pricing.Keys.DISTANCE_FARE_RULES__DISTANCE_FARE_RULES_CREATED_BY_FKEY.getInverseKey());
+
+        return _distanceFareRulesCreatedByFkey;
+    }
+
+    private transient DistanceFareRulesPath _distanceFareRulesSubmittedByFkey;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>pricing.distance_fare_rules</code> table, via the
+     * <code>distance_fare_rules_submitted_by_fkey</code> key
+     */
+    public DistanceFareRulesPath distanceFareRulesSubmittedByFkey() {
+        if (_distanceFareRulesSubmittedByFkey == null)
+            _distanceFareRulesSubmittedByFkey = new DistanceFareRulesPath(this, null, com.condoride.jooq.pricing.Keys.DISTANCE_FARE_RULES__DISTANCE_FARE_RULES_SUBMITTED_BY_FKEY.getInverseKey());
+
+        return _distanceFareRulesSubmittedByFkey;
+    }
+
+    private transient FareTablesPath _fareTablesApprovedByFkey;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>pricing.fare_tables</code> table, via the
+     * <code>fare_tables_approved_by_fkey</code> key
+     */
+    public FareTablesPath fareTablesApprovedByFkey() {
+        if (_fareTablesApprovedByFkey == null)
+            _fareTablesApprovedByFkey = new FareTablesPath(this, null, com.condoride.jooq.pricing.Keys.FARE_TABLES__FARE_TABLES_APPROVED_BY_FKEY.getInverseKey());
+
+        return _fareTablesApprovedByFkey;
+    }
+
+    private transient FareTablesPath _fareTablesCreatedByFkey;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>pricing.fare_tables</code> table, via the
+     * <code>fare_tables_created_by_fkey</code> key
+     */
+    public FareTablesPath fareTablesCreatedByFkey() {
+        if (_fareTablesCreatedByFkey == null)
+            _fareTablesCreatedByFkey = new FareTablesPath(this, null, com.condoride.jooq.pricing.Keys.FARE_TABLES__FARE_TABLES_CREATED_BY_FKEY.getInverseKey());
+
+        return _fareTablesCreatedByFkey;
+    }
+
+    private transient FareTablesPath _fareTablesSubmittedByFkey;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>pricing.fare_tables</code> table, via the
+     * <code>fare_tables_submitted_by_fkey</code> key
+     */
+    public FareTablesPath fareTablesSubmittedByFkey() {
+        if (_fareTablesSubmittedByFkey == null)
+            _fareTablesSubmittedByFkey = new FareTablesPath(this, null, com.condoride.jooq.pricing.Keys.FARE_TABLES__FARE_TABLES_SUBMITTED_BY_FKEY.getInverseKey());
+
+        return _fareTablesSubmittedByFkey;
     }
 
     @Override

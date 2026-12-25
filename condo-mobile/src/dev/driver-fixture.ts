@@ -29,6 +29,8 @@ import { useI18n } from '@/i18n/i18n';
 import { useSession, type Me } from '@/session/session';
 import { tokenStore } from '@/session/token-store';
 
+import { answerTrips } from './trips-answers';
+
 const DRIVER_DOCS: DocumentType[] = ['PHOTO', 'NATIONAL_ID', 'DRIVING_LICENCE', 'OPERATING_LICENCE'];
 const VEHICLE_DOCS: DocumentType[] = ['LIBRE', 'BOLO_INSPECTION', 'THIRD_PARTY_INSURANCE', 'VEHICLE_PHOTO'];
 const WITH_EXPIRY: DocumentType[] = ['DRIVING_LICENCE', 'OPERATING_LICENCE', 'BOLO_INSPECTION', 'THIRD_PARTY_INSURANCE', 'OWNER_AUTHORISATION'];
@@ -138,6 +140,7 @@ const SCENARIOS: Record<string, DriverProfile | null> = {
   rejected: { ...BASE, status: 'REJECTED', reviewNote: 'The operating licence belongs to another person.', documents: docs('APPROVED') },
 };
 
+let active = false;
 let profile: DriverProfile | null = null;
 let uploadUrl = 'http://localhost:18099';
 let pending: NewDocument | null = null;
@@ -154,7 +157,11 @@ function recount(next: DriverProfile): DriverProfile {
   return { ...next, missing, canSubmit: missing.length === 0 };
 }
 
-async function answer(request: Request): Promise<Response | null> {
+/** Also answers for the driver's trips when a scenario for them is on (trips-fixture.ts). */
+export async function answer(request: Request): Promise<Response | null> {
+  const trips = await answerTrips(request);
+  if (trips) return trips;
+  if (!active) return null;
   const path = new URL(request.url).pathname;
   if (request.method === 'GET' && path === '/v1/me' && profile) {
     // The last profile seen, with the role and capabilities the scenario would give.
@@ -204,8 +211,9 @@ async function answer(request: Request): Promise<Response | null> {
 
 function install(name: string): void {
   if (!__DEV__) return;
-  if (name === 'off') setDevInterceptor(null);
+  if (name === 'off') active = false;
   else if (name in SCENARIOS) {
+    active = true;
     const scenario = SCENARIOS[name];
     profile = scenario && scenario.status === 'APPLICANT' ? recount(scenario) : scenario;
     setDevInterceptor(answer);

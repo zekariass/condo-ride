@@ -11,6 +11,8 @@ import com.condoride.jooq.driver.tables.DriverStatusHistory.DriverStatusHistoryP
 import com.condoride.jooq.driver.tables.VerificationDocuments.VerificationDocumentsPath;
 import com.condoride.jooq.driver.tables.records.DriverProfilesRecord;
 import com.condoride.jooq.identity.tables.Users.UsersPath;
+import com.condoride.jooq.ride.tables.RecurringSchedules.RecurringSchedulesPath;
+import com.condoride.jooq.ride.tables.Rides.RidesPath;
 
 import java.time.Instant;
 import java.util.Arrays;
@@ -262,6 +264,31 @@ public class DriverProfiles extends TableImpl<DriverProfilesRecord> {
             _verificationDocuments = new VerificationDocumentsPath(this, null, Keys.VERIFICATION_DOCUMENTS__VERIFICATION_DOCUMENTS_UPLOADED_BY_FKEY.getInverseKey());
 
         return _verificationDocuments;
+    }
+
+    private transient RecurringSchedulesPath _recurringSchedules;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>ride.recurring_schedules</code> table
+     */
+    public RecurringSchedulesPath recurringSchedules() {
+        if (_recurringSchedules == null)
+            _recurringSchedules = new RecurringSchedulesPath(this, null, com.condoride.jooq.ride.Keys.RECURRING_SCHEDULES__RECURRING_SCHEDULES_DRIVER_FKEY.getInverseKey());
+
+        return _recurringSchedules;
+    }
+
+    private transient RidesPath _rides;
+
+    /**
+     * Get the implicit to-many join path to the <code>ride.rides</code> table
+     */
+    public RidesPath rides() {
+        if (_rides == null)
+            _rides = new RidesPath(this, null, com.condoride.jooq.ride.Keys.RIDES__RIDES_DRIVER_FKEY.getInverseKey());
+
+        return _rides;
     }
 
     @Override

@@ -63,3 +63,16 @@ export function formatDay(day: string): string {
 export function formatPlate(v: { plateCode: string; plateRegion: string; plateNumber: string }): string {
   return `${v.plateCode} ${v.plateRegion} ${v.plateNumber}`;
 }
+
+/** Addis Ababa is UTC+3 all year. "2027-01-01T00:00" (a datetime-local value, Addis wall clock) → UTC ISO, or null. */
+export function addisLocalToIso(local: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(local)) return null;
+  const d = new Date(`${local}:00+03:00`);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+/** UTC ISO → the datetime-local value of the same instant in Addis Ababa. */
+export function isoToAddisLocal(iso: string): string {
+  const t = Date.parse(iso);
+  return Number.isNaN(t) ? "" : new Date(t + 3 * 3600_000).toISOString().slice(0, 16);
+}

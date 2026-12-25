@@ -1,5 +1,5 @@
 /** The frame of every application step (Figma D08–D12): header with step count, progress, content, one main action. */
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ComponentRef, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,6 +8,7 @@ import { AppText, Button, Icon } from '@/components/ui';
 import { useI18n } from '@/i18n/i18n';
 import { useSession } from '@/session/session';
 import { colors, spacing } from '@/theme/tokens';
+import { useDevParams } from '@/trips/dev-params';
 
 interface Props {
   title: string;
@@ -18,13 +19,26 @@ interface Props {
   /** Shown above the action. */
   error?: string | null;
   refreshControl?: React.ComponentProps<typeof ScrollView>['refreshControl'];
+  /** A new value scrolls to the top, for a notice that has just appeared there. */
+  topOn?: unknown;
   children: ReactNode;
 }
 
-export function StepScreen({ title, subtitle, progress, action, error, refreshControl, children }: Props) {
+export function StepScreen({ title, subtitle, progress, action, error, refreshControl, topOn, children }: Props) {
   const { m } = useI18n();
   const goBack = useLeave();
   const { bottom } = useSafeAreaInsets();
+  const dev = useDevParams();
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  useEffect(() => {
+    if (topOn) scroll.current?.scrollTo({ y: 0, animated: true });
+  }, [topOn]);
+  const toEnd = __DEV__ && dev.scroll === 'end';
+  useEffect(() => {
+    if (!toEnd) return;
+    const timer = setTimeout(() => scroll.current?.scrollToEnd({ animated: false }), 2500);
+    return () => clearTimeout(timer);
+  }, [toEnd]);
   const hasFooter = !!action || !!error;
   return (
     <SafeAreaView edges={['top']} style={styles.safe}>
@@ -50,6 +64,7 @@ export function StepScreen({ title, subtitle, progress, action, error, refreshCo
           </View>
         ) : null}
         <ScrollView
+          ref={scroll}
           style={styles.flex}
           contentContainerStyle={[styles.content, !hasFooter && { paddingBottom: spacing.xl + bottom }]}
           keyboardShouldPersistTaps="handled"

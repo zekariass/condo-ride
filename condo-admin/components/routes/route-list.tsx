@@ -56,7 +56,7 @@ export function RouteList({ routes }: { routes: RouteSummary[] }) {
       <ul className="flex flex-col gap-1.5">
         {shown.map((r) => {
           const href = `/routes/${encodeURIComponent(r.id)}`;
-          const active = pathname === href;
+          const active = pathname === href || pathname === `${href}/pricing`;
           return (
             <li key={r.id}>
               <Link

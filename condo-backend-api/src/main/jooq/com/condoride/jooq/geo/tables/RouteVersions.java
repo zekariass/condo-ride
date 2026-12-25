@@ -13,6 +13,8 @@ import com.condoride.jooq.geo.tables.RouteLocations.RouteLocationsPath;
 import com.condoride.jooq.geo.tables.Routes.RoutesPath;
 import com.condoride.jooq.geo.tables.records.RouteVersionsRecord;
 import com.condoride.jooq.identity.tables.StaffUsers.StaffUsersPath;
+import com.condoride.jooq.ride.tables.RecurringSchedules.RecurringSchedulesPath;
+import com.condoride.jooq.ride.tables.Rides.RidesPath;
 
 import java.time.Instant;
 import java.util.Arrays;
@@ -240,6 +242,31 @@ public class RouteVersions extends TableImpl<RouteVersionsRecord> {
             _routeLocations = new RouteLocationsPath(this, null, Keys.ROUTE_LOCATIONS__ROUTE_LOCATIONS_VERSION_FKEY.getInverseKey());
 
         return _routeLocations;
+    }
+
+    private transient RecurringSchedulesPath _recurringSchedules;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>ride.recurring_schedules</code> table
+     */
+    public RecurringSchedulesPath recurringSchedules() {
+        if (_recurringSchedules == null)
+            _recurringSchedules = new RecurringSchedulesPath(this, null, com.condoride.jooq.ride.Keys.RECURRING_SCHEDULES__RECURRING_SCHEDULES_ROUTE_VERSION_FKEY.getInverseKey());
+
+        return _recurringSchedules;
+    }
+
+    private transient RidesPath _rides;
+
+    /**
+     * Get the implicit to-many join path to the <code>ride.rides</code> table
+     */
+    public RidesPath rides() {
+        if (_rides == null)
+            _rides = new RidesPath(this, null, com.condoride.jooq.ride.Keys.RIDES__RIDES_ROUTE_VERSION_FKEY.getInverseKey());
+
+        return _rides;
     }
 
     /**

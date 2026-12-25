@@ -89,6 +89,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/v1/commission-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Commission rules, newest first */
+        get: operations["adminListCommissionRules"];
+        put?: never;
+        /** New DRAFT version of the commission of a scope */
+        post: operations["adminCreateCommissionRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/commission-rules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace the content of a DRAFT */
+        put: operations["adminUpdateCommissionRule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/commission-rules/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** PENDING_APPROVAL → ACTIVE from effectiveFrom, replacing the one in effect then; 403 for its own authors */
+        post: operations["adminApproveCommissionRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/commission-rules/{id}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** PENDING_APPROVAL → DRAFT with a reason; 403 for its own authors */
+        post: operations["adminReturnCommissionRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/commission-rules/{id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** DRAFT → PENDING_APPROVAL */
+        post: operations["adminSubmitCommissionRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/v1/communities": {
         parameters: {
             query?: never;
@@ -122,6 +208,92 @@ export interface paths {
         head?: never;
         /** Change a community; absent fields stay as they are */
         patch: operations["adminUpdateCommunity"];
+        trace?: never;
+    };
+    "/admin/v1/distance-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Distance rules, newest first */
+        get: operations["adminListDistanceRules"];
+        put?: never;
+        /** New DRAFT version of the distance rule of a vehicle category */
+        post: operations["adminCreateDistanceRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/distance-rules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace the content of a DRAFT */
+        put: operations["adminUpdateDistanceRule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/distance-rules/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** PENDING_APPROVAL → ACTIVE from effectiveFrom, replacing the one in effect then; 403 for its own authors */
+        post: operations["adminApproveDistanceRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/distance-rules/{id}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** PENDING_APPROVAL → DRAFT with a reason; 403 for its own authors */
+        post: operations["adminReturnDistanceRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/distance-rules/{id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** DRAFT → PENDING_APPROVAL */
+        post: operations["adminSubmitDistanceRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/admin/v1/documents/{id}/approve": {
@@ -322,6 +494,110 @@ export interface paths {
         put?: never;
         /** APPROVED → SUSPENDED */
         post: operations["adminSuspendDriver"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/fare-tables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fare tables, newest first */
+        get: operations["adminListFareTables"];
+        put?: never;
+        /** New DRAFT version of the fixed fares of a route and vehicle category */
+        post: operations["adminCreateFareTable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/fare-tables/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One fare table with its entries */
+        get: operations["adminGetFareTable"];
+        /** Replace the content of a DRAFT */
+        put: operations["adminUpdateFareTable"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/fare-tables/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** PENDING_APPROVAL → ACTIVE from effectiveFrom, replacing the one in effect then; 403 for its own authors */
+        post: operations["adminApproveFareTable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/fare-tables/{id}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** PENDING_APPROVAL → DRAFT with a reason; 403 for its own authors */
+        post: operations["adminReturnFareTable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/fare-tables/{id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** DRAFT → PENDING_APPROVAL */
+        post: operations["adminSubmitFareTable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/fares/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Fare of every bookable section of a route for one seat, optionally with drafts; stores nothing */
+        post: operations["adminPreviewFares"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1032,6 +1308,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/driver/earnings/estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Planned times, fares and full-occupancy earnings of a journey; an estimate, nothing is stored */
+        post: operations["estimateRide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/driver/operator-types": {
         parameters: {
             query?: never;
@@ -1065,6 +1358,94 @@ export interface paths {
         head?: never;
         /** Change name or licence grade, only while APPLICANT or CHANGES_REQUESTED */
         patch: operations["updateDriverProfile"];
+        trace?: never;
+    };
+    "/v1/driver/recurring-schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My schedules, oldest first */
+        get: operations["listMyRecurringSchedules"];
+        put?: never;
+        /** Weekly schedule, optionally with a linked but independent return; publishes the coming days at once */
+        post: operations["createRecurringSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/driver/recurring-schedules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One of my schedules with its next rides */
+        get: operations["getMyRecurringSchedule"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change, pause, resume or end; rides already published stay as they are, ENDED is final */
+        patch: operations["updateMyRecurringSchedule"];
+        trace?: never;
+    };
+    "/v1/driver/rides": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Upcoming rides soonest first, or past rides newest first */
+        get: operations["listMyRides"];
+        put?: never;
+        /** Publish a ride on a registered route */
+        post: operations["publishRide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/driver/rides/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One of my rides with its stops and seats per segment */
+        get: operations["getMyRide"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/driver/rides/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel before the ride starts; INVALID_STATE (409) afterwards */
+        post: operations["cancelMyRide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/driver/vehicles": {
@@ -1288,6 +1669,49 @@ export interface components {
             /** Format: date-time */
             resendAvailableAt: string;
         };
+        CommissionRule: {
+            approvedByName?: string | null;
+            changeNote?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: uuid */
+            createdById?: string | null;
+            createdByName?: string | null;
+            /** Format: date-time */
+            effectiveFrom: string;
+            /** Format: date-time */
+            effectiveTo?: string | null;
+            fixed?: components["schemas"]["Money"] | null;
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            rateBps: number;
+            returnReason?: string | null;
+            scopeRef?: string | null;
+            /** @enum {string} */
+            scopeType: "GLOBAL" | "CATEGORY" | "ROUTE";
+            /** @enum {string} */
+            status: "DRAFT" | "PENDING_APPROVAL" | "ACTIVE" | "RETIRED";
+            /** Format: uuid */
+            submittedById?: string | null;
+            submittedByName?: string | null;
+            /** Format: int32 */
+            version: number;
+        };
+        CommissionRuleInput: {
+            changeNote?: string | null;
+            /**
+             * Format: date-time
+             * @description Absent, or already past at approval: from the moment of approval
+             */
+            effectiveFrom?: string | null;
+            fixed?: components["schemas"]["Money"] | null;
+            /** Format: int32 */
+            rateBps: number;
+            scopeRef?: string | null;
+            /** @enum {string} */
+            scopeType: "GLOBAL" | "CATEGORY" | "ROUTE";
+        };
         Community: {
             centroid: components["schemas"]["LatLng"];
             /** Format: uuid */
@@ -1337,6 +1761,10 @@ export interface components {
             items: components["schemas"]["DriverQueueItem"][];
             nextCursor: string;
         };
+        CursorPageDriverRide: {
+            items: components["schemas"]["DriverRide"][];
+            nextCursor: string;
+        };
         CursorPagePlace: {
             items: components["schemas"]["Place"][];
             nextCursor: string;
@@ -1345,6 +1773,56 @@ export interface components {
             appVersion?: string | null;
             platform: string;
             pushToken?: string | null;
+        };
+        DistanceRule: {
+            approvedByName?: string | null;
+            base: components["schemas"]["Money"];
+            categoryCode: string;
+            changeNote?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: uuid */
+            createdById?: string | null;
+            createdByName?: string | null;
+            /** Format: date-time */
+            effectiveFrom: string;
+            /** Format: date-time */
+            effectiveTo?: string | null;
+            /** Format: uuid */
+            id: string;
+            maxFare: components["schemas"]["Money"];
+            minFare: components["schemas"]["Money"];
+            perKm: components["schemas"]["Money"];
+            perMinute: components["schemas"]["Money"];
+            returnReason?: string | null;
+            /** Format: int64 */
+            roundingStepMinor: number;
+            /** @enum {string} */
+            status: "DRAFT" | "PENDING_APPROVAL" | "ACTIVE" | "RETIRED";
+            /** Format: uuid */
+            submittedById?: string | null;
+            submittedByName?: string | null;
+            /** Format: int32 */
+            version: number;
+        };
+        DistanceRuleInput: {
+            base: components["schemas"]["Money"];
+            categoryCode: string;
+            changeNote?: string | null;
+            /**
+             * Format: date-time
+             * @description Absent, or already past at approval: from the moment of approval
+             */
+            effectiveFrom?: string | null;
+            maxFare: components["schemas"]["Money"];
+            minFare: components["schemas"]["Money"];
+            perKm: components["schemas"]["Money"];
+            perMinute: components["schemas"]["Money"];
+            /**
+             * Format: int64
+             * @description Santim; default 100
+             */
+            roundingStepMinor?: number | null;
         };
         DocumentApproval: {
             /** Format: date */
@@ -1477,6 +1955,45 @@ export interface components {
             categoryCode: string;
             plate: string;
         };
+        DriverRide: {
+            /** Format: date-time */
+            arrivalAt: string;
+            /** Format: date-time */
+            bookingCutoffAt: string;
+            cancelReason?: string | null;
+            /** Format: date-time */
+            conditionalDeadlineAt?: string | null;
+            /** Format: date-time */
+            departureAt: string;
+            /** @enum {string} */
+            departureCommitment: "GUARANTEED" | "CONDITIONAL";
+            enRouteBookingEnabled: boolean;
+            farePerSeatFullRoute: components["schemas"]["Money"];
+            /** Format: uuid */
+            id: string;
+            minimumJourneyRevenue?: components["schemas"]["Money"] | null;
+            /** Format: int32 */
+            minimumPassengers?: number | null;
+            /** Format: date */
+            occurrenceDate?: string | null;
+            paymentMethods: ("CASH" | "GATEWAY")[];
+            /** Format: date-time */
+            publishedAt: string;
+            route: components["schemas"]["RideRoute"];
+            /** Format: uuid */
+            routeVersionId: string;
+            /** Format: uuid */
+            scheduleId?: string | null;
+            /** Format: int32 */
+            seatsBooked: number;
+            /** Format: int32 */
+            seatsTotal: number;
+            segments: components["schemas"]["RideSegment"][];
+            /** @enum {string} */
+            status: "DRAFT" | "PUBLISHED" | "READY_TO_DEPART" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | "NOT_OPERATED";
+            stops: components["schemas"]["RideStop"][];
+            vehicle: components["schemas"]["RideVehicle"];
+        };
         DriverStatusChange: {
             actorName?: string | null;
             /** @enum {string} */
@@ -1492,6 +2009,109 @@ export interface components {
         EmergencyNumber: {
             key: string;
             number: string;
+        };
+        FareLine: {
+            amount: components["schemas"]["Money"];
+            code: string;
+        };
+        FarePreview: {
+            fullRoute: components["schemas"]["FarePreviewPrice"];
+            /** Format: uuid */
+            routeVersionId: string;
+            sections: components["schemas"]["FarePreviewSection"][];
+        };
+        FarePreviewPrice: {
+            commission: components["schemas"]["Money"];
+            driverNet: components["schemas"]["Money"];
+            farePerSeat: components["schemas"]["Money"];
+            lines: components["schemas"]["FareLine"][];
+        };
+        FarePreviewRequest: {
+            /** Format: date-time */
+            at?: string | null;
+            categoryCode: string;
+            /** Format: uuid */
+            draftDistanceRuleId?: string | null;
+            /** Format: uuid */
+            draftFareTableId?: string | null;
+            /** Format: uuid */
+            routeId: string;
+        };
+        FarePreviewSection: {
+            /** Format: int32 */
+            distanceM: number;
+            fromNameEn: string;
+            /** Format: uuid */
+            fromPlaceId: string;
+            price: components["schemas"]["FarePreviewPrice"];
+            /** @enum {string} */
+            source: "FARE_TABLE" | "DISTANCE_RULE";
+            toNameEn: string;
+            /** Format: uuid */
+            toPlaceId: string;
+        };
+        FareTable: {
+            approvedByName?: string | null;
+            categoryCode: string;
+            changeNote?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: uuid */
+            createdById?: string | null;
+            createdByName?: string | null;
+            /** Format: date-time */
+            effectiveFrom: string;
+            /** Format: date-time */
+            effectiveTo?: string | null;
+            entries: components["schemas"]["FareTableEntry"][];
+            /** Format: uuid */
+            id: string;
+            returnReason?: string | null;
+            /** Format: int64 */
+            roundingStepMinor: number;
+            routeCode: string;
+            /** Format: uuid */
+            routeId: string;
+            /** @enum {string} */
+            status: "DRAFT" | "PENDING_APPROVAL" | "ACTIVE" | "RETIRED";
+            /** Format: uuid */
+            submittedById?: string | null;
+            submittedByName?: string | null;
+            /** Format: int32 */
+            version: number;
+        };
+        FareTableEntry: {
+            farePerSeat: components["schemas"]["Money"];
+            fromNameEn: string;
+            /** Format: uuid */
+            fromPlaceId: string;
+            toNameEn: string;
+            /** Format: uuid */
+            toPlaceId: string;
+        };
+        FareTableEntryInput: {
+            farePerSeat: components["schemas"]["Money"];
+            /** Format: uuid */
+            fromPlaceId: string;
+            /** Format: uuid */
+            toPlaceId: string;
+        };
+        FareTableInput: {
+            categoryCode: string;
+            changeNote?: string | null;
+            /**
+             * Format: date-time
+             * @description Absent, or already past at approval: from the moment of approval
+             */
+            effectiveFrom?: string | null;
+            entries: components["schemas"]["FareTableEntryInput"][];
+            /**
+             * Format: int64
+             * @description Santim; default 100
+             */
+            roundingStepMinor?: number | null;
+            /** Format: uuid */
+            routeId: string;
         };
         /** @description WGS 84 point */
         LatLng: {
@@ -1537,6 +2157,11 @@ export interface components {
             timeDisplay: "ETHIOPIAN" | "INTERNATIONAL";
             /** Format: int32 */
             version: number;
+        };
+        Money: {
+            /** Format: int64 */
+            amountMinor: number;
+            currency: string;
         };
         NewCommunity: {
             centroid: components["schemas"]["LatLng"];
@@ -1589,6 +2214,72 @@ export interface components {
             /** @enum {string} */
             type: "HUB" | "LANDMARK" | "DESTINATION" | "STOP";
             woreda?: string | null;
+        };
+        NewRecurringSchedule: {
+            /** Format: int32 */
+            bookingCutoffMinutes?: number | null;
+            /** @description ISO weekdays, Monday = 1 */
+            daysOfWeek: number[];
+            /** @description HH:mm in Addis Ababa */
+            departureTime: string;
+            enRouteBookingEnabled?: boolean | null;
+            /** @description Only CASH for now */
+            paymentMethods: ("CASH" | "GATEWAY")[];
+            returnTrip?: components["schemas"]["RecurringReturnTrip"] | null;
+            /** Format: uuid */
+            routeVersionId: string;
+            /** Format: int32 */
+            seatsOffered: number;
+            serviceLocations?: components["schemas"]["RideServiceLocation"][] | null;
+            /**
+             * Format: date
+             * @description Default today
+             */
+            validFrom?: string | null;
+            /**
+             * Format: date
+             * @description Last day, inclusive
+             */
+            validUntil?: string | null;
+            /** Format: uuid */
+            vehicleId: string;
+        };
+        NewRecurringScheduleResult: {
+            returnSchedule?: components["schemas"]["RecurringSchedule"] | null;
+            schedule: components["schemas"]["RecurringSchedule"];
+        };
+        NewRide: {
+            /**
+             * Format: int32
+             * @description Default 10
+             */
+            bookingCutoffMinutes?: number | null;
+            /**
+             * Format: date-time
+             * @description CONDITIONAL only; default 30 minutes before departure
+             */
+            conditionalDeadlineAt?: string | null;
+            /** Format: date-time */
+            departureAt: string;
+            /**
+             * @description Default GUARANTEED
+             * @enum {string|null}
+             */
+            departureCommitment?: "GUARANTEED" | "CONDITIONAL" | null;
+            /** @description Passengers may ask to join on the way; default true */
+            enRouteBookingEnabled?: boolean | null;
+            minimumJourneyRevenue?: components["schemas"]["Money"] | null;
+            /** Format: int32 */
+            minimumPassengers?: number | null;
+            /** @description Only CASH for now */
+            paymentMethods: ("CASH" | "GATEWAY")[];
+            /** Format: uuid */
+            routeVersionId: string;
+            /** Format: int32 */
+            seatsOffered: number;
+            serviceLocations?: components["schemas"]["RideServiceLocation"][] | null;
+            /** Format: uuid */
+            vehicleId: string;
         };
         NewRoute: {
             code: string;
@@ -1740,6 +2431,58 @@ export interface components {
             privacyVersion: string;
             termsVersion: string;
         };
+        PricingReturn: {
+            reason: string;
+        };
+        RecurringReturnTrip: {
+            departureTime: string;
+            /** Format: uuid */
+            routeVersionId: string;
+        };
+        RecurringSchedule: {
+            /** Format: int32 */
+            bookingCutoffMinutes: number;
+            daysOfWeek: number[];
+            departureTime: string;
+            enRouteBookingEnabled: boolean;
+            /** Format: uuid */
+            id: string;
+            lastSkipReason?: string | null;
+            nextRides: components["schemas"]["RecurringScheduleRide"][];
+            /** Format: uuid */
+            pairedScheduleId?: string | null;
+            paymentMethods: ("CASH" | "GATEWAY")[];
+            route: components["schemas"]["RideRoute"];
+            /** Format: uuid */
+            routeVersionId: string;
+            /** Format: int32 */
+            seatsOffered: number;
+            /** @enum {string} */
+            status: "ACTIVE" | "PAUSED" | "ENDED";
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validUntil?: string | null;
+            vehicle: components["schemas"]["RideVehicle"];
+        };
+        RecurringSchedulePatch: {
+            daysOfWeek?: number[] | null;
+            departureTime?: string | null;
+            /** Format: int32 */
+            seatsOffered?: number | null;
+            /** @enum {string|null} */
+            status?: "ACTIVE" | "PAUSED" | "ENDED" | null;
+            /** Format: date */
+            validUntil?: string | null;
+        };
+        RecurringScheduleRide: {
+            /** Format: date-time */
+            departureAt: string;
+            /** Format: uuid */
+            rideId: string;
+            /** @enum {string} */
+            status: "DRAFT" | "PUBLISHED" | "READY_TO_DEPART" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | "NOT_OPERATED";
+        };
         RefreshRequest: {
             deviceId: string;
             refreshToken: string;
@@ -1784,6 +2527,90 @@ export interface components {
         };
         ReviewReason: {
             reason: string;
+        };
+        RideCancellation: {
+            reason: string;
+        };
+        RideDraft: {
+            /** Format: date-time */
+            departureAt: string;
+            /** Format: uuid */
+            routeVersionId: string;
+            /** Format: int32 */
+            seatsOffered: number;
+            serviceLocations?: components["schemas"]["RideServiceLocation"][] | null;
+            /** Format: uuid */
+            vehicleId: string;
+        };
+        RideEstimate: {
+            /** Format: date-time */
+            arrivalAt: string;
+            farePerSeatFullRoute: components["schemas"]["Money"];
+            fullOccupancy: components["schemas"]["RideFullOccupancy"];
+            sections: components["schemas"]["RideSectionFare"][];
+            stops: components["schemas"]["RideStop"][];
+        };
+        RideFullOccupancy: {
+            commission: components["schemas"]["Money"];
+            driverNet: components["schemas"]["Money"];
+            passengerFares: components["schemas"]["Money"];
+        };
+        RideRoute: {
+            code: string;
+            /** @enum {string} */
+            directionType: "OUTBOUND" | "RETURN" | "OTHER";
+            /** Format: uuid */
+            id: string;
+            nameAm: string;
+            nameEn: string;
+        };
+        RideSectionFare: {
+            farePerSeat: components["schemas"]["Money"];
+            /** Format: uuid */
+            fromPlaceId: string;
+            /** Format: uuid */
+            toPlaceId: string;
+        };
+        RideSegment: {
+            /** Format: int32 */
+            capacitySeats: number;
+            /** Format: int32 */
+            endSeq: number;
+            /** Format: int32 */
+            seatsReserved: number;
+            /** Format: int32 */
+            seq: number;
+            /** Format: int32 */
+            startSeq: number;
+        };
+        RideServiceLocation: {
+            dropoff?: boolean | null;
+            initialCollection?: boolean | null;
+            pickup?: boolean | null;
+            /** Format: uuid */
+            placeId: string;
+        };
+        RideStop: {
+            dropoff: boolean;
+            nameAm: string;
+            nameEn: string;
+            pickup: boolean;
+            /** Format: uuid */
+            placeId: string;
+            /** Format: date-time */
+            plannedArrivalAt: string;
+            /** Format: date-time */
+            plannedDepartureAt: string;
+            /** Format: int32 */
+            seq: number;
+        };
+        RideVehicle: {
+            categoryCode: string;
+            /** Format: uuid */
+            id: string;
+            make: string;
+            model: string;
+            plate: string;
         };
         RouteDetail: {
             code: string;
@@ -2231,6 +3058,146 @@ export interface operations {
             };
         };
     };
+    adminListCommissionRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommissionRule"][];
+                };
+            };
+        };
+    };
+    adminCreateCommissionRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommissionRuleInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommissionRule"];
+                };
+            };
+        };
+    };
+    adminUpdateCommissionRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommissionRuleInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommissionRule"];
+                };
+            };
+        };
+    };
+    adminApproveCommissionRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommissionRule"];
+                };
+            };
+        };
+    };
+    adminReturnCommissionRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PricingReturn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommissionRule"];
+                };
+            };
+        };
+    };
+    adminSubmitCommissionRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommissionRule"];
+                };
+            };
+        };
+    };
     adminListCommunities: {
         parameters: {
             query?: never;
@@ -2297,6 +3264,149 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Community"];
+                };
+            };
+        };
+    };
+    adminListDistanceRules: {
+        parameters: {
+            query?: {
+                categoryCode?: string;
+                status?: "DRAFT" | "PENDING_APPROVAL" | "ACTIVE" | "RETIRED";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DistanceRule"][];
+                };
+            };
+        };
+    };
+    adminCreateDistanceRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DistanceRuleInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DistanceRule"];
+                };
+            };
+        };
+    };
+    adminUpdateDistanceRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DistanceRuleInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DistanceRule"];
+                };
+            };
+        };
+    };
+    adminApproveDistanceRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DistanceRule"];
+                };
+            };
+        };
+    };
+    adminReturnDistanceRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PricingReturn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DistanceRule"];
+                };
+            };
+        };
+    };
+    adminSubmitDistanceRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DistanceRule"];
                 };
             };
         };
@@ -2584,6 +3694,196 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DriverDetail"];
+                };
+            };
+        };
+    };
+    adminListFareTables: {
+        parameters: {
+            query?: {
+                routeId?: string;
+                categoryCode?: string;
+                status?: "DRAFT" | "PENDING_APPROVAL" | "ACTIVE" | "RETIRED";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FareTable"][];
+                };
+            };
+        };
+    };
+    adminCreateFareTable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FareTableInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FareTable"];
+                };
+            };
+        };
+    };
+    adminGetFareTable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FareTable"];
+                };
+            };
+        };
+    };
+    adminUpdateFareTable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FareTableInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FareTable"];
+                };
+            };
+        };
+    };
+    adminApproveFareTable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FareTable"];
+                };
+            };
+        };
+    };
+    adminReturnFareTable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PricingReturn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FareTable"];
+                };
+            };
+        };
+    };
+    adminSubmitFareTable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FareTable"];
+                };
+            };
+        };
+    };
+    adminPreviewFares: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FarePreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FarePreview"];
                 };
             };
         };
@@ -3727,6 +5027,30 @@ export interface operations {
             };
         };
     };
+    estimateRide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RideDraft"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RideEstimate"];
+                };
+            };
+        };
+    };
     listOperatorTypes: {
         parameters: {
             query?: never;
@@ -3787,6 +5111,203 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DriverProfile"];
+                };
+            };
+        };
+    };
+    listMyRecurringSchedules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringSchedule"][];
+                };
+            };
+        };
+    };
+    createRecurringSchedule: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description One key per intended action; send the same key when repeating a request. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewRecurringSchedule"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewRecurringScheduleResult"];
+                };
+            };
+        };
+    };
+    getMyRecurringSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringSchedule"];
+                };
+            };
+        };
+    };
+    updateMyRecurringSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecurringSchedulePatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringSchedule"];
+                };
+            };
+        };
+    };
+    listMyRides: {
+        parameters: {
+            query?: {
+                scope?: "upcoming" | "past";
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CursorPageDriverRide"];
+                };
+            };
+        };
+    };
+    publishRide: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description One key per intended action; send the same key when repeating a request. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewRide"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverRide"];
+                };
+            };
+        };
+    };
+    getMyRide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverRide"];
+                };
+            };
+        };
+    };
+    cancelMyRide: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description One key per intended action; send the same key when repeating a request. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RideCancellation"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverRide"];
                 };
             };
         };

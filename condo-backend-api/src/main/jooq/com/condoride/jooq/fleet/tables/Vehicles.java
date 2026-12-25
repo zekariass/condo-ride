@@ -11,6 +11,8 @@ import com.condoride.jooq.fleet.tables.DriverVehicleAuthorisations.DriverVehicle
 import com.condoride.jooq.fleet.tables.VehicleCategories.VehicleCategoriesPath;
 import com.condoride.jooq.fleet.tables.records.VehiclesRecord;
 import com.condoride.jooq.identity.tables.Users.UsersPath;
+import com.condoride.jooq.ride.tables.RecurringSchedules.RecurringSchedulesPath;
+import com.condoride.jooq.ride.tables.Rides.RidesPath;
 
 import java.time.Instant;
 import java.util.Arrays;
@@ -272,6 +274,31 @@ public class Vehicles extends TableImpl<VehiclesRecord> {
             _driverVehicleAuthorisations = new DriverVehicleAuthorisationsPath(this, null, Keys.DRIVER_VEHICLE_AUTHORISATIONS__DRIVER_VEHICLE_AUTHORISATIONS_VEHICLE_FKEY.getInverseKey());
 
         return _driverVehicleAuthorisations;
+    }
+
+    private transient RecurringSchedulesPath _recurringSchedules;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>ride.recurring_schedules</code> table
+     */
+    public RecurringSchedulesPath recurringSchedules() {
+        if (_recurringSchedules == null)
+            _recurringSchedules = new RecurringSchedulesPath(this, null, com.condoride.jooq.ride.Keys.RECURRING_SCHEDULES__RECURRING_SCHEDULES_VEHICLE_FKEY.getInverseKey());
+
+        return _recurringSchedules;
+    }
+
+    private transient RidesPath _rides;
+
+    /**
+     * Get the implicit to-many join path to the <code>ride.rides</code> table
+     */
+    public RidesPath rides() {
+        if (_rides == null)
+            _rides = new RidesPath(this, null, com.condoride.jooq.ride.Keys.RIDES__RIDES_VEHICLE_FKEY.getInverseKey());
+
+        return _rides;
     }
 
     @Override

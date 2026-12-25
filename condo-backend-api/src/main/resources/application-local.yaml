@@ -24,7 +24,10 @@ condoride:
   staff:
     # Seeded into an empty database: sign in to condo-admin with admin@condoride.local / condo-ride-local-admin,
     # then enrol an authenticator app (MFA is required from the first sign-in). Refused under staging/prod.
-    # The local profile also seeds officer@condoride.local / condo-ride-local-officer (VERIFICATION_OFFICER).
+    # The local profile also seeds (LocalStaffSeed):
+    #   officer@condoride.local / condo-ride-local-officer (VERIFICATION_OFFICER)
+    #   finance@condoride.local / condo-ride-local-finance (FINANCE_OFFICER)
+    #   approver@condoride.local / condo-ride-local-approver (FINANCE_APPROVER)
     bootstrap:
       email: ${CONDO_BOOTSTRAP_ADMIN_EMAIL:admin@condoride.local}
       password: ${CONDO_BOOTSTRAP_ADMIN_PASSWORD:condo-ride-local-admin}

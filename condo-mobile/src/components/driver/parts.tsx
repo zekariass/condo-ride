@@ -10,6 +10,7 @@ const NOTICE = {
   info: { bg: colors.tealBg, fg: colors.tealDark, icon: 'info' },
   warning: { bg: colors.amberLight, fg: colors.amberDark, icon: 'info' },
   danger: { bg: colors.dangerLight, fg: colors.danger, icon: 'alert' },
+  success: { bg: colors.successLight, fg: colors.success, icon: 'tick' },
 } as const;
 
 export function Notice({ tone = 'info', icon, title, body }: { tone?: keyof typeof NOTICE; icon?: IconName; title?: string; body: string }) {

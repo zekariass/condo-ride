@@ -5,7 +5,7 @@ import { colors, radius, spacing, touchTarget } from '@/theme/tokens';
 import { Icon, type IconName } from './icon';
 import { AppText } from './text';
 
-type Variant = 'primary' | 'secondary' | 'outlineOnTeal' | 'soft' | 'ghost' | 'ghostOnTeal';
+type Variant = 'primary' | 'secondary' | 'outlineOnTeal' | 'soft' | 'ghost' | 'ghostOnTeal' | 'danger' | 'dangerOutline';
 
 export interface ButtonProps {
   label: string;
@@ -23,6 +23,8 @@ const STYLES: Record<Variant, { bg: string; fg: string; border?: string }> = {
   outlineOnTeal: { bg: 'transparent', fg: colors.onTeal, border: colors.onTealMuted },
   soft: { bg: colors.tealBg, fg: colors.teal },
   ghost: { bg: 'transparent', fg: colors.teal },
+  danger: { bg: colors.danger, fg: colors.white },
+  dangerOutline: { bg: colors.white, fg: colors.danger, border: colors.danger },
   ghostOnTeal: { bg: 'transparent', fg: colors.onTealMuted },
 };
 
@@ -48,7 +50,7 @@ export function Button({ label, onPress, variant = 'primary', icon, disabled, lo
       ) : (
         <View style={styles.row}>
           {icon ? <Icon name={icon} size={20} color={s.fg} /> : null}
-          <AppText variant="bodyStrong" color={s.fg}>
+          <AppText variant="bodyStrong" align="center" color={s.fg}>
             {label}
           </AppText>
         </View>

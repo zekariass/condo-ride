@@ -29,12 +29,11 @@ function Result({ state, success }: { state: ActionResult | null; success: strin
 }
 
 /** Code (read-only), names and direction → PATCH /admin/v1/routes/{id}. */
-export function RouteDetailsForm({ route }: { route: RouteDetail }) {
+export function RouteDetailsForm({ route, readOnly }: { route: RouteDetail; readOnly: boolean }) {
   const [state, action, pending] = useActionState<ActionResult | null, FormData>(updateRouteDetailsAction.bind(null, route.id), null);
   const [v, setV] = useState({ nameEn: route.nameEn, nameAm: route.nameAm, directionType: route.directionType as string });
   const fe = state && !state.ok ? (state.fieldErrors ?? {}) : {};
   const changed = v.nameEn !== route.nameEn || v.nameAm !== route.nameAm || v.directionType !== route.directionType;
-  const readOnly = route.status === "RETIRED";
 
   return (
     <form action={action} className="flex flex-col gap-3">
@@ -155,7 +154,7 @@ export function RouteStatusActions({ route }: { route: RouteDetail }) {
 }
 
 /** Return-route link → PUT /admin/v1/routes/{id}/reverse. */
-export function ReverseRouteForm({ route, routes }: { route: RouteDetail; routes: RouteSummary[] }) {
+export function ReverseRouteForm({ route, routes, readOnly }: { route: RouteDetail; routes: RouteSummary[]; readOnly: boolean }) {
   const [state, action, pending] = useActionState<ActionResult | null, FormData>(setReverseRouteAction.bind(null, route.id), null);
   const [value, setValue] = useState(route.reverseRouteId ?? "");
   const options = routes.filter((r) => r.id !== route.id && (r.status !== "RETIRED" || r.id === route.reverseRouteId));
@@ -169,7 +168,7 @@ export function ReverseRouteForm({ route, routes }: { route: RouteDetail; routes
         <label htmlFor="reverse-route" className="sr-only">
           {r.select}
         </label>
-        <select id="reverse-route" name="reverseRouteId" value={value} onChange={(e) => setValue(e.target.value)} disabled={route.status === "RETIRED"} className={cls.input}>
+        <select id="reverse-route" name="reverseRouteId" value={value} onChange={(e) => setValue(e.target.value)} disabled={readOnly} className={cls.input}>
           <option value="">{t.common.none}</option>
           {options.map((o) => (
             <option key={o.id} value={o.id}>
@@ -177,7 +176,7 @@ export function ReverseRouteForm({ route, routes }: { route: RouteDetail; routes
             </option>
           ))}
         </select>
-        <button type="submit" disabled={pending || value === (route.reverseRouteId ?? "") || route.status === "RETIRED"} className={`${cls.btnSecondary} h-10`}>
+        <button type="submit" disabled={pending || value === (route.reverseRouteId ?? "") || readOnly} className={`${cls.btnSecondary} h-10`}>
           {pending ? t.common.saving : r.save}
         </button>
       </div>

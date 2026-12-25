@@ -531,38 +531,39 @@ CREATE TABLE geo.route_service_windows (
 
 ## 7. Rides
 
+Created by `V13__ride.sql` (M3a), except `ride_location_points` (M3c).
+
 ```sql
 CREATE TABLE ride.recurring_schedules (
   id uuid PRIMARY KEY,
   driver_id uuid NOT NULL REFERENCES driver.driver_profiles(user_id),
   vehicle_id uuid NOT NULL REFERENCES fleet.vehicles(id),
-  route_version_id uuid NOT NULL REFERENCES geo.route_versions(id),
-  direction_type text NOT NULL DEFAULT 'OTHER' CHECK (direction_type IN ('OUTBOUND','RETURN','OTHER')),
-  days_of_week smallint NOT NULL CHECK (days_of_week BETWEEN 1 AND 127),
+  route_version_id uuid NOT NULL REFERENCES geo.route_versions(id),      -- the version chosen; generation uses the route's current one
+  days_of_week smallint NOT NULL CHECK (days_of_week BETWEEN 1 AND 127), -- bit 0 = Monday … bit 6 = Sunday
   departure_local_time time NOT NULL, timezone text NOT NULL DEFAULT 'Africa/Addis_Ababa',
   seats_offered smallint NOT NULL CHECK (seats_offered > 0),
-  cash_allowed boolean NOT NULL DEFAULT true, digital_allowed boolean NOT NULL DEFAULT true,
-  booking_cutoff_minutes smallint NOT NULL DEFAULT 10,
-  departure_commitment text NOT NULL DEFAULT 'GUARANTEED' CHECK (departure_commitment IN ('GUARANTEED','CONDITIONAL')),
-  min_passengers smallint, min_journey_revenue_minor bigint,
-  conditional_decision_minutes_before_departure smallint NOT NULL DEFAULT 30,
-  max_pickup_distance_m int, max_pickup_travel_time_s int,
+  cash_allowed boolean NOT NULL, digital_allowed boolean NOT NULL,
+  en_route_booking_enabled boolean NOT NULL DEFAULT true,
+  booking_cutoff_minutes smallint NOT NULL CHECK (booking_cutoff_minutes >= 0),
   paired_schedule_id uuid REFERENCES ride.recurring_schedules(id),       -- convenience link only; inventory and status stay independent
-  valid_from date NOT NULL, valid_until date,
-  generated_until date,
+  valid_from date NOT NULL, valid_until date,                            -- valid_until is the last day, inclusive
+  last_skip_reason text,                                                 -- error code of the first coming day the latest round could not publish; NULL when none
   status text NOT NULL CHECK (status IN ('ACTIVE','PAUSED','ENDED')),
-  created_at timestamptz NOT NULL DEFAULT now(), version int NOT NULL DEFAULT 0,
-  CHECK (departure_commitment <> 'CONDITIONAL' OR min_passengers IS NOT NULL OR min_journey_revenue_minor IS NOT NULL)
+  created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), version int NOT NULL DEFAULT 0,
+  CHECK (cash_allowed OR digital_allowed), CHECK (valid_until >= valid_from), CHECK (paired_schedule_id <> id)
 );
+CREATE INDEX ON ride.recurring_schedules (driver_id, created_at);
+CREATE INDEX ON ride.recurring_schedules (id) WHERE status = 'ACTIVE';
+-- Schedules always publish GUARANTEED departures.
 
-CREATE TABLE ride.recurring_schedule_locations (
+CREATE TABLE ride.recurring_schedule_locations (           -- the driver's own choice; no rows = every location of the route
   schedule_id uuid NOT NULL REFERENCES ride.recurring_schedules(id),
   place_id uuid NOT NULL REFERENCES geo.places(id),
   pickup_enabled boolean NOT NULL DEFAULT false,
   dropoff_enabled boolean NOT NULL DEFAULT false,
   is_initial_collection boolean NOT NULL DEFAULT false,
   PRIMARY KEY (schedule_id, place_id),
-  CHECK (pickup_enabled OR dropoff_enabled)
+  CHECK (pickup_enabled OR dropoff_enabled), CHECK (NOT is_initial_collection OR pickup_enabled)
 );
 
 CREATE TABLE ride.rides (
@@ -571,37 +572,45 @@ CREATE TABLE ride.rides (
   vehicle_id uuid NOT NULL REFERENCES fleet.vehicles(id),
   vehicle_category_code text NOT NULL REFERENCES fleet.vehicle_categories(code),
   route_version_id uuid NOT NULL REFERENCES geo.route_versions(id),       -- ★ route is ALWAYS required; no undecided state
-  route_direction_type text CHECK (route_direction_type IN ('OUTBOUND','RETURN','OTHER')),
+  route_direction_type text NOT NULL CHECK (route_direction_type IN ('OUTBOUND','RETURN','OTHER')),
   schedule_id uuid REFERENCES ride.recurring_schedules(id),
-  occurrence_date date,
+  occurrence_date date,                                                    -- the schedule's day in Addis Ababa
   status text NOT NULL CHECK (status IN ('DRAFT','PUBLISHED','READY_TO_DEPART','IN_PROGRESS','COMPLETED','CANCELLED','NOT_OPERATED')),
   departure_at timestamptz NOT NULL,                                       -- ★ always required: this is a scheduled platform
-  booking_cutoff_at timestamptz,
+  arrival_at timestamptz NOT NULL,                                         -- planned, at the last location; used for overlap checks
+  booking_cutoff_at timestamptz NOT NULL,
   seats_total smallint NOT NULL CHECK (seats_total > 0),
-  fare_table_id uuid,
+  full_route_fare_minor bigint NOT NULL CHECK (full_route_fare_minor >= 0),  -- per seat, as published; bookings use their own quote
+  currency char(3) NOT NULL DEFAULT 'ETB',
+  fare_table_id uuid,                                                      -- NULL when the distance rule priced the full route
   cash_allowed boolean NOT NULL, digital_allowed boolean NOT NULL,
-  departure_commitment text NOT NULL DEFAULT 'NOT_APPLICABLE' CHECK (departure_commitment IN ('GUARANTEED','CONDITIONAL','NOT_APPLICABLE')),
-  min_passengers smallint, min_journey_revenue_minor bigint, conditional_deadline_at timestamptz,
-  max_pickup_distance_m int NOT NULL CHECK (max_pickup_distance_m > 0),
-  max_pickup_travel_time_s int NOT NULL CHECK (max_pickup_travel_time_s > 0),
+  departure_commitment text NOT NULL DEFAULT 'GUARANTEED' CHECK (departure_commitment IN ('GUARANTEED','CONDITIONAL')),
+  min_passengers smallint CHECK (min_passengers > 0), min_journey_revenue_minor bigint CHECK (min_journey_revenue_minor > 0),
+  conditional_deadline_at timestamptz,
   en_route_booking_enabled boolean NOT NULL DEFAULT true,                   -- passengers can ask to join while the ride is IN_PROGRESS; the driver must accept
-  requires_driver_approval boolean NOT NULL DEFAULT false,
-  actual_route_geometry geometry(LineString,4326),                          -- derived from GPS trail; separate from the registered route
-  estimated_arrival jsonb,                                                  -- per-stop ETA snapshots; updated during IN_PROGRESS
   published_at timestamptz, started_at timestamptz, completed_at timestamptz,
-  cancelled_at timestamptz, cancel_reason text,
+  cancelled_at timestamptz, cancel_reason text,                            -- the driver's words, or DRIVER_SUSPENDED / DRIVER_DEACTIVATED
   created_at timestamptz NOT NULL DEFAULT now(), version int NOT NULL DEFAULT 0,
   CHECK (cash_allowed OR digital_allowed),
-  CHECK (departure_commitment <> 'CONDITIONAL' OR min_passengers IS NOT NULL OR min_journey_revenue_minor IS NOT NULL),
-  UNIQUE (schedule_id, occurrence_date)                                    -- ★ idempotent generation
+  CHECK (arrival_at >= departure_at AND booking_cutoff_at <= departure_at),
+  -- CONDITIONAL: a minimum and a deadline (≤ departure); GUARANTEED: neither
+  CONSTRAINT rides_condition_check CHECK (…),
+  CHECK (status = 'DRAFT' OR published_at IS NOT NULL),
+  CHECK (status <> 'CANCELLED' OR (cancelled_at IS NOT NULL AND cancel_reason IS NOT NULL)),
+  CHECK ((schedule_id IS NULL) = (occurrence_date IS NULL)),
+  UNIQUE (schedule_id, occurrence_date)                                    -- ★ idempotent generation, also after a cancellation
 );
 CREATE INDEX rides_bookable_idx ON ride.rides (departure_at) WHERE status IN ('PUBLISHED','READY_TO_DEPART');
-CREATE INDEX rides_en_route_idx ON ride.rides (route_version_id, status) WHERE status = 'IN_PROGRESS' AND en_route_booking_enabled = true;
-CREATE INDEX ON ride.rides (driver_id, departure_at);
+CREATE INDEX rides_en_route_idx ON ride.rides (route_version_id) WHERE status = 'IN_PROGRESS' AND en_route_booking_enabled;
+CREATE INDEX ON ride.rides (driver_id, departure_at, id);
 CREATE INDEX ON ride.rides (route_version_id, status);
--- seats_total <= vehicle approved capacity is enforced in the application service at publish time (and by trigger).
+CREATE INDEX ON ride.rides (vehicle_id, departure_at) WHERE status IN ('PUBLISHED','READY_TO_DEPART','IN_PROGRESS');
+-- seats_total <= vehicle approved capacity, and no overlap of a driver's or a vehicle's rides, are enforced by the
+-- application service with the driver and vehicle rows locked (technical design §8.1).
+-- Added by the milestone that first uses them (M3c): max_pickup_distance_m, max_pickup_travel_time_s,
+-- requires_driver_approval, actual_route_geometry (GPS trail) and estimated_arrival (per-stop ETAs).
 
-CREATE TABLE ride.ride_service_locations (                 -- driver-enabled locations for this journey
+CREATE TABLE ride.ride_service_locations (                 -- where this ride collects and drops off
   ride_id uuid NOT NULL REFERENCES ride.rides(id),
   place_id uuid NOT NULL REFERENCES geo.places(id),
   pickup_enabled boolean NOT NULL DEFAULT false,
@@ -609,46 +618,49 @@ CREATE TABLE ride.ride_service_locations (                 -- driver-enabled loc
   is_initial_collection boolean NOT NULL DEFAULT false,
   source text NOT NULL DEFAULT 'DRIVER' CHECK (source IN ('DRIVER','ROUTE_DEFAULT','OPERATIONS')),
   PRIMARY KEY (ride_id, place_id),
-  CHECK (pickup_enabled OR dropoff_enabled)
+  CHECK (pickup_enabled OR dropoff_enabled), CHECK (NOT is_initial_collection OR pickup_enabled)
 );
 CREATE INDEX ON ride.ride_service_locations (place_id, pickup_enabled);
--- Application invariant: at least one row with pickup_enabled=true and is_initial_collection=true.
+-- Application invariant: at least one initial collection pickup, and a drop-off after the first one.
 
-CREATE TABLE ride.ride_stops (                             -- planned ordered locations after route establishment
+CREATE TABLE ride.ride_stops (                             -- every location of the route version, in order
   ride_id uuid NOT NULL REFERENCES ride.rides(id),
-  seq smallint NOT NULL,
-  route_location_seq smallint,
+  seq smallint NOT NULL,                                   -- the route location's seq, from 0
   place_id uuid NOT NULL REFERENCES geo.places(id),
   offset_m int NOT NULL,
-  planned_arrival_at timestamptz, planned_departure_at timestamptz,
-  pickup_allowed boolean NOT NULL, dropoff_allowed boolean NOT NULL,   -- route capability snapshot
+  planned_arrival_at timestamptz NOT NULL, planned_departure_at timestamptz NOT NULL,   -- departure + typical_offset_s; equal, no dwell time
+  pickup_allowed boolean NOT NULL, dropoff_allowed boolean NOT NULL,   -- route capability snapshot; the ride's choice is in ride_service_locations
   arrived_at timestamptz, departed_at timestamptz,
-  PRIMARY KEY (ride_id, seq),
-  CHECK (pickup_allowed OR dropoff_allowed)
+  PRIMARY KEY (ride_id, seq), UNIQUE (ride_id, place_id),
+  CHECK (pickup_allowed OR dropoff_allowed), CHECK (planned_departure_at >= planned_arrival_at)
 );
 CREATE INDEX ride_stops_search_idx ON ride.ride_stops (place_id, planned_departure_at);
 
 CREATE TABLE ride.ride_segments (                          -- authoritative segment inventory
-  ride_id uuid NOT NULL REFERENCES ride.rides(id),
-  seq smallint NOT NULL,
+  ride_id uuid NOT NULL,
+  seq smallint NOT NULL,                                   -- equals start_seq
   start_seq smallint NOT NULL, end_seq smallint NOT NULL,
-  start_place_id uuid NOT NULL REFERENCES geo.places(id), end_place_id uuid NOT NULL REFERENCES geo.places(id),
+  start_place_id uuid NOT NULL, end_place_id uuid NOT NULL,
   start_offset_m int NOT NULL, end_offset_m int NOT NULL,
   capacity_seats smallint NOT NULL CHECK (capacity_seats > 0),
   seats_reserved smallint NOT NULL DEFAULT 0,
   version int NOT NULL DEFAULT 0,
   PRIMARY KEY (ride_id, seq),
-  CHECK (end_seq = start_seq + 1),
-  CHECK (end_offset_m > start_offset_m),
+  FOREIGN KEY (ride_id, start_seq) REFERENCES ride.ride_stops(ride_id, seq),
+  FOREIGN KEY (ride_id, end_seq) REFERENCES ride.ride_stops(ride_id, seq),
+  CHECK (seq = start_seq AND end_seq = start_seq + 1),
+  CHECK (end_offset_m >= start_offset_m),                   -- equal when two route locations share an offset (§6)
   CHECK (seats_reserved BETWEEN 0 AND capacity_seats)       -- ★ never overbook a route section
 );
 
 CREATE TABLE ride.ride_status_history (
   id uuid PRIMARY KEY, ride_id uuid NOT NULL REFERENCES ride.rides(id),
-  from_status text, to_status text NOT NULL, reason text,
+  from_status text, to_status text NOT NULL, reason text,   -- from_status NULL: the ride was created
   actor_type text NOT NULL CHECK (actor_type IN ('DRIVER','PASSENGER','STAFF','SYSTEM')), actor_id uuid,
-  correlation_id text, at timestamptz NOT NULL DEFAULT now()
+  correlation_id text, at timestamptz NOT NULL DEFAULT now(),
+  CHECK ((actor_type = 'SYSTEM') = (actor_id IS NULL))      -- generated rides are published by SYSTEM
 );
+CREATE INDEX ON ride.ride_status_history (ride_id, at);
 
 CREATE TABLE ride.ride_location_points (
   ride_id uuid NOT NULL, driver_id uuid NOT NULL,
@@ -789,73 +801,98 @@ CREATE INDEX ON demand.route_alert_matches (passenger_user_id, matched_at DESC);
 
 ## 10. Pricing
 
+Migration V12 (needs the `btree_gist` extension). All rule amounts are santim in ETB.
+
+Fare tables, distance rules and commission rules share these **life-cycle columns** (written `…life cycle` below):
+
+```sql
+  scope text NOT NULL GENERATED ALWAYS AS (…) STORED,        -- what the rule applies to
+  version int NOT NULL,                                      -- counts per scope: UNIQUE (scope, version)
+  status text NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT','PENDING_APPROVAL','ACTIVE','RETIRED')),
+  effective_from timestamptz NOT NULL, effective_to timestamptz,   -- in effect during [from, to)
+  change_note text, return_reason text,
+  created_by uuid, submitted_by uuid, approved_by uuid,      -- identity.staff_users; NULL for the system (local seed)
+  contributor_ids uuid[] NOT NULL DEFAULT '{}',              -- everyone who created, edited or submitted it
+  created_at timestamptz NOT NULL DEFAULT now(), submitted_at timestamptz, approved_at timestamptz,
+  CHECK (approved_by IS NULL OR approved_by <> ALL (contributor_ids)),                            -- ★ dual control
+  EXCLUDE USING gist (scope WITH =, tstzrange(effective_from, effective_to) WITH &&)
+    WHERE (status IN ('ACTIVE','RETIRED'))                   -- ★ one approved rule per scope at any instant
+```
+
+- An approval ends the rule in effect at the new rule's `effective_from` and lasts until the next approved rule that is already scheduled. The approved periods of a scope therefore follow each other without overlap or gap.
+- A replaced rule keeps `status = 'ACTIVE'` while it is still in effect. Once `effective_to` has passed, the application reports it as `RETIRED`; no job is needed. A rule replaced before it started is `RETIRED` with an empty period.
+- Whatever the status, the rule in effect at instant *t* is the approved one with `effective_from <= t < effective_to`.
+
 ```sql
 CREATE TABLE pricing.fare_tables (
   id uuid PRIMARY KEY, route_id uuid NOT NULL REFERENCES geo.routes(id),
   vehicle_category_code text NOT NULL REFERENCES fleet.vehicle_categories(code),
-  version int NOT NULL, status text NOT NULL CHECK (status IN ('DRAFT','PENDING_APPROVAL','ACTIVE','RETIRED')),
-  effective_from timestamptz NOT NULL, effective_to timestamptz,
-  rounding_step_minor bigint NOT NULL DEFAULT 100,
-  created_by uuid, approved_by uuid, change_note text,
-  UNIQUE (route_id, vehicle_category_code, version)
+  rounding_step_minor bigint NOT NULL DEFAULT 100 CHECK (rounding_step_minor BETWEEN 1 AND 10000),
+  …life cycle                                                -- scope: route_id:category
 );
 CREATE TABLE pricing.fare_table_entries (
   fare_table_id uuid NOT NULL REFERENCES pricing.fare_tables(id),
   from_place_id uuid NOT NULL REFERENCES geo.places(id), to_place_id uuid NOT NULL REFERENCES geo.places(id),
   fare_per_seat_minor bigint NOT NULL CHECK (fare_per_seat_minor > 0),
-  PRIMARY KEY (fare_table_id, from_place_id, to_place_id)
+  PRIMARY KEY (fare_table_id, from_place_id, to_place_id), CHECK (from_place_id <> to_place_id)
 );
 CREATE TABLE pricing.distance_fare_rules (
   id uuid PRIMARY KEY, vehicle_category_code text NOT NULL REFERENCES fleet.vehicle_categories(code),
-  version int NOT NULL, base_minor bigint NOT NULL, per_km_minor bigint NOT NULL, per_min_minor bigint NOT NULL,
+  base_minor bigint NOT NULL, per_km_minor bigint NOT NULL, per_min_minor bigint NOT NULL,
   min_fare_minor bigint NOT NULL, max_fare_minor bigint NOT NULL, rounding_step_minor bigint NOT NULL DEFAULT 100,
-  effective_from timestamptz NOT NULL, effective_to timestamptz, status text NOT NULL
+  …life cycle,                                               -- scope: category
+  CHECK (min_fare_minor > 0 AND max_fare_minor >= min_fare_minor),
+  CHECK (min_fare_minor % rounding_step_minor = 0 AND max_fare_minor % rounding_step_minor = 0)  -- rounding cannot pass a limit
 );
 
 CREATE TABLE pricing.directional_pricing_rules (             -- transparent direction/time pricing variation
   id uuid PRIMARY KEY,
-  route_id uuid REFERENCES geo.routes(id),                   -- null = all routes in scope
+  route_id uuid REFERENCES geo.routes(id),                   -- null = any (also for the other criteria)
   direction_type text CHECK (direction_type IN ('OUTBOUND','RETURN','OTHER')),
-  community_id uuid REFERENCES geo.communities(id),
+  community_id uuid REFERENCES geo.communities(id),          -- origin community of the route
   vehicle_category_code text REFERENCES fleet.vehicle_categories(code),
-  days_of_week smallint CHECK (days_of_week BETWEEN 1 AND 127),
-  start_time time, end_time time,
-  adjustment_bps int NOT NULL DEFAULT 0,
+  days_of_week smallint CHECK (days_of_week BETWEEN 1 AND 127),   -- bit 0 = Monday, Addis Ababa days
+  start_time time, end_time time,                            -- [start, end) in Addis Ababa; end < start runs past midnight
+  adjustment_bps int NOT NULL DEFAULT 0,                     -- -10000 … 10000
   fixed_adjustment_minor bigint NOT NULL DEFAULT 0,
   min_fare_minor bigint, max_fare_minor bigint,
-  priority int NOT NULL DEFAULT 100,
+  priority int NOT NULL DEFAULT 100,                         -- the highest matching priority applies, never several
   status text NOT NULL CHECK (status IN ('DRAFT','PENDING_APPROVAL','ACTIVE','RETIRED')),
   effective_from timestamptz NOT NULL, effective_to timestamptz,
-  created_by uuid, approved_by uuid, change_note text,
-  CHECK (min_fare_minor IS NULL OR max_fare_minor IS NULL OR min_fare_minor <= max_fare_minor)
+  created_by uuid, approved_by uuid, change_note text, created_at timestamptz NOT NULL DEFAULT now(),
+  CHECK (approved_by <> created_by)
 );
 
 CREATE TABLE pricing.commission_rules (
   id uuid PRIMARY KEY,
-  scope_type text NOT NULL CHECK (scope_type IN ('GLOBAL','CATEGORY','ROUTE','DIRECTION','DRIVER_PROGRAMME')),
-  scope_ref text,
-  rate_bps int NOT NULL CHECK (rate_bps BETWEEN 0 AND 10000), fixed_minor bigint NOT NULL DEFAULT 0,
-  base text NOT NULL DEFAULT 'DRIVER_FARE' CHECK (base IN ('DRIVER_FARE','PASSENGER_PAYABLE')),
-  vat_mode text NOT NULL DEFAULT 'NONE' CHECK (vat_mode IN ('NONE','ADDED','INCLUDED')),
-  priority int NOT NULL, effective_from timestamptz NOT NULL, effective_to timestamptz,
-  approved_by uuid, created_at timestamptz NOT NULL DEFAULT now()
+  scope_type text NOT NULL CHECK (scope_type IN ('GLOBAL','CATEGORY','ROUTE')),   -- the most specific in effect applies
+  scope_ref text,                                            -- category code or route id; null for GLOBAL
+  rate_bps int NOT NULL CHECK (rate_bps BETWEEN 0 AND 10000),
+  fixed_minor bigint NOT NULL DEFAULT 0,                     -- once per priced booking, on top of the rate
+  base text NOT NULL DEFAULT 'DRIVER_FARE' CHECK (base = 'DRIVER_FARE'),
+  vat_mode text NOT NULL DEFAULT 'NONE' CHECK (vat_mode = 'NONE'),
+  …life cycle                                                -- scope: scope_type:scope_ref
 );
-CREATE TABLE pricing.fare_quotes (
+-- DIRECTION and DRIVER_PROGRAMME scopes, a PASSENGER_PAYABLE base and VAT modes come with the engine that applies them
+-- (D-09, D-14); until then the checks refuse rows that would be ignored.
+
+CREATE TABLE pricing.fare_quotes (                           -- written once, never changed; everything is copied
   id uuid PRIMARY KEY,
   context text NOT NULL CHECK (context IN ('RIDE','ROUTE_ALERT_ESTIMATE')),
-  ride_id uuid, passenger_user_id uuid,
-  direction_type text CHECK (direction_type IN ('OUTBOUND','RETURN','OTHER')),
-  vehicle_category_code text NOT NULL, seats smallint NOT NULL,
-  from_place_id uuid, to_place_id uuid,
-  pickup_route_offset_m int, dropoff_route_offset_m int,
-  distance_m int, duration_s int, routing_provider text,
-  fare_per_seat_minor bigint NOT NULL, fare_total_minor bigint NOT NULL,
+  ride_id uuid, passenger_user_id uuid REFERENCES identity.users(id),   -- no key to ride: pricing knows nothing about rides
+  route_id uuid NOT NULL, direction_type text, origin_community_id uuid,
+  vehicle_category_code text NOT NULL, from_place_id uuid NOT NULL, to_place_id uuid NOT NULL,
+  distance_m int NOT NULL, duration_s int NOT NULL,
+  pickup_at timestamptz NOT NULL,                            -- the instant whose rules were used
+  seats smallint NOT NULL CHECK (seats > 0),
+  fare_per_seat_minor bigint NOT NULL, fare_total_minor bigint NOT NULL,    -- CHECK total = per seat × seats
   platform_discount_minor bigint NOT NULL DEFAULT 0, tax_minor bigint NOT NULL DEFAULT 0,
-  passenger_payable_minor bigint NOT NULL, currency char(3) NOT NULL DEFAULT 'ETB',
-  lines jsonb NOT NULL,                       -- full breakdown, including directional adjustments and promotions
-  fare_rule_ref jsonb NOT NULL,               -- fare table / distance rule / directional rule ids + versions
-  commission_rule_id uuid NOT NULL, commission_rate_bps int NOT NULL, commission_minor bigint NOT NULL,
-  tax_regime text NOT NULL,
+  passenger_payable_minor bigint NOT NULL, currency char(3) NOT NULL DEFAULT 'ETB',   -- CHECK payable = total - discount + tax
+  lines jsonb NOT NULL,                       -- [{code, amount}] per seat, adding up to fare_per_seat_minor
+  fare_rule_ref jsonb NOT NULL,               -- ids + versions of the fare table or distance rule, directional and commission rule
+  commission_rule_id uuid NOT NULL REFERENCES pricing.commission_rules(id),
+  commission_rate_bps int NOT NULL, commission_minor bigint NOT NULL,       -- CHECK 0 … total
+  tax_regime text NOT NULL DEFAULT 'NONE',
   expires_at timestamptz NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
 );
 ```
@@ -1239,6 +1276,7 @@ CREATE INDEX ON platform.idempotency_records (expires_at);
 | Invariant | Enforcement |
 |---|---|
 | Seats never exceed capacity on any section | `CHECK` on `ride_segments`, ordered row locks, atomic multi-segment updates; `seats_total ≤ vehicle.approved_passenger_seats` at publish |
+| A driver or vehicle has no two rides at the same time | Driver and vehicle row locks around the overlap check at publish |
 | One active booking per passenger per ride | Partial unique index |
 | Journals balance | Deferred constraint trigger, plus the nightly check |
 | Balances equal the ledger | Same-transaction update, plus the nightly comparison |
@@ -1250,7 +1288,8 @@ CREATE INDEX ON platform.idempotency_records (expires_at);
 | Route always required on rides | `NOT NULL` on `ride.rides.route_version_id` |
 | No duplicate route alerts per ride | `UNIQUE (saved_route_id, ride_id)` on `demand.route_alert_matches` |
 | Route locations have at least one pickup/drop-off capability | `CHECK` on `geo.route_locations` |
-| Dual control | `CHECK` on `approval_requests` |
+| Dual control | `CHECK` on `approval_requests`; `CHECK` on the pricing rule tables (approver is no contributor) |
+| One approved fare table, distance rule and commission rule per scope at any instant | Exclusion constraint on scope and period, plus a lock per scope during approval |
 
 ## 18. Retention (proposed, `D-21`)
 

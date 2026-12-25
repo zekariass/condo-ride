@@ -165,20 +165,21 @@ Route alerts are managed through `/v1/me/saved-routes` (§2.1). When a matching 
 | PATCH | `/v1/driver/vehicles/{id}` | Any member of the POST body → Vehicle, while PENDING or REJECTED (REJECTED returns to PENDING); otherwise `INVALID_STATE`. Absent members stay; `colourAm: ""` clears it. Only the driver who registered the vehicle: another driver of it gets `NOT_OWNER`, anyone else `NOT_FOUND` |
 | PATCH | `/v1/driver/preferences` | Notification preferences, default vehicle, pickup/detour limits |
 | POST | `/v1/driver/locations` | Batched location points (rate-limited) |
-| POST | `/v1/driver/rides` **(I)** | **Publish a ride** on a registered route with departure time, pickup locations, seats, payment methods |
-| POST | `/v1/driver/recurring-schedules` **(I)** | Create a schedule (optionally with a linked but independent return) |
-| GET/PATCH | `/v1/driver/recurring-schedules/{id}` | Edit, pause or end |
-| GET | `/v1/driver/rides?scope=` | My rides, filterable by status/direction |
-| GET | `/v1/driver/rides/{id}` | Ride detail: collection/service locations, segment inventory, economics |
+| POST | `/v1/driver/rides` **(I)** | **Publish a ride** on a registered route → 201 DriverRide (§3.10) |
+| POST | `/v1/driver/recurring-schedules` **(I)** | Create a schedule, optionally with a linked but independent return → 201 `{schedule: Schedule, returnSchedule?: Schedule}` |
+| GET | `/v1/driver/recurring-schedules` | → `[Schedule]`, oldest first |
+| GET/PATCH | `/v1/driver/recurring-schedules/{id}` | → Schedule. PATCH: change, pause, resume or end |
+| GET | `/v1/driver/rides?scope=upcoming\|past&cursor=&limit=` | → `{items:[DriverRide], nextCursor?}`. `upcoming` (default), soonest first: under way, or published and not past the planned arrival. `past`, newest first: everything else, cancelled future rides included |
+| GET | `/v1/driver/rides/{id}` | → DriverRide |
 | GET | `/v1/driver/rides/{id}/manifest` | Passenger manifest with signed boarding payloads (cache offline) |
 | POST | `/v1/driver/rides/{id}/ready` **(I)** | → `READY_TO_DEPART` |
 | POST | `/v1/driver/rides/{id}/start` **(I)** | → `IN_PROGRESS` / start pickup operation |
 | POST | `/v1/driver/rides/{id}/events` **(I per event)** | Batched boarding, drop-off, no-show and cash-collection events (online or offline replay) |
 | POST | `/v1/driver/rides/{id}/complete` **(I)** | → `COMPLETED`; returns the earnings and liability summary |
-| POST | `/v1/driver/rides/{id}/cancel` **(I)** | Cancel with a reason |
+| POST | `/v1/driver/rides/{id}/cancel` **(I)** | `{reason}` (1–500 characters) → DriverRide. Only before the ride starts, otherwise `INVALID_STATE` |
 | POST | `/v1/driver/bookings/{bookingId}/accept` **(I)** | Accept an **en-route booking** requiring driver approval |
 | POST | `/v1/driver/bookings/{bookingId}/reject` **(I)** | Reject with a reason |
-| GET | `/v1/driver/earnings/estimate?rideDraft=…` | Earnings forecast including revenue, commission and net |
+| POST | `/v1/driver/earnings/estimate` | RideDraft → Estimate: planned times, fares, full-occupancy earnings (§3.10). Stores nothing |
 | GET | `/v1/driver/wallet` | Earnings, prepaid, commission owed, cash eligibility |
 | GET | `/v1/driver/wallet/transactions` | History with ride drill-down |
 | GET | `/v1/driver/liabilities?status=` | Liabilities by ride |
@@ -242,12 +243,12 @@ Route alerts are managed through `/v1/me/saved-routes` (§2.1). When a matching 
 - `code` is 6 digits. Each `mfaToken` allows 5 wrong codes: the fifth returns `MFA_INVALID` with `attemptsRemaining: 0`, and the token is then dead (`UNAUTHENTICATED`); sign in again. A correct code consumes the token. A code that was already accepted once is refused (`MFA_INVALID`), even inside its 30 seconds.
 - `StaffSession` = `{accessToken, accessTokenExpiresAt, staff: StaffProfile}`. The access token lives as long as the session (8 hours); there is no refresh token. Every `/admin/v1` request checks the session, so logout, expiry or a disabled account end it at once (`401 UNAUTHENTICATED`).
 - `StaffProfile` = `{id, email, fullName, mustChangePassword, roles: [{role, scopeType, scopeId}]}`. `mustChangePassword: true` means a temporary password is in use: until it is changed, every `/admin/v1` call except `me`, `me/password` and `auth/*` returns `403 FORBIDDEN` with a `detail` that says so; `role` is a staff role (`PLATFORM_ADMIN`, `OPERATIONS_MANAGER`, `VERIFICATION_OFFICER`, `FINANCE_OFFICER`, `FINANCE_APPROVER`, `SUPPORT_AGENT`, `SAFETY_OFFICER`, `ANALYST`), `scopeType` is `GLOBAL` or `COMMUNITY`, and `scopeId` is the community id (absent for `GLOBAL`).
-- **Local development:** the `local` profile seeds `admin@condoride.local` / `condo-ride-local-admin` (PLATFORM_ADMIN) into an empty database, and `officer@condoride.local` / `condo-ride-local-officer` (VERIFICATION_OFFICER); the first sign-in enrols MFA.
+- **Local development:** the `local` profile seeds `admin@condoride.local` / `condo-ride-local-admin` (PLATFORM_ADMIN) into an empty database, and `officer@condoride.local` / `condo-ride-local-officer` (VERIFICATION_OFFICER), `finance@condoride.local` / `condo-ride-local-finance` (FINANCE_OFFICER) and `approver@condoride.local` / `condo-ride-local-approver` (FINANCE_APPROVER); the first sign-in enrols MFA.
 
 **Resources** (later milestones):
 
-- **Operations:** `communities`, `places` (including the hub compliance check), `pickup-zones`, `routes` and versions/locations, reverse-route links, `fare-tables` (draft → approval → activate), `directional-pricing-rules`, `commission-rules`, `policies`, `feature-flags`, `notification-templates`.
-- **Passengers:** `passengers` (restrict, unrestrict). Drivers: §2.9.2. Staff: §2.9.3. Vehicles: §2.9.4.
+- **Operations:** `communities`, `places` (including the hub compliance check), `pickup-zones`, `routes` and versions/locations, reverse-route links, `directional-pricing-rules`, `policies`, `feature-flags`, `notification-templates`.
+- **Passengers:** `passengers` (restrict, unrestrict). Drivers: §2.9.2. Staff: §2.9.3. Vehicles: §2.9.4. Fares and commission: §2.9.5.
 - **Rides:** `rides` (monitor by status/route/direction, cancel, complete-on-behalf with evidence), `bookings` (including segment allocations and en-route participation tracking).
 - **Finance:** `payments`, `refunds` (create, approve, record manual), `payouts` (batches, approve), `liabilities` (adjust, reverse, write-off via approvals), `cash-positions` (override via approval), `ledger/journals` (read; manual journal via approval), `reconciliation` (runs, exceptions, resolve).
 - **Rewards:** `reward-programmes`, `campaigns`, `awards`, `waivers`, promotion/reward spend versus commission and contribution margin.
@@ -258,7 +259,7 @@ Every admin mutation writes to `admin.audit_logs`. Endpoints that move money cre
 
 #### 2.9.1 Geography and routes (M1)
 
-Roles: `PLATFORM_ADMIN` or `OPERATIONS_MANAGER` (others get `403 FORBIDDEN`); community-scoped assignments are not yet enforced. Each mutation runs in one transaction with one audit row (`GEO_COMMUNITY_CREATED|UPDATED`, `GEO_PLACE_CREATED|UPDATED|ALIASES_REPLACED|COMPLIANCE_CHECKED`, `GEO_PICKUP_ZONE_CREATED|UPDATED|PLACES_REPLACED`, `GEO_ROUTE_CREATED|UPDATED|VERSION_CREATED|REVERSE_LINKED|SERVICE_WINDOWS_REPLACED`) holding before/after views. POSTs that create return `201`. In PATCH bodies an absent or `null` member leaves the value unchanged. Rule failures are `VALIDATION_FAILED` with `errors[{field, message}]`; a taken route `code` or community `slug` is `409 INVALID_STATE` with `errors[{field}]`.
+Roles: `PLATFORM_ADMIN` or `OPERATIONS_MANAGER` (others get `403 FORBIDDEN`). `FINANCE_OFFICER` and `FINANCE_APPROVER` may also read `GET /admin/v1/routes`, `/routes/{id}` and `/routes/{id}/versions`, and nothing else here. Community-scoped assignments are not yet enforced. Each mutation runs in one transaction with one audit row (`GEO_COMMUNITY_CREATED|UPDATED`, `GEO_PLACE_CREATED|UPDATED|ALIASES_REPLACED|COMPLIANCE_CHECKED`, `GEO_PICKUP_ZONE_CREATED|UPDATED|PLACES_REPLACED`, `GEO_ROUTE_CREATED|UPDATED|VERSION_CREATED|REVERSE_LINKED|SERVICE_WINDOWS_REPLACED`) holding before/after views. POSTs that create return `201`. In PATCH bodies an absent or `null` member leaves the value unchanged. Rule failures are `VALIDATION_FAILED` with `errors[{field, message}]`; a taken route `code` or community `slug` is `409 INVALID_STATE` with `errors[{field}]`.
 
 Shapes:
 
@@ -350,6 +351,34 @@ Roles: `VERIFICATION_OFFICER` or `OPERATIONS_MANAGER`; adding and removing drive
 | POST | `/admin/v1/vehicles/{id}/drivers/{driverId}/revoke` | `{reason}` → AdminVehicle. Not for the driver who registered the vehicle (suspend it instead) |
 
 A move from another status is `INVALID_STATE`. Audit actions: `VEHICLE_REGISTERED|UPDATED` (by the driver), `VEHICLE_APPROVED|REJECTED|SUSPENDED|REINSTATED|DRIVER_ADDED|DRIVER_REMOVED`.
+
+#### 2.9.5 Pricing (M3)
+
+Reading and previewing need `FINANCE_OFFICER`, `FINANCE_APPROVER` or `OPERATIONS_MANAGER`; creating, editing and submitting `FINANCE_OFFICER`; approving and returning `FINANCE_APPROVER`. `PLATFORM_ADMIN` alone gets `403`. Community-scoped assignments are not yet enforced.
+
+| Method | Path | Body → response |
+|---|---|---|
+| GET | `/admin/v1/fare-tables?routeId=&categoryCode=&status=` | → `[FareTable]`, newest first |
+| GET | `/admin/v1/fare-tables/{id}` | → FareTable |
+| POST | `/admin/v1/fare-tables` | `{routeId, categoryCode, effectiveFrom?, roundingStepMinor? (100), changeNote?, entries:[{fromPlaceId, toPlaceId, farePerSeat}]}` → 201 FareTable (`DRAFT`) |
+| GET | `/admin/v1/distance-rules?categoryCode=&status=` | → `[DistanceRule]`, newest first |
+| POST | `/admin/v1/distance-rules` | `{categoryCode, base, perKm, perMinute, minFare, maxFare, roundingStepMinor? (100), effectiveFrom?, changeNote?}` → 201 DistanceRule |
+| GET | `/admin/v1/commission-rules` | → `[CommissionRule]`, newest first |
+| POST | `/admin/v1/commission-rules` | `{scopeType: GLOBAL\|CATEGORY\|ROUTE, scopeRef?, rateBps, fixed?, effectiveFrom?, changeNote?}` → 201 CommissionRule. `scopeRef` is the category code or the route id, absent for GLOBAL |
+| PUT | `/admin/v1/{fare-tables\|distance-rules\|commission-rules}/{id}` | the POST body, replacing the content of a `DRAFT`. What it applies to cannot change (create a new draft) |
+| POST | `…/{id}/submit` | no body; `DRAFT` → `PENDING_APPROVAL`. A fare table is checked against the route's current version again |
+| POST | `…/{id}/approve` | no body; `PENDING_APPROVAL` → `ACTIVE` |
+| POST | `…/{id}/return` | `{reason}`; `PENDING_APPROVAL` → `DRAFT`, with `returnReason` until it is submitted again |
+| POST | `/admin/v1/fares/preview` | `{routeId, categoryCode, at? (now), draftFareTableId?, draftDistanceRuleId?}` → FarePreview. Stores nothing |
+
+- **FareTable** = `{id, routeId, routeCode, categoryCode, roundingStepMinor, entries:[{fromPlaceId, fromNameEn, toPlaceId, toNameEn, farePerSeat}]}` + version fields. **DistanceRule** and **CommissionRule** = their POST body + version fields (`fixed` is absent when zero).
+- **Version fields** = `{id, version, status: DRAFT|PENDING_APPROVAL|ACTIVE|RETIRED, effectiveFrom, effectiveTo?, changeNote?, returnReason?, createdById?, createdByName?, submittedById?, submittedByName?, approvedByName?, createdAt}`. Versions count per route and category, per category, or per commission scope.
+- **FarePreview** = `{routeVersionId, fullRoute: Price, sections:[{fromPlaceId, fromNameEn, toPlaceId, toNameEn, distanceM, source: FARE_TABLE|DISTANCE_RULE, price: Price}]}` for every bookable pair of the route's current version, one seat. Price = `{farePerSeat, commission, driverNet, lines:[{code, amount}]}`; the lines (`FIXED_FARE`, `BASE`, `DISTANCE`, `TIME`, `MINIMUM_FARE`, `MAXIMUM_FARE`, `DIRECTIONAL`, `ROUNDING`) add up to `farePerSeat`. Draft ids may be `DRAFT` or `PENDING_APPROVAL` and must fit the route and category. `FARE_NOT_AVAILABLE` when a pair has no price or no commission rule applies.
+- **Two people:** whoever created, edited or submitted a version gets `403 FORBIDDEN` when approving or returning it, whatever roles they hold.
+- **When it applies:** `effectiveFrom` absent, or already past at approval, means from the moment of approval; at most 366 days ahead. Approval ends the version in effect at that instant. If another approved version is already scheduled later, the new one runs until then (`effectiveTo`); to replace the scheduled one, use the same `effectiveFrom`. An `ACTIVE` version may still lie in the future, and a replaced one stays `ACTIVE` until its `effectiveTo`.
+- **Fare table entries** are forward pairs of the route's current version, with pickup allowed at `from` and drop-off at `to`, without repeats. Pairs left out are priced by the distance rule; an empty table hands the whole route back to it.
+- **Amounts** are whole santim in ETB, at most 10,000,000 (a decimal such as `120.75` is `MALFORMED_REQUEST`). Entry fares and `minFare`/`maxFare` are above zero and multiples of the rounding step.
+- A move from another status is `409 INVALID_STATE`. Audit actions: `PRICING_{FARE_TABLE|DISTANCE_RULE|COMMISSION_RULE}_{CREATED|UPDATED|SUBMITTED|RETURNED|APPROVED}`, and `…_REPLACED` on the version that an approval ends.
 
 ## 3. Critical contracts
 
@@ -629,31 +658,68 @@ Errors: `BOOKINGS_UNRESOLVED` (lists the bookings without boarded, no-show or ca
 
 ### 3.10 Publish a ride — `POST /v1/driver/rides` **(I)**
 
+All endpoints of this section need the `DRIVER` role. Another driver's ride or schedule is `NOT_FOUND`.
+
 ```json
 {
   "vehicleId": "0193…",
   "routeVersionId": "0193…",
   "departureAt": "2026-12-09T04:30:00Z",
+  "seatsOffered": 4,
   "serviceLocations": [
     { "placeId": "0193…", "pickup": true, "dropoff": false, "initialCollection": true },
     { "placeId": "0195…", "pickup": true, "dropoff": true }
   ],
-  "seatsOffered": 4,
-  "paymentMethods": ["CASH", "GATEWAY"],
+  "paymentMethods": ["CASH"],
+  "enRouteBookingEnabled": true,
   "departureCommitment": "CONDITIONAL",
   "minimumPassengers": 2,
   "minimumJourneyRevenue": { "amountMinor": 18000, "currency": "ETB" },
   "conditionalDeadlineAt": "2026-12-09T04:00:00Z",
-  "maxPickupDistanceMeters": 2500,
-  "maxRouteDetourMeters": 3000,
-  "enRouteBookingEnabled": true,
-  "publish": true
+  "bookingCutoffMinutes": 10
 }
 ```
 
-`routeVersionId` is **required** — all rides operate on a platform-defined registered route selected by the driver. At least one service location with `pickup: true` and `initialCollection: true` is required. Response includes the ride id, lifecycle status (`PUBLISHED`), fare/economic preview and policy snapshots.
+- **RideDraft** = `{vehicleId, routeVersionId, departureAt, seatsOffered, serviceLocations?}`, the first four members above plus the locations. `routeVersionId` is **required**: all rides operate on a platform-defined registered route.
+- `serviceLocations` left out means every route location with the route's permissions, the first one as initial collection. When given, only these places are served; absent flags are `false`. They must be on the route, not widen its permissions, and hold at least one initial collection pickup with a drop-off after it.
+- `paymentMethods`: only `CASH` until M6; anything else is `VALIDATION_FAILED` on `paymentMethods`.
+- Defaults: `enRouteBookingEnabled` true, `departureCommitment` `GUARANTEED`, `bookingCutoffMinutes` 10 (0–720). `CONDITIONAL` needs `minimumPassengers` (1 to `seatsOffered`) or `minimumJourneyRevenue` (ETB); `conditionalDeadlineAt` defaults to 30 minutes before departure and must be in the future. `GUARANTEED` takes none of the three.
 
-Errors: `COLLECTION_LOCATION_INVALID`, `ROUTE_INCOMPATIBLE`, `JOURNEY_CONFLICT`, `SEATS_EXCEED_CAPACITY`, `INVALID_DEPARTURE_POLICY`.
+**Estimate** (`POST /v1/driver/earnings/estimate`, RideDraft) = `{stops:[RideStop], arrivalAt, farePerSeatFullRoute, sections:[{fromPlaceId, toPlaceId, farePerSeat}], fullOccupancy:{passengerFares, commission, driverNet}}`. `sections` lists every pair of a pickup and a later drop-off of this ride. Full occupancy = all seats over the full route. Clients label it an estimate. It applies the publish rules below except `JOURNEY_CONFLICT`.
+
+**RideStop** = `{seq, placeId, nameEn, nameAm, plannedArrivalAt, plannedDepartureAt, pickup, dropoff}`: every route location, `seq` from 0. `pickup` and `dropoff` say what this ride does there; both are `false` where it only passes.
+
+**DriverRide** (201, `PUBLISHED`) = `{id, status, route:{id, code, nameEn, nameAm, directionType}, routeVersionId, vehicle:{id, categoryCode, make, model, plate}, departureAt, arrivalAt, bookingCutoffAt, seatsTotal, seatsBooked, stops:[RideStop], segments:[{seq, startSeq, endSeq, capacitySeats, seatsReserved}], paymentMethods, enRouteBookingEnabled, departureCommitment, minimumPassengers?, minimumJourneyRevenue?, conditionalDeadlineAt?, farePerSeatFullRoute, scheduleId?, occurrenceDate?, publishedAt, cancelReason?}`. `seatsBooked` is the highest `seatsReserved` of the segments. `farePerSeatFullRoute` is the fare when the ride was published; bookings use their own quote. `cancelReason` is the driver's text, or `DRIVER_SUSPENDED` / `DRIVER_DEACTIVATED`.
+
+Errors, each with a `detail` that names the exact cause:
+
+| Code | When |
+|---|---|
+| `DRIVER_NOT_ELIGIBLE` | Driver not approved; vehicle not one of the driver's, not approved or of a category the operator type does not allow; a required driver or vehicle document not in force on the departure day (Addis Ababa) |
+| `ROUTE_INCOMPATIBLE` | Unknown version, route not `ACTIVE`, not its current version, or departure outside the route's service windows (Addis Ababa time, both ends included) |
+| `SEATS_EXCEED_CAPACITY` | More seats than the vehicle is approved for |
+| `COLLECTION_LOCATION_INVALID` | The service locations break a rule above |
+| `INVALID_DEPARTURE_POLICY` | Departure not in the future or more than 30 days ahead; wrong condition or deadline |
+| `JOURNEY_CONFLICT` | Another active ride of the driver or of the vehicle overlaps, counting 15 minutes after each planned arrival |
+| `FARE_NOT_AVAILABLE` | The full route or a section of the ride has no fare |
+
+**Recurring schedules** — `POST /v1/driver/recurring-schedules` **(I)**
+
+```json
+{
+  "vehicleId": "0193…", "routeVersionId": "0193…",
+  "daysOfWeek": [1, 2, 3, 4, 5], "departureTime": "07:00",
+  "seatsOffered": 4, "paymentMethods": ["CASH"],
+  "validFrom": "2026-12-28", "validUntil": "2027-06-30",
+  "returnTrip": { "routeVersionId": "0194…", "departureTime": "17:30" }
+}
+```
+
+- `daysOfWeek` are ISO weekdays (Monday = 1); `departureTime` is `HH:mm` in Addis Ababa. Optional: `serviceLocations`, `enRouteBookingEnabled`, `bookingCutoffMinutes`, `validFrom` (default today), `validUntil` (inclusive), `returnTrip`. The return shares days, vehicle, seats and payment, and serves every location of its own route.
+- The publish rules are checked when it is created: eligibility on `validFrom`, seats, route, locations, and service windows on every chosen weekday.
+- **Schedule** = `{id, status: ACTIVE|PAUSED|ENDED, route, routeVersionId, vehicle, daysOfWeek, departureTime, seatsOffered, paymentMethods, enRouteBookingEnabled, bookingCutoffMinutes, validFrom, validUntil?, pairedScheduleId?, nextRides:[{rideId, departureAt, status}], lastSkipReason?}`. `nextRides` holds the rides that have not departed, cancelled ones included. `lastSkipReason` is the error code of the first coming day that could not be published in the latest round, or `INTERNAL_ERROR`.
+- Rides for today and the next 14 days are published at once, then hourly (technical design §11.2). A cancelled day is not published again.
+- `PATCH` `{daysOfWeek?, departureTime?, seatsOffered?, validUntil?, status?}` affects only rides that do not exist yet; existing rides are cancelled one by one. `ENDED` is final (`INVALID_STATE` afterwards). Resuming a paused schedule needs an eligible driver and vehicle.
 
 ### 3.11 En-route booking driver decision
 
@@ -697,10 +763,11 @@ The server authorises every `SUBSCRIBE`. WebSocket messages are hints: clients r
 | `METHOD_NOT_ALLOWED` / `NOT_ACCEPTABLE` / `UNSUPPORTED_MEDIA_TYPE` / `PAYLOAD_TOO_LARGE` / `PRECONDITION_FAILED` | 405 / 406 / 415 / 413 / 412 | HTTP-level errors |
 | `SEATS_UNAVAILABLE`, `RIDE_NOT_BOOKABLE`, `BOOKING_CUTOFF_PASSED`, `DUPLICATE_ACTIVE_BOOKING`, `OVERLAPPING_BOOKING` | 409 | Booking conflicts |
 | `QUOTE_EXPIRED`, `QUOTE_CHANGED` | 409 | Re-quote required |
+| `FARE_NOT_AVAILABLE` | 409 | No fare table entry or distance rule, or no commission rule, is in effect for the section at the pickup time |
 | `CASH_NOT_AVAILABLE` | 409 | Driver cash-ineligible or the ride is digital-only |
 | `DIGITAL_PAYMENT_REQUIRED`, `PASSENGER_RESTRICTED` | 403 | Passenger restrictions |
 | `DRIVER_NOT_ELIGIBLE`, `VEHICLE_NOT_APPROVED`, `DOCUMENT_EXPIRED` | 403 | Driver capability failures |
-| `SEATS_EXCEED_CAPACITY` | 422 | Driver input outside policy |
+| `SEATS_EXCEED_CAPACITY` | 422 | More seats offered than the vehicle is approved for |
 | `ROUTE_INCOMPATIBLE`, `PICKUP_NOT_REACHABLE`, `DETOUR_LIMIT_EXCEEDED`, `PICKUP_DISTANCE_EXCEEDED` | 409 | Route/distance hard-filter failures |
 | `JOURNEY_CONFLICT` | 409 | Conflicting driver journey commitment |
 | `COLLECTION_LOCATION_INVALID`, `INVALID_DEPARTURE_POLICY` | 422 | Journey publication validation |

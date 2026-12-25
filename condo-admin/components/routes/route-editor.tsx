@@ -94,7 +94,7 @@ type PreviewState = { sig: string; data: RoutePreview | null; error: string | nu
  * Centre column of A03: map, totals and the ordered stop table. Saving creates a new immutable route version
  * (POST /admin/v1/routes/{id}/versions); while editing, POST /admin/v1/routes/preview draws the new line.
  */
-export function RouteEditor({ route }: { route: RouteDetail }) {
+export function RouteEditor({ route, canManage }: { route: RouteDetail; canManage: boolean }) {
   const dndId = useId();
   const savedSig = useMemo(() => signature(toInputs(fromRoute(route))), [route]);
   const [stops, setStops] = useState<Stop[]>(() => fromRoute(route));
@@ -104,7 +104,7 @@ export function RouteEditor({ route }: { route: RouteDetail }) {
   const [preview, setPreview] = useState<PreviewState | null>(null);
   const [saving, startSave] = useTransition();
   const previewSeq = useRef(0);
-  const readOnly = route.status === "RETIRED";
+  const readOnly = route.status === "RETIRED" || !canManage;
 
   // A new saved version arrived (after our save, or someone else's): start again from it.
   if ((route.currentVersion?.id ?? null) !== baseVersion) {

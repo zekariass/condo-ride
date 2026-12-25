@@ -4,8 +4,9 @@ import { Suspense, type ReactNode } from "react";
 
 import { RouteList } from "@/components/routes/route-list";
 import { Card, cls, ErrorState, Skeleton } from "@/components/ui";
-import { listRoutes } from "@/lib/admin-api";
+import { getMe, listRoutes } from "@/lib/admin-api";
 import { attempt } from "@/lib/api";
+import { can } from "@/lib/roles";
 import { t } from "@/lib/strings";
 
 /** A03 frame (Figma 28:284): header, route list column, then the selected route or the new-route form. */
@@ -17,10 +18,9 @@ export default function RoutesLayout({ children }: { children: ReactNode }) {
           <h1 className="text-2xl font-bold tracking-tight">{t.routes.title}</h1>
           <p className="text-[13px] text-muted">{t.routes.subtitle}</p>
         </div>
-        <Link href="/routes/new" className={cls.btnPrimary}>
-          <Plus size={16} aria-hidden />
-          {t.routes.newRoute}
-        </Link>
+        <Suspense fallback={null}>
+          <NewRouteLink />
+        </Suspense>
       </header>
       <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
         <Card className="w-full shrink-0 p-3 xl:sticky xl:top-6 xl:w-67.5">
@@ -31,6 +31,18 @@ export default function RoutesLayout({ children }: { children: ReactNode }) {
         <div className="min-w-0 flex-1">{children}</div>
       </div>
     </section>
+  );
+}
+
+/** Only for roles that may change routes: finance roles read them. */
+async function NewRouteLink() {
+  const me = await attempt(getMe);
+  if (!can(me.data?.roles, "routes.manage")) return null;
+  return (
+    <Link href="/routes/new" className={cls.btnPrimary}>
+      <Plus size={16} aria-hidden />
+      {t.routes.newRoute}
+    </Link>
   );
 }
 

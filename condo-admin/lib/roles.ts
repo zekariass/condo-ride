@@ -1,5 +1,5 @@
 /**
- * Who may do what in the console, from the M2 contract. Only for hiding or disabling controls and saying which
+ * Who may do what in the console, from the M2 and M3a contracts. Only for hiding or disabling controls and saying which
  * role is needed: the API checks every call and stays the authority (a 403 still shows its message).
  *
  * PLATFORM_ADMIN alone does not pass the driver and vehicle checks (W-18): it manages staff and settings.
@@ -14,13 +14,25 @@ export type Ability =
   | "verification.decide"
   /** Suspend and reinstate drivers and vehicles. */
   | "verification.suspend"
-  | "staff.manage";
+  | "staff.manage"
+  /** Change routes, stops, service hours. Finance roles only read routes. */
+  | "routes.manage"
+  /** Fare tables, distance rules, commission rules and previews. */
+  | "pricing.read"
+  /** Create, change and submit pricing drafts. */
+  | "pricing.edit"
+  /** Approve or return a submitted change made by somebody else. */
+  | "pricing.approve";
 
 const NEEDS: Record<Ability, StaffRoleName[]> = {
   "verification.read": ["VERIFICATION_OFFICER", "OPERATIONS_MANAGER"],
   "verification.decide": ["VERIFICATION_OFFICER"],
   "verification.suspend": ["VERIFICATION_OFFICER", "OPERATIONS_MANAGER"],
   "staff.manage": ["PLATFORM_ADMIN"],
+  "routes.manage": ["PLATFORM_ADMIN", "OPERATIONS_MANAGER"],
+  "pricing.read": ["FINANCE_OFFICER", "FINANCE_APPROVER", "OPERATIONS_MANAGER"],
+  "pricing.edit": ["FINANCE_OFFICER"],
+  "pricing.approve": ["FINANCE_APPROVER"],
 };
 
 export function can(roles: readonly StaffRole[] | undefined, ability: Ability): boolean {
@@ -51,10 +63,10 @@ export const ROLE_LABEL: Record<StaffRoleName, string> = {
 
 export const ROLE_DESCRIPTION: Record<StaffRoleName, string> = {
   PLATFORM_ADMIN: "Staff accounts, roles and console settings",
-  OPERATIONS_MANAGER: "Routes, places and schedules; reads drivers and vehicles, suspends and reinstates them",
+  OPERATIONS_MANAGER: "Routes, places and schedules; reads prices, drivers and vehicles; suspends and reinstates drivers and vehicles",
   VERIFICATION_OFFICER: "Reviews documents; approves, rejects or asks drivers and vehicles for changes",
-  FINANCE_OFFICER: "Payments, refunds and payouts",
-  FINANCE_APPROVER: "Approves payouts and large refunds",
+  FINANCE_OFFICER: "Payments, refunds and payouts; drafts and submits fares and commission",
+  FINANCE_APPROVER: "Approves payouts, large refunds, fares and commission made by others",
   SUPPORT_AGENT: "Rider and driver help requests",
   SAFETY_OFFICER: "Incidents and SOS alerts",
   ANALYST: "Read-only reports",
@@ -80,4 +92,11 @@ export function verificationAbilities(roles: readonly StaffRole[] | undefined) {
     needsSuspend: `Needs the ${rolesNeeded("verification.suspend")} role`,
     myRoles: describeRoles(roles),
   };
+}
+
+/** What the signed-in person may do on the pricing screens. `staffId` decides whether a change is their own. */
+export type PricingAccess = { staffId: string; edit: boolean; approve: boolean; myRoles: string };
+
+export function pricingAccess(staffId: string, roles: readonly StaffRole[] | undefined): PricingAccess {
+  return { staffId, edit: can(roles, "pricing.edit"), approve: can(roles, "pricing.approve"), myRoles: describeRoles(roles) };
 }

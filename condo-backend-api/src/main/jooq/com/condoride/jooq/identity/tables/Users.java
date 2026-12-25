@@ -16,6 +16,7 @@ import com.condoride.jooq.identity.tables.RefreshTokens.RefreshTokensPath;
 import com.condoride.jooq.identity.tables.UserDevices.UserDevicesPath;
 import com.condoride.jooq.identity.tables.UserRoles.UserRolesPath;
 import com.condoride.jooq.identity.tables.records.UsersRecord;
+import com.condoride.jooq.pricing.tables.FareQuotes.FareQuotesPath;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -313,6 +314,19 @@ public class Users extends TableImpl<UsersRecord> {
             _userRoles = new UserRolesPath(this, null, Keys.USER_ROLES__USER_ROLES_USER_ID_FKEY.getInverseKey());
 
         return _userRoles;
+    }
+
+    private transient FareQuotesPath _fareQuotes;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>pricing.fare_quotes</code> table
+     */
+    public FareQuotesPath fareQuotes() {
+        if (_fareQuotes == null)
+            _fareQuotes = new FareQuotesPath(this, null, com.condoride.jooq.pricing.Keys.FARE_QUOTES__FARE_QUOTES_PASSENGER_FKEY.getInverseKey());
+
+        return _fareQuotes;
     }
 
     /**

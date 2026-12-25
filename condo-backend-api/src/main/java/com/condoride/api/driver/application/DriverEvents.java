@@ -19,6 +19,17 @@ public final class DriverEvents {
 
 	/** @param from {@code null} when the driver has just applied */
 	public record DriverStatusChanged(UUID eventId, UUID driverId, DriverStatus from, DriverStatus to, Instant at) {
+
+		/** The driver may not drive any more: SUSPENDED or DEACTIVATED. */
+		public boolean endsDriving() {
+			return to == DriverStatus.SUSPENDED || to == DriverStatus.DEACTIVATED;
+		}
+
+		/** {@link #to()} as text, for modules that do not know {@link DriverStatus}. */
+		public String newStatus() {
+			return to.name();
+		}
+
 	}
 
 	/** @param status APPROVED or REJECTED */

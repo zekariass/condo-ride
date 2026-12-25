@@ -17,6 +17,9 @@ final class StaffActor {
 	 */
 	static final String GEO_ADMIN = "hasAnyRole('PLATFORM_ADMIN','OPERATIONS_MANAGER')";
 
+	/** Finance prices routes, so it may read them. Every change stays with {@link #GEO_ADMIN}. */
+	static final String ROUTE_READER = "hasAnyRole('PLATFORM_ADMIN','OPERATIONS_MANAGER','FINANCE_OFFICER','FINANCE_APPROVER')";
+
 	private static final List<String> ROLES = List.of("PLATFORM_ADMIN", "OPERATIONS_MANAGER");
 
 	private StaffActor() {

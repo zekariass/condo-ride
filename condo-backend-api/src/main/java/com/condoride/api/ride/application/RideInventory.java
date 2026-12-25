@@ -1,0 +1,104 @@
+package com.condoride.api.ride.application;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+import com.condoride.api.platform.money.Money;
+import com.condoride.api.platform.web.problem.ApiException;
+import com.condoride.api.platform.web.problem.ErrorCode;
+import com.condoride.api.ride.application.RideTypes.DepartureCommitment;
+import com.condoride.api.ride.infrastructure.RideStore;
+import com.condoride.jooq.ride.tables.records.RideSegmentsRecord;
+import com.condoride.jooq.ride.tables.records.RideServiceLocationsRecord;
+import com.condoride.jooq.ride.tables.records.RidesRecord;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+class RideInventory implements Rides {
+
+	private final RideStore store;
+
+	RideInventory(RideStore store) {
+		this.store = store;
+	}
+
+	@Override
+	public Optional<Ride> find(UUID rideId) {
+		return store.find(rideId).map(this::view);
+	}
+
+	@Override
+	@Transactional(propagation = Propagation.MANDATORY)
+	public Optional<Ride> lock(UUID rideId) {
+		return store.lock(rideId).map(this::view);
+	}
+
+	@Override
+	@Transactional(propagation = Propagation.MANDATORY)
+	public List<Integer> reserve(UUID rideId, int fromStopSeq, int toStopSeq, int seats) {
+		List<RideSegmentsRecord> segments = lockSegments(rideId, fromStopSeq, toStopSeq, seats);
+		if (segments.stream().anyMatch(segment -> segment.getSeatsReserved() + seats > segment.getCapacitySeats())) {
+			throw new ApiException(ErrorCode.SEATS_UNAVAILABLE);
+		}
+		store.addReserved(rideId, fromStopSeq, toStopSeq - 1, seats);
+		return segments.stream().map(segment -> segment.getSeq().intValue()).toList();
+	}
+
+	@Override
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void release(UUID rideId, int fromStopSeq, int toStopSeq, int seats) {
+		List<RideSegmentsRecord> segments = lockSegments(rideId, fromStopSeq, toStopSeq, seats);
+		if (segments.stream().anyMatch(segment -> segment.getSeatsReserved() < seats)) {
+			throw new IllegalStateException("more seats released than reserved on ride " + rideId);
+		}
+		store.addReserved(rideId, fromStopSeq, toStopSeq - 1, -seats);
+	}
+
+	private List<RideSegmentsRecord> lockSegments(UUID rideId, int fromStopSeq, int toStopSeq, int seats) {
+		if (seats < 1 || seats > Short.MAX_VALUE || fromStopSeq < 0 || toStopSeq <= fromStopSeq
+				|| toStopSeq > Short.MAX_VALUE) {
+			throw new IllegalArgumentException("invalid section " + fromStopSeq + "-" + toStopSeq + " or seats " + seats);
+		}
+		List<RideSegmentsRecord> segments = store.lockSegments(rideId, fromStopSeq, toStopSeq - 1);
+		if (segments.size() != toStopSeq - fromStopSeq) {
+			throw new IllegalArgumentException("ride " + rideId + " has no section " + fromStopSeq + "-" + toStopSeq);
+		}
+		return segments;
+	}
+
+	private Ride view(RidesRecord ride) {
+		List<UUID> id = List.of(ride.getId());
+		Map<UUID, RideServiceLocationsRecord> locations = store.serviceLocations(id)
+			.getOrDefault(ride.getId(), List.of())
+			.stream()
+			.collect(Collectors.toMap(RideServiceLocationsRecord::getPlaceId, Function.identity()));
+		List<Stop> stops = store.stops(id).getOrDefault(ride.getId(), List.of()).stream().map(stop -> {
+			RideServiceLocationsRecord location = locations.get(stop.getPlaceId());
+			return new Stop(stop.getSeq(), stop.getPlaceId(), stop.getOffsetM(), stop.getPlannedArrivalAt(),
+					stop.getPlannedDepartureAt(), location != null && location.getPickupEnabled(),
+					location != null && location.getDropoffEnabled());
+		}).toList();
+		List<Segment> segments = store.segments(id)
+			.getOrDefault(ride.getId(), List.of())
+			.stream()
+			.map(segment -> new Segment(segment.getSeq(), segment.getCapacitySeats(), segment.getSeatsReserved()))
+			.toList();
+		return new Ride(ride.getId(), ride.getDriverId(), ride.getVehicleId(), ride.getVehicleCategoryCode(),
+				ride.getRouteVersionId(), ride.getRouteDirectionType(), RideStatus.valueOf(ride.getStatus()),
+				ride.getDepartureAt(), ride.getArrivalAt(), ride.getBookingCutoffAt(), ride.getSeatsTotal(),
+				ride.getCashAllowed(), ride.getDigitalAllowed(), ride.getEnRouteBookingEnabled(),
+				DepartureCommitment.valueOf(ride.getDepartureCommitment()),
+				ride.getMinPassengers() == null ? null : ride.getMinPassengers().intValue(),
+				ride.getMinJourneyRevenueMinor() == null ? null
+						: new Money(ride.getMinJourneyRevenueMinor(), ride.getCurrency()),
+				ride.getConditionalDeadlineAt(), stops, segments);
+	}
+
+}

@@ -14,6 +14,8 @@ interface Props {
   value?: string;
   /** Earlier dates cannot be chosen. */
   min: string;
+  /** Later dates cannot be chosen. */
+  max?: string;
   onSelect: (isoDate: string) => void;
   onClose: () => void;
 }
@@ -21,7 +23,7 @@ interface Props {
 const COLUMNS = 7;
 
 /** Mount it to open it: the month shown starts from the current value. */
-export function DateSheet({ title, value, min, onSelect, onClose }: Props) {
+export function DateSheet({ title, value, min, max, onSelect, onClose }: Props) {
   const { m, language, calendar } = useI18n();
   const [selected, setSelected] = useState(value);
   const [shown, setShown] = useState<YearMonth>(() => dayOf(value ?? min, calendar));
@@ -36,6 +38,13 @@ export function DateSheet({ title, value, min, onSelect, onClose }: Props) {
   const canMoveBack = (months: number) => {
     const target = addMonths(calendar, shown, -months);
     return target.year > first.year || (target.year === first.year && target.month >= first.month);
+  };
+
+  const last = max === undefined ? null : dayOf(max, calendar);
+  const canMoveOn = (months: number) => {
+    if (!last) return true;
+    const target = addMonths(calendar, shown, months);
+    return target.year < last.year || (target.year === last.year && target.month <= last.month);
   };
 
   const other = calendar === 'ethiopian' ? 'gregorian' : 'ethiopian';
@@ -59,6 +68,7 @@ export function DateSheet({ title, value, min, onSelect, onClose }: Props) {
             next={m.drive.nextYear}
             // The year before may still be reachable by month; then step back as far as `min` allows.
             canGoBack={shown.year > first.year}
+            canGoOn={canMoveOn(monthsInYear(calendar))}
             onPrevious={() => (canMoveBack(monthsInYear(calendar)) ? move(-monthsInYear(calendar)) : setShown(first))}
             onNext={() => move(monthsInYear(calendar))}
           />
@@ -67,6 +77,7 @@ export function DateSheet({ title, value, min, onSelect, onClose }: Props) {
             previous={m.drive.previousMonth}
             next={m.drive.nextMonth}
             canGoBack={canMoveBack(1)}
+            canGoOn={canMoveOn(1)}
             onPrevious={() => move(-1)}
             onNext={() => move(1)}
           />
@@ -77,7 +88,7 @@ export function DateSheet({ title, value, min, onSelect, onClose }: Props) {
                 {days.map((day) => {
                   if (day > count) return <View key={day} style={styles.day} />;
                   const iso = isoOf(calendar, { ...shown, day });
-                  const disabled = iso < min;
+                  const disabled = iso < min || (max !== undefined && iso > max);
                   const active = iso === selected;
                   return (
                     <Pressable
@@ -105,11 +116,12 @@ export function DateSheet({ title, value, min, onSelect, onClose }: Props) {
   );
 }
 
-function Stepper({ label, previous, next, canGoBack, onPrevious, onNext }: {
+function Stepper({ label, previous, next, canGoBack, canGoOn, onPrevious, onNext }: {
   label: string;
   previous: string;
   next: string;
   canGoBack: boolean;
+  canGoOn: boolean;
   onPrevious: () => void;
   onNext: () => void;
 }) {
@@ -127,7 +139,13 @@ function Stepper({ label, previous, next, canGoBack, onPrevious, onNext }: {
       <AppText variant="bodyStrong" align="center" style={styles.stepperLabel} accessibilityLiveRegion="polite">
         {label}
       </AppText>
-      <Pressable accessibilityRole="button" accessibilityLabel={next} onPress={onNext} style={styles.arrow}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={next}
+        accessibilityState={{ disabled: !canGoOn }}
+        disabled={!canGoOn}
+        onPress={onNext}
+        style={[styles.arrow, !canGoOn && styles.dayDisabled]}>
         <Icon name="chevronRight" size={18} color={colors.teal} />
       </Pressable>
     </View>

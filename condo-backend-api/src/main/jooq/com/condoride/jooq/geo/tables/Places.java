@@ -16,6 +16,12 @@ import com.condoride.jooq.geo.tables.RouteLocations.RouteLocationsPath;
 import com.condoride.jooq.geo.tables.RouteVersions.RouteVersionsPath;
 import com.condoride.jooq.geo.tables.records.PlacesRecord;
 import com.condoride.jooq.identity.tables.StaffUsers.StaffUsersPath;
+import com.condoride.jooq.pricing.tables.FareTableEntries.FareTableEntriesPath;
+import com.condoride.jooq.ride.tables.RecurringScheduleLocations.RecurringScheduleLocationsPath;
+import com.condoride.jooq.ride.tables.RecurringSchedules.RecurringSchedulesPath;
+import com.condoride.jooq.ride.tables.RideServiceLocations.RideServiceLocationsPath;
+import com.condoride.jooq.ride.tables.RideStops.RideStopsPath;
+import com.condoride.jooq.ride.tables.Rides.RidesPath;
 
 import java.time.Instant;
 import java.util.Arrays;
@@ -292,6 +298,73 @@ public class Places extends TableImpl<PlacesRecord> {
         return _routeLocations;
     }
 
+    private transient FareTableEntriesPath _fareTableEntriesFromFkey;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>pricing.fare_table_entries</code> table, via the
+     * <code>fare_table_entries_from_fkey</code> key
+     */
+    public FareTableEntriesPath fareTableEntriesFromFkey() {
+        if (_fareTableEntriesFromFkey == null)
+            _fareTableEntriesFromFkey = new FareTableEntriesPath(this, null, com.condoride.jooq.pricing.Keys.FARE_TABLE_ENTRIES__FARE_TABLE_ENTRIES_FROM_FKEY.getInverseKey());
+
+        return _fareTableEntriesFromFkey;
+    }
+
+    private transient FareTableEntriesPath _fareTableEntriesToFkey;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>pricing.fare_table_entries</code> table, via the
+     * <code>fare_table_entries_to_fkey</code> key
+     */
+    public FareTableEntriesPath fareTableEntriesToFkey() {
+        if (_fareTableEntriesToFkey == null)
+            _fareTableEntriesToFkey = new FareTableEntriesPath(this, null, com.condoride.jooq.pricing.Keys.FARE_TABLE_ENTRIES__FARE_TABLE_ENTRIES_TO_FKEY.getInverseKey());
+
+        return _fareTableEntriesToFkey;
+    }
+
+    private transient RecurringScheduleLocationsPath _recurringScheduleLocations;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>ride.recurring_schedule_locations</code> table
+     */
+    public RecurringScheduleLocationsPath recurringScheduleLocations() {
+        if (_recurringScheduleLocations == null)
+            _recurringScheduleLocations = new RecurringScheduleLocationsPath(this, null, com.condoride.jooq.ride.Keys.RECURRING_SCHEDULE_LOCATIONS__RECURRING_SCHEDULE_LOCATIONS_PLACE_FKEY.getInverseKey());
+
+        return _recurringScheduleLocations;
+    }
+
+    private transient RideServiceLocationsPath _rideServiceLocations;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>ride.ride_service_locations</code> table
+     */
+    public RideServiceLocationsPath rideServiceLocations() {
+        if (_rideServiceLocations == null)
+            _rideServiceLocations = new RideServiceLocationsPath(this, null, com.condoride.jooq.ride.Keys.RIDE_SERVICE_LOCATIONS__RIDE_SERVICE_LOCATIONS_PLACE_FKEY.getInverseKey());
+
+        return _rideServiceLocations;
+    }
+
+    private transient RideStopsPath _rideStops;
+
+    /**
+     * Get the implicit to-many join path to the <code>ride.ride_stops</code>
+     * table
+     */
+    public RideStopsPath rideStops() {
+        if (_rideStops == null)
+            _rideStops = new RideStopsPath(this, null, com.condoride.jooq.ride.Keys.RIDE_STOPS__RIDE_STOPS_PLACE_FKEY.getInverseKey());
+
+        return _rideStops;
+    }
+
     /**
      * Get the implicit many-to-many join path to the
      * <code>geo.pickup_zones</code> table
@@ -306,6 +379,30 @@ public class Places extends TableImpl<PlacesRecord> {
      */
     public RouteVersionsPath routeVersions() {
         return routeLocations().routeVersions();
+    }
+
+    /**
+     * Get the implicit many-to-many join path to the
+     * <code>ride.recurring_schedules</code> table
+     */
+    public RecurringSchedulesPath recurringSchedules() {
+        return recurringScheduleLocations().recurringSchedules();
+    }
+
+    /**
+     * Get the implicit many-to-many join path to the <code>ride.rides</code>
+     * table, via the <code>ride_service_locations_ride_fkey</code> key
+     */
+    public RidesPath rideServiceLocationsRideFkey() {
+        return rideServiceLocations().rides();
+    }
+
+    /**
+     * Get the implicit many-to-many join path to the <code>ride.rides</code>
+     * table, via the <code>ride_stops_ride_fkey</code> key
+     */
+    public RidesPath rideStopsRideFkey() {
+        return rideStops().rides();
     }
 
     @Override

@@ -138,6 +138,187 @@
         "tags" : [ "Staff auth" ]
       }
     },
+    "/admin/v1/commission-rules" : {
+      "get" : {
+        "operationId" : "adminListCommissionRules",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/CommissionRule"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Commission rules, newest first",
+        "tags" : [ "Admin: pricing" ]
+      },
+      "post" : {
+        "operationId" : "adminCreateCommissionRule",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CommissionRuleInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CommissionRule"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "New DRAFT version of the commission of a scope",
+        "tags" : [ "Admin: pricing" ]
+      }
+    },
+    "/admin/v1/commission-rules/{id}" : {
+      "put" : {
+        "operationId" : "adminUpdateCommissionRule",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CommissionRuleInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CommissionRule"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Replace the content of a DRAFT",
+        "tags" : [ "Admin: pricing" ]
+      }
+    },
+    "/admin/v1/commission-rules/{id}/approve" : {
+      "post" : {
+        "operationId" : "adminApproveCommissionRule",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CommissionRule"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "PENDING_APPROVAL → ACTIVE from effectiveFrom, replacing the one in effect then; 403 for its own authors",
+        "tags" : [ "Admin: pricing" ]
+      }
+    },
+    "/admin/v1/commission-rules/{id}/return" : {
+      "post" : {
+        "operationId" : "adminReturnCommissionRule",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PricingReturn"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CommissionRule"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "PENDING_APPROVAL → DRAFT with a reason; 403 for its own authors",
+        "tags" : [ "Admin: pricing" ]
+      }
+    },
+    "/admin/v1/commission-rules/{id}/submit" : {
+      "post" : {
+        "operationId" : "adminSubmitCommissionRule",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CommissionRule"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "DRAFT → PENDING_APPROVAL",
+        "tags" : [ "Admin: pricing" ]
+      }
+    },
     "/admin/v1/communities" : {
       "get" : {
         "operationId" : "adminListCommunities",
@@ -223,6 +404,203 @@
         },
         "summary" : "Change a community; absent fields stay as they are",
         "tags" : [ "Admin: geography" ]
+      }
+    },
+    "/admin/v1/distance-rules" : {
+      "get" : {
+        "operationId" : "adminListDistanceRules",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "categoryCode",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "DRAFT", "PENDING_APPROVAL", "ACTIVE", "RETIRED" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/DistanceRule"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Distance rules, newest first",
+        "tags" : [ "Admin: pricing" ]
+      },
+      "post" : {
+        "operationId" : "adminCreateDistanceRule",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DistanceRuleInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DistanceRule"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "New DRAFT version of the distance rule of a vehicle category",
+        "tags" : [ "Admin: pricing" ]
+      }
+    },
+    "/admin/v1/distance-rules/{id}" : {
+      "put" : {
+        "operationId" : "adminUpdateDistanceRule",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DistanceRuleInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DistanceRule"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Replace the content of a DRAFT",
+        "tags" : [ "Admin: pricing" ]
+      }
+    },
+    "/admin/v1/distance-rules/{id}/approve" : {
+      "post" : {
+        "operationId" : "adminApproveDistanceRule",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DistanceRule"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "PENDING_APPROVAL → ACTIVE from effectiveFrom, replacing the one in effect then; 403 for its own authors",
+        "tags" : [ "Admin: pricing" ]
+      }
+    },
+    "/admin/v1/distance-rules/{id}/return" : {
+      "post" : {
+        "operationId" : "adminReturnDistanceRule",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PricingReturn"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DistanceRule"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "PENDING_APPROVAL → DRAFT with a reason; 403 for its own authors",
+        "tags" : [ "Admin: pricing" ]
+      }
+    },
+    "/admin/v1/distance-rules/{id}/submit" : {
+      "post" : {
+        "operationId" : "adminSubmitDistanceRule",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DistanceRule"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "DRAFT → PENDING_APPROVAL",
+        "tags" : [ "Admin: pricing" ]
       }
     },
     "/admin/v1/documents/{id}/approve" : {
@@ -627,6 +1005,266 @@
         },
         "summary" : "APPROVED → SUSPENDED",
         "tags" : [ "Admin: driver verification" ]
+      }
+    },
+    "/admin/v1/fare-tables" : {
+      "get" : {
+        "operationId" : "adminListFareTables",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "routeId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "categoryCode",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "DRAFT", "PENDING_APPROVAL", "ACTIVE", "RETIRED" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/FareTable"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Fare tables, newest first",
+        "tags" : [ "Admin: pricing" ]
+      },
+      "post" : {
+        "operationId" : "adminCreateFareTable",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FareTableInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FareTable"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "New DRAFT version of the fixed fares of a route and vehicle category",
+        "tags" : [ "Admin: pricing" ]
+      }
+    },
+    "/admin/v1/fare-tables/{id}" : {
+      "get" : {
+        "operationId" : "adminGetFareTable",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FareTable"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "One fare table with its entries",
+        "tags" : [ "Admin: pricing" ]
+      },
+      "put" : {
+        "operationId" : "adminUpdateFareTable",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FareTableInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FareTable"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Replace the content of a DRAFT",
+        "tags" : [ "Admin: pricing" ]
+      }
+    },
+    "/admin/v1/fare-tables/{id}/approve" : {
+      "post" : {
+        "operationId" : "adminApproveFareTable",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FareTable"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "PENDING_APPROVAL → ACTIVE from effectiveFrom, replacing the one in effect then; 403 for its own authors",
+        "tags" : [ "Admin: pricing" ]
+      }
+    },
+    "/admin/v1/fare-tables/{id}/return" : {
+      "post" : {
+        "operationId" : "adminReturnFareTable",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PricingReturn"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FareTable"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "PENDING_APPROVAL → DRAFT with a reason; 403 for its own authors",
+        "tags" : [ "Admin: pricing" ]
+      }
+    },
+    "/admin/v1/fare-tables/{id}/submit" : {
+      "post" : {
+        "operationId" : "adminSubmitFareTable",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FareTable"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "DRAFT → PENDING_APPROVAL",
+        "tags" : [ "Admin: pricing" ]
+      }
+    },
+    "/admin/v1/fares/preview" : {
+      "post" : {
+        "operationId" : "adminPreviewFares",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FarePreviewRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FarePreview"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Fare of every bookable section of a route for one seat, optionally with drafts; stores nothing",
+        "tags" : [ "Admin: pricing" ]
       }
     },
     "/admin/v1/me" : {
@@ -2188,6 +2826,35 @@
         "tags" : [ "Driver onboarding" ]
       }
     },
+    "/v1/driver/earnings/estimate" : {
+      "post" : {
+        "operationId" : "estimateRide",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RideDraft"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RideEstimate"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Planned times, fares and full-occupancy earnings of a journey; an estimate, nothing is stored",
+        "tags" : [ "Driver rides" ]
+      }
+    },
     "/v1/driver/operator-types" : {
       "get" : {
         "operationId" : "listOperatorTypes",
@@ -2254,6 +2921,291 @@
         },
         "summary" : "Change name or licence grade, only while APPLICANT or CHANGES_REQUESTED",
         "tags" : [ "Driver onboarding" ]
+      }
+    },
+    "/v1/driver/recurring-schedules" : {
+      "get" : {
+        "operationId" : "listMyRecurringSchedules",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/RecurringSchedule"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "My schedules, oldest first",
+        "tags" : [ "Driver rides" ]
+      },
+      "post" : {
+        "operationId" : "createRecurringSchedule",
+        "parameters" : [ {
+          "description" : "One key per intended action; send the same key when repeating a request.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 16,
+            "pattern" : "^[A-Za-z0-9-]+$"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewRecurringSchedule"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/NewRecurringScheduleResult"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Weekly schedule, optionally with a linked but independent return; publishes the coming days at once",
+        "tags" : [ "Driver rides" ]
+      }
+    },
+    "/v1/driver/recurring-schedules/{id}" : {
+      "get" : {
+        "operationId" : "getMyRecurringSchedule",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RecurringSchedule"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "One of my schedules with its next rides",
+        "tags" : [ "Driver rides" ]
+      },
+      "patch" : {
+        "operationId" : "updateMyRecurringSchedule",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RecurringSchedulePatch"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RecurringSchedule"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Change, pause, resume or end; rides already published stay as they are, ENDED is final",
+        "tags" : [ "Driver rides" ]
+      }
+    },
+    "/v1/driver/rides" : {
+      "get" : {
+        "operationId" : "listMyRides",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "scope",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "upcoming",
+            "enum" : [ "upcoming", "past" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CursorPageDriverRide"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Upcoming rides soonest first, or past rides newest first",
+        "tags" : [ "Driver rides" ]
+      },
+      "post" : {
+        "operationId" : "publishRide",
+        "parameters" : [ {
+          "description" : "One key per intended action; send the same key when repeating a request.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 16,
+            "pattern" : "^[A-Za-z0-9-]+$"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewRide"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DriverRide"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Publish a ride on a registered route",
+        "tags" : [ "Driver rides" ]
+      }
+    },
+    "/v1/driver/rides/{id}" : {
+      "get" : {
+        "operationId" : "getMyRide",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DriverRide"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "One of my rides with its stops and seats per segment",
+        "tags" : [ "Driver rides" ]
+      }
+    },
+    "/v1/driver/rides/{id}/cancel" : {
+      "post" : {
+        "operationId" : "cancelMyRide",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "One key per intended action; send the same key when repeating a request.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 16,
+            "pattern" : "^[A-Za-z0-9-]+$"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RideCancellation"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DriverRide"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Cancel before the ride starts; INVALID_STATE (409) afterwards",
+        "tags" : [ "Driver rides" ]
       }
     },
     "/v1/driver/vehicles" : {
@@ -2764,6 +3716,115 @@
         },
         "required" : [ "challengeId", "codeLength", "expiresAt", "resendAvailableAt" ]
       },
+      "CommissionRule" : {
+        "type" : "object",
+        "properties" : {
+          "approvedByName" : {
+            "type" : [ "string", "null" ]
+          },
+          "changeNote" : {
+            "type" : [ "string", "null" ]
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "createdById" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "createdByName" : {
+            "type" : [ "string", "null" ]
+          },
+          "effectiveFrom" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "effectiveTo" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "fixed" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/Money"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "rateBps" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "returnReason" : {
+            "type" : [ "string", "null" ]
+          },
+          "scopeRef" : {
+            "type" : [ "string", "null" ]
+          },
+          "scopeType" : {
+            "type" : "string",
+            "enum" : [ "GLOBAL", "CATEGORY", "ROUTE" ]
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "DRAFT", "PENDING_APPROVAL", "ACTIVE", "RETIRED" ]
+          },
+          "submittedById" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "submittedByName" : {
+            "type" : [ "string", "null" ]
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "createdAt", "effectiveFrom", "id", "rateBps", "scopeType", "status", "version" ]
+      },
+      "CommissionRuleInput" : {
+        "type" : "object",
+        "properties" : {
+          "changeNote" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "effectiveFrom" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "Absent, or already past at approval: from the moment of approval"
+          },
+          "fixed" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/Money"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "rateBps" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 10000,
+            "minimum" : 0
+          },
+          "scopeRef" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 36,
+            "minLength" : 0
+          },
+          "scopeType" : {
+            "type" : "string",
+            "enum" : [ "GLOBAL", "CATEGORY", "ROUTE" ]
+          }
+        },
+        "required" : [ "rateBps", "scopeType" ]
+      },
       "Community" : {
         "type" : "object",
         "properties" : {
@@ -2929,6 +3990,21 @@
         },
         "required" : [ "items", "nextCursor" ]
       },
+      "CursorPageDriverRide" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DriverRide"
+            }
+          },
+          "nextCursor" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "items", "nextCursor" ]
+      },
       "CursorPagePlace" : {
         "type" : "object",
         "properties" : {
@@ -2964,6 +4040,124 @@
           }
         },
         "required" : [ "platform" ]
+      },
+      "DistanceRule" : {
+        "type" : "object",
+        "properties" : {
+          "approvedByName" : {
+            "type" : [ "string", "null" ]
+          },
+          "base" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "categoryCode" : {
+            "type" : "string"
+          },
+          "changeNote" : {
+            "type" : [ "string", "null" ]
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "createdById" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "createdByName" : {
+            "type" : [ "string", "null" ]
+          },
+          "effectiveFrom" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "effectiveTo" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "maxFare" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "minFare" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "perKm" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "perMinute" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "returnReason" : {
+            "type" : [ "string", "null" ]
+          },
+          "roundingStepMinor" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "DRAFT", "PENDING_APPROVAL", "ACTIVE", "RETIRED" ]
+          },
+          "submittedById" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "submittedByName" : {
+            "type" : [ "string", "null" ]
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "base", "categoryCode", "createdAt", "effectiveFrom", "id", "maxFare", "minFare", "perKm", "perMinute", "roundingStepMinor", "status", "version" ]
+      },
+      "DistanceRuleInput" : {
+        "type" : "object",
+        "properties" : {
+          "base" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "categoryCode" : {
+            "type" : "string",
+            "maxLength" : 32,
+            "minLength" : 0
+          },
+          "changeNote" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "effectiveFrom" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "Absent, or already past at approval: from the moment of approval"
+          },
+          "maxFare" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "minFare" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "perKm" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "perMinute" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "roundingStepMinor" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "Santim; default 100",
+            "maximum" : 10000,
+            "minimum" : 1
+          }
+        },
+        "required" : [ "base", "categoryCode", "maxFare", "minFare", "perKm", "perMinute" ]
       },
       "DocumentApproval" : {
         "type" : "object",
@@ -3316,6 +4510,109 @@
         },
         "required" : [ "categoryCode", "plate" ]
       },
+      "DriverRide" : {
+        "type" : "object",
+        "properties" : {
+          "arrivalAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "bookingCutoffAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "cancelReason" : {
+            "type" : [ "string", "null" ]
+          },
+          "conditionalDeadlineAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "departureAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "departureCommitment" : {
+            "type" : "string",
+            "enum" : [ "GUARANTEED", "CONDITIONAL" ]
+          },
+          "enRouteBookingEnabled" : {
+            "type" : "boolean"
+          },
+          "farePerSeatFullRoute" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "minimumJourneyRevenue" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/Money"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "minimumPassengers" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "occurrenceDate" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "paymentMethods" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "CASH", "GATEWAY" ]
+            }
+          },
+          "publishedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "route" : {
+            "$ref" : "#/components/schemas/RideRoute"
+          },
+          "routeVersionId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "scheduleId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "seatsBooked" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "seatsTotal" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "segments" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RideSegment"
+            }
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "DRAFT", "PUBLISHED", "READY_TO_DEPART", "IN_PROGRESS", "COMPLETED", "CANCELLED", "NOT_OPERATED" ]
+          },
+          "stops" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RideStop"
+            }
+          },
+          "vehicle" : {
+            "$ref" : "#/components/schemas/RideVehicle"
+          }
+        },
+        "required" : [ "arrivalAt", "bookingCutoffAt", "departureAt", "departureCommitment", "enRouteBookingEnabled", "farePerSeatFullRoute", "id", "paymentMethods", "publishedAt", "route", "routeVersionId", "seatsBooked", "seatsTotal", "segments", "status", "stops", "vehicle" ]
+      },
       "DriverStatusChange" : {
         "type" : "object",
         "properties" : {
@@ -3357,6 +4654,269 @@
           }
         },
         "required" : [ "key", "number" ]
+      },
+      "FareLine" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "code" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "amount", "code" ]
+      },
+      "FarePreview" : {
+        "type" : "object",
+        "properties" : {
+          "fullRoute" : {
+            "$ref" : "#/components/schemas/FarePreviewPrice"
+          },
+          "routeVersionId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "sections" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FarePreviewSection"
+            }
+          }
+        },
+        "required" : [ "fullRoute", "routeVersionId", "sections" ]
+      },
+      "FarePreviewPrice" : {
+        "type" : "object",
+        "properties" : {
+          "commission" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "driverNet" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "farePerSeat" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "lines" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FareLine"
+            }
+          }
+        },
+        "required" : [ "commission", "driverNet", "farePerSeat", "lines" ]
+      },
+      "FarePreviewRequest" : {
+        "type" : "object",
+        "properties" : {
+          "at" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "categoryCode" : {
+            "type" : "string",
+            "maxLength" : 32,
+            "minLength" : 0
+          },
+          "draftDistanceRuleId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "draftFareTableId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "routeId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "categoryCode", "routeId" ]
+      },
+      "FarePreviewSection" : {
+        "type" : "object",
+        "properties" : {
+          "distanceM" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "fromNameEn" : {
+            "type" : "string"
+          },
+          "fromPlaceId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "price" : {
+            "$ref" : "#/components/schemas/FarePreviewPrice"
+          },
+          "source" : {
+            "type" : "string",
+            "enum" : [ "FARE_TABLE", "DISTANCE_RULE" ]
+          },
+          "toNameEn" : {
+            "type" : "string"
+          },
+          "toPlaceId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "distanceM", "fromNameEn", "fromPlaceId", "price", "source", "toNameEn", "toPlaceId" ]
+      },
+      "FareTable" : {
+        "type" : "object",
+        "properties" : {
+          "approvedByName" : {
+            "type" : [ "string", "null" ]
+          },
+          "categoryCode" : {
+            "type" : "string"
+          },
+          "changeNote" : {
+            "type" : [ "string", "null" ]
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "createdById" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "createdByName" : {
+            "type" : [ "string", "null" ]
+          },
+          "effectiveFrom" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "effectiveTo" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "entries" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FareTableEntry"
+            }
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "returnReason" : {
+            "type" : [ "string", "null" ]
+          },
+          "roundingStepMinor" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "routeCode" : {
+            "type" : "string"
+          },
+          "routeId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "DRAFT", "PENDING_APPROVAL", "ACTIVE", "RETIRED" ]
+          },
+          "submittedById" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "submittedByName" : {
+            "type" : [ "string", "null" ]
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "categoryCode", "createdAt", "effectiveFrom", "entries", "id", "roundingStepMinor", "routeCode", "routeId", "status", "version" ]
+      },
+      "FareTableEntry" : {
+        "type" : "object",
+        "properties" : {
+          "farePerSeat" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "fromNameEn" : {
+            "type" : "string"
+          },
+          "fromPlaceId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "toNameEn" : {
+            "type" : "string"
+          },
+          "toPlaceId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "farePerSeat", "fromNameEn", "fromPlaceId", "toNameEn", "toPlaceId" ]
+      },
+      "FareTableEntryInput" : {
+        "type" : "object",
+        "properties" : {
+          "farePerSeat" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "fromPlaceId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "toPlaceId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "farePerSeat", "fromPlaceId", "toPlaceId" ]
+      },
+      "FareTableInput" : {
+        "type" : "object",
+        "properties" : {
+          "categoryCode" : {
+            "type" : "string",
+            "maxLength" : 32,
+            "minLength" : 0
+          },
+          "changeNote" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "effectiveFrom" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "Absent, or already past at approval: from the moment of approval"
+          },
+          "entries" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FareTableEntryInput"
+            },
+            "maxItems" : 1225,
+            "minItems" : 0
+          },
+          "roundingStepMinor" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "Santim; default 100",
+            "maximum" : 10000,
+            "minimum" : 1
+          },
+          "routeId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "categoryCode", "entries", "routeId" ]
       },
       "LatLng" : {
         "type" : "object",
@@ -3488,6 +5048,19 @@
           }
         },
         "required" : [ "calendarDisplay", "capabilities", "id", "phone", "preferredLanguage", "roles", "status", "timeDisplay", "version" ]
+      },
+      "Money" : {
+        "type" : "object",
+        "properties" : {
+          "amountMinor" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "currency" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "amountMinor", "currency" ]
       },
       "NewCommunity" : {
         "type" : "object",
@@ -3622,6 +5195,174 @@
           }
         },
         "required" : [ "location", "nameAm", "nameEn", "pickupAllowed", "type" ]
+      },
+      "NewRecurringSchedule" : {
+        "type" : "object",
+        "properties" : {
+          "bookingCutoffMinutes" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "minimum" : 0
+          },
+          "daysOfWeek" : {
+            "type" : "array",
+            "description" : "ISO weekdays, Monday = 1",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32",
+              "maximum" : 7,
+              "minimum" : 1
+            },
+            "maxItems" : 7,
+            "minItems" : 0
+          },
+          "departureTime" : {
+            "type" : "string",
+            "description" : "HH:mm in Addis Ababa",
+            "pattern" : "^([01]\\d|2[0-3]):[0-5]\\d$"
+          },
+          "enRouteBookingEnabled" : {
+            "type" : [ "boolean", "null" ]
+          },
+          "paymentMethods" : {
+            "type" : "array",
+            "description" : "Only CASH for now",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "CASH", "GATEWAY" ]
+            },
+            "minItems" : 1
+          },
+          "returnTrip" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/RecurringReturnTrip"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "routeVersionId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "seatsOffered" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1
+          },
+          "serviceLocations" : {
+            "type" : [ "array", "null" ],
+            "items" : {
+              "$ref" : "#/components/schemas/RideServiceLocation"
+            },
+            "maxItems" : 100,
+            "minItems" : 0
+          },
+          "validFrom" : {
+            "type" : [ "string", "null" ],
+            "format" : "date",
+            "description" : "Default today"
+          },
+          "validUntil" : {
+            "type" : [ "string", "null" ],
+            "format" : "date",
+            "description" : "Last day, inclusive"
+          },
+          "vehicleId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "daysOfWeek", "departureTime", "paymentMethods", "routeVersionId", "seatsOffered", "vehicleId" ]
+      },
+      "NewRecurringScheduleResult" : {
+        "type" : "object",
+        "properties" : {
+          "returnSchedule" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/RecurringSchedule"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "schedule" : {
+            "$ref" : "#/components/schemas/RecurringSchedule"
+          }
+        },
+        "required" : [ "schedule" ]
+      },
+      "NewRide" : {
+        "type" : "object",
+        "properties" : {
+          "bookingCutoffMinutes" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "Default 10",
+            "minimum" : 0
+          },
+          "conditionalDeadlineAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "CONDITIONAL only; default 30 minutes before departure"
+          },
+          "departureAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "departureCommitment" : {
+            "type" : [ "string", "null" ],
+            "description" : "Default GUARANTEED",
+            "enum" : [ "GUARANTEED", "CONDITIONAL" ]
+          },
+          "enRouteBookingEnabled" : {
+            "type" : [ "boolean", "null" ],
+            "description" : "Passengers may ask to join on the way; default true"
+          },
+          "minimumJourneyRevenue" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/Money"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "minimumPassengers" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "minimum" : 1
+          },
+          "paymentMethods" : {
+            "type" : "array",
+            "description" : "Only CASH for now",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "CASH", "GATEWAY" ]
+            },
+            "minItems" : 1
+          },
+          "routeVersionId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "seatsOffered" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1
+          },
+          "serviceLocations" : {
+            "type" : [ "array", "null" ],
+            "items" : {
+              "$ref" : "#/components/schemas/RideServiceLocation"
+            },
+            "maxItems" : 100,
+            "minItems" : 0
+          },
+          "vehicleId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "departureAt", "paymentMethods", "routeVersionId", "seatsOffered", "vehicleId" ]
       },
       "NewRoute" : {
         "type" : "object",
@@ -4090,6 +5831,156 @@
         },
         "required" : [ "privacyVersion", "termsVersion" ]
       },
+      "PricingReturn" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "reason" ]
+      },
+      "RecurringReturnTrip" : {
+        "type" : "object",
+        "properties" : {
+          "departureTime" : {
+            "type" : "string",
+            "pattern" : "^([01]\\d|2[0-3]):[0-5]\\d$"
+          },
+          "routeVersionId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "departureTime", "routeVersionId" ]
+      },
+      "RecurringSchedule" : {
+        "type" : "object",
+        "properties" : {
+          "bookingCutoffMinutes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "daysOfWeek" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
+          "departureTime" : {
+            "type" : "string"
+          },
+          "enRouteBookingEnabled" : {
+            "type" : "boolean"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "lastSkipReason" : {
+            "type" : [ "string", "null" ]
+          },
+          "nextRides" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RecurringScheduleRide"
+            }
+          },
+          "pairedScheduleId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "paymentMethods" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "CASH", "GATEWAY" ]
+            }
+          },
+          "route" : {
+            "$ref" : "#/components/schemas/RideRoute"
+          },
+          "routeVersionId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "seatsOffered" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "ACTIVE", "PAUSED", "ENDED" ]
+          },
+          "validFrom" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "validUntil" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "vehicle" : {
+            "$ref" : "#/components/schemas/RideVehicle"
+          }
+        },
+        "required" : [ "bookingCutoffMinutes", "daysOfWeek", "departureTime", "enRouteBookingEnabled", "id", "nextRides", "paymentMethods", "route", "routeVersionId", "seatsOffered", "status", "validFrom", "vehicle" ]
+      },
+      "RecurringSchedulePatch" : {
+        "type" : "object",
+        "properties" : {
+          "daysOfWeek" : {
+            "type" : [ "array", "null" ],
+            "items" : {
+              "type" : "integer",
+              "format" : "int32",
+              "maximum" : 7,
+              "minimum" : 1
+            },
+            "maxItems" : 7,
+            "minItems" : 1
+          },
+          "departureTime" : {
+            "type" : [ "string", "null" ],
+            "pattern" : "^([01]\\d|2[0-3]):[0-5]\\d$"
+          },
+          "seatsOffered" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1
+          },
+          "status" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "ACTIVE", "PAUSED", "ENDED" ]
+          },
+          "validUntil" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          }
+        }
+      },
+      "RecurringScheduleRide" : {
+        "type" : "object",
+        "properties" : {
+          "departureAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "rideId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "DRAFT", "PUBLISHED", "READY_TO_DEPART", "IN_PROGRESS", "COMPLETED", "CANCELLED", "NOT_OPERATED" ]
+          }
+        },
+        "required" : [ "departureAt", "rideId", "status" ]
+      },
       "RefreshRequest" : {
         "type" : "object",
         "properties" : {
@@ -4214,6 +6105,234 @@
           }
         },
         "required" : [ "reason" ]
+      },
+      "RideCancellation" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0,
+            "pattern" : "(?s).*\\S.*"
+          }
+        },
+        "required" : [ "reason" ]
+      },
+      "RideDraft" : {
+        "type" : "object",
+        "properties" : {
+          "departureAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "routeVersionId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "seatsOffered" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1
+          },
+          "serviceLocations" : {
+            "type" : [ "array", "null" ],
+            "items" : {
+              "$ref" : "#/components/schemas/RideServiceLocation"
+            },
+            "maxItems" : 100,
+            "minItems" : 0
+          },
+          "vehicleId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "departureAt", "routeVersionId", "seatsOffered", "vehicleId" ]
+      },
+      "RideEstimate" : {
+        "type" : "object",
+        "properties" : {
+          "arrivalAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "farePerSeatFullRoute" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "fullOccupancy" : {
+            "$ref" : "#/components/schemas/RideFullOccupancy"
+          },
+          "sections" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RideSectionFare"
+            }
+          },
+          "stops" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RideStop"
+            }
+          }
+        },
+        "required" : [ "arrivalAt", "farePerSeatFullRoute", "fullOccupancy", "sections", "stops" ]
+      },
+      "RideFullOccupancy" : {
+        "type" : "object",
+        "properties" : {
+          "commission" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "driverNet" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "passengerFares" : {
+            "$ref" : "#/components/schemas/Money"
+          }
+        },
+        "required" : [ "commission", "driverNet", "passengerFares" ]
+      },
+      "RideRoute" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "directionType" : {
+            "type" : "string",
+            "enum" : [ "OUTBOUND", "RETURN", "OTHER" ]
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "nameAm" : {
+            "type" : "string"
+          },
+          "nameEn" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "directionType", "id", "nameAm", "nameEn" ]
+      },
+      "RideSectionFare" : {
+        "type" : "object",
+        "properties" : {
+          "farePerSeat" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "fromPlaceId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "toPlaceId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "farePerSeat", "fromPlaceId", "toPlaceId" ]
+      },
+      "RideSegment" : {
+        "type" : "object",
+        "properties" : {
+          "capacitySeats" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "endSeq" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "seatsReserved" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "seq" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "startSeq" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "capacitySeats", "endSeq", "seatsReserved", "seq", "startSeq" ]
+      },
+      "RideServiceLocation" : {
+        "type" : "object",
+        "properties" : {
+          "dropoff" : {
+            "type" : [ "boolean", "null" ]
+          },
+          "initialCollection" : {
+            "type" : [ "boolean", "null" ]
+          },
+          "pickup" : {
+            "type" : [ "boolean", "null" ]
+          },
+          "placeId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "placeId" ]
+      },
+      "RideStop" : {
+        "type" : "object",
+        "properties" : {
+          "dropoff" : {
+            "type" : "boolean"
+          },
+          "nameAm" : {
+            "type" : "string"
+          },
+          "nameEn" : {
+            "type" : "string"
+          },
+          "pickup" : {
+            "type" : "boolean"
+          },
+          "placeId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "plannedArrivalAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "plannedDepartureAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "seq" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "dropoff", "nameAm", "nameEn", "pickup", "placeId", "plannedArrivalAt", "plannedDepartureAt", "seq" ]
+      },
+      "RideVehicle" : {
+        "type" : "object",
+        "properties" : {
+          "categoryCode" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "make" : {
+            "type" : "string"
+          },
+          "model" : {
+            "type" : "string"
+          },
+          "plate" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "categoryCode", "id", "make", "model", "plate" ]
       },
       "RouteDetail" : {
         "type" : "object",

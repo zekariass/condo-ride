@@ -53,6 +53,7 @@ class AdminRouteController {
 
 	@Operation(operationId = "adminListRoutes", summary = "Routes with their current version")
 	@GetMapping
+	@PreAuthorize(StaffActor.ROUTE_READER)
 	List<RouteSummary> list(@RequestParam(required = false) UUID communityId,
 			@RequestParam(required = false) RouteStatus status) {
 		return routes.list(communityId, status);
@@ -69,6 +70,7 @@ class AdminRouteController {
 	@Operation(operationId = "adminGetRoute",
 			summary = "Route with the geometry, ordered locations and service windows of its current version")
 	@GetMapping("/{id}")
+	@PreAuthorize(StaffActor.ROUTE_READER)
 	RouteDetail get(@PathVariable UUID id) {
 		return routes.get(id);
 	}
@@ -90,6 +92,7 @@ class AdminRouteController {
 
 	@Operation(operationId = "adminListRouteVersions", summary = "All versions of a route, newest first")
 	@GetMapping("/{id}/versions")
+	@PreAuthorize(StaffActor.ROUTE_READER)
 	List<Version> versions(@PathVariable UUID id) {
 		return routes.versions(id);
 	}

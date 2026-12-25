@@ -1,16 +1,19 @@
-import { Tag } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 
+import { RoutePricingSummary } from "@/components/pricing/route-summary";
+import { RoleNote } from "@/components/role-gate";
 import { RouteEditor } from "@/components/routes/route-editor";
 import { ReverseRouteForm, RouteDetailsForm, RouteStatusActions } from "@/components/routes/route-settings";
+import { RouteViews } from "@/components/routes/route-views";
 import { ServiceHoursEditor } from "@/components/routes/service-hours";
 import { Card, cls, DirectionBadge, ErrorState, Skeleton, StatusBadge } from "@/components/ui";
-import { getRoute, listCommunities, listRoutes, listRouteVersions } from "@/lib/admin-api";
+import { getMe, getRoute, listCommunities, listRoutes, listRouteVersions } from "@/lib/admin-api";
 import { attempt } from "@/lib/api";
 import type { RouteVersion } from "@/lib/api-types";
 import { formatAddisDateTime, formatDuration, formatKm } from "@/lib/format";
+import { can, describeRoles, rolesNeeded } from "@/lib/roles";
 import { t } from "@/lib/strings";
 
 export const metadata: Metadata = { title: "Route" };
@@ -38,7 +41,8 @@ function Panel({ title, aside, children }: { title: string; aside?: ReactNode; c
 
 async function Detail({ params }: { params: PageProps<"/routes/[id]">["params"] }) {
   const { id } = await params;
-  const [route, routes, communities, versions] = await Promise.all([
+  const [me, route, routes, communities, versions] = await Promise.all([
+    getMe(),
     attempt(() => getRoute(id)),
     attempt(() => listRoutes()),
     attempt(listCommunities),
@@ -62,14 +66,16 @@ async function Detail({ params }: { params: PageProps<"/routes/[id]">["params"] 
 
   const r = route.data;
   const community = communities.data?.find((c) => c.id === r.originCommunityId);
-  const readOnly = r.status === "RETIRED";
+  const canManage = can(me.roles, "routes.manage");
+  const readOnly = r.status === "RETIRED" || !canManage;
+  const note = t.routes.readOnly(rolesNeeded("routes.manage"), describeRoles(me.roles));
 
   return (
     // Keyed by route so client state (unsaved stops, form values) never leaks from one route to the next.
     <div key={r.id} className="flex flex-col gap-4 min-[1400px]:flex-row min-[1400px]:items-start">
       <Card className="flex min-w-0 flex-1 flex-col gap-3.5 p-3.5">
         <header className="flex flex-wrap items-center gap-2">
-          <h2 className="min-w-0 flex-1 text-base font-bold">
+          <h2 className="min-w-0 flex-1 basis-60 text-base font-bold">
             {r.code} · {r.nameEn}
             <span className="block text-xs font-normal text-muted" lang="am">
               {r.nameAm}
@@ -78,29 +84,30 @@ async function Detail({ params }: { params: PageProps<"/routes/[id]">["params"] 
           </h2>
           <DirectionBadge direction={r.directionType} />
           <StatusBadge status={r.status} />
+          <RouteViews routeId={r.id} current="stops" />
         </header>
-        <RouteEditor route={r} />
+        {canManage ? null : <RoleNote title={note.title} body={note.body} />}
+        <RouteEditor route={r} canManage={canManage} />
       </Card>
 
       <div className="flex w-full shrink-0 flex-col gap-4 min-[1400px]:w-95">
         <Panel title={t.routes.settings.title} aside={<StatusBadge status={r.status} />}>
-          <RouteStatusActions route={r} />
-          <RouteDetailsForm route={r} />
+          {canManage ? <RouteStatusActions route={r} /> : null}
+          <RouteDetailsForm route={r} readOnly={readOnly} />
+        </Panel>
+        <Panel title={t.pricing.title}>
+          <Suspense fallback={<Skeleton className="h-32" />}>
+            <RoutePricingSummary routeId={r.id} hasStops={!!r.currentVersion} />
+          </Suspense>
         </Panel>
         <Panel title={t.routes.reverse.title}>
-          {routes.error ? <p className="text-xs text-danger">{routes.error.friendly}</p> : <ReverseRouteForm route={r} routes={routes.data} />}
+          {routes.error ? <p className="text-xs text-danger">{routes.error.friendly}</p> : <ReverseRouteForm route={r} routes={routes.data} readOnly={readOnly} />}
         </Panel>
         <Panel title={t.routes.hours.title}>
           <ServiceHoursEditor routeId={r.id} windows={r.serviceWindows} readOnly={readOnly} />
         </Panel>
         <Panel title={t.routes.versions.title}>
           {versions.error ? <p className="text-xs text-danger">{versions.error.friendly}</p> : <VersionList versions={versions.data} />}
-        </Panel>
-        <Panel title={t.routes.pricing.title} aside={<span className="rounded-lg bg-canvas px-2 py-1 text-[11px] font-semibold text-muted">M3</span>}>
-          <div className="flex items-start gap-3 rounded-control border border-dashed border-line p-3">
-            <Tag size={18} className="mt-0.5 shrink-0 text-teal" aria-hidden />
-            <p className="text-xs text-muted">{t.routes.pricing.body}</p>
-          </div>
         </Panel>
       </div>
     </div>

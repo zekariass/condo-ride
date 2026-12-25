@@ -58,20 +58,24 @@ class Checklists {
 	}
 
 	Checklist of(DriverProfile profile) {
+		return of(profile, today());
+	}
+
+	/** As it will stand on {@code day}, going by the documents approved so far. */
+	Checklist of(DriverProfile profile, LocalDate day) {
 		List<VehicleView> own = vehicles.ofDriver(profile.userId())
 			.stream()
 			.filter(vehicle -> vehicle.status() != Status.RETIRED)
 			.toList();
 		List<VerificationDocument> stored = documents.current(profile.userId(),
 				own.stream().map(VehicleView::id).toList());
-		LocalDate today = today();
 		OperatorTypeSettings type = operatorTypes.get(profile.operatorType());
 		List<Slot> driverSlots = slots(type, OwnerType.DRIVER, null, null,
-				stored.stream().filter(document -> document.ownerType() == OwnerType.DRIVER).toList(), today);
+				stored.stream().filter(document -> document.ownerType() == OwnerType.DRIVER).toList(), day);
 		List<VehicleDocuments> vehicleDocuments = own.stream()
-			.map(vehicle -> ofVehicle(profile, vehicle, vehicle.relation(), stored, today))
+			.map(vehicle -> ofVehicle(profile, vehicle, vehicle.relation(), stored, day))
 			.toList();
-		return new Checklist(profile, driverSlots, vehicleDocuments, today);
+		return new Checklist(profile, driverSlots, vehicleDocuments, day);
 	}
 
 	/** A vehicle seen by an officer: what it needs for one of its drivers. */

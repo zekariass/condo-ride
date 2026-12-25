@@ -44,14 +44,22 @@ const PERIOD_EN: Record<DayPeriod, string> = { morning: 'morning', afternoon: 'a
  */
 export function formatTime(instant: Date | string, prefs: Pick<DisplayPrefs, 'clock' | 'language'>): string {
   const { hour, minute } = addisParts(toDate(instant));
+  return formatClock(hour, minute, prefs);
+}
+
+/** A wall-clock time in Addis Ababa, hour 0–23, written like formatTime. */
+export function formatClock(hour: number, minute: number, prefs: Pick<DisplayPrefs, 'clock' | 'language'>): string {
+  const { time, period } = clockParts(hour, minute, prefs);
+  if (!period) return time;
+  return prefs.language === 'am' ? `${period} ${time}` : `${time} ${period}`;
+}
+
+/** The same in two pieces, for the time tiles; international time has no period. */
+export function clockParts(hour: number, minute: number, prefs: Pick<DisplayPrefs, 'clock' | 'language'>): { time: string; period?: string } {
   const mm = String(minute).padStart(2, '0');
-  if (prefs.clock === 'international') {
-    return `${String(hour).padStart(2, '0')}:${mm}`;
-  }
+  if (prefs.clock === 'international') return { time: `${String(hour).padStart(2, '0')}:${mm}` };
   const eth = toEthiopianClock(hour, minute);
-  return prefs.language === 'am'
-    ? `${PERIOD_AM[eth.period]} ${eth.hour}:${mm}`
-    : `${eth.hour}:${mm} ${PERIOD_EN[eth.period]}`;
+  return { time: `${eth.hour}:${mm}`, period: (prefs.language === 'am' ? PERIOD_AM : PERIOD_EN)[eth.period] };
 }
 
 const ETH_MONTHS_AM = ['መስከረም', 'ጥቅምት', 'ኅዳር', 'ታኅሣሥ', 'ጥር', 'የካቲት', 'መጋቢት', 'ሚያዝያ', 'ግንቦት', 'ሰኔ', 'ሐምሌ', 'ነሐሴ', 'ጳጉሜን'];
@@ -76,6 +84,16 @@ export function formatDate(instant: Date | string, prefs: Pick<DisplayPrefs, 'ca
   }
   const month = (am ? GREG_MONTHS_AM : GREG_MONTHS_EN)[date.month - 1];
   return am ? `${wd} ${month} ${date.day} ${date.year}` : `${wd} ${date.day} ${month} ${date.year}`;
+}
+
+const WEEKDAY_LETTERS_AM = ['እ', 'ሰ', 'ማ', 'ረ', 'ሐ', 'ዓ', 'ቅ'];
+const WEEKDAY_LETTERS_EN = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+
+/** Name or one-letter form of an ISO weekday (Monday = 1 … Sunday = 7). */
+export function weekdayName(iso: number, language: Language, style: 'short' | 'letter' = 'short'): string {
+  const letters = language === 'am' ? WEEKDAY_LETTERS_AM : WEEKDAY_LETTERS_EN;
+  const names = language === 'am' ? WEEKDAYS_AM : WEEKDAYS_EN;
+  return (style === 'letter' ? letters : names)[iso % 7];
 }
 
 export function monthNames(prefs: Pick<DisplayPrefs, 'calendar' | 'language'>): readonly string[] {

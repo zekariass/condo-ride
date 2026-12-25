@@ -11,6 +11,8 @@ import com.condoride.jooq.geo.tables.Communities.CommunitiesPath;
 import com.condoride.jooq.geo.tables.RouteServiceWindows.RouteServiceWindowsPath;
 import com.condoride.jooq.geo.tables.RouteVersions.RouteVersionsPath;
 import com.condoride.jooq.geo.tables.records.RoutesRecord;
+import com.condoride.jooq.pricing.tables.DirectionalPricingRules.DirectionalPricingRulesPath;
+import com.condoride.jooq.pricing.tables.FareTables.FareTablesPath;
 
 import java.time.Instant;
 import java.util.Arrays;
@@ -249,6 +251,32 @@ public class Routes extends TableImpl<RoutesRecord> {
             _routeVersions = new RouteVersionsPath(this, null, Keys.ROUTE_VERSIONS__ROUTE_VERSIONS_ROUTE_FKEY.getInverseKey());
 
         return _routeVersions;
+    }
+
+    private transient DirectionalPricingRulesPath _directionalPricingRules;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>pricing.directional_pricing_rules</code> table
+     */
+    public DirectionalPricingRulesPath directionalPricingRules() {
+        if (_directionalPricingRules == null)
+            _directionalPricingRules = new DirectionalPricingRulesPath(this, null, com.condoride.jooq.pricing.Keys.DIRECTIONAL_PRICING_RULES__DIRECTIONAL_PRICING_RULES_ROUTE_FKEY.getInverseKey());
+
+        return _directionalPricingRules;
+    }
+
+    private transient FareTablesPath _fareTables;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>pricing.fare_tables</code> table
+     */
+    public FareTablesPath fareTables() {
+        if (_fareTables == null)
+            _fareTables = new FareTablesPath(this, null, com.condoride.jooq.pricing.Keys.FARE_TABLES__FARE_TABLES_ROUTE_FKEY.getInverseKey());
+
+        return _fareTables;
     }
 
     @Override

@@ -61,6 +61,9 @@ spring:
       enabled: true
   jackson:
     default-property-inclusion: non_null
+    deserialization:
+      # 120.75 for an integer (santim above all) is an error, never silently 120.
+      accept-float-as-int: false
   servlet:
     multipart:
       enabled: false
@@ -160,6 +163,18 @@ condoride:
   fleet:
     # Vehicle registrations and edits per driver; each one reveals whether a plate is taken.
     plate-checks-per-driver: { max: 20, window: 1h }
+  ride:
+    # Limits of publishing (technical design §8.1).
+    publish-horizon: 30d
+    turnaround-buffer: 15m
+    booking-cutoff-minutes: 10
+    max-booking-cutoff-minutes: 720
+    conditional-decision-before: 30m
+    # Recurring schedules: rides are published this many days ahead by the hourly job.
+    generation-days: 14
+  pricing:
+    # How long a passenger may book at a quoted fare (technical design §12).
+    quote-ttl: 10m
   sms:
     # none (default until D-24 picks an aggregator) | dev-inbox (local and tests only)
     provider: ${CONDO_SMS_PROVIDER:none}

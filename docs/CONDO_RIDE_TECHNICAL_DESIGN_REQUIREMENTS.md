@@ -184,13 +184,26 @@ States: `DRAFT`, `PUBLISHED`, `READY_TO_DEPART`, `IN_PROGRESS`, `COMPLETED`, `CA
 | From → To | Trigger / actor | Preconditions | Side effects | Reversible |
 |---|---|---|---|---|
 | (new) → `DRAFT` | Driver saves without publishing | Approved driver | — | — |
-| `DRAFT` → `PUBLISHED` | Driver publishes; schedule generator | Driver approved, documents valid, vehicle approved, seats ≤ capacity, route selected, departure in future/horizon, at least one collection point | `RidePublished`; route alerts evaluated; segments generated | Yes, to `CANCELLED` |
+| `DRAFT` → `PUBLISHED` | Driver publishes; schedule generator | See *Publishing* below | `RidePublished`; route alerts evaluated; stops and segments generated | Yes, to `CANCELLED` |
 | `PUBLISHED` → `READY_TO_DEPART` | Driver "Ready" or system at T-15 min (configurable) | — | Manifest refreshed; passengers notified | No |
 | `PUBLISHED`/`READY_TO_DEPART` → `IN_PROGRESS` | Driver starts pickup navigation or ride | Required bookings are boarded, no-show or still pending at later pickups | `RideStarted`; live tracking on; en-route booking becomes available if enabled | No |
 | `IN_PROGRESS` → `COMPLETED` | Driver "Complete"; operations on behalf with evidence | Every booking is `COMPLETED`, `NO_SHOW` or `CANCELLED`; cash collection recorded for each cash booking | `RideCompleted` → earnings, liabilities, waivers, reward progress, cashback | No (corrections via adjustments) |
 | `DRAFT`/`PUBLISHED`/`READY_TO_DEPART` → `CANCELLED` | Driver, operations, system (driver suspended) | Not started | Active bookings cancelled with applicable refunds; driver reliability event when at fault | No |
 | `PUBLISHED`/`READY_TO_DEPART` → `NOT_OPERATED` | Conditional departure deadline or departure grace passes | Minimum passengers/revenue not met and driver declines to operate | Bookings cancelled without passenger fault; full digital/wallet refunds or explicit alternatives; no ride earnings or cash commission liability | No |
 | `IN_PROGRESS` (stale) | Not completed by planned arrival + 3 h | — | Operations alert; **no automatic completion** (protects cash-liability accuracy) | — |
+
+**Publishing** (M3a). There is no draft endpoint: `POST /v1/driver/rides` creates the ride as `PUBLISHED`. One transaction, in this order:
+
+1. Lock the driver profile, then the vehicle (`PublishEligibility.lockAndCheck`; same order as §8.6). Two rides of one driver, or of one shared vehicle, are published one after the other.
+2. Driver `APPROVED`; this vehicle linked, `APPROVED` and of an allowed category; every required driver and vehicle document in force on the **departure day in Addis Ababa**, not only today.
+3. Route `ACTIVE` and the version its current one; 1 ≤ seats ≤ approved seats; valid service locations; departure in the future, at most `condoride.ride.publish-horizon` (30 days) ahead and inside the service windows, if the route has any; valid departure policy.
+4. No active ride (`PUBLISHED`, `READY_TO_DEPART`, `IN_PROGRESS`) of the driver or vehicle overlaps, from planned departure to planned arrival plus `turnaround-buffer` (15 minutes).
+5. Every bookable section and the full route have a fare.
+6. Insert the ride, service locations, stops, segments, history row and `RidePublished`.
+
+Error codes are in API specification §3.10.
+
+**Driver suspended or deactivated.** `DriverStatusChanged` cancels the driver's not-started rides (actor `SYSTEM`, reason `DRIVER_SUSPENDED` or `DRIVER_DEACTIVATED`) and pauses the active schedules. The consumer is idempotent, and a late event leaves rides alone that were created after it. A reinstated driver resumes schedules by hand. Rides in progress are left to operations.
 
 **Bookability** (computed): `PUBLISHED` or `READY_TO_DEPART` before cutoff with enough seats on every requested section; `IN_PROGRESS` when en-route booking is enabled and the pickup is still ahead.
 
@@ -397,6 +410,14 @@ write history + outbox event
 
 Because rows are always locked in ascending `seq`, concurrent overlapping reservations serialise without deadlock. A multi-segment, multi-seat reservation is all-or-nothing.
 
+The ride module offers these steps to booking through `ride.application.Rides`:
+
+- `lock(rideId)`: the ride row `FOR UPDATE`, returned with stops and segments. Always before the segments; several rides in ascending id order.
+- `reserve(rideId, fromStopSeq, toStopSeq, seats)`: locks segments `fromStopSeq … toStopSeq − 1` in ascending `seq`, checks each against its `capacity_seats`, and increments all of them or fails with `SEATS_UNAVAILABLE`. It returns the segment numbers for the allocation rows. The failure marks the transaction for rollback, so look for alternatives in a new one.
+- `release(…)` with the same arguments: decrements them, and refuses to go below zero.
+
+All three need an active transaction (`MANDATORY`).
+
 ### 10.2 Release exactly once
 
 - Release happens in the same transaction as the booking transition from an active state (`HELD`, `PENDING_DRIVER_APPROVAL`, `CONFIRMED`, `BOARDED`) to an inactive one.
@@ -430,7 +451,7 @@ Consumers are idempotent: `platform.processed_events(consumer, event_id)` has a 
 
 | Job | Frequency | Notes |
 |---|---|---|
-| Recurring ride generation | Hourly | Idempotent via `UNIQUE (schedule_id, occurrence_date)`; also generates recurring seat bookings |
+| Recurring ride generation (`schedule-generation`) | Hourly | Details below the table. Also generates recurring seat bookings (M3b) |
 | Seat-hold expiry | 30 s | |
 | Driver response deadline expiry | 15 s | For en-route bookings awaiting driver approval |
 | Route alert matching (catch-up) | 1 min | Finds unmatched published rides and evaluates alerts |
@@ -445,6 +466,12 @@ Consumers are idempotent: `platform.processed_events(consumer, event_id)` has a 
 | Location trail retention purge | Daily | |
 | Analytics aggregates | Hourly / daily | |
 
+**Recurring ride generation** (`ScheduleGenerator`): today and the next `condoride.ride.generation-days` (14) calendar days in Addis Ababa, for every `ACTIVE` schedule; also right after a schedule is created or changed.
+
+- Each day has its own transaction with the locks and rules of §8.1, reads the schedule again under lock, and is published at most once (check under lock, plus `UNIQUE (schedule_id, occurrence_date)`). A cancelled day counts as published. A departure time that has already passed is ignored.
+- A day that breaks a rule, or fails unexpectedly, is skipped and never stops the others. `last_skip_reason` keeps the error code of the first skipped day of the round; the next round tries the day again and clears the reason when nothing is skipped.
+- When the route has a newer current version, that one is used if every place the driver chose is still on it, otherwise the day is skipped with `ROUTE_INCOMPATIBLE`. A schedule without chosen places always follows the route.
+
 ### 11.3 Event catalogue (initial)
 
 `RidePublished`, `RideReadyToDepart`, `RideStarted`, `RideCompleted`, `RideCancelled`, `RideNotOperated`, `ScheduleInstancesGenerated`, `BookingHeld`, `BookingPendingDriverApproval`, `BookingDriverAccepted`, `BookingDriverRejected`, `BookingConfirmed`, `BookingCancelled`, `BookingExpired`, `PassengerBoarded`, `PassengerDroppedOff`, `PassengerNoShow`, `CashCollectionRecorded`, `CashCollectionDisputed`, `RouteAlertMatched`, `RouteAlertNotified`, `DriverApproved`, `DriverSuspended`, `DriverDocumentExpiring`, `DriverDocumentExpired`, `PaymentSucceeded`, `PaymentFailed`, `RefundCompleted`, `PayoutCompleted`, `PayoutFailed`, `DriverDepositPosted`, `CommissionLiabilityCreated`, `CommissionLiabilitySettled`, `DriverCashEligibilityChanged`, `DriverRewardQualified`, `DriverRewardAwarded`, `CommissionWaived`, `PassengerRewardAwarded`, `PassengerRewardReversed`, `SosTriggered`, `IncidentReported`.
@@ -454,14 +481,16 @@ Each event has `eventId` (UUID), `type`, `version`, `occurredAt`, `aggregateId`,
 ## 12. Pricing engine
 
 - **Inputs:** route version/direction and pickup/drop-off locations or offsets, road-network distance/duration for the passenger section, vehicle category, seats, departure/pickup time, time band, campaign context and the passenger's promotions.
-- **Reference fare:** fare-table entry for (fare table version, from location, to location, category) → else the distance rule `max(min, base + perKm·km + perMin·min)` capped at the maximum → directional/time-band adjustment rule → rounding to the configured step.
+- **Reference fare:** fare-table entry for (fare table version, from location, to location, category) → else the distance rule `max(min, base + perKm·km + perMin·min)` capped at the maximum → directional/time-band adjustment rule → rounding to the configured step. Without a fare table entry and a distance rule, or without a commission rule, in effect at the pickup time the answer is `FARE_NOT_AVAILABLE`.
 - **Platform control:** administrators own fare tables, distance rules, directional rules and min/max limits. There is no driver fare adjustment band. The platform controls all pricing. **[AGREED]**
-- **Directional rules:** `pricing.directional_pricing_rules` supports route/direction, time period and vehicle category. Every adjustment is visible as a quote line and constrained by min/max fares.
+- **Rule life cycle** (fare tables, distance rules, commission rules): `DRAFT` → `PENDING_APPROVAL` → `ACTIVE` → `RETIRED`, or back to `DRAFT` with a reason. `FINANCE_OFFICER` edits and submits; `FINANCE_APPROVER` approves or returns, but never a version they created, edited or submitted (checked by the service and by the database). Approval takes an advisory lock on the rule's scope, never starts in the past, ends the version in effect at the new start and runs until the next one already scheduled, so exactly one version applies at any instant once a scope has its first one. The change-over is exact to the microsecond: `effective_from <= pickup < effective_to`.
+- **Directional rules:** `pricing.directional_pricing_rules` supports route/direction, origin community, time period and vehicle category. One rule applies: the highest priority, then the most specific, then the newest. Its percentage and fixed amount, limited by its own min/max fares, are one visible `DIRECTIONAL` line. It applies after the distance rule's limits, so only its own limits bound the result. **[OPEN]** There are no admin endpoints for these rules yet.
 - **Discounts:** platform-funded only (reduce what the passenger pays, not the driver's fare or the commission base) **[RECOMMENDATION, D-09]**.
-- **Commission:** the matching `commission_rules` row by priority (driver programme > route/direction > category > global) and effective date; `rate_bps` and/or `fixed_minor` on the configured base; optional tax lines (`D-14`).
+- **Commission:** the most specific `commission_rules` row in effect (route > category > global); `rate_bps` of the driver's total fare, rounded half-up to the santim, plus `fixed_minor` once per priced booking, never more than the fare. Driver-programme and direction scopes, another base and tax lines (`D-14`) are not built yet.
 - **Driver economics estimate:** for a ride, the pricing service returns total passenger fares, estimated commission, applicable taxes/fees, expected driver net and reward effects. These are estimates, not guarantees. They never create ledger postings, liabilities, receivables or reward qualifications before the underlying booking/ride completion events.
-- **Quote:** stored in `pricing.fare_quotes` with a full breakdown (`lines jsonb`), rule versions and expiry (default 10 minutes). The booking copies the totals and references the quote **[AGREED snapshot]**.
-- **Money:** `bigint` minor units (santim), with currency on every amount. Integer arithmetic only; percentages are basis points; rounding is half-up to the configured step and documented in tests.
+- **Quote:** stored in `pricing.fare_quotes` with a full breakdown (`lines jsonb`), rule versions and expiry (`condoride.pricing.quote-ttl`, 10 minutes). Later rule changes never alter a stored quote. The booking copies the totals and references the quote **[AGREED snapshot]**.
+- **Money:** `bigint` minor units (santim), with currency on every amount. Integer arithmetic only; percentages are basis points; the fare per seat is rounded once, at the end, half-up to the configured step. Breakdown lines are whole santim and the `ROUNDING` line closes the difference, so they always add up to the fare. Typed-in fares and limits must be multiples of the step.
+- **For other modules:** `pricing.application.Fares` prices sections and stores quotes. Callers pass the section; pricing depends on neither `ride` nor `booking`.
 - **Margin reporting:** quotes and completed rides carry enough rule/campaign references for finance to report promotion and reward expenditure against commission revenue, gateway costs and contribution margin by route, direction and period.
 
 ## 13. Financial architecture (summary)
@@ -546,7 +575,7 @@ The full design is in the payments document. Key decisions:
   - **Staff management** (`StaffManagement`, API §2.9.3): only a GLOBAL `PLATFORM_ADMIN`, checked in the database on every call. Each change takes one PostgreSQL advisory lock, checks the administrator's role again and then locks the account, so of two administrators removing each other at once the second is refused and one active `PLATFORM_ADMIN` always remains. Nobody can change their own roles, disable themselves, or reset their own password or MFA through it (that would bypass the current password). A role change, disable or reset revokes the person's sessions and consumes open `mfaToken`s in the same transaction. Sign-in locks the staff row before the challenge and compares the password hash again under that lock, so an old password cannot finish a sign-in after a reset.
   - **Temporary passwords:** 20 random characters (about 99 bits), returned once with `no-store`, stored only as a hash, never logged or audited. While `must_change_password` is set, a filter after authorisation (`StaffPasswordGate`) refuses every `/admin/v1` call except `me`, `me/password` and `auth/*`; new endpoints are closed by default. Changing one's own password needs the current one, is limited to 5 attempts per person per 15 minutes and ends the person's other sessions.
   - **Audit:** `STAFF_USER_CREATED`, `STAFF_MFA_ENROLLED`, `STAFF_SIGNED_IN` and `STAFF_SIGNED_OUT` are written to `admin.audit_logs` in the same transaction. Failed attempts on a known account are SYSTEM entries `STAFF_SIGN_IN_FAILED` with the reason (`WRONG_PASSWORD`, `ACCOUNT_DISABLED`, `WRONG_MFA_CODE`, `MFA_ATTEMPTS_EXHAUSTED`); attempts on unknown emails are only logged, with the email redacted (`h***@domain`). Passwords, codes, secrets, `mfaToken`s and tokens are never logged or audited.
-  - **Bootstrap:** with `CONDO_BOOTSTRAP_ADMIN_EMAIL`, `CONDO_BOOTSTRAP_ADMIN_PASSWORD` and `CONDO_BOOTSTRAP_ADMIN_FULL_NAME` set, startup creates a global `PLATFORM_ADMIN` while there are no staff users (under a PostgreSQL advisory lock). The `local` profile uses this to seed `admin@condoride.local` / `condo-ride-local-admin`, and adds `officer@condoride.local` (VERIFICATION_OFFICER); the admin password is refused under `staging` and `prod`. New accounts enrol MFA at their first sign-in.
+  - **Bootstrap:** with `CONDO_BOOTSTRAP_ADMIN_EMAIL`, `CONDO_BOOTSTRAP_ADMIN_PASSWORD` and `CONDO_BOOTSTRAP_ADMIN_FULL_NAME` set, startup creates a global `PLATFORM_ADMIN` while there are no staff users (under a PostgreSQL advisory lock). The `local` profile uses this to seed `admin@condoride.local` / `condo-ride-local-admin`, and adds `officer@condoride.local` (VERIFICATION_OFFICER), `finance@condoride.local` (FINANCE_OFFICER) and `approver@condoride.local` (FINANCE_APPROVER); the admin password is refused under `staging` and `prod`. New accounts enrol MFA at their first sign-in.
 - Changing the phone number requires OTP on both the old and new numbers or a support identity check.
 - **[OPEN D-16]** Fayda (national digital ID) verification for drivers if authorised relying-party access is obtainable; otherwise manual document review.
 

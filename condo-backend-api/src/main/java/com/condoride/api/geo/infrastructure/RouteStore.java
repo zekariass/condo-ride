@@ -58,6 +58,14 @@ public class RouteStore {
 		return db.selectFrom(ROUTES).where(ROUTES.ID.eq(id)).fetchOptional();
 	}
 
+	public List<RoutesRecord> findByIds(Collection<UUID> ids) {
+		return db.selectFrom(ROUTES).where(ROUTES.ID.in(ids)).fetch();
+	}
+
+	public List<RouteVersionsRecord> versionsByIds(Collection<UUID> versionIds) {
+		return db.selectFrom(ROUTE_VERSIONS).where(ROUTE_VERSIONS.ID.in(versionIds)).fetch();
+	}
+
 	public Optional<RoutesRecord> findByCode(String code) {
 		return db.selectFrom(ROUTES).where(ROUTES.CODE.eq(code)).fetchOptional();
 	}

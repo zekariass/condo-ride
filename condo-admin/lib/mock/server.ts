@@ -10,7 +10,7 @@ import "server-only";
  *
  * Sign-in: the staff accounts live in m2.ts (password `dev-password`: admin@ Platform admin, officer@ Verification
  * officer, ops@ Operations manager, new@ enrols first, temp@ with `temporary-pass-1` must change it;
- * disabled@condoride.et → ACCOUNT_DISABLED); rate@condoride.et → RATE_LIMITED. The TOTP code is 123456. The real
+ * disabled@condoride.et → ACCOUNT_DISABLED); rate@condoride.et → RATE_LIMITED. The finance accounts are in m3a.ts. The TOTP code is 123456. The real
  * backend's local account (admin@condoride.local / condo-ride-local-admin, enrols on first sign-in) works too.
  */
 import { randomUUID } from "node:crypto";
@@ -37,6 +37,7 @@ import type {
 import type { RawResponse } from "../api";
 import { haversineM } from "../geo";
 import { accountById, findAccount, handleM2, profileOf } from "./m2";
+import { handleM3a } from "./m3a";
 import { empty, invalid, ok, problem } from "./util";
 
 const CODE = "123456";
@@ -224,6 +225,20 @@ function seed(): MockState {
       { placeId: "p-cmc-michael", pickupAllowed: true, dropoffAllowed: true },
       { placeId: "p-bole", pickupAllowed: false, dropoffAllowed: true },
     ], 1, "STRAIGHT_LINE"),
+    // Twelve stops, for the wide fare matrix.
+    withVersion(state, {
+      id: "r-21",
+      code: "R-21",
+      nameEn: "Lebu → Shiro Meda",
+      nameAm: "ለቡ → ሽሮ ሜዳ",
+      directionType: "OTHER",
+      status: "DRAFT",
+      serviceWindows: [],
+    }, ["p-lebu", "p-sarbet", "p-mexico", "p-meskel", "p-kazanchis", "p-megenagna", "p-cmc-roundabout", "p-gerji", "p-bole-atlas", "p-4kilo", "p-6kilo", "p-shiro-meda"].map((placeId, i, all) => ({
+      placeId,
+      pickupAllowed: i < all.length - 1,
+      dropoffAllowed: i > 0,
+    })), 1, "OSRM"),
   );
   return state;
 }
@@ -470,6 +485,13 @@ export async function handleMock(method: string, path: string, body: unknown, to
 
   const m2 = handleM2({ method, p, q, b, body, me, token: token!, sessions: state.sessions, communityIds: state.communities.map((c) => c.id) });
   if (m2) return m2;
+  const pricing = handleM3a({ method, p, q, b, me, routes: state.routes });
+  if (pricing) return pricing;
+  // Finance roles read routes and nothing else here. (The API refuses every role but Platform admin and Operations
+  // manager; the mock is looser for the other roles.)
+  const mine = me.roles.map((r) => r.role);
+  if (mine.length && mine.every((r) => r === "FINANCE_OFFICER" || r === "FINANCE_APPROVER") && !(method === "GET" && /^\/routes(\/[^/]+(\/versions)?)?$/.test(p)))
+    return problem(403, "FORBIDDEN");
   if (method === "GET" && p === "/communities") return ok(state.communities);
 
   if (method === "GET" && p === "/places") {

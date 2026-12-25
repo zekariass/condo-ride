@@ -10,6 +10,8 @@ import com.condoride.jooq.fleet.Fleet;
 import com.condoride.jooq.geo.Geo;
 import com.condoride.jooq.identity.Identity;
 import com.condoride.jooq.platform.Platform;
+import com.condoride.jooq.pricing.Pricing;
+import com.condoride.jooq.ride.Ride;
 
 import java.util.Arrays;
 import java.util.List;
@@ -63,6 +65,16 @@ public class DefaultCatalog extends CatalogImpl {
     public final Platform PLATFORM = Platform.PLATFORM;
 
     /**
+     * The schema <code>pricing</code>.
+     */
+    public final Pricing PRICING = Pricing.PRICING;
+
+    /**
+     * The schema <code>ride</code>.
+     */
+    public final Ride RIDE = Ride.RIDE;
+
+    /**
      * No further instances allowed
      */
     private DefaultCatalog() {
@@ -77,7 +89,9 @@ public class DefaultCatalog extends CatalogImpl {
             Fleet.FLEET,
             Geo.GEO,
             Identity.IDENTITY,
-            Platform.PLATFORM
+            Platform.PLATFORM,
+            Pricing.PRICING,
+            Ride.RIDE
         );
     }
 

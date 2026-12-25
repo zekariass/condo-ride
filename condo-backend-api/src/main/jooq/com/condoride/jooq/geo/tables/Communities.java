@@ -13,6 +13,7 @@ import com.condoride.jooq.geo.tables.Places.PlacesPath;
 import com.condoride.jooq.geo.tables.Routes.RoutesPath;
 import com.condoride.jooq.geo.tables.records.CommunitiesRecord;
 import com.condoride.jooq.identity.tables.Users.UsersPath;
+import com.condoride.jooq.pricing.tables.DirectionalPricingRules.DirectionalPricingRulesPath;
 
 import java.util.Arrays;
 import java.util.Collection;
@@ -241,6 +242,19 @@ public class Communities extends TableImpl<CommunitiesRecord> {
             _routes = new RoutesPath(this, null, Keys.ROUTES__ROUTES_ORIGIN_COMMUNITY_FKEY.getInverseKey());
 
         return _routes;
+    }
+
+    private transient DirectionalPricingRulesPath _directionalPricingRules;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>pricing.directional_pricing_rules</code> table
+     */
+    public DirectionalPricingRulesPath directionalPricingRules() {
+        if (_directionalPricingRules == null)
+            _directionalPricingRules = new DirectionalPricingRulesPath(this, null, com.condoride.jooq.pricing.Keys.DIRECTIONAL_PRICING_RULES__DIRECTIONAL_PRICING_RULES_COMMUNITY_FKEY.getInverseKey());
+
+        return _directionalPricingRules;
     }
 
     /**

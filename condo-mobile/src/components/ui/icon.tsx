@@ -32,6 +32,11 @@ const ICONS = {
   bus: { ios: 'bus', android: 'directions_bus', web: 'directions_bus' },
   tick: { ios: 'checkmark', android: 'check', web: 'check' },
   chevronLeft: { ios: 'chevron.left', android: 'chevron_left', web: 'chevron_left' },
+  plus: { ios: 'plus', android: 'add', web: 'add' },
+  minus: { ios: 'minus', android: 'remove', web: 'remove' },
+  repeat: { ios: 'repeat', android: 'repeat', web: 'repeat' },
+  route: { ios: 'point.topleft.down.to.point.bottomright.curvepath', android: 'route', web: 'route' },
+  cash: { ios: 'banknote', android: 'payments', web: 'payments' },
   logout: { ios: 'rectangle.portrait.and.arrow.right', android: 'logout', web: 'logout' },
 } as const satisfies Record<string, SymbolViewProps['name']>;
 
