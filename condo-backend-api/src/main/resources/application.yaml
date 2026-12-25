@@ -121,7 +121,7 @@ condoride:
     # Staff tokens last as long as their server-side session (TDR §20.1: 8 hours); logout revokes the session at once.
     staff-access-token-ttl: 8h
   crypto:
-    # AES-256-GCM key for encrypted fields (TOTP secrets; later licence, ID and payout numbers): base64 of 32 bytes,
+    # AES-256-GCM key for encrypted fields (TOTP secrets, licence and ID numbers; later payout numbers): base64 of 32 bytes,
     # `openssl rand -base64 32`. Required: the application does not start without it.
     data-encryption-key: ${CONDO_DATA_ENCRYPTION_KEY:}
   staff:
@@ -131,6 +131,8 @@ condoride:
       login-per-email: { max: 10, window: 15m }
       login-per-ip: { max: 30, window: 15m }
       mfa-per-ip: { max: 60, window: 15m }
+      # Own password change, counted per staff member (it checks the current password).
+      password-change: { max: 5, window: 15m }
     # First PLATFORM_ADMIN, created at startup only while there are no staff users. Password: at least 12 characters.
     bootstrap:
       email: ${CONDO_BOOTSTRAP_ADMIN_EMAIL:}
@@ -155,6 +157,9 @@ condoride:
       sms-global: { max: 500, window: 10m }
       verify-per-ip: { max: 60, window: 10m }
       refresh-per-ip: { max: 120, window: 10m }
+  fleet:
+    # Vehicle registrations and edits per driver; each one reveals whether a plate is taken.
+    plate-checks-per-driver: { max: 20, window: 1h }
   sms:
     # none (default until D-24 picks an aggregator) | dev-inbox (local and tests only)
     provider: ${CONDO_SMS_PROVIDER:none}
@@ -168,6 +173,49 @@ condoride:
     read-timeout: 3s
     fallback-detour-factor: 1.3
     fallback-speed-kmh: 22
+  storage:
+    # Private S3-compatible object storage for driver documents (technical design §20.3). Clients read and write it
+    # only through short-lived presigned URLs. Required: the application does not start without these.
+    provider: s3
+    endpoint: ${CONDO_S3_ENDPOINT:}
+    # Host that phones and browsers reach, used in presigned URLs. Defaults to the endpoint.
+    public-endpoint: ${CONDO_S3_PUBLIC_ENDPOINT:}
+    region: ${CONDO_S3_REGION:us-east-1}
+    bucket: ${CONDO_S3_BUCKET:}
+    access-key: ${CONDO_S3_ACCESS_KEY:}
+    secret-key: ${CONDO_S3_SECRET_KEY:}
+  driver:
+    upload-url-ttl: 15m
+    view-url-ttl: 5m
+    uploads-per-driver: { max: 60, window: 1h }
+    # Who may drive and with which documents (product requirements §9.2, §9.3). Only types cleared by counsel are
+    # enabled (D-01, D-03). OWNER_AUTHORISATION is asked only from drivers who do not own the vehicle.
+    # Amharic names are drafts and need native review.
+    operator-types:
+      LICENSED_RIDE_HAILING_CAR:
+        enabled: true
+        name-en: Licensed ride-hailing car
+        name-am: ፈቃድ ያለው የራይድ መኪና
+        vehicle-categories: [CAR, MINIVAN]
+        required-documents: [PHOTO, NATIONAL_ID, DRIVING_LICENCE, OPERATING_LICENCE, LIBRE, BOLO_INSPECTION, THIRD_PARTY_INSURANCE, VEHICLE_PHOTO, OWNER_AUTHORISATION]
+      CONTRACT_MINIBUS:
+        enabled: true
+        name-en: Contract minibus
+        name-am: የኮንትራት ሚኒባስ
+        vehicle-categories: [MINIVAN, MINIBUS]
+        required-documents: [PHOTO, NATIONAL_ID, DRIVING_LICENCE, OPERATING_LICENCE, LIBRE, BOLO_INSPECTION, THIRD_PARTY_INSURANCE, VEHICLE_PHOTO, OWNER_AUTHORISATION]
+      TAXI:
+        enabled: false
+        name-en: Taxi
+        name-am: ታክሲ
+        vehicle-categories: [CAR, MINIVAN, MINIBUS]
+        required-documents: [PHOTO, NATIONAL_ID, DRIVING_LICENCE, OPERATING_LICENCE, LIBRE, BOLO_INSPECTION, THIRD_PARTY_INSURANCE, VEHICLE_PHOTO, OWNER_AUTHORISATION]
+      PRIVATE_CAR:
+        enabled: false
+        name-en: Private car
+        name-am: የግል መኪና
+        vehicle-categories: [CAR, MINIVAN]
+        required-documents: [PHOTO, NATIONAL_ID, DRIVING_LICENCE, LIBRE, BOLO_INSPECTION, THIRD_PARTY_INSURANCE, VEHICLE_PHOTO, OWNER_AUTHORISATION]
   app:
     min-supported-version: 0.1.0
     latest-version: 0.1.0

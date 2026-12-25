@@ -1,20 +1,14 @@
-import { LogOut } from "lucide-react";
+import { KeyRound, LogOut } from "lucide-react";
+import Link from "next/link";
 
 import { getMe } from "@/lib/admin-api";
 import { attempt } from "@/lib/api";
 import { signOut } from "@/lib/actions/auth";
 import { initials } from "@/lib/format";
+import { ROLE_LABEL } from "@/lib/roles";
 import { t } from "@/lib/strings";
 
-function roleLabel(role: string) {
-  return role
-    .toLowerCase()
-    .split("_")
-    .map((w) => w[0].toUpperCase() + w.slice(1))
-    .join(" ");
-}
-
-/** Signed-in staff member (GET /admin/v1/me) and sign-out, at the foot of the sidebar. Reads the session. */
+/** Signed-in staff member (GET /admin/v1/me), change password and sign-out, at the foot of the sidebar. */
 export async function StaffCard() {
   const res = await attempt(getMe);
   const staff = res.data;
@@ -26,9 +20,17 @@ export async function StaffCard() {
       <span className="flex min-w-0 flex-1 flex-col leading-tight">
         <span className="truncate text-[13px] font-semibold text-white">{staff?.fullName ?? t.staff.unavailable}</span>
         <span className="truncate text-[11px] text-sidebar-muted">
-          {staff ? (staff.roles[0] ? roleLabel(staff.roles[0].role) : staff.email) : res.error?.friendly}
+          {staff ? (staff.roles[0] ? ROLE_LABEL[staff.roles[0].role] : staff.email) : res.error?.friendly}
         </span>
       </span>
+      <Link
+        href="/password"
+        title={t.staff.changePassword}
+        className="flex size-8 items-center justify-center rounded-md text-sidebar-text transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-amber"
+      >
+        <KeyRound size={16} aria-hidden />
+        <span className="sr-only">{t.staff.changePassword}</span>
+      </Link>
       <form action={signOut}>
         <button
           type="submit"

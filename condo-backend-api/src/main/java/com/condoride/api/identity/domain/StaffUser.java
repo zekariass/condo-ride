@@ -8,7 +8,7 @@ import java.util.UUID;
  * realm from riders and drivers. {@code totpSecretEnc} is the AES-GCM ciphertext of the TOTP secret.
  */
 public record StaffUser(UUID id, String email, String fullName, String passwordHash, byte[] totpSecretEnc,
-		Status status, Instant mfaEnrolledAt, Long totpLastStep) {
+		Status status, Instant mfaEnrolledAt, Long totpLastStep, boolean mustChangePassword, Instant lastSignedInAt) {
 
 	public enum Status {
 		ACTIVE, DISABLED

@@ -90,7 +90,8 @@ export async function updatePlaceAction(id: string, patch: PlacePatch): Promise<
   const body: PlacePatch = {};
   if (patch.type && TYPES.includes(patch.type)) body.type = patch.type;
   if (patch.status && STATUSES.includes(patch.status)) body.status = patch.status;
-  if (patch.communityId) body.communityId = patch.communityId;
+  // "" clears the community (the place becomes city-wide); absent leaves it as it is.
+  if (typeof patch.communityId === "string") body.communityId = patch.communityId.trim();
   for (const key of ["nameEn", "nameAm", "instructionsEn", "instructionsAm", "subcity", "woreda"] as const) {
     if (patch[key] != null) body[key] = text(patch[key]);
   }

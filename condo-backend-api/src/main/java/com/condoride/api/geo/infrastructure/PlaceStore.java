@@ -52,6 +52,19 @@ public class PlaceStore {
 		return db.selectFrom(PLACES).where(PLACES.ID.eq(id)).forUpdate().fetchOptional().map(this::withAliases);
 	}
 
+	/**
+	 * Like {@link #findAll}, keeping the places unchanged until the transaction ends ({@code FOR SHARE}, in id order).
+	 * Call it after locking the route, never before.
+	 */
+	public Map<UUID, PlaceView> lockAllShared(Collection<UUID> ids) {
+		if (ids.isEmpty()) {
+			return Map.of();
+		}
+		List<PlaceView> places = withAliases(
+				db.selectFrom(PLACES).where(PLACES.ID.in(ids)).orderBy(PLACES.ID).forShare().fetch());
+		return places.stream().collect(Collectors.toMap(PlaceView::id, place -> place));
+	}
+
 	/** The places with these ids, by id (missing ids are absent). */
 	public Map<UUID, PlaceView> findAll(Collection<UUID> ids) {
 		if (ids.isEmpty()) {

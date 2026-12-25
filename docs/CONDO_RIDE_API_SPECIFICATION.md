@@ -73,7 +73,7 @@ Every state-changing endpoint marked **(I)** requires the `Idempotency-Key: <uui
 
 ### 1.6 Concurrency and rate limits
 
-- Mutable resources return an `ETag` (version). Updates that edit an aggregate send `If-Match`; a stale version returns `412`. `If-Match` follows RFC 9110: `*` matches any version, a comma-separated list matches if any entry matches, and the comparison is strong, so a weak tag (`W/"3"`) never matches. A malformed header is `412` too.
+- Mutable resources return an `ETag` (version), except `GET /v1/me` (§2.1). Updates that edit an aggregate send `If-Match`; a stale version returns `412`. `If-Match` follows RFC 9110: `*` matches any version, a comma-separated list matches if any entry matches, and the comparison is strong, so a weak tag (`W/"3"`) never matches. A malformed header is `412` too.
 - Rate limits return `429` with `Retry-After` (seconds left in the window, rounded up). Limits are per user, device and IP; the values are in configuration. IP limits count per IPv4 address or per IPv6 /64. Behind a load balancer the client address comes from `X-Forwarded-For` only when the connection comes from a proxy listed in `condoride.network.trusted-proxies` (`CONDO_TRUSTED_PROXIES`); otherwise the header is ignored.
 
 ## 2. Endpoint catalogue (MVP unless marked)
@@ -86,7 +86,7 @@ Every state-changing endpoint marked **(I)** requires the `Idempotency-Key: <uui
 | POST | `/v1/auth/otp/verify` | `{challengeId, code, deviceId, platform, appVersion?, language?, termsVersion, privacyVersion}` → `{accessToken, accessTokenExpiresAt, refreshToken, refreshTokenExpiresAt, newUser, user}`. The code is valid only from the device that requested it. Creates the passenger on first sign-in and records the TERMS and PRIVACY consents; ends earlier sessions on the same device. `termsVersion` and `privacyVersion` must be the current ones from `/v1/app-config` `policies`, else `VALIDATION_FAILED` with `errors[{field}]` (checked before the code, so no attempt is used). Errors `OTP_INVALID` (with `attemptsRemaining`), `OTP_EXPIRED`, `OTP_ATTEMPTS_EXCEEDED`, `ACCOUNT_DISABLED` |
 | POST | `/v1/auth/token/refresh` | `{refreshToken, deviceId}` → new token pair. Each refresh token works once: reuse, use from another device, or presenting a revoked token revokes the whole family (`UNAUTHENTICATED`). **Retry grace:** the same device may present the old token again within 60 s of the rotation (`condoride.identity.refresh-retry-grace`) while the token it was exchanged for is unused, for example after a lost response; it gets a new pair and the unused token is revoked, so one live token remains. An expired token is `UNAUTHENTICATED`; a suspended or closed account is `ACCOUNT_DISABLED` and its family is revoked |
 | POST | `/v1/auth/logout` | `{refreshToken}` → 204; revokes the token's family. Always 204, also for an unknown token |
-| GET/PATCH | `/v1/me` | Profile, language, time and calendar display, `roles`, `capabilities`. `ETag: "<version>"`; send `If-Match` on PATCH to reject a concurrent edit (`PRECONDITION_FAILED`, matching as in §1.6). `firstName` and `lastName` lose surrounding space (Unicode: also no-break spaces and invisible format characters), then must be 1–60 characters with no control or invisible formatting characters, `<` or `>`; else `VALIDATION_FAILED` with `errors[{field}]` |
+| GET/PATCH | `/v1/me` | Profile, language, time and calendar display, `roles`, `capabilities`, `version`. GET has no `ETag`: roles and capabilities change without a new version, so it must never be answered with `304`. Send `If-Match: "<version>"` on PATCH to reject a concurrent edit (`PRECONDITION_FAILED`, matching as in §1.6). `firstName` and `lastName` lose surrounding space (Unicode: also no-break spaces and invisible format characters), then must be 1–60 characters with no control or invisible formatting characters, `<` or `>`; else `VALIDATION_FAILED` with `errors[{field}]` |
 | PUT | `/v1/me/devices/{deviceId}` | Register a push token |
 | GET/POST/DELETE | `/v1/me/trusted-contacts` | Trusted contacts |
 | GET/POST/DELETE | `/v1/me/saved-places` | Saved places |
@@ -153,10 +153,16 @@ Route alerts are managed through `/v1/me/saved-routes` (§2.1). When a matching 
 
 | Method | Path | Purpose |
 |---|---|---|
-| POST | `/v1/driver/application` | Start a driver application `{operatorType}` |
-| GET | `/v1/driver/profile` | Verification status, document checklist, capabilities |
-| POST | `/v1/driver/documents` | Upload metadata → pre-signed upload URL; then `POST /v1/driver/documents/{id}/submit` |
-| POST/GET | `/v1/driver/vehicles` | Register and list vehicles; owner authorisation upload |
+| GET | `/v1/driver/operator-types` | → `[{code, nameEn, nameAm, vehicleCategories, requiredDocuments:[{type, ownerType, expiryRequired, numberRequired}]}]`, enabled types only |
+| POST | `/v1/driver/application` | `{operatorType}` → 201 DriverProfile. `409` when the account has already applied |
+| GET | `/v1/driver/profile` | → DriverProfile; `404` before applying |
+| PATCH | `/v1/driver/profile` | `{firstName?, lastName?, licenceGrade?}` → DriverProfile, only in `APPLICANT` and `CHANGES_REQUESTED` |
+| POST | `/v1/driver/documents` | `{type, vehicleId?, contentType, sizeBytes, documentNumber?, issuedOn?, expiresOn?}` → 201 `{documentId, upload:{method:"PUT", url, headers, expiresAt}}` |
+| POST | `/v1/driver/documents/{id}/submit` | Checks the uploaded file → Document. Repeating it is harmless |
+| POST | `/v1/driver/application/submit` | → DriverProfile; `409` while `missing` is not empty |
+| GET | `/v1/driver/vehicles` | Vehicles the caller may drive, oldest first: `[Vehicle]`. `Vehicle` = `{id, categoryCode, plateCode, plateRegion, plateNumber, make, model, colourEn, colourAm?, modelYear, relation: OWNER\|AUTHORISED_DRIVER, status: PENDING\|APPROVED\|REJECTED\|SUSPENDED\|RETIRED, approvedPassengerSeats?, reviewNote?, registeredByMe}`; `reviewNote` is the rejection reason or, while SUSPENDED, the suspension reason |
+| POST | `/v1/driver/vehicles` | `{categoryCode, plateCode, plateRegion, plateNumber, make, model, colourEn, colourAm?, modelYear, relation}` → 201 Vehicle (PENDING). The plate is stored in one spelling: upper case, no spaces or punctuation, Latin digits (also from Ethiopic numerals), `አአ` → `AA`. `modelYear` from 1980 to next year; `categoryCode` must be active. A plate that is already registered is `VALIDATION_FAILED` on `plateNumber`, with the same message for every caller, claimed relation and vehicle status; nothing is stored. A second driver of that vehicle is added by staff (§2.9.4). `RATE_LIMITED`: 20 registrations and edits per driver per hour |
+| PATCH | `/v1/driver/vehicles/{id}` | Any member of the POST body → Vehicle, while PENDING or REJECTED (REJECTED returns to PENDING); otherwise `INVALID_STATE`. Absent members stay; `colourAm: ""` clears it. Only the driver who registered the vehicle: another driver of it gets `NOT_OWNER`, anyone else `NOT_FOUND` |
 | PATCH | `/v1/driver/preferences` | Notification preferences, default vehicle, pickup/detour limits |
 | POST | `/v1/driver/locations` | Batched location points (rate-limited) |
 | POST | `/v1/driver/rides` **(I)** | **Publish a ride** on a registered route with departure time, pickup locations, seats, payment methods |
@@ -183,6 +189,17 @@ Route alerts are managed through `/v1/me/saved-routes` (§2.1). When a matching 
 | POST | `/v1/driver/payouts` **(I)** | On-request payout (≥ minimum) |
 | GET | `/v1/driver/payouts` | Payout history |
 | GET | `/v1/driver/rewards` | Programmes, progress, awards, waivers |
+
+**Driver onboarding (M2)**
+
+- **DriverProfile** = `{status, operatorType, firstName?, lastName?, licenceGrade?, reviewNote?, suspensionReason?, submittedAt?, approvedAt?, canSubmit, missing, documents:[{type, ownerType, vehicleId?, required, document?: Document}], vehicles:[Vehicle], capabilities}`. `missing` holds codes: `firstName`, `lastName`, `licenceGrade`, `vehicle` or a document type. One vehicle with its documents is enough. `suspensionReason` is free text, or `DOCUMENT_EXPIRED: <types, comma-separated>`.
+- **Document** = `{id, status: AWAITING_UPLOAD|PENDING|APPROVED|REJECTED|EXPIRED, expiresOn?, rejectionReason?, uploadedAt?}`. It never carries the document number.
+- **Files:** `image/jpeg`, `image/png` or `application/pdf`, at most 10 MB. The upload URL is valid for 15 minutes and pins the content type and the exact length, so storage answers `403` to anything else. Submitting compares size and file signature with what was declared (`VALIDATION_FAILED` on `sizeBytes` or `contentType`). 60 uploads per driver and hour.
+- **When:** uploads are open in `APPLICANT`, `CHANGES_REQUESTED`, `APPROVED` and `SUSPENDED` (renewals), otherwise `409`.
+- **Numbers:** required for `NATIONAL_ID` and `DRIVING_LICENCE`. A number another driver uses is `VALIDATION_FAILED` on `documentNumber`, without saying whose it is.
+- **Renewals:** a new upload does not end a still valid approved document. The checklist shows the new one, and the old one stays in force until the new one is approved.
+- **Shared vehicles:** `Vehicle` carries `registeredByMe`. Only the driver who registered a vehicle uploads its `LIBRE`, `BOLO_INSPECTION`, `THIRD_PARTY_INSURANCE` and `VEHICLE_PHOTO`. A second driver uploads only their own `OWNER_AUTHORISATION`, and `documents` and `missing` list only that for the vehicle. The shared documents still count for the second driver's capability.
+- `capabilities` (also in `GET /v1/me`) holds `CAN_PUBLISH_RIDES` while the driver may publish (technical design §8.6).
 
 ### 2.6 Safety and support
 
@@ -219,17 +236,18 @@ Route alerts are managed through `/v1/me/saved-routes` (§2.1). When a matching 
 | POST | `/admin/v1/auth/mfa/enrol/confirm` | `{mfaToken, code}` → 200 `StaffSession`. Saves the encrypted secret and marks the account enrolled | `MFA_INVALID` (401) with `attemptsRemaining`; `INVALID_STATE` when `mfa/enrol` was not called with this token, or MFA is already enrolled; `UNAUTHENTICATED`; `ACCOUNT_DISABLED` |
 | POST | `/admin/v1/auth/mfa/verify` | `{mfaToken, code}` → 200 `StaffSession` | `MFA_INVALID` (401) with `attemptsRemaining`; `MFA_REQUIRED` (401) when the account has not enrolled MFA yet (use `mfa/enrol`); `UNAUTHENTICATED`; `ACCOUNT_DISABLED` |
 | GET | `/admin/v1/me` | → 200 `StaffProfile` | `UNAUTHENTICATED` |
+| POST | `/admin/v1/me/password` | `{currentPassword, newPassword}` (12–256 characters) → 204. Keeps this session and ends the person's others | `VALIDATION_FAILED` on `currentPassword` (wrong) or `newPassword` (too short, or the same); `RATE_LIMITED` (5 per person per 15 min) |
 | POST | `/admin/v1/auth/logout` | no body → 204. Revokes the session: the same token gets `401 UNAUTHENTICATED` afterwards | `UNAUTHENTICATED` |
 
 - `code` is 6 digits. Each `mfaToken` allows 5 wrong codes: the fifth returns `MFA_INVALID` with `attemptsRemaining: 0`, and the token is then dead (`UNAUTHENTICATED`); sign in again. A correct code consumes the token. A code that was already accepted once is refused (`MFA_INVALID`), even inside its 30 seconds.
 - `StaffSession` = `{accessToken, accessTokenExpiresAt, staff: StaffProfile}`. The access token lives as long as the session (8 hours); there is no refresh token. Every `/admin/v1` request checks the session, so logout, expiry or a disabled account end it at once (`401 UNAUTHENTICATED`).
-- `StaffProfile` = `{id, email, fullName, roles: [{role, scopeType, scopeId}]}`; `role` is a staff role (`PLATFORM_ADMIN`, `OPERATIONS_MANAGER`, `VERIFICATION_OFFICER`, `FINANCE_OFFICER`, `FINANCE_APPROVER`, `SUPPORT_AGENT`, `SAFETY_OFFICER`, `ANALYST`), `scopeType` is `GLOBAL` or `COMMUNITY`, and `scopeId` is the community id (absent for `GLOBAL`).
-- **Local development:** the `local` profile seeds `admin@condoride.local` / `condo-ride-local-admin` (PLATFORM_ADMIN) into an empty database; the first sign-in enrols MFA.
+- `StaffProfile` = `{id, email, fullName, mustChangePassword, roles: [{role, scopeType, scopeId}]}`. `mustChangePassword: true` means a temporary password is in use: until it is changed, every `/admin/v1` call except `me`, `me/password` and `auth/*` returns `403 FORBIDDEN` with a `detail` that says so; `role` is a staff role (`PLATFORM_ADMIN`, `OPERATIONS_MANAGER`, `VERIFICATION_OFFICER`, `FINANCE_OFFICER`, `FINANCE_APPROVER`, `SUPPORT_AGENT`, `SAFETY_OFFICER`, `ANALYST`), `scopeType` is `GLOBAL` or `COMMUNITY`, and `scopeId` is the community id (absent for `GLOBAL`).
+- **Local development:** the `local` profile seeds `admin@condoride.local` / `condo-ride-local-admin` (PLATFORM_ADMIN) into an empty database, and `officer@condoride.local` / `condo-ride-local-officer` (VERIFICATION_OFFICER); the first sign-in enrols MFA.
 
 **Resources** (later milestones):
 
 - **Operations:** `communities`, `places` (including the hub compliance check), `pickup-zones`, `routes` and versions/locations, reverse-route links, `fare-tables` (draft → approval → activate), `directional-pricing-rules`, `commission-rules`, `policies`, `feature-flags`, `notification-templates`.
-- **Drivers and passengers:** `drivers` (queue, review, approve, suspend), `vehicles` (approve capacity), `passengers` (restrict, unrestrict).
+- **Passengers:** `passengers` (restrict, unrestrict). Drivers: §2.9.2. Staff: §2.9.3. Vehicles: §2.9.4.
 - **Rides:** `rides` (monitor by status/route/direction, cancel, complete-on-behalf with evidence), `bookings` (including segment allocations and en-route participation tracking).
 - **Finance:** `payments`, `refunds` (create, approve, record manual), `payouts` (batches, approve), `liabilities` (adjust, reverse, write-off via approvals), `cash-positions` (override via approval), `ledger/journals` (read; manual journal via approval), `reconciliation` (runs, exceptions, resolve).
 - **Rewards:** `reward-programmes`, `campaigns`, `awards`, `waivers`, promotion/reward spend versus commission and contribution margin.
@@ -258,7 +276,7 @@ Shapes:
 | GET | `/admin/v1/places?query=&type=&communityId=&status=&cursor=&limit=` | → `{items:[Place], nextCursor}`, by English name |
 | GET | `/admin/v1/places/{id}` | → Place |
 | POST | `/admin/v1/places` | `{type, communityId?, nameEn, nameAm, instructionsEn?, instructionsAm?, subcity?, woreda?, location, pickupAllowed, dropoffAllowed? (true), status? (ACTIVE), aliases?}` → Place. `pickupAllowed: true` is refused until the compliance check has passed |
-| PATCH | `/admin/v1/places/{id}` | any Place member except `id`, `aliases`, `complianceCheckedAt` → Place. `pickupAllowed: true` needs the compliance check; pickup or drop-off must stay allowed |
+| PATCH | `/admin/v1/places/{id}` | any Place member except `id`, `aliases`, `complianceCheckedAt` → Place. `communityId: ""` clears the community. `pickupAllowed: true` needs the compliance check; pickup or drop-off must stay allowed. `INVALID_STATE`, with the route codes in `detail`, when the change takes the place out of ACTIVE while the current version of an ACTIVE route stops there, or removes a permission that version uses |
 | PUT | `/admin/v1/places/{id}/aliases` | `[{alias, lang}]` (replaces the set; a repeated alias is a validation error) → Place |
 | POST | `/admin/v1/places/{id}/compliance-check` | `{note?}` (the note becomes the audit reason) → Place with `complianceCheckedAt` |
 | GET | `/admin/v1/pickup-zones?communityId=&status=` | → `[PickupZone]` |
@@ -268,12 +286,70 @@ Shapes:
 | GET | `/admin/v1/routes?communityId=&status=` | → `[RouteSummary]`, by code |
 | POST | `/admin/v1/routes` | `{code (A-Z 0-9 -, 2–20), nameEn, nameAm, originCommunityId?, directionType}` → RouteSummary (DRAFT) |
 | GET | `/admin/v1/routes/{id}` | → RouteDetail |
-| PATCH | `/admin/v1/routes/{id}` | `{nameEn?, nameAm?, directionType?, status?}` → RouteSummary. DRAFT→ACTIVE needs a version; ACTIVE↔PAUSED; any→RETIRED (final). Other moves are `INVALID_STATE` |
+| PATCH | `/admin/v1/routes/{id}` | `{nameEn?, nameAm?, directionType?, status?}` → RouteSummary. DRAFT→ACTIVE needs a version; ACTIVE↔PAUSED; any→RETIRED (final). Other moves are `INVALID_STATE`, and so is activating a route whose current version uses a place that is not ACTIVE or no longer allows what the route needs (`detail` names the places) |
 | POST | `/admin/v1/routes/{id}/versions` | `{locations:[{placeId, pickupAllowed, dropoffAllowed}], effectiveFrom? (now; not in the past)}` → RouteDetail. Rules: 2–50 locations, no repeated or unknown place, all places ACTIVE, each location allows pickup or drop-off, the first allows pickup and the last drop-off, and no location allows what its place does not (pickup only at compliance-checked pickup places). The line is routed through the places; `offsetM = ST_LineLocatePoint × distanceM` and never decreases; `typicalOffsetS` from routed leg durations (proportional on fallback). `INVALID_STATE` on a RETIRED route |
 | GET | `/admin/v1/routes/{id}/versions` | → `[{id, version, distanceM, typicalDurationS, effectiveFrom, routingSource, approvedBy, createdAt, stopCount, current}]`, newest first |
 | POST | `/admin/v1/routes/preview` | `{locations:[…]}` → `{geometry, distanceM, typicalDurationS, routingSource, locations:[{seq, placeId, offsetM, typicalOffsetS}]}`. Nothing is saved; only the structural rules apply (≥ 2 known places, none repeated) so a draft can be drawn while its permissions are being fixed |
 | PUT | `/admin/v1/routes/{id}/reverse` | `{reverseRouteId: uuid \| null}` → RouteSummary. Sets the link on both routes and clears earlier links of either; never to itself or to a RETIRED route; `null` removes the link on both sides |
 | PUT | `/admin/v1/routes/{id}/service-windows` | `[{weekday 1–7, start "HH:mm", end "HH:mm"}]` (replaces the set; `end` after `start`, no overlap on one day) → `[{weekday, start, end}]` |
+
+#### 2.9.2 Driver verification (M2)
+
+Decisions need `VERIFICATION_OFFICER`. Reading, suspending and reinstating need `VERIFICATION_OFFICER` or `OPERATIONS_MANAGER`. `PLATFORM_ADMIN` alone gets `403`. Community-scoped assignments are not yet enforced. Every decision writes one audit row without document numbers, and so does every read of a driver's detail or file. A move that the state machine does not allow is `409 INVALID_STATE` with a `detail` to show.
+
+| Method | Path | Body → response |
+|---|---|---|
+| GET | `/admin/v1/drivers?status=&query=&cursor=&limit=` | → `{items:[{id, name, phoneMasked, operatorType, status, submittedAt?, documentsApproved, documentsRequired, vehicle?:{plate, categoryCode}}], nextCursor}`, oldest submission first. `query` is part of a name or a whole phone number |
+| GET | `/admin/v1/drivers/counts` | → `{<status>: n}`, every status |
+| GET | `/admin/v1/drivers/{id}` | → DriverDetail |
+| POST | `/admin/v1/drivers/{id}/start-review` | `SUBMITTED` → `UNDER_REVIEW` |
+| POST | `/admin/v1/drivers/{id}/request-changes` | `{note}`; `UNDER_REVIEW` → `CHANGES_REQUESTED` |
+| POST | `/admin/v1/drivers/{id}/approve` | `UNDER_REVIEW` → `APPROVED`. `409` with `blockers` while something is missing |
+| POST | `/admin/v1/drivers/{id}/reject` | `{reason}`; `UNDER_REVIEW` → `REJECTED` (final) |
+| POST | `/admin/v1/drivers/{id}/suspend` | `{reason}`; `APPROVED` → `SUSPENDED` |
+| POST | `/admin/v1/drivers/{id}/reinstate` | `SUSPENDED` → `APPROVED`, under the same conditions as an approval |
+| GET | `/admin/v1/documents/{id}/view` | → `{url, contentType, expiresAt}`, a signed link for 5 minutes |
+| POST | `/admin/v1/documents/{id}/approve` | `{expiresOn?}` (corrects the date) → Document. From `PENDING` |
+| POST | `/admin/v1/documents/{id}/reject` | `{reason}` → Document. From `PENDING`, or from `APPROVED` to correct a mistake |
+| POST | `/admin/v1/vehicles/{id}/approve` | `{passengerSeats}` (1 to the category maximum) → AdminVehicle. From `PENDING`; `409` with `blockers` while a required vehicle document is not approved and valid |
+| POST | `/admin/v1/vehicles/{id}/reject` | `{reason}` → AdminVehicle. From `PENDING` |
+
+- **DriverDetail** = `{id, name, phoneMasked, operatorType, status, licenceGrade?, reviewNote?, suspensionReason?, submittedAt?, approvedAt?, canApprove, blockers, documents:[{type, ownerType, vehicleId?, required, document?}], vehicles:[AdminVehicle], history:[{from?, to, reason?, actorType: STAFF|USER|SYSTEM, actorName?, at}]}`. `document` is a Document plus `{documentNumber?, contentType, reviewedAt?, reviewedByName?}`; this is the only place a number is returned. `blockers` are sentences in the request language.
+- **Documents** can be decided while their uploader is `UNDER_REVIEW`, `APPROVED` or `SUSPENDED`.
+- **Changed vehicles:** a vehicle document approved before the vehicle's details last changed shows as `PENDING` again, counts nowhere, and must be approved once more.
+
+#### 2.9.3 Staff management (M2)
+
+Role: a `PLATFORM_ADMIN` with GLOBAL scope, checked against the current assignments; others get `403 FORBIDDEN`. `StaffMember` = `{id, email, fullName, status: ACTIVE|DISABLED, mfaEnrolled, lastSignedInAt?, roles:[{role, scopeType, scopeId?}]}`.
+
+| Method | Path | Body → response |
+|---|---|---|
+| GET | `/admin/v1/staff` | → `[StaffMember]`, by name |
+| GET | `/admin/v1/staff/{id}` | → StaffMember |
+| POST | `/admin/v1/staff` | `{email, fullName, roles}` → 201 `{staff: StaffMember, temporaryPassword}`. An email in use is `409 INVALID_STATE` with `errors[{field: "email"}]` |
+| PUT | `/admin/v1/staff/{id}/roles` | `[{role, scopeType, scopeId?}]` (replaces the set) → StaffMember. `scopeId` only with COMMUNITY scope (not checked against the communities); `PLATFORM_ADMIN` is always GLOBAL; no repeated role |
+| POST | `/admin/v1/staff/{id}/disable`, `/enable`, `/revoke-sessions`, `/reset-mfa` | no body → StaffMember. Disabling a disabled account, or enabling an active one, changes nothing |
+| POST | `/admin/v1/staff/{id}/reset-password` | no body → `{temporaryPassword}` |
+
+- A temporary password is random, returned once with `Cache-Control: no-store`, and must be changed at the next sign-in (`mustChangePassword`).
+- A role change, disable, MFA reset or password reset ends the person's sessions and half-finished sign-ins at once.
+- `409 INVALID_STATE`: on one's own account, everything except `revoke-sessions` (use `/admin/v1/me/password` for one's own password); any change that would leave no active `PLATFORM_ADMIN`.
+- Audit actions: `STAFF_USER_CREATED|DISABLED|ENABLED`, `STAFF_ROLES_CHANGED`, `STAFF_SESSIONS_REVOKED`, `STAFF_MFA_RESET`, `STAFF_PASSWORD_RESET|CHANGED|CHANGE_FAILED`.
+
+#### 2.9.4 Vehicles (M2)
+
+Roles: `VERIFICATION_OFFICER` or `OPERATIONS_MANAGER`; adding and removing drivers needs `VERIFICATION_OFFICER`. `PLATFORM_ADMIN` alone does not pass; community scopes are not yet enforced. `AdminVehicle` = Vehicle (§2.5; `relation` is that of the driver who registered it) + `{drivers:[{driverId, relation, status: ACTIVE|REVOKED}], createdAt}`.
+
+| Method | Path | Body → response |
+|---|---|---|
+| GET | `/admin/v1/vehicles?status=&query=&cursor=&limit=` | → `{items:[AdminVehicle], nextCursor}`, oldest first. `query` matches part of the plate (any spelling), make or model |
+| GET | `/admin/v1/vehicles/{id}` | → AdminVehicle |
+| POST | `/admin/v1/vehicles/{id}/suspend` | `{reason}` → AdminVehicle. Only from APPROVED |
+| POST | `/admin/v1/vehicles/{id}/reinstate` | no body → AdminVehicle (APPROVED, with the seats approved before). Only from SUSPENDED |
+| POST | `/admin/v1/vehicles/{id}/drivers` | `{driverId, reason}` → AdminVehicle. Lets another driver drive an APPROVED vehicle as AUTHORISED_DRIVER, once the officer has seen the owner's authorisation |
+| POST | `/admin/v1/vehicles/{id}/drivers/{driverId}/revoke` | `{reason}` → AdminVehicle. Not for the driver who registered the vehicle (suspend it instead) |
+
+A move from another status is `INVALID_STATE`. Audit actions: `VEHICLE_REGISTERED|UPDATED` (by the driver), `VEHICLE_APPROVED|REJECTED|SUSPENDED|REINSTATED|DRIVER_ADDED|DRIVER_REMOVED`.
 
 ## 3. Critical contracts
 

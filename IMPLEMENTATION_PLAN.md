@@ -30,16 +30,16 @@ disagree, fix one of them in the same change — never leave them drifting.
 - **UI follows the Figma designs** (Option A: teal `#0D7377`, amber `#F5A623`, Inter, 12–16 px radius, Uber-like map + bottom sheet). Any screen not yet in Figma gets designed there first, then built.
 - **Expo SDK 58 / Next.js 16.5 / Spring Boot 4.2 are newer than my training data.** Read the versioned docs (see each app's `AGENTS.md`) before using an API; pin every library and check compatibility before adding it.
 
-## 2. Current state (2026-12-25, M1 done, M2 next)
+## 2. Current state (2026-12-25, M2 done, M3 next)
 
 | Area | State |
 |---|---|
-| `condo-backend-api` | M0 foundations plus M1: phone OTP sign-in, ES256 JWT, rotating refresh tokens with reuse detection, `/v1/me`, devices, consents, dev SMS inbox (V5); `admin.audit_logs` + `AuditTrail` (V6); geo (communities, places with trigram search, pickup zones, routes → versions → ordered locations with offsets, service windows), `fleet.vehicle_categories`, OSRM `RoutingProvider` with a labelled straight-line fallback, public reads + admin CRUD, local dev seed (V7); staff realm: email + Argon2id password + TOTP MFA, 8-hour revocable sessions, `FieldCipher` (AES-GCM), bootstrap admin (V8); security review fixes (V9). 177 tests green. Runs on port **8095**. |
-| `condo-mobile` | Brand theme, base components, i18n AM/EN, Ethiopian time/calendar utility, `(auth)`/`(passenger)`/`(driver)` shells, real phone sign-in (P01 → P02a → P02) with session restore (8 s timeout, offline profile) and token refresh (single-flight, sign-out epoch, server-clock expiry). 63 unit tests. Checked on the iOS simulator. |
+| `condo-backend-api` | M0 foundations plus M1: phone OTP sign-in, ES256 JWT, rotating refresh tokens with reuse detection, `/v1/me`, devices, consents, dev SMS inbox (V5); `admin.audit_logs` + `AuditTrail` (V6); geo (communities, places with trigram search, pickup zones, routes → versions → ordered locations with offsets, service windows), `fleet.vehicle_categories`, OSRM `RoutingProvider` with a labelled straight-line fallback, public reads + admin CRUD, local dev seed (V7); staff realm: email + Argon2id password + TOTP MFA, 8-hour revocable sessions, `FieldCipher` (AES-GCM), bootstrap admin (V8); security review fixes (V9). M2: driver applications, documents with pre-signed S3 uploads, review and status history, daily expiry job, live `CAN_PUBLISH_RIDES` (V10); vehicles, shared vehicles, staff management with temporary passwords, protection of places used by active routes (V11). 256 tests green. Runs on port **8095**. |
+| `condo-mobile` | Brand theme, base components, i18n AM/EN, Ethiopian time/calendar utility, `(auth)`/`(passenger)`/`(driver)` shells, real phone sign-in (P01 → P02a → P02) with session restore (8 s timeout, offline profile) and token refresh (single-flight, sign-out epoch, server-clock expiry). Driver onboarding D01, D08–D12 (application, vehicle, documents, status, re-upload) and driver tabs once approved. 119 unit tests. Checked on the iOS simulator. |
 | `condo-website` | Tokens + header/hero/footer shell (W01 hero). |
-| `condo-admin` | A01 sidebar shell; staff sign-in with MFA; A03 routes & stops editor; A04 places; types generated from the API (`npm run api:types`). Other sections are placeholders. Port 3100. |
+| `condo-admin` | A01 sidebar shell; staff sign-in with MFA; A03 routes & stops editor; A04 places; types generated from the API (`npm run api:types`). M2: A02 driver approvals with document viewer, A05 vehicles, A06 staff, own password; CSP and security headers. Other sections are placeholders. Port 3100. |
 | Infra / CI | `infra/docker-compose.yml` (PostGIS, Redis, SeaweedFS S3, OSRM); GitHub Actions for backend, jOOQ drift, OpenAPI drift, mobile and web — green on the first push (`5aba0c6`). |
-| Design | Figma: passenger P01–P15 + P02a, P12a, P12b; driver D01–D07 + D05a; admin A00a–A00c, A01–A04; website W01. |
+| Design | Figma: passenger P01–P15 + P02a, P12a, P12b; driver D01–D12 + D01b–D01d, D05a; admin A00a–A00d, A01–A06; website W01. |
 
 **Local machine prerequisites found:**
 - [x] JDK **25** — Homebrew `openjdk@25` (keg-only): `export JAVA_HOME=/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home`.
@@ -68,7 +68,7 @@ disagree, fix one of them in the same change — never leave them drifting.
 | W-13 | Mobile data layer | TanStack Query, `expo-secure-store` for tokens, i18n with AM/EN catalogues, `jest-expo` for unit tests | TDR §17 |
 | W-14 | One mobile app, two roles | Route groups `(auth)`, `(passenger)`, `(driver)`; driver tabs appear only when `/v1/me` capabilities allow. Figma's driver screens become the `(driver)` group | TDR §17 |
 | W-16 | Database version | PostgreSQL **18** + PostGIS 3.6 | Open-source jOOQ supports only the latest PostgreSQL; hosting (D-25) must offer 18 |
-| W-17 | Dev preview sign-in | Passenger preview removed in M1 (real sign-in; simulator checks use `…/--/phone?phone=0911234567`, which reads the code from the dev SMS inbox). `__DEV__`-only **driver** preview (`…/--/welcome?dev=driver`) stays until driver onboarding | Removed in M2 |
+| W-17 | Dev preview sign-in | Removed. Passenger preview went in M1 (`…/--/phone?phone=…` signs in for real), driver preview in M2 (`…/--/drive?fixture=<name>` shows sample onboarding states in dev builds only) | Done |
 | W-15 | Seed data | Dev-only seed (Ayat, CMC, Megenagna, Meskel Sq., Bole, Summit, Piassa; routes R-12/R-07/R-15/R-03) with **sample** coordinates, loaded by a `local` profile, never in production | Real gazetteer comes from Phase 0 (D-02) |
 | W-18 | Staff roles | `PLATFORM_ADMIN` does **not** include other roles; finance and similar roles are granted explicitly | Confirmed by the founder, 2026-12-25 |
 | W-19 | Browsing before sign-in | Not in the MVP: routes and places need a signed-in user | The app starts with sign-in; revisit if the website should show routes |
@@ -162,8 +162,8 @@ Figma screen IDs are in brackets.
 **Admin**
 - [x] Staff login + MFA enrolment (Figma A00a–A00c; the staff token stays on the Next.js server).
 - [x] Places screen [A04, A04a]: create and edit a place, aliases, compliance check, allow pickup.
-- [ ] (moved to M2) Staff management: create, disable, reset password/MFA, revoke sessions, assign roles (backend + screen, **design in Figma first**).
-- [ ] (moved to M2) Block suspending a place, or removing its pickup permission, while an active route version uses it.
+- [x] (moved to M2) Staff management: create, disable, reset password/MFA, revoke sessions, assign roles (backend + screen, **design in Figma first**).
+- [x] (moved to M2) Block suspending a place, or removing its pickup permission, while an active route version uses it.
 - [x] [A03] Routes & stops editor: route list, MapLibre map with stops and pickup radius, ordered stop table (drag to reorder), service hours. (Pricing panel is wired in M3.)
 
 **Tests:** OTP expiry/attempts/rate limit; refresh-token reuse revokes the family; place search finds Amharic and transliterated names; route offsets increase along the route.
@@ -172,19 +172,19 @@ Figma screen IDs are in brackets.
 ### M2 — Drivers, vehicles and verification
 
 **Backend**
-- [ ] `driver`: application `{operatorType}`, profile, verification case state machine (TDR §8.6), document metadata + pre-signed upload/submit (MinIO), expiry dates, field-level encryption for licence/ID numbers with keyed hashes.
-- [ ] `fleet`: vehicle categories, vehicles, owner authorisation, approved capacity.
-- [ ] Daily document-expiry job → reminders and suspension; status history rows.
-- [ ] Capabilities (`CAN_PUBLISH_RIDES`, …) computed server-side and returned by `/v1/me`.
-- [ ] Admin: driver queue, review, request changes, approve/reject, suspend; vehicle approval.
+- [x] `driver`: application `{operatorType}`, profile, verification case state machine (TDR §8.6), document metadata + pre-signed upload/submit (SeaweedFS locally), expiry dates, field-level encryption for licence/ID numbers with keyed hashes.
+- [x] `fleet`: vehicle categories, vehicles, owner authorisation, approved capacity.
+- [x] Daily document-expiry job → reminders and suspension; status history rows.
+- [x] Capabilities (`CAN_PUBLISH_RIDES`, …) computed server-side and returned by `/v1/me`.
+- [x] Admin: driver queue, review, request changes, approve/reject, suspend; vehicle approval.
 
 **Mobile**
-- [ ] Entry from [P15] "Drive with Condo Ride" → application steps (personal, licence, vehicle, libre, insurance, photos) with camera/image picker.
-- [ ] [D01] Application status with per-step state and re-upload.
-- [ ] Role switch: driver tabs appear once approved.
+- [x] Entry from [P15] "Drive with Condo Ride" → application steps (personal, licence, vehicle, libre, insurance, photos) with camera/image picker.
+- [x] [D01] Application status with per-step state and re-upload.
+- [x] Role switch: driver tabs appear once approved.
 
 **Admin**
-- [ ] [A02] Driver approvals: queue tabs, application detail, documents with signed previews, reviewer note, request info / reject / approve (approve disabled until all documents are verified).
+- [x] [A02] Driver approvals: queue tabs, application detail, documents with signed previews, reviewer note, request info / reject / approve (approve disabled until all documents are verified).
 
 **Done when:** AC-22 passes — an officer approves a driver and a vehicle end to end, and the approved driver sees driver tabs.
 
@@ -314,3 +314,4 @@ Split into three slices; each is demoable.
 - **2026-12-25 (joining started rides)** — The founder confirmed that passengers must be able to join a ride that has already started, with the driver's acceptance. The docs had it, but the designs contradicted it: D05 showed "Auto-added" and P12 never mentioned acceptance. Fixed in Figma: P03, P12, D05; new P12a waiting (46:7), P12b not accepted (46:203), D05a driver request (46:399). Rules tightened in PRD §10.7/§13.2, TDR §8.3/§9.6, API §3.10/§3.11. No backend code yet: it belongs to M3c. Mobile and website text no longer says rides are only scheduled. W-18 to W-21 recorded.
 - **2026-12-25 (M1 wrap-up)** — Backend review fixes: trusted-proxy client IP (`CONDO_TRUSTED_PROXIES` must be set in staging/prod), 60 s refresh retry window, atomic rate limiter, hashed rate-limit keys, constraint errors no longer log row data, dev inbox only under `local`/`test`, token and session purge, global SMS cap. Checked against the running API: staff login, MFA enrolment, seeded routes over OSRM, creating a route with ordered stops, logout revoking the session.
 - **2026-12-25 (M1 done)** — Admin console driven in a headless browser (production build) against the real API: MFA enrolment, route map, new route version, Amharic place search, place → compliance check → pickup, sign-out. M1's "done when" is met. **Open:** staff management and the in-use place block (moved to M2), a place's community cannot be cleared once set, no simulator check of mobile sign-out, native review of Amharic, W-9 map spike and Android font check.
+- **2026-12-25 (M2, parallel agents)** — V10 `driver` (application, profile, documents, status history, daily expiry job at 00:10 Addis time), V11 vehicles and staff management. `CAN_PUBLISH_RIDES` is computed live through the `CapabilityProvider` SPI; `driver` depends on `fleet`, never the reverse. Documents go straight to S3 storage with pre-signed uploads. A vehicle document approved before the vehicle's details changed must be approved again. Active routes now protect their places. Mobile: D01, D08–D12. Admin: A02 approvals, vehicles, staff, own password. Contracts: API §2.5, §2.9.2–2.9.4; DB §5; TDR §8.6, §20.1, §20.3. **Checked live** against the real API: apply → upload → officer approves documents, vehicle and driver → driver tabs on the simulator; a lapsed licence or insurance removes the capability (AC-22); staff create, temporary password, disable. The same officer and staff flows pass in the browser on the admin production build. **Found and fixed there:** `GET /v1/me` had an `ETag` made only from the profile version, so iOS revalidated, got 304 and never saw the new DRIVER role; the read has no `ETag` now. **Dev note:** Metro may miss file changes on this machine ("Could not confirm … is being watched"): restart with `npx expo start --port 8084 --clear` before trusting the simulator. **Open:** PDF documents in the admin viewer not checked in a real browser; camera, pickers and Android untested; uploads from a real phone need `CONDO_S3_PUBLIC_ENDPOINT` and storage reachable on the LAN; Amharic texts and plate region codes need local review; iOS permission texts are English only; community-scoped staff roles are not enforced; a REJECTED driver cannot apply again; when the driver who registered a shared vehicle leaves, nobody can renew its papers; route versions scheduled for the future do not protect places yet; operator types need legal confirmation (D-01, D-03); set `CONDO_TRUSTED_PROXIES` in production. Next: M3, when the founder says so.

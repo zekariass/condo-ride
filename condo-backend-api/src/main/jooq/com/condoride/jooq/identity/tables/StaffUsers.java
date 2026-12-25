@@ -5,6 +5,7 @@ package com.condoride.jooq.identity.tables;
 
 
 import com.condoride.api.platform.persistence.CitextBinding;
+import com.condoride.jooq.driver.tables.VerificationDocuments.VerificationDocumentsPath;
 import com.condoride.jooq.geo.tables.Places.PlacesPath;
 import com.condoride.jooq.geo.tables.RouteVersions.RouteVersionsPath;
 import com.condoride.jooq.identity.Identity;
@@ -121,6 +122,11 @@ public class StaffUsers extends TableImpl<StaffUsersRecord> {
      */
     public final TableField<StaffUsersRecord, Instant> UPDATED_AT = createField(DSL.name("updated_at"), SQLDataType.INSTANT.nullable(false).defaultValue(DSL.field(DSL.raw("now()"), SQLDataType.INSTANT)), this, "");
 
+    /**
+     * The column <code>identity.staff_users.must_change_password</code>.
+     */
+    public final TableField<StaffUsersRecord, Boolean> MUST_CHANGE_PASSWORD = createField(DSL.name("must_change_password"), SQLDataType.BOOLEAN.nullable(false).defaultValue(DSL.field(DSL.raw("false"), SQLDataType.BOOLEAN)), this, "");
+
     private StaffUsers(Name alias, Table<StaffUsersRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }
@@ -196,6 +202,19 @@ public class StaffUsers extends TableImpl<StaffUsersRecord> {
     @Override
     public List<UniqueKey<StaffUsersRecord>> getUniqueKeys() {
         return Arrays.asList(Keys.STAFF_USERS_EMAIL_KEY);
+    }
+
+    private transient VerificationDocumentsPath _verificationDocuments;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>driver.verification_documents</code> table
+     */
+    public VerificationDocumentsPath verificationDocuments() {
+        if (_verificationDocuments == null)
+            _verificationDocuments = new VerificationDocumentsPath(this, null, com.condoride.jooq.driver.Keys.VERIFICATION_DOCUMENTS__VERIFICATION_DOCUMENTS_REVIEWED_BY_FKEY.getInverseKey());
+
+        return _verificationDocuments;
     }
 
     private transient PlacesPath _places;

@@ -64,4 +64,15 @@ class FieldCipherTest {
 		assertThat(new FieldCipher(new CryptoProperties(OTHER_KEY), prod)).isNotNull();
 	}
 
+	@Test
+	void keyedHashesDependOnTheKeyThePurposeAndTheValue() {
+		FieldCipher cipher = FieldCipher.withKey(FieldCipher.DEV_KEY_BASE64);
+		String hash = cipher.keyedHash("AA123", "licence");
+		assertThat(hash).matches("[0-9a-f]{64}").isEqualTo(cipher.keyedHash("AA123", "licence"));
+		assertThat(hash).isNotEqualTo(cipher.keyedHash("AA124", "licence"))
+			.isNotEqualTo(cipher.keyedHash("AA123", "national-id"))
+			.isNotEqualTo(FieldCipher.withKey(java.util.Base64.getEncoder().encodeToString(new byte[32]))
+				.keyedHash("AA123", "licence"));
+	}
+
 }

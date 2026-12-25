@@ -24,6 +24,10 @@ export const colors = {
   /** Text on teal surfaces. */
   onTeal: '#FFFFFF',
   onTealMuted: 'rgba(255,255,255,0.78)',
+  /** Behind bottom sheets. */
+  scrim: 'rgba(26,32,38,0.4)',
+  /** Icon tiles and tracks on teal or red surfaces. */
+  onTealSoft: 'rgba(255,255,255,0.18)',
   /** Text on amber buttons. */
   onAmber: '#1A2026',
 } as const;

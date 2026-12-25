@@ -46,7 +46,15 @@
           ]
         }
       ],
-      "expo-sqlite"
+      "expo-sqlite",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Condo Ride uses the photos you choose as your driver application documents.",
+          "cameraPermission": "Condo Ride uses the camera to photograph your driver application documents.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

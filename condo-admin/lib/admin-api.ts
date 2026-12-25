@@ -23,9 +23,26 @@ import type {
   RouteVersion,
   ServiceWindow,
   ServiceWindowInput,
-  Staff,
+  StaffRole,
   StaffSession,
 } from "./api-types";
+import type {
+  DriverDocument,
+  AdminVehicle,
+  CreatedStaff,
+  DriverCounts,
+  DriverDetail,
+  DriverPage,
+  DriverQuery,
+  DocumentView,
+  NewStaffRequest,
+  PasswordChangeRequest,
+  StaffMember,
+  StaffProfile,
+  TemporaryPassword,
+  VehiclePage,
+  VehicleQuery,
+} from "./api-types-m2";
 
 const A = "/admin/v1";
 
@@ -43,7 +60,12 @@ export const staffAuth = {
 };
 
 /** The signed-in staff member, once per request. Staff tokens last 8 h with no refresh; a 401 goes to /login. */
-export const getMe = cache(() => api<Staff>("GET", `${A}/me`));
+export const getMe = cache(() => api<StaffProfile>("GET", `${A}/me`));
+
+/** 204; revokes the person's other sessions and ends `mustChangePassword`. */
+export function changeOwnPassword(body: PasswordChangeRequest) {
+  return api<void>("POST", `${A}/me/password`, { body });
+}
 
 // ---------- Geo ----------
 
@@ -109,4 +131,88 @@ export function setReverseRoute(id: string, reverseRouteId: string | null) {
 
 export function setServiceWindows(id: string, windows: ServiceWindowInput[]) {
   return api<ServiceWindow[]>("PUT", `${A}/routes/${encodeURIComponent(id)}/service-windows`, { body: windows });
+}
+
+// ---------- Drivers and documents (VERIFICATION_OFFICER decides; OPERATIONS_MANAGER reads, suspends, reinstates) ----------
+
+const id = encodeURIComponent;
+
+export function listDrivers(q: DriverQuery) {
+  return api<DriverPage>("GET", `${A}/drivers`, { query: q });
+}
+
+export const getDriverCounts = cache(() => api<DriverCounts>("GET", `${A}/drivers/counts`));
+
+export const getDriver = cache((driverId: string) => api<DriverDetail>("GET", `${A}/drivers/${id(driverId)}`));
+
+export type DriverAction = "start-review" | "request-changes" | "approve" | "reject" | "suspend" | "reinstate";
+
+/** Every driver decision returns the new detail; 409 INVALID_STATE (with `detail`) when the status moved on. */
+export function driverAction(driverId: string, action: DriverAction, body?: { note?: string; reason?: string }) {
+  return api<DriverDetail>("POST", `${A}/drivers/${id(driverId)}/${action}`, { body: body ?? {} });
+}
+
+/** A short-lived signed link (5 minutes); every call is audited. Fetch it only when the document is opened. */
+export function viewDocument(documentId: string) {
+  return api<DocumentView>("GET", `${A}/documents/${id(documentId)}/view`);
+}
+
+export function approveDocument(documentId: string, expiresOn?: string) {
+  return api<DriverDocument>("POST", `${A}/documents/${id(documentId)}/approve`, { body: { expiresOn } });
+}
+
+export function rejectDocument(documentId: string, reason: string) {
+  return api<DriverDocument>("POST", `${A}/documents/${id(documentId)}/reject`, { body: { reason } });
+}
+
+// ---------- Vehicles ----------
+
+export function listVehicles(q: VehicleQuery) {
+  return api<VehiclePage>("GET", `${A}/vehicles`, { query: q });
+}
+
+export const getVehicle = cache((vehicleId: string) => api<AdminVehicle>("GET", `${A}/vehicles/${id(vehicleId)}`));
+
+/** 409 while the vehicle's required documents are not all approved. */
+export function approveVehicle(vehicleId: string, passengerSeats: number) {
+  return api<AdminVehicle>("POST", `${A}/vehicles/${id(vehicleId)}/approve`, { body: { passengerSeats } });
+}
+
+export function vehicleAction(vehicleId: string, action: "reject" | "suspend" | "reinstate", reason?: string) {
+  return api<AdminVehicle>("POST", `${A}/vehicles/${id(vehicleId)}/${action}`, { body: reason === undefined ? {} : { reason } });
+}
+
+/** Link a second driver (AUTHORISED_DRIVER) to the vehicle. VERIFICATION_OFFICER; the reason is recorded. */
+export function linkVehicleDriver(vehicleId: string, driverId: string, reason: string) {
+  return api<AdminVehicle>("POST", `${A}/vehicles/${id(vehicleId)}/drivers`, { body: { driverId, reason } });
+}
+
+export function revokeVehicleDriver(vehicleId: string, driverId: string, reason: string) {
+  return api<AdminVehicle>("POST", `${A}/vehicles/${id(vehicleId)}/drivers/${id(driverId)}/revoke`, { body: { reason } });
+}
+
+// ---------- Staff management (PLATFORM_ADMIN only) ----------
+
+export const listStaff = cache(() => api<StaffMember[]>("GET", `${A}/staff`));
+
+export const getStaffMember = cache((staffId: string) => api<StaffMember>("GET", `${A}/staff/${id(staffId)}`));
+
+/** 201 with the temporary password, which is shown once and never kept. */
+export function createStaff(body: NewStaffRequest) {
+  return api<CreatedStaff>("POST", `${A}/staff`, { body });
+}
+
+/** Revokes that person's sessions. 409 for your own roles or the last active PLATFORM_ADMIN. */
+export function replaceStaffRoles(staffId: string, roles: StaffRole[]) {
+  return api<StaffMember>("PUT", `${A}/staff/${id(staffId)}/roles`, { body: roles });
+}
+
+export type StaffAction = "disable" | "enable" | "revoke-sessions" | "reset-mfa";
+
+export function staffAction(staffId: string, action: StaffAction) {
+  return api<StaffMember>("POST", `${A}/staff/${id(staffId)}/${action}`);
+}
+
+export function resetStaffPassword(staffId: string) {
+  return api<TemporaryPassword>("POST", `${A}/staff/${id(staffId)}/reset-password`);
 }

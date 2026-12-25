@@ -15,8 +15,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Creates staff accounts. New accounts have no MFA: the first sign-in goes through enrolment. There is no staff
- * management endpoint yet; the bootstrap admin is created from configuration ({@link StaffBootstrap}).
+ * Creates staff accounts. New accounts have no MFA: the first sign-in goes through enrolment. Administrators create
+ * accounts through {@link StaffManagement}; the bootstrap admin comes from configuration ({@link StaffBootstrap}).
  */
 @Service
 public class StaffAccounts {

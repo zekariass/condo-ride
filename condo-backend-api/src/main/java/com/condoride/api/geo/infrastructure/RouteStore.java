@@ -113,6 +113,38 @@ public class RouteStore {
 			.intoMap(ROUTE_VERSIONS.ROUTE_ID);
 	}
 
+	/**
+	 * Codes of the ACTIVE routes whose current version stops at the place: at all when {@code anyUse}, else where it
+	 * picks up ({@code pickup}) or drops off ({@code dropoff}) there.
+	 */
+	public List<String> activeRouteCodesUsing(UUID placeId, boolean anyUse, boolean pickup, boolean dropoff,
+			Instant now) {
+		var current = db.select(ROUTE_VERSIONS.ID, ROUTE_VERSIONS.ROUTE_ID)
+			.distinctOn(ROUTE_VERSIONS.ROUTE_ID)
+			.from(ROUTE_VERSIONS)
+			.where(ROUTE_VERSIONS.EFFECTIVE_FROM.le(now))
+			.orderBy(ROUTE_VERSIONS.ROUTE_ID, ROUTE_VERSIONS.EFFECTIVE_FROM.desc(), ROUTE_VERSIONS.VERSION.desc())
+			.asTable("current_version");
+		Condition use = anyUse ? DSL.noCondition() : DSL.falseCondition();
+		if (!anyUse && pickup) {
+			use = use.or(ROUTE_LOCATIONS.PICKUP_ALLOWED.isTrue());
+		}
+		if (!anyUse && dropoff) {
+			use = use.or(ROUTE_LOCATIONS.DROPOFF_ALLOWED.isTrue());
+		}
+		return db.select(ROUTES.CODE)
+			.from(ROUTES)
+			.join(current)
+			.on(current.field(ROUTE_VERSIONS.ROUTE_ID).eq(ROUTES.ID))
+			.join(ROUTE_LOCATIONS)
+			.on(ROUTE_LOCATIONS.ROUTE_VERSION_ID.eq(current.field(ROUTE_VERSIONS.ID)))
+			.where(ROUTES.STATUS.eq(RouteStatus.ACTIVE.name()))
+			.and(ROUTE_LOCATIONS.PLACE_ID.eq(placeId))
+			.and(use)
+			.orderBy(ROUTES.CODE)
+			.fetch(ROUTES.CODE);
+	}
+
 	public boolean hasVersion(UUID routeId) {
 		return db.fetchExists(ROUTE_VERSIONS, ROUTE_VERSIONS.ROUTE_ID.eq(routeId));
 	}

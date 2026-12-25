@@ -2,6 +2,8 @@ package com.condoride.api.identity.api;
 
 import java.time.Instant;
 
+import com.condoride.api.identity.application.StaffManagement;
+import com.condoride.api.identity.application.StaffProperties;
 import com.condoride.api.identity.application.StaffSignIn;
 import com.condoride.api.identity.application.StaffSignIn.MfaChallenge;
 import com.condoride.api.identity.application.StaffSignIn.MfaEnrolment;
@@ -41,8 +43,11 @@ class StaffAuthController {
 
 	private final StaffSignIn signIn;
 
-	StaffAuthController(StaffSignIn signIn) {
+	private final StaffManagement management;
+
+	StaffAuthController(StaffSignIn signIn, StaffManagement management) {
 		this.signIn = signIn;
+		this.management = management;
 	}
 
 	@Operation(operationId = "staffLogin",
@@ -90,6 +95,15 @@ class StaffAuthController {
 		return noStore(signIn.profile(CurrentUser.id()));
 	}
 
+	@Operation(operationId = "changeStaffPassword",
+			summary = "Change the caller's own password; ends their other sessions")
+	@PostMapping("/me/password")
+	ResponseEntity<Void> changePassword(@Valid @RequestBody StaffPasswordChange request) {
+		management.changeOwnPassword(CurrentUser.id(), CurrentUser.staffSessionId(), request.currentPassword(),
+				request.newPassword());
+		return ResponseEntity.noContent().build();
+	}
+
 	private static <T> ResponseEntity<T> noStore(T body) {
 		return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);
 	}
@@ -100,6 +114,16 @@ class StaffAuthController {
 		@Override
 		public String toString() {
 			return "StaffLoginRequest[REDACTED]";
+		}
+
+	}
+
+	record StaffPasswordChange(@NotBlank @Size(max = 256) String currentPassword,
+			@NotBlank @Size(min = StaffProperties.MIN_PASSWORD_LENGTH, max = 256) String newPassword) {
+
+		@Override
+		public String toString() {
+			return "StaffPasswordChange[REDACTED]";
 		}
 
 	}

@@ -5,6 +5,7 @@ import { PhoneField, SignInScreen } from '@/components/sign-in';
 import { AppText, Button } from '@/components/ui';
 import { useI18n } from '@/i18n/i18n';
 import { cleanPhoneInput, formatNational, normalisePhone } from '@/lib/phone';
+import { driveIntent } from '@/session/drive-intent';
 import { signInErrorMessage, signInFlow } from '@/session/sign-in-flow';
 import { colors } from '@/theme/tokens';
 
@@ -12,8 +13,9 @@ import { colors } from '@/theme/tokens';
 export default function PhoneScreen() {
   const { m } = useI18n();
   const router = useRouter();
-  // Development builds only: `…/--/phone?phone=0911234567` fills and sends (simulator checks without typing).
-  const { phone: devPhone } = useLocalSearchParams<{ phone?: string }>();
+  // Development builds only: `…/--/phone?phone=0911234567` fills and sends (simulator checks without typing);
+  // `&drive=1` acts as if "I want to drive" had been chosen on the welcome screen.
+  const { phone: devPhone, drive: devDrive } = useLocalSearchParams<{ phone?: string; drive?: string }>();
   const [digits, setDigits] = useState(() => {
     if (__DEV__ && devPhone) return cleanPhoneInput(devPhone).replace(/^0/, '');
     const previous = signInFlow.current()?.phone;
@@ -49,6 +51,7 @@ export default function PhoneScreen() {
 
   useEffect(() => {
     if (!__DEV__ || !devPhone) return;
+    if (devDrive) driveIntent.set(true);
     const value = cleanPhoneInput(devPhone).replace(/^0/, '');
     const timer = setTimeout(() => void send(value, true), 300);
     return () => clearTimeout(timer);

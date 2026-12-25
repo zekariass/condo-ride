@@ -16,6 +16,7 @@ import com.condoride.api.geo.domain.GeoTypes.PlaceStatus;
 import com.condoride.api.geo.domain.GeoTypes.PlaceType;
 import com.condoride.api.geo.infrastructure.CommunityStore;
 import com.condoride.api.geo.infrastructure.PlaceStore;
+import com.condoride.api.geo.infrastructure.RouteStore;
 import com.condoride.api.platform.id.Ids;
 import com.condoride.api.platform.web.paging.CursorPage;
 import com.condoride.api.platform.web.paging.Cursors;
@@ -40,15 +41,19 @@ public class PlaceService {
 
 	private final CommunityStore communities;
 
+	private final RouteStore routes;
+
 	private final AuditTrail audit;
 
 	private final TransactionTemplate tx;
 
 	private final Clock clock;
 
-	PlaceService(PlaceStore places, CommunityStore communities, AuditTrail audit, TransactionTemplate tx, Clock clock) {
+	PlaceService(PlaceStore places, CommunityStore communities, RouteStore routes, AuditTrail audit,
+			TransactionTemplate tx, Clock clock) {
 		this.places = places;
 		this.communities = communities;
+		this.routes = routes;
 		this.audit = audit;
 		this.tx = tx;
 		this.clock = clock;
@@ -122,11 +127,18 @@ public class PlaceService {
 		});
 	}
 
+	/**
+	 * Changes a place. It cannot leave ACTIVE, or lose a permission, while the current version of an ACTIVE route
+	 * relies on it. The place row is locked before the routes are read, and {@link RouteService} locks the places
+	 * before it activates a route or adds a version, so whichever change comes second sees the first.
+	 */
 	public PlaceView update(Actor actor, UUID id, PlaceChanges changes) {
+		UUID newCommunity = changes.communityId() == null || changes.communityId().isEmpty() ? null
+				: UUID.fromString(changes.communityId());
 		return tx.execute(status -> {
 			PlaceView before = places.lock(id).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
 			PlaceView after = new PlaceView(id, changes.type() == null ? before.type() : changes.type(),
-					changes.communityId() == null ? before.communityId() : changes.communityId(),
+					changes.communityId() == null ? before.communityId() : newCommunity,
 					Strings.orStripped(changes.nameEn(), before.nameEn()),
 					Strings.orStripped(changes.nameAm(), before.nameAm()),
 					Strings.orStripped(changes.instructionsEn(), before.instructionsEn()),
@@ -146,9 +158,8 @@ public class PlaceService {
 				errors.add("dropoffAllowed", "a place must allow pickup or drop-off");
 			}
 			errors.throwIfAny();
-			if (changes.communityId() != null) {
-				requireCommunity(changes.communityId());
-			}
+			requireCommunity(newCommunity);
+			requireNotNeededByRoutes(before, after);
 			places.update(after);
 			audit.record(actor.entry("GEO_PLACE_UPDATED", "PLACE", id).before(before).after(after));
 			return after;
@@ -187,6 +198,21 @@ public class PlaceService {
 				.reason(Strings.trimToNull(note)));
 			return after;
 		});
+	}
+
+	private void requireNotNeededByRoutes(PlaceView before, PlaceView after) {
+		boolean leavesService = after.status() != before.status() && after.status() != PlaceStatus.ACTIVE;
+		boolean losesPickup = before.pickupAllowed() && !after.pickupAllowed();
+		boolean losesDropoff = before.dropoffAllowed() && !after.dropoffAllowed();
+		if (!leavesService && !losesPickup && !losesDropoff) {
+			return;
+		}
+		// Taken after the place lock: a version committed while this request waited is already in effect.
+		List<String> codes = routes.activeRouteCodesUsing(before.id(), leavesService, losesPickup, losesDropoff,
+				clock.instant());
+		if (!codes.isEmpty()) {
+			throw new ApiException(ErrorCode.INVALID_STATE, "problem.place.usedByRoutes", String.join(", ", codes));
+		}
 	}
 
 	private void requireCommunity(UUID communityId) {

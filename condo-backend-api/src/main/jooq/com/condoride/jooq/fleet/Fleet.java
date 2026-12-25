@@ -5,7 +5,9 @@ package com.condoride.jooq.fleet;
 
 
 import com.condoride.jooq.DefaultCatalog;
+import com.condoride.jooq.fleet.tables.DriverVehicleAuthorisations;
 import com.condoride.jooq.fleet.tables.VehicleCategories;
+import com.condoride.jooq.fleet.tables.Vehicles;
 
 import java.util.Arrays;
 import java.util.List;
@@ -30,9 +32,19 @@ public class Fleet extends SchemaImpl {
     public static final Fleet FLEET = new Fleet();
 
     /**
+     * The table <code>fleet.driver_vehicle_authorisations</code>.
+     */
+    public final DriverVehicleAuthorisations DRIVER_VEHICLE_AUTHORISATIONS = DriverVehicleAuthorisations.DRIVER_VEHICLE_AUTHORISATIONS;
+
+    /**
      * The table <code>fleet.vehicle_categories</code>.
      */
     public final VehicleCategories VEHICLE_CATEGORIES = VehicleCategories.VEHICLE_CATEGORIES;
+
+    /**
+     * The table <code>fleet.vehicles</code>.
+     */
+    public final Vehicles VEHICLES = Vehicles.VEHICLES;
 
     /**
      * No further instances allowed
@@ -50,7 +62,9 @@ public class Fleet extends SchemaImpl {
     @Override
     public final List<Table<?>> getTables() {
         return Arrays.asList(
-            VehicleCategories.VEHICLE_CATEGORIES
+            DriverVehicleAuthorisations.DRIVER_VEHICLE_AUTHORISATIONS,
+            VehicleCategories.VEHICLE_CATEGORIES,
+            Vehicles.VEHICLES
         );
     }
 }

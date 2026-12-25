@@ -33,12 +33,16 @@ public class Profiles {
 
 	private final Clock clock;
 
-	Profiles(UserStore users, DeviceStore devices, ConsentStore consents, AppConfigProperties appConfig, Clock clock) {
+	private final List<CapabilityProvider> capabilityProviders;
+
+	Profiles(UserStore users, DeviceStore devices, ConsentStore consents, AppConfigProperties appConfig, Clock clock,
+			List<CapabilityProvider> capabilityProviders) {
 		this.users = users;
 		this.devices = devices;
 		this.consents = consents;
 		this.appConfig = appConfig;
 		this.clock = clock;
+		this.capabilityProviders = capabilityProviders;
 	}
 
 	@Transactional(readOnly = true)
@@ -48,10 +52,14 @@ public class Profiles {
 
 	/**
 	 * Capabilities shape the app's UI; the server re-checks them on every call (API specification §1.3).
-	 * Driver capabilities ({@code CAN_PUBLISH_RIDES}, {@code CASH_ELIGIBLE}) come from the driver module in M2.
+	 * They come from the modules that own the rules, through {@link CapabilityProvider}.
 	 */
 	public List<String> capabilities(User user) {
-		return List.of();
+		return capabilityProviders.stream()
+			.flatMap(provider -> provider.capabilitiesOf(user.id()).stream())
+			.distinct()
+			.sorted()
+			.toList();
 	}
 
 	/**

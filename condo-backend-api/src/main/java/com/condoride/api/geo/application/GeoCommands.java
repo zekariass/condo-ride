@@ -28,6 +28,9 @@ public final class GeoCommands {
 
 	static final String NAME = "^(?=.*\\S)[^\\p{Cntrl}<>]{1,120}$";
 
+	/** A UUID, or empty to clear the reference. */
+	static final String UUID_OR_EMPTY = "^([0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})?$";
+
 	static final String TEXT = "^[^<>]{0,500}$";
 
 	static final String SLUG = "^[a-z0-9]+(-[a-z0-9]+)*$";
@@ -77,9 +80,11 @@ public final class GeoCommands {
 			@Schema(nullable = true) @Size(max = 30) List<@Valid AliasInput> aliases) {
 	}
 
+	/** @param communityId an empty string clears the community */
 	@Schema(name = "PlacePatch")
 	public record PlaceChanges(@Schema(types = { "string", "null" }) PlaceType type,
-			@Schema(types = { "string", "null" }) UUID communityId,
+			@Schema(types = { "string", "null" }, description = "Community id; an empty string clears it")
+			@Pattern(regexp = UUID_OR_EMPTY) String communityId,
 			@Schema(types = { "string", "null" }) @Pattern(regexp = NAME) String nameEn,
 			@Schema(types = { "string", "null" }) @Pattern(regexp = NAME) String nameAm,
 			@Schema(types = { "string", "null" }) @Pattern(regexp = TEXT) String instructionsEn,

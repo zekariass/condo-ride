@@ -24,6 +24,7 @@ condoride:
   staff:
     # Seeded into an empty database: sign in to condo-admin with admin@condoride.local / condo-ride-local-admin,
     # then enrol an authenticator app (MFA is required from the first sign-in). Refused under staging/prod.
+    # The local profile also seeds officer@condoride.local / condo-ride-local-officer (VERIFICATION_OFFICER).
     bootstrap:
       email: ${CONDO_BOOTSTRAP_ADMIN_EMAIL:admin@condoride.local}
       password: ${CONDO_BOOTSTRAP_ADMIN_PASSWORD:condo-ride-local-admin}
@@ -34,6 +35,14 @@ condoride:
   # OSRM from infra/docker-compose.yml (--profile routing); when it is not running the straight-line fallback answers.
   routing:
     base-url: http://127.0.0.1:55000
+  # SeaweedFS from infra/docker-compose.yml, credentials from infra/s3/s3.json. The bucket is created at startup.
+  # On a physical phone set CONDO_S3_PUBLIC_ENDPOINT to an address of this machine that the phone can reach.
+  storage:
+    endpoint: http://127.0.0.1:58333
+    public-endpoint: ${CONDO_S3_PUBLIC_ENDPOINT:http://127.0.0.1:58333}
+    bucket: condoride-private
+    access-key: condoride-local
+    secret-key: condoride-local-secret
 
 springdoc:
   api-docs:

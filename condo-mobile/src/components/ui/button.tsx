@@ -5,7 +5,7 @@ import { colors, radius, spacing, touchTarget } from '@/theme/tokens';
 import { Icon, type IconName } from './icon';
 import { AppText } from './text';
 
-type Variant = 'primary' | 'secondary' | 'outlineOnTeal' | 'ghost' | 'ghostOnTeal';
+type Variant = 'primary' | 'secondary' | 'outlineOnTeal' | 'soft' | 'ghost' | 'ghostOnTeal';
 
 export interface ButtonProps {
   label: string;
@@ -21,6 +21,7 @@ const STYLES: Record<Variant, { bg: string; fg: string; border?: string }> = {
   primary: { bg: colors.amber, fg: colors.onAmber },
   secondary: { bg: colors.teal, fg: colors.onTeal },
   outlineOnTeal: { bg: 'transparent', fg: colors.onTeal, border: colors.onTealMuted },
+  soft: { bg: colors.tealBg, fg: colors.teal },
   ghost: { bg: 'transparent', fg: colors.teal },
   ghostOnTeal: { bg: 'transparent', fg: colors.onTealMuted },
 };

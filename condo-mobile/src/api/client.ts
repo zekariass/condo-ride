@@ -78,7 +78,19 @@ export function setAuthHandler(handler: AuthHandler | null): void {
 /** Sign-in endpoints authenticate by their body, never by a bearer token. */
 const AUTH_ENDPOINTS = '/v1/auth/';
 
+type Interceptor = (request: Request) => Promise<Response | null>;
+let devInterceptor: Interceptor | null = null;
+
+/** Development builds only: lets a fixture answer requests (src/dev). Does nothing in production builds. */
+export function setDevInterceptor(interceptor: Interceptor | null): void {
+  if (__DEV__) devInterceptor = interceptor;
+}
+
 async function send(request: Request): Promise<Response> {
+  if (__DEV__ && devInterceptor) {
+    const answer = await devInterceptor(request);
+    if (answer) return answer;
+  }
   request.headers.set('Accept-Language', currentLanguage);
   if (!auth || request.url.includes(AUTH_ENDPOINTS)) return fetch(request);
 

@@ -28,7 +28,8 @@ public record StaffProperties(@NotNull Duration mfaTokenTtl, @Min(1) @Max(10) in
 	/** Shortest password accepted wherever a staff password is set. */
 	public static final int MIN_PASSWORD_LENGTH = 12;
 
-	public record RateLimits(@NotNull Limit loginPerEmail, @NotNull Limit loginPerIp, @NotNull Limit mfaPerIp) {
+	public record RateLimits(@NotNull Limit loginPerEmail, @NotNull Limit loginPerIp, @NotNull Limit mfaPerIp,
+			@NotNull Limit passwordChange) {
 	}
 
 	/**

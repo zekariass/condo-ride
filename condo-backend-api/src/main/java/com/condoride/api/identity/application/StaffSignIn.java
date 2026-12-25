@@ -110,6 +110,11 @@ public class StaffSignIn {
 		String mfaToken = Secrets.opaqueToken();
 		Instant expiresAt = now.plus(properties.mfaTokenTtl());
 		tx.executeWithoutResult(status -> {
+			// The password was checked without a lock: it may have been reset, or the account disabled, meanwhile.
+			StaffUser locked = staff.lock(user.id()).orElseThrow();
+			if (!locked.active() || !locked.passwordHash().equals(user.passwordHash())) {
+				throw new ApiException(ErrorCode.INVALID_CREDENTIALS);
+			}
 			if (rehash != null) {
 				staff.updatePasswordHash(user.id(), rehash, now);
 			}
@@ -192,7 +197,8 @@ public class StaffSignIn {
 	/** {@code GET /admin/v1/me}. */
 	public StaffProfile profile(UUID staffId) {
 		StaffUser user = staff.findById(staffId).orElseThrow(() -> new ApiException(ErrorCode.UNAUTHENTICATED));
-		return new StaffProfile(user.id(), user.email(), user.fullName(), access.roles(user.id()));
+		return new StaffProfile(user.id(), user.email(), user.fullName(), access.roles(user.id()),
+				user.mustChangePassword());
 	}
 
 	/**
@@ -200,7 +206,10 @@ public class StaffSignIn {
 	 * used, expired or exhausted tokens are {@code UNAUTHENTICATED}; a disabled account is {@code ACCOUNT_DISABLED}.
 	 */
 	private <T> Outcome<T> withChallenge(String mfaToken, Instant now, ChallengeStep<T> step) {
-		StaffMfaChallengesRecord challenge = challenges.lockByHash(Secrets.sha256(mfaToken)).orElse(null);
+		String tokenHash = Secrets.sha256(mfaToken);
+		// Staff row first, then the challenge: the order staff management uses, so the two cannot deadlock.
+		StaffUser user = challenges.findStaffId(tokenHash).flatMap(staff::lock).orElse(null);
+		StaffMfaChallengesRecord challenge = user == null ? null : challenges.lockByHash(tokenHash).orElse(null);
 		if (challenge == null || challenge.getConsumedAt() != null) {
 			return Outcome.failed(ErrorCode.UNAUTHENTICATED, "problem.mfa.tokenExpired");
 		}
@@ -208,7 +217,6 @@ public class StaffSignIn {
 			challenges.consume(challenge.getId(), now);
 			return Outcome.failed(ErrorCode.UNAUTHENTICATED, "problem.mfa.tokenExpired");
 		}
-		StaffUser user = staff.lock(challenge.getStaffId()).orElseThrow();
 		if (!user.active()) {
 			challenges.consume(challenge.getId(), now);
 			auditFailure(user.id(), "ACCOUNT_DISABLED");
@@ -235,7 +243,7 @@ public class StaffSignIn {
 		audit.record(AuditEntry.staff(user.id(), "STAFF_SIGNED_IN", "STAFF_SESSION", sessionId.toString()));
 		log.info("Staff {} signed in", user.id());
 		return new SignedIn(token.value(), token.expiresAt(),
-				new StaffProfile(user.id(), user.email(), user.fullName(), roles));
+				new StaffProfile(user.id(), user.email(), user.fullName(), roles, user.mustChangePassword()));
 	}
 
 	/** A failed attempt on a known account. The actor is unknown (whoever tried), so the entry is SYSTEM's. */
@@ -276,7 +284,12 @@ public class StaffSignIn {
 
 	}
 
-	public record StaffProfile(UUID id, String email, String fullName, List<StaffRoleAssignment> roles) {
+	/**
+	 * @param mustChangePassword a temporary password is in use: until it is changed, {@code /admin/v1} answers 403 to
+	 * everything but this profile, sign-out and the password change
+	 */
+	public record StaffProfile(UUID id, String email, String fullName, List<StaffRoleAssignment> roles,
+			boolean mustChangePassword) {
 	}
 
 	public record SignedIn(String accessToken, Instant accessTokenExpiresAt, StaffProfile staff) {

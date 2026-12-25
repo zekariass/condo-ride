@@ -6,9 +6,11 @@ import java.security.GeneralSecurityException;
 import java.security.SecureRandom;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.HexFormat;
 
 import javax.crypto.AEADBadTagException;
 import javax.crypto.Cipher;
+import javax.crypto.Mac;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
@@ -19,8 +21,8 @@ import org.springframework.core.env.Profiles;
 import org.springframework.stereotype.Component;
 
 /**
- * Application-level encryption of single database fields (technical design §20.3): TOTP secrets now; licence, ID
- * and payout account numbers later. AES-256-GCM with a random 96-bit nonce per value.
+ * Application-level encryption of single database fields (technical design §20.3): TOTP secrets, licence
+ * and ID numbers; payout account numbers later. AES-256-GCM with a random 96-bit nonce per value.
  * <p>
  * Stored layout ({@code bytea}): {@code version (1 byte) || nonce (12 bytes) || ciphertext || tag (16 bytes)}.
  * The version byte names the key, so a future key rotation can tell old values from new ones.
@@ -47,10 +49,12 @@ public class FieldCipher {
 
 	private final SecretKey key;
 
+	/** Derived from {@link #key}, so hashing and encryption never use the same key. */
+	private final SecretKey hashKey;
+
 	@Autowired
 	FieldCipher(CryptoProperties properties, Environment environment) {
-		this.key = loadKey(properties.dataEncryptionKey(),
-				environment.acceptsProfiles(Profiles.of("prod", "staging")));
+		this(loadKey(properties.dataEncryptionKey(), environment.acceptsProfiles(Profiles.of("prod", "staging"))));
 	}
 
 	/** For unit tests. */
@@ -60,6 +64,30 @@ public class FieldCipher {
 
 	private FieldCipher(SecretKey key) {
 		this.key = key;
+		this.hashKey = new SecretKeySpec(hmac(key, "condoride/field-hash/v1"), "HmacSHA256");
+	}
+
+	/**
+	 * Keyed one-way hash (HMAC-SHA256, hex) of a value for equality lookups and uniqueness next to its encrypted
+	 * column. {@code purpose} separates columns: the same value under two purposes gives unrelated hashes.
+	 * Rotating the data key changes every hash, so a rotation must recompute them.
+	 */
+	public String keyedHash(String value, String purpose) {
+		if (purpose == null || purpose.isBlank()) {
+			throw new IllegalArgumentException("a hash purpose is required");
+		}
+		return HexFormat.of().formatHex(hmac(hashKey, purpose + '\u001F' + value));
+	}
+
+	private static byte[] hmac(SecretKey key, String value) {
+		try {
+			Mac mac = Mac.getInstance("HmacSHA256");
+			mac.init(key);
+			return mac.doFinal(value.getBytes(StandardCharsets.UTF_8));
+		}
+		catch (GeneralSecurityException ex) {
+			throw new IllegalStateException("field hashing failed", ex);
+		}
 	}
 
 	public byte[] encrypt(byte[] plaintext, String context) {

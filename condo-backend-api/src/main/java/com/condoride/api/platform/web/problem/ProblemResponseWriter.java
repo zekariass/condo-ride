@@ -31,6 +31,11 @@ public class ProblemResponseWriter {
 		write(response, problems.of(code));
 	}
 
+	/** With the message {@code detailKey} instead of the code's own detail. */
+	public void write(HttpServletResponse response, ErrorCode code, String detailKey) throws IOException {
+		write(response, problems.of(code, detailKey));
+	}
+
 	public void write(HttpServletResponse response, ProblemDetail problem) throws IOException {
 		response.setStatus(problem.getStatus());
 		response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);

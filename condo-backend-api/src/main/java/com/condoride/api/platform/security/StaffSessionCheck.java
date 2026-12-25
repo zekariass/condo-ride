@@ -18,6 +18,9 @@ public interface StaffSessionCheck {
 	/** {@code true} when the session exists, belongs to {@code staffId}, is neither revoked nor expired, and the staff member is active. */
 	boolean isActive(UUID staffId, UUID sessionId);
 
+	/** Whether the staff member still uses a temporary password (see {@link StaffPasswordGate}). */
+	boolean mustChangePassword(UUID staffId);
+
 	/** The check as a JWT validator: a staff token without a valid {@code sid} claim is rejected. */
 	static OAuth2TokenValidator<Jwt> validator(StaffSessionCheck check) {
 		OAuth2TokenValidatorResult invalid = OAuth2TokenValidatorResult

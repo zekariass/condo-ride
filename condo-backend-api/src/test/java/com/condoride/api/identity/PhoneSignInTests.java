@@ -77,7 +77,8 @@ class PhoneSignInTests {
 
 		mvc.perform(get("/v1/me").header(HttpHeaders.AUTHORIZATION, bearer(session)))
 			.andExpect(status().isOk())
-			.andExpect(header().string(HttpHeaders.ETAG, "\"0\""))
+			.andExpect(header().doesNotExist(HttpHeaders.ETAG))
+			.andExpect(jsonPath("$.version").value(0))
 			.andExpect(jsonPath("$.phone").value(phone.e164()))
 			.andExpect(jsonPath("$.capabilities").isEmpty());
 

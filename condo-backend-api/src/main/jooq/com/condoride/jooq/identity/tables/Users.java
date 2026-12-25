@@ -4,6 +4,9 @@
 package com.condoride.jooq.identity.tables;
 
 
+import com.condoride.jooq.driver.tables.DriverProfiles.DriverProfilesPath;
+import com.condoride.jooq.fleet.tables.DriverVehicleAuthorisations.DriverVehicleAuthorisationsPath;
+import com.condoride.jooq.fleet.tables.Vehicles.VehiclesPath;
 import com.condoride.jooq.geo.tables.Communities.CommunitiesPath;
 import com.condoride.jooq.geo.tables.CommunityMemberships.CommunityMembershipsPath;
 import com.condoride.jooq.identity.Identity;
@@ -206,6 +209,45 @@ public class Users extends TableImpl<UsersRecord> {
     @Override
     public List<UniqueKey<UsersRecord>> getUniqueKeys() {
         return Arrays.asList(Keys.USERS_PHONE_E164_KEY);
+    }
+
+    private transient DriverProfilesPath _driverProfiles;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>driver.driver_profiles</code> table
+     */
+    public DriverProfilesPath driverProfiles() {
+        if (_driverProfiles == null)
+            _driverProfiles = new DriverProfilesPath(this, null, com.condoride.jooq.driver.Keys.DRIVER_PROFILES__DRIVER_PROFILES_USER_FKEY.getInverseKey());
+
+        return _driverProfiles;
+    }
+
+    private transient DriverVehicleAuthorisationsPath _driverVehicleAuthorisations;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>fleet.driver_vehicle_authorisations</code> table
+     */
+    public DriverVehicleAuthorisationsPath driverVehicleAuthorisations() {
+        if (_driverVehicleAuthorisations == null)
+            _driverVehicleAuthorisations = new DriverVehicleAuthorisationsPath(this, null, com.condoride.jooq.fleet.Keys.DRIVER_VEHICLE_AUTHORISATIONS__DRIVER_VEHICLE_AUTHORISATIONS_DRIVER_FKEY.getInverseKey());
+
+        return _driverVehicleAuthorisations;
+    }
+
+    private transient VehiclesPath _vehicles;
+
+    /**
+     * Get the implicit to-many join path to the <code>fleet.vehicles</code>
+     * table
+     */
+    public VehiclesPath vehicles() {
+        if (_vehicles == null)
+            _vehicles = new VehiclesPath(this, null, com.condoride.jooq.fleet.Keys.VEHICLES__VEHICLES_REGISTERED_BY_FKEY.getInverseKey());
+
+        return _vehicles;
     }
 
     private transient CommunityMembershipsPath _communityMemberships;

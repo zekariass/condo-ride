@@ -186,6 +186,21 @@ public class StaffUsersRecord extends UpdatableRecordImpl<StaffUsersRecord> {
         return (Instant) get(10);
     }
 
+    /**
+     * Setter for <code>identity.staff_users.must_change_password</code>.
+     */
+    public StaffUsersRecord setMustChangePassword(Boolean value) {
+        set(11, value);
+        return this;
+    }
+
+    /**
+     * Getter for <code>identity.staff_users.must_change_password</code>.
+     */
+    public Boolean getMustChangePassword() {
+        return (Boolean) get(11);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -209,7 +224,7 @@ public class StaffUsersRecord extends UpdatableRecordImpl<StaffUsersRecord> {
     /**
      * Create a detached, initialised StaffUsersRecord
      */
-    public StaffUsersRecord(UUID id, String email, String fullName, String passwordHash, byte[] totpSecretEnc, String status, Instant createdAt, Instant mfaEnrolledAt, Long totpLastStep, Instant lastSignedInAt, Instant updatedAt) {
+    public StaffUsersRecord(UUID id, String email, String fullName, String passwordHash, byte[] totpSecretEnc, String status, Instant createdAt, Instant mfaEnrolledAt, Long totpLastStep, Instant lastSignedInAt, Instant updatedAt, Boolean mustChangePassword) {
         super(StaffUsers.STAFF_USERS);
 
         setId(id);
@@ -223,6 +238,7 @@ public class StaffUsersRecord extends UpdatableRecordImpl<StaffUsersRecord> {
         setTotpLastStep(totpLastStep);
         setLastSignedInAt(lastSignedInAt);
         setUpdatedAt(updatedAt);
+        setMustChangePassword(mustChangePassword);
         resetTouchedOnNotNull();
     }
 }

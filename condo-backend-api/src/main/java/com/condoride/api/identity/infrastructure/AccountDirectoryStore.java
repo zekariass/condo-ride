@@ -1,0 +1,66 @@
+package com.condoride.api.identity.infrastructure;
+
+import java.time.Instant;
+import java.util.Collection;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Function;
+
+import com.condoride.api.identity.domain.User.Role;
+import org.jooq.DSLContext;
+
+import org.springframework.stereotype.Repository;
+
+import static com.condoride.jooq.identity.Tables.STAFF_USERS;
+import static com.condoride.jooq.identity.Tables.USERS;
+import static com.condoride.jooq.identity.Tables.USER_ROLES;
+
+/** Lookups behind {@link com.condoride.api.identity.application.AccountDirectory}. */
+@Repository
+public class AccountDirectoryStore {
+
+	private final DSLContext db;
+
+	AccountDirectoryStore(DSLContext db) {
+		this.db = db;
+	}
+
+	public <T> Map<UUID, T> users(Collection<UUID> ids, Function<UserRow, T> mapper) {
+		return db.select(USERS.ID, USERS.PHONE_E164, USERS.FIRST_NAME, USERS.LAST_NAME)
+			.from(USERS)
+			.where(USERS.ID.in(ids))
+			.fetchMap(USERS.ID, row -> mapper.apply(new UserRow(row.value2(), row.value3(), row.value4())));
+	}
+
+	public Optional<UUID> userIdByPhone(String phoneE164) {
+		return db.select(USERS.ID).from(USERS).where(USERS.PHONE_E164.eq(phoneE164)).fetchOptional(USERS.ID);
+	}
+
+	public Map<UUID, String> staffNames(Collection<UUID> ids) {
+		return db.select(STAFF_USERS.ID, STAFF_USERS.FULL_NAME)
+			.from(STAFF_USERS)
+			.where(STAFF_USERS.ID.in(ids))
+			.fetchMap(STAFF_USERS.ID, STAFF_USERS.FULL_NAME);
+	}
+
+	public void grantDriverRole(UUID userId, Instant now) {
+		db.insertInto(USER_ROLES)
+			.set(USER_ROLES.USER_ID, userId)
+			.set(USER_ROLES.ROLE, Role.DRIVER.name())
+			.set(USER_ROLES.GRANTED_AT, now)
+			.onConflictDoNothing()
+			.execute();
+	}
+
+	/** Holds the full phone number: mask it before it leaves identity. */
+	public record UserRow(String phoneE164, String firstName, String lastName) {
+
+		@Override
+		public String toString() {
+			return "UserRow[]";
+		}
+
+	}
+
+}

@@ -4,7 +4,9 @@
 package com.condoride.jooq.fleet;
 
 
+import com.condoride.jooq.fleet.tables.DriverVehicleAuthorisations;
 import com.condoride.jooq.fleet.tables.VehicleCategories;
+import com.condoride.jooq.fleet.tables.Vehicles;
 
 
 /**
@@ -14,7 +16,17 @@ import com.condoride.jooq.fleet.tables.VehicleCategories;
 public class Tables {
 
     /**
+     * The table <code>fleet.driver_vehicle_authorisations</code>.
+     */
+    public static final DriverVehicleAuthorisations DRIVER_VEHICLE_AUTHORISATIONS = DriverVehicleAuthorisations.DRIVER_VEHICLE_AUTHORISATIONS;
+
+    /**
      * The table <code>fleet.vehicle_categories</code>.
      */
     public static final VehicleCategories VEHICLE_CATEGORIES = VehicleCategories.VEHICLE_CATEGORIES;
+
+    /**
+     * The table <code>fleet.vehicles</code>.
+     */
+    public static final Vehicles VEHICLES = Vehicles.VEHICLES;
 }

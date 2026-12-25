@@ -5,10 +5,10 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.IntPredicate;
 
+import com.condoride.api.identity.application.NameRules;
 import com.condoride.api.identity.application.Profiles;
 import com.condoride.api.identity.application.Profiles.Grant;
 import com.condoride.api.identity.application.Profiles.ProfileChange;
-import com.condoride.api.identity.domain.PersonNames;
 import com.condoride.api.identity.domain.User;
 import com.condoride.api.identity.domain.User.CalendarDisplay;
 import com.condoride.api.identity.domain.User.TimeDisplay;
@@ -38,7 +38,11 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** The caller's own account (API specification §2.1). Responses carry {@code ETag: "<version>"}. */
+/**
+ * The caller's own account (API specification §2.1). {@code GET} carries no ETag: roles and capabilities change without
+ * a new {@code version} (approval, suspension, a document expiring), so a client that revalidated by version would get
+ * 304 and keep the old ones. {@code If-Match} takes the {@code version} of the body.
+ */
 @Tag(name = "Me")
 @RestController
 @RequestMapping("/v1/me")
@@ -58,7 +62,10 @@ class MeController {
 	@Operation(operationId = "getMe", summary = "My profile, roles and capabilities")
 	@GetMapping
 	ResponseEntity<MeResponse> me() {
-		return respond(profiles.get(CurrentUser.id()));
+		User user = profiles.get(CurrentUser.id());
+		return ResponseEntity.ok()
+			.cacheControl(CacheControl.noStore())
+			.body(MeResponse.of(user, profiles.capabilities(user)));
 	}
 
 	@Operation(operationId = "updateMe",
@@ -67,12 +74,15 @@ class MeController {
 	ResponseEntity<MeResponse> update(@Valid @RequestBody MePatch patch,
 			@RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch) {
 		FieldErrors errors = new FieldErrors();
-		String firstName = name("firstName", patch.firstName(), errors);
-		String lastName = name("lastName", patch.lastName(), errors);
+		String firstName = NameRules.clean("firstName", patch.firstName(), errors);
+		String lastName = NameRules.clean("lastName", patch.lastName(), errors);
 		errors.throwIfAny();
 		User updated = profiles.update(CurrentUser.id(), ifMatch(ifMatch), new ProfileChange(firstName, lastName,
 				patch.language(), patch.timeDisplay(), patch.calendarDisplay()));
-		return respond(updated);
+		return ResponseEntity.ok()
+			.eTag("\"" + updated.version() + "\"")
+			.cacheControl(CacheControl.noStore())
+			.body(MeResponse.of(updated, profiles.capabilities(updated)));
 	}
 
 	@Operation(operationId = "registerDevice", summary = "Register or update this device's push token")
@@ -90,13 +100,6 @@ class MeController {
 				request.grants().stream().map(grant -> new Grant(grant.type(), grant.documentVersion())).toList(),
 				request.withdrawals());
 		return ResponseEntity.noContent().build();
-	}
-
-	private ResponseEntity<MeResponse> respond(User user) {
-		return ResponseEntity.ok()
-			.eTag("\"" + user.version() + "\"")
-			.cacheControl(CacheControl.noStore())
-			.body(MeResponse.of(user, profiles.capabilities(user)));
 	}
 
 	/**
@@ -132,19 +135,6 @@ class MeController {
 			i = close + 1;
 		}
 		return versions::contains;
-	}
-
-	/** Absent stays absent (keep the stored name); present is stripped, then checked ({@link PersonNames}). */
-	private static String name(String field, String value, FieldErrors errors) {
-		if (value == null) {
-			return null;
-		}
-		String stripped = PersonNames.strip(value);
-		String problem = PersonNames.problem(stripped);
-		if (problem != null) {
-			errors.add(field, problem);
-		}
-		return stripped;
 	}
 
 	record MePatch(@Schema(types = { "string", "null" }, description = NAME_RULES) @Size(max = 256) String firstName,

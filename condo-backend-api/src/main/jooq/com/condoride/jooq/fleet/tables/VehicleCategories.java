@@ -6,6 +6,7 @@ package com.condoride.jooq.fleet.tables;
 
 import com.condoride.jooq.fleet.Fleet;
 import com.condoride.jooq.fleet.Keys;
+import com.condoride.jooq.fleet.tables.Vehicles.VehiclesPath;
 import com.condoride.jooq.fleet.tables.records.VehicleCategoriesRecord;
 
 import java.util.Arrays;
@@ -15,9 +16,13 @@ import java.util.List;
 import org.jooq.Check;
 import org.jooq.Condition;
 import org.jooq.Field;
+import org.jooq.ForeignKey;
+import org.jooq.InverseForeignKey;
 import org.jooq.Name;
+import org.jooq.Path;
 import org.jooq.PlainSQL;
 import org.jooq.QueryPart;
+import org.jooq.Record;
 import org.jooq.SQL;
 import org.jooq.Schema;
 import org.jooq.Stringly;
@@ -107,6 +112,39 @@ public class VehicleCategories extends TableImpl<VehicleCategoriesRecord> {
         this(DSL.name("vehicle_categories"), null);
     }
 
+    public <O extends Record> VehicleCategories(Table<O> path, ForeignKey<O, VehicleCategoriesRecord> childPath, InverseForeignKey<O, VehicleCategoriesRecord> parentPath) {
+        super(path, childPath, parentPath, VEHICLE_CATEGORIES);
+    }
+
+    /**
+     * A subtype implementing {@link Path} for simplified path-based joins.
+     */
+    public static class VehicleCategoriesPath extends VehicleCategories implements Path<VehicleCategoriesRecord> {
+
+        private static final long serialVersionUID = 1L;
+        public <O extends Record> VehicleCategoriesPath(Table<O> path, ForeignKey<O, VehicleCategoriesRecord> childPath, InverseForeignKey<O, VehicleCategoriesRecord> parentPath) {
+            super(path, childPath, parentPath);
+        }
+        private VehicleCategoriesPath(Name alias, Table<VehicleCategoriesRecord> aliased) {
+            super(alias, aliased);
+        }
+
+        @Override
+        public VehicleCategoriesPath as(String alias) {
+            return new VehicleCategoriesPath(DSL.name(alias), this);
+        }
+
+        @Override
+        public VehicleCategoriesPath as(Name alias) {
+            return new VehicleCategoriesPath(alias, this);
+        }
+
+        @Override
+        public VehicleCategoriesPath as(Table<?> alias) {
+            return new VehicleCategoriesPath(alias.getQualifiedName(), this);
+        }
+    }
+
     @Override
     public Schema getSchema() {
         return aliased() ? null : Fleet.FLEET;
@@ -115,6 +153,19 @@ public class VehicleCategories extends TableImpl<VehicleCategoriesRecord> {
     @Override
     public UniqueKey<VehicleCategoriesRecord> getPrimaryKey() {
         return Keys.VEHICLE_CATEGORIES_PKEY;
+    }
+
+    private transient VehiclesPath _vehicles;
+
+    /**
+     * Get the implicit to-many join path to the <code>fleet.vehicles</code>
+     * table
+     */
+    public VehiclesPath vehicles() {
+        if (_vehicles == null)
+            _vehicles = new VehiclesPath(this, null, Keys.VEHICLES__VEHICLES_CATEGORY_FKEY.getInverseKey());
+
+        return _vehicles;
     }
 
     @Override

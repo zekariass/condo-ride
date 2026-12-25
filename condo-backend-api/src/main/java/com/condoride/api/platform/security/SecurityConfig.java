@@ -14,13 +14,15 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 
 /**
  * Stateless API security (technical design §20). Three chains:
  * <ol>
  * <li>API docs (only served when springdoc is enabled);</li>
  * <li>{@code /admin/v1/**}: staff tokens ({@code aud=condo-ride-admin}) only, whose server-side session
- * ({@code sid} claim) is still active ({@link StaffSessionCheck});</li>
+ * ({@code sid} claim) is still active ({@link StaffSessionCheck}), and little else until a temporary password has been
+ * changed ({@link StaffPasswordGate});</li>
  * <li>everything else, including {@code /v1/**}: rider/driver tokens ({@code aud=condo-ride-app}) only.</li>
  * </ol>
  * Everything is denied unless listed as public here or authenticated. Role and ownership checks happen in the
@@ -67,7 +69,8 @@ class SecurityConfig {
 							StaffSessionCheck.validator(staffSessions)))
 					.jwtAuthenticationConverter(JwtConfig.authenticationConverter()))
 				.authenticationEntryPoint(problems.authenticationEntryPoint())
-				.accessDeniedHandler(problems.accessDeniedHandler()));
+				.accessDeniedHandler(problems.accessDeniedHandler()))
+			.addFilterAfter(new StaffPasswordGate(staffSessions, problems), AuthorizationFilter.class);
 		return http.build();
 	}
 

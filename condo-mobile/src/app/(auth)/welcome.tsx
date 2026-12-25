@@ -5,26 +5,29 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText, Button, Icon } from '@/components/ui';
 import { useI18n } from '@/i18n/i18n';
-import { useSession } from '@/session/session';
+import { driveIntent } from '@/session/drive-intent';
 import { colors, radius, spacing } from '@/theme/tokens';
 
 /**
  * P01 Welcome (Figma node 21:2): brand, language switch, value proposition, get started / drive.
- * Both actions start phone sign-in; driver onboarding follows sign-in (M2).
+ * Both actions start phone sign-in; "I want to drive" then opens the driver application.
  */
 export default function Welcome() {
   const { m, language, setLanguage } = useI18n();
   const router = useRouter();
-  const { devPreviewDriver } = useSession();
-  const { dev, lang } = useLocalSearchParams<{ dev?: string; lang?: string }>();
+  const { lang } = useLocalSearchParams<{ lang?: string }>();
 
-  // Development builds only: `…/--/welcome?lang=am|en` sets the language and `dev=driver` opens the driver
-  // preview (simulator checks without tapping). Passenger checks use real sign-in: `…/--/phone?phone=…`.
+  const start = (drive: boolean) => {
+    driveIntent.set(drive);
+    router.push('/phone');
+  };
+
+  // Development builds only: `…/--/welcome?lang=am|en` sets the language (simulator checks without tapping).
+  // Signing in: `…/--/phone?phone=…`.
   useEffect(() => {
     if (!__DEV__) return;
     if (lang === 'am' || lang === 'en') setLanguage(lang);
-    if (dev === 'driver') devPreviewDriver();
-  }, [dev, lang, devPreviewDriver, setLanguage]);
+  }, [lang, setLanguage]);
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -67,13 +70,8 @@ export default function Welcome() {
       </View>
 
       <View style={styles.actions}>
-        <Button label={m.welcome.getStarted} onPress={() => router.push('/phone')} />
-        <Button label={m.welcome.drive} variant="outlineOnTeal" icon="car" onPress={() => router.push('/phone')} />
-        {__DEV__ ? (
-          <View style={styles.dev}>
-            <Button label={m.welcome.devPreviewDriver} variant="ghostOnTeal" onPress={devPreviewDriver} />
-          </View>
-        ) : null}
+        <Button label={m.welcome.getStarted} onPress={() => start(false)} />
+        <Button label={m.welcome.drive} variant="outlineOnTeal" icon="car" onPress={() => start(true)} />
       </View>
     </SafeAreaView>
   );
@@ -114,5 +112,4 @@ const styles = StyleSheet.create({
   stopEnd: { borderRadius: 4, backgroundColor: colors.amber, borderColor: colors.white },
   copy: { gap: spacing.md, paddingBottom: spacing.xxl },
   actions: { gap: spacing.md, paddingBottom: spacing.lg },
-  dev: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.onTealMuted, paddingTop: spacing.sm },
 });

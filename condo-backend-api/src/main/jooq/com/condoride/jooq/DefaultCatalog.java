@@ -5,6 +5,7 @@ package com.condoride.jooq;
 
 
 import com.condoride.jooq.admin.Admin;
+import com.condoride.jooq.driver.Driver;
 import com.condoride.jooq.fleet.Fleet;
 import com.condoride.jooq.geo.Geo;
 import com.condoride.jooq.identity.Identity;
@@ -37,6 +38,11 @@ public class DefaultCatalog extends CatalogImpl {
     public final Admin ADMIN = Admin.ADMIN;
 
     /**
+     * The schema <code>driver</code>.
+     */
+    public final Driver DRIVER = Driver.DRIVER;
+
+    /**
      * The schema <code>fleet</code>.
      */
     public final Fleet FLEET = Fleet.FLEET;
@@ -67,6 +73,7 @@ public class DefaultCatalog extends CatalogImpl {
     public final List<Schema> getSchemas() {
         return Arrays.asList(
             Admin.ADMIN,
+            Driver.DRIVER,
             Fleet.FLEET,
             Geo.GEO,
             Identity.IDENTITY,

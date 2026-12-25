@@ -43,3 +43,23 @@ export function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase() || "?";
 }
+
+const dateOnly = new Intl.DateTimeFormat("en-GB", { timeZone: ADDIS_TZ, day: "numeric", month: "short", year: "numeric" });
+const calendarDay = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
+
+/** "25 Dec 2026" for an instant, in Addis Ababa time. */
+export function formatAddisDate(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : dateOnly.format(d);
+}
+
+/** "14 Mar 2028" for a calendar date (`YYYY-MM-DD`, no time zone). */
+export function formatDay(day: string): string {
+  const d = new Date(`${day}T00:00:00Z`);
+  return Number.isNaN(d.getTime()) ? day : calendarDay.format(d);
+}
+
+/** "3 AA B45678": plate code, region, number. */
+export function formatPlate(v: { plateCode: string; plateRegion: string; plateNumber: string }): string {
+  return `${v.plateCode} ${v.plateRegion} ${v.plateNumber}`;
+}

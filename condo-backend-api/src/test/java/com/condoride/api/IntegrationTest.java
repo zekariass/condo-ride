@@ -25,6 +25,8 @@ import org.springframework.test.context.ActiveProfiles;
 @SpringBootTest(properties = { "springdoc.api-docs.enabled=true", "spring.quartz.auto-startup=false",
 		"condoride.auth.allow-ephemeral-signing-key=true", "condoride.identity.otp.pepper=test-pepper",
 		"condoride.sms.provider=dev-inbox", "condoride.routing.provider=straight-line",
+		// Files live in memory (platform.storage.InMemoryObjectStorage).
+		"condoride.storage.provider=in-memory-test",
 		// Test-only: the publicly known development key (FieldCipher.DEV_KEY_BASE64).
 		"condoride.crypto.data-encryption-key=TE9DQUwtREVWLU9OTFktZGF0YS1lbmNyeXB0aW9uISE=" })
 @ActiveProfiles("test")

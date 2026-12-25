@@ -88,7 +88,8 @@ function patchFor(place: Place, v: Values): PlacePatch {
   const patch: PlacePatch = {};
   if (v.type !== base.type) patch.type = v.type;
   if (v.status !== base.status) patch.status = v.status;
-  if (v.communityId && v.communityId !== base.communityId) patch.communityId = v.communityId;
+  // An empty string makes the place city-wide again.
+  if (v.communityId !== base.communityId) patch.communityId = v.communityId;
   for (const key of ["nameEn", "nameAm", "instructionsEn", "instructionsAm", "subcity", "woreda"] as const) {
     if (v[key].trim() !== base[key].trim()) patch[key] = v[key].trim();
   }
@@ -169,8 +170,6 @@ export function PlaceEditor(props: Props) {
     "aria-describedby": describedBy(`place-${key}`, shown[key]),
   });
 
-  const locked = !!place?.communityId;
-
   return (
     <form onSubmit={submit} noValidate className="flex min-w-0 flex-1 flex-col gap-4 xl:flex-row xl:items-start">
       <Card className="flex w-full flex-col gap-3.5 p-5 xl:w-95 xl:shrink-0">
@@ -193,9 +192,9 @@ export function PlaceEditor(props: Props) {
           </div>
         </fieldset>
         <div className="grid grid-cols-2 gap-3">
-          <Field id="place-communityId" label={d.community} error={shown.communityId} hint={locked ? d.communityLocked : undefined}>
+          <Field id="place-communityId" label={d.community} error={shown.communityId}>
             <select {...input("communityId")} className={cls.input}>
-              <option value="" disabled={locked}>
+              <option value="">
                 {d.cityWide}
               </option>
               {props.communities.map((c) => (

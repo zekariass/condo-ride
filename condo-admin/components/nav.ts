@@ -1,4 +1,5 @@
 import {
+  Bus,
   CalendarDays,
   Car,
   CircleHelp,
@@ -45,6 +46,7 @@ export const NAV: NavSection[] = [
     title: "People",
     items: [
       { href: "/drivers", label: "Drivers", icon: Car, frame: "A02", milestone: "M2", summary: "Driver applications, document verification and approvals." },
+      { href: "/vehicles", label: "Vehicles", icon: Bus, frame: "A05", milestone: "M2", summary: "Registered vehicles, their documents and drivers; suspend and reinstate." },
       { href: "/passengers", label: "Passengers", icon: Users, milestone: "M1", summary: "Passenger accounts and their bookings." },
       { href: "/support", label: "Support", icon: CircleHelp, milestone: "M7", summary: "Safety reports and support cases." },
     ],
@@ -60,7 +62,7 @@ export const NAV: NavSection[] = [
     title: "System",
     items: [
       { href: "/peak-hours", label: "Peak hours & alerts", icon: Zap, milestone: "M5", summary: "Peak windows, demand alerts and driver invitations." },
-      { href: "/settings", label: "Settings", icon: Settings, milestone: "M1", summary: "Staff accounts, roles, feature flags and audit log." },
+      { href: "/settings", label: "Settings", icon: Settings, frame: "A06", milestone: "M2", summary: "Staff accounts, roles, feature flags and audit log." },
     ],
   },
 ];

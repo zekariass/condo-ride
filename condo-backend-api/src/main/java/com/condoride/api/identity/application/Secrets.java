@@ -26,6 +26,19 @@ final class Secrets {
 		return code.toString();
 	}
 
+	/** A password to read out or copy once: 20 letters and digits (about 99 bits) without look-alikes, in groups of 5. */
+	static String temporaryPassword() {
+		String alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+		StringBuilder password = new StringBuilder(23);
+		for (int i = 0; i < 20; i++) {
+			if (i > 0 && i % 5 == 0) {
+				password.append('-');
+			}
+			password.append(alphabet.charAt(RANDOM.nextInt(alphabet.length())));
+		}
+		return password.toString();
+	}
+
 	/** 256-bit opaque token, base64url without padding. */
 	static String opaqueToken() {
 		byte[] bytes = new byte[32];

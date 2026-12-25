@@ -32,6 +32,14 @@ public class StaffMfaChallengeStore {
 			.execute();
 	}
 
+	/** Whose challenge this is, without locking it: the staff row is always locked before the challenge. */
+	public Optional<UUID> findStaffId(String tokenHash) {
+		return db.select(STAFF_MFA_CHALLENGES.STAFF_ID)
+			.from(STAFF_MFA_CHALLENGES)
+			.where(STAFF_MFA_CHALLENGES.TOKEN_HASH.eq(tokenHash))
+			.fetchOptional(STAFF_MFA_CHALLENGES.STAFF_ID);
+	}
+
 	/** Locks the row so concurrent codes are counted one by one. */
 	public Optional<StaffMfaChallengesRecord> lockByHash(String tokenHash) {
 		return db.selectFrom(STAFF_MFA_CHALLENGES)
@@ -67,6 +75,16 @@ public class StaffMfaChallengeStore {
 			.set(STAFF_MFA_CHALLENGES.CONSUMED_AT, now)
 			.setNull(STAFF_MFA_CHALLENGES.PENDING_TOTP_SECRET_ENC)
 			.where(STAFF_MFA_CHALLENGES.ID.eq(id))
+			.execute();
+	}
+
+	/** Ends half-finished sign-ins, for example after a password or MFA reset. Lock the staff row first. */
+	public void consumeAll(UUID staffId, Instant now) {
+		db.update(STAFF_MFA_CHALLENGES)
+			.set(STAFF_MFA_CHALLENGES.CONSUMED_AT, now)
+			.setNull(STAFF_MFA_CHALLENGES.PENDING_TOTP_SECRET_ENC)
+			.where(STAFF_MFA_CHALLENGES.STAFF_ID.eq(staffId))
+			.and(STAFF_MFA_CHALLENGES.CONSUMED_AT.isNull())
 			.execute();
 	}
 

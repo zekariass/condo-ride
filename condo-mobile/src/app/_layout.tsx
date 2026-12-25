@@ -1,6 +1,6 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
@@ -9,6 +9,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { queryClient } from '@/api/queries';
 import { I18nProvider } from '@/i18n/i18n';
+import { driveIntent } from '@/session/drive-intent';
 import { SessionProvider, useSession } from '@/session/session';
 import { APP_FONTS } from '@/theme/fonts';
 
@@ -41,6 +42,7 @@ export default function RootLayout() {
  */
 function RootNavigator() {
   const { session, canDrive } = useSession();
+  const router = useRouter();
   const restoring = session.status === 'restoring';
   const signedIn = session.status === 'signedIn';
   const driving = signedIn && session.mode === 'driver' && canDrive;
@@ -49,6 +51,11 @@ function RootNavigator() {
   useEffect(() => {
     if (!restoring) SplashScreen.hideAsync();
   }, [restoring]);
+
+  // "I want to drive" on the welcome screen opens the application (or its status) once signed in.
+  useEffect(() => {
+    if (signedIn && driveIntent.take()) router.push('/drive');
+  }, [signedIn, router]);
 
   if (restoring) return null;
 
@@ -64,6 +71,9 @@ function RootNavigator() {
         </Stack.Protected>
         <Stack.Protected guard={driving}>
           <Stack.Screen name="(driver)" />
+        </Stack.Protected>
+        <Stack.Protected guard={signedIn}>
+          <Stack.Screen name="drive" />
         </Stack.Protected>
       </Stack>
     </>

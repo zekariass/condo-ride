@@ -124,6 +124,210 @@ export interface paths {
         patch: operations["adminUpdateCommunity"];
         trace?: never;
     };
+    "/admin/v1/documents/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve a PENDING document, optionally correcting its expiry date */
+        post: operations["adminApproveDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/documents/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject a PENDING or APPROVED document; the driver sees the reason */
+        post: operations["adminRejectDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/documents/{id}/view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Signed link to the file, 5 minutes (audited) */
+        get: operations["adminViewDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/drivers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Driver queue, oldest submission first */
+        get: operations["adminListDrivers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/drivers/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Number of drivers in every status */
+        get: operations["adminCountDrivers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/drivers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One driver with documents, vehicles and history (audited) */
+        get: operations["adminGetDriver"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/drivers/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** UNDER_REVIEW → APPROVED; INVALID_STATE (409) with blockers while something is not approved */
+        post: operations["adminApproveDriver"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/drivers/{id}/reinstate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** SUSPENDED → APPROVED; same document and vehicle conditions as an approval */
+        post: operations["adminReinstateDriver"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/drivers/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** UNDER_REVIEW → REJECTED */
+        post: operations["adminRejectDriver"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/drivers/{id}/request-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** UNDER_REVIEW → CHANGES_REQUESTED; the driver sees the note */
+        post: operations["adminRequestDriverChanges"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/drivers/{id}/start-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** SUBMITTED → UNDER_REVIEW */
+        post: operations["adminStartDriverReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/drivers/{id}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** APPROVED → SUSPENDED */
+        post: operations["adminSuspendDriver"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/v1/me": {
         parameters: {
             query?: never;
@@ -135,6 +339,23 @@ export interface paths {
         get: operations["getStaffMe"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/me/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Change the caller's own password; ends their other sessions */
+        post: operations["changeStaffPassword"];
         delete?: never;
         options?: never;
         head?: never;
@@ -368,6 +589,279 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/v1/staff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** All staff accounts, by name */
+        get: operations["adminListStaff"];
+        put?: never;
+        /** Create an account; the temporary password is returned once and must be changed at first sign-in */
+        post: operations["adminCreateStaff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/staff/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One staff account */
+        get: operations["adminGetStaff"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/staff/{id}/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Disable the account and end its sessions */
+        post: operations["adminDisableStaff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/staff/{id}/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Enable a disabled account */
+        post: operations["adminEnableStaff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/staff/{id}/reset-mfa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Forget the authenticator app; the next sign-in enrols again */
+        post: operations["adminResetStaffMfa"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/staff/{id}/reset-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set a new temporary password, returned once */
+        post: operations["adminResetStaffPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/staff/{id}/revoke-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sign the person out everywhere */
+        post: operations["adminRevokeStaffSessions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/staff/{id}/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace all roles; ends the person's sessions. Not for the caller's own account */
+        put: operations["adminReplaceStaffRoles"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/vehicles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Vehicles, oldest first, cursor-paged; query matches plate, make and model */
+        get: operations["adminListVehicles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/vehicles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One vehicle with its drivers */
+        get: operations["adminGetVehicle"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/vehicles/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve a PENDING vehicle with its passenger seats; INVALID_STATE (409) while its documents are not approved */
+        post: operations["adminApproveVehicle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/vehicles/{id}/drivers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Let another driver drive an APPROVED vehicle, after checking the owner's authorisation */
+        post: operations["adminAddVehicleDriver"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/vehicles/{id}/drivers/{driverId}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** End an added driver's authorisation */
+        post: operations["adminRemoveVehicleDriver"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/vehicles/{id}/reinstate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** SUSPENDED → APPROVED */
+        post: operations["adminReinstateVehicle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/vehicles/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject a PENDING vehicle; the driver sees the reason */
+        post: operations["adminRejectVehicle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/vehicles/{id}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** APPROVED → SUSPENDED, with a reason the drivers see */
+        post: operations["adminSuspendVehicle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/app-config": {
         parameters: {
             query?: never;
@@ -468,6 +962,144 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/driver/application": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply to drive; INVALID_STATE (409) when one exists */
+        post: operations["startDriverApplication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/driver/application/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send the application for review; INVALID_STATE (409) while something is missing */
+        post: operations["submitDriverApplication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/driver/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Announce a document and get a URL to PUT the file to; then submit the document */
+        post: operations["createDriverDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/driver/documents/{id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The file is uploaded: check it and hand it to the reviewers (repeatable) */
+        post: operations["submitDriverDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/driver/operator-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Enabled operator types with their documents */
+        get: operations["listOperatorTypes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/driver/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My application: status, checklist, vehicles; NOT_FOUND when I never applied */
+        get: operations["getDriverProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change name or licence grade, only while APPLICANT or CHANGES_REQUESTED */
+        patch: operations["updateDriverProfile"];
+        trace?: never;
+    };
+    "/v1/driver/vehicles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Vehicles the caller may drive, oldest first */
+        get: operations["listMyVehicles"];
+        put?: never;
+        /** Register a vehicle (PENDING); a plate already registered is a field error on plateNumber */
+        post: operations["registerVehicle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/driver/vehicles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change a PENDING or REJECTED vehicle the caller registered; REJECTED returns to PENDING */
+        patch: operations["updateMyVehicle"];
         trace?: never;
     };
     "/v1/me": {
@@ -611,6 +1243,30 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AdminVehicle: {
+            /** Format: int32 */
+            approvedPassengerSeats?: number | null;
+            categoryCode: string;
+            colourAm?: string | null;
+            colourEn: string;
+            /** Format: date-time */
+            createdAt: string;
+            drivers: components["schemas"]["VehicleDriver"][];
+            /** Format: uuid */
+            id: string;
+            make: string;
+            model: string;
+            /** Format: int32 */
+            modelYear: number;
+            plateCode: string;
+            plateNumber: string;
+            plateRegion: string;
+            /** @enum {string} */
+            relation: "OWNER" | "AUTHORISED_DRIVER";
+            reviewNote?: string | null;
+            /** @enum {string} */
+            status: "PENDING" | "APPROVED" | "REJECTED" | "SUSPENDED" | "RETIRED";
+        };
         AppConfig: {
             defaultLanguage: string;
             emergencyNumbers: components["schemas"]["EmergencyNumber"][];
@@ -669,6 +1325,18 @@ export interface components {
             grants: components["schemas"]["ConsentGrant"][];
             withdrawals: string[];
         };
+        CreatedStaff: {
+            staff: components["schemas"]["StaffMember"];
+            temporaryPassword: string;
+        };
+        CursorPageAdminVehicle: {
+            items: components["schemas"]["AdminVehicle"][];
+            nextCursor: string;
+        };
+        CursorPageDriverQueueItem: {
+            items: components["schemas"]["DriverQueueItem"][];
+            nextCursor: string;
+        };
         CursorPagePlace: {
             items: components["schemas"]["Place"][];
             nextCursor: string;
@@ -677,6 +1345,149 @@ export interface components {
             appVersion?: string | null;
             platform: string;
             pushToken?: string | null;
+        };
+        DocumentApproval: {
+            /** Format: date */
+            expiresOn?: string | null;
+        };
+        DocumentLink: {
+            contentType: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: uri */
+            url: string;
+        };
+        DocumentUpload: {
+            /** Format: uuid */
+            documentId: string;
+            upload: components["schemas"]["UploadTarget"];
+        };
+        DriverApplicationRequest: {
+            operatorType: string;
+        };
+        DriverChecklistItem: {
+            document?: components["schemas"]["DriverDocument"] | null;
+            /** @enum {string} */
+            ownerType: "DRIVER" | "VEHICLE";
+            required: boolean;
+            /** @enum {string} */
+            type: "PHOTO" | "NATIONAL_ID" | "DRIVING_LICENCE" | "OPERATING_LICENCE" | "LIBRE" | "BOLO_INSPECTION" | "THIRD_PARTY_INSURANCE" | "VEHICLE_PHOTO" | "OWNER_AUTHORISATION";
+            /** Format: uuid */
+            vehicleId?: string | null;
+        };
+        DriverDetail: {
+            /** Format: date-time */
+            approvedAt?: string | null;
+            /** @description Sentences to show, in the request language */
+            blockers: string[];
+            canApprove: boolean;
+            documents: components["schemas"]["ReviewChecklistItem"][];
+            history: components["schemas"]["DriverStatusChange"][];
+            /** Format: uuid */
+            id: string;
+            licenceGrade?: string | null;
+            name: string;
+            operatorType: string;
+            phoneMasked: string;
+            reviewNote?: string | null;
+            /** @enum {string} */
+            status: "APPLICANT" | "SUBMITTED" | "UNDER_REVIEW" | "CHANGES_REQUESTED" | "APPROVED" | "REJECTED" | "SUSPENDED" | "DEACTIVATED";
+            /** Format: date-time */
+            submittedAt?: string | null;
+            suspensionReason?: string | null;
+            vehicles: components["schemas"]["AdminVehicle"][];
+        };
+        /** @description Never carries the document number */
+        DriverDocument: {
+            /** Format: date */
+            expiresOn?: string | null;
+            /** Format: uuid */
+            id: string;
+            rejectionReason?: string | null;
+            /** @enum {string} */
+            status: "AWAITING_UPLOAD" | "PENDING" | "APPROVED" | "REJECTED" | "EXPIRED" | "SUPERSEDED";
+            /** Format: date-time */
+            uploadedAt?: string | null;
+        };
+        DriverDocumentRequest: {
+            /** @enum {string} */
+            contentType: "image/jpeg" | "image/png" | "application/pdf";
+            documentNumber?: string | null;
+            /**
+             * Format: date
+             * @description Last valid day
+             */
+            expiresOn?: string | null;
+            /** Format: date */
+            issuedOn?: string | null;
+            /** Format: int64 */
+            sizeBytes: number;
+            /** @enum {string} */
+            type: "PHOTO" | "NATIONAL_ID" | "DRIVING_LICENCE" | "OPERATING_LICENCE" | "LIBRE" | "BOLO_INSPECTION" | "THIRD_PARTY_INSURANCE" | "VEHICLE_PHOTO" | "OWNER_AUTHORISATION";
+            /**
+             * Format: uuid
+             * @description Required for VEHICLE documents, left out for DRIVER documents
+             */
+            vehicleId?: string | null;
+        };
+        DriverProfile: {
+            /** Format: date-time */
+            approvedAt?: string | null;
+            canSubmit: boolean;
+            capabilities: string[];
+            documents: components["schemas"]["DriverChecklistItem"][];
+            firstName?: string | null;
+            lastName?: string | null;
+            licenceGrade?: string | null;
+            /** @description firstName, lastName, licenceGrade, vehicle or a document type */
+            missing: string[];
+            operatorType: string;
+            reviewNote?: string | null;
+            /** @enum {string} */
+            status: "APPLICANT" | "SUBMITTED" | "UNDER_REVIEW" | "CHANGES_REQUESTED" | "APPROVED" | "REJECTED" | "SUSPENDED" | "DEACTIVATED";
+            /** Format: date-time */
+            submittedAt?: string | null;
+            /** @description Free text, or 'DOCUMENT_EXPIRED: <document types, comma-separated>' */
+            suspensionReason?: string | null;
+            vehicles: components["schemas"]["Vehicle"][];
+        };
+        DriverProfilePatch: {
+            firstName?: string | null;
+            lastName?: string | null;
+            /** @description As printed on the licence */
+            licenceGrade?: string | null;
+        };
+        DriverQueueItem: {
+            /** Format: int32 */
+            documentsApproved: number;
+            /** Format: int32 */
+            documentsRequired: number;
+            /** Format: uuid */
+            id: string;
+            name: string;
+            operatorType: string;
+            phoneMasked: string;
+            /** @enum {string} */
+            status: "APPLICANT" | "SUBMITTED" | "UNDER_REVIEW" | "CHANGES_REQUESTED" | "APPROVED" | "REJECTED" | "SUSPENDED" | "DEACTIVATED";
+            /** Format: date-time */
+            submittedAt?: string | null;
+            vehicle?: components["schemas"]["DriverQueueVehicle"] | null;
+        };
+        DriverQueueVehicle: {
+            categoryCode: string;
+            plate: string;
+        };
+        DriverStatusChange: {
+            actorName?: string | null;
+            /** @enum {string} */
+            actorType: "STAFF" | "USER" | "SYSTEM";
+            /** Format: date-time */
+            at: string;
+            /** @enum {string|null} */
+            from?: "APPLICANT" | "SUBMITTED" | "UNDER_REVIEW" | "CHANGES_REQUESTED" | "APPROVED" | "REJECTED" | "SUSPENDED" | "DEACTIVATED" | null;
+            reason?: string | null;
+            /** @enum {string} */
+            to: "APPLICANT" | "SUBMITTED" | "UNDER_REVIEW" | "CHANGES_REQUESTED" | "APPROVED" | "REJECTED" | "SUSPENDED" | "DEACTIVATED";
         };
         EmergencyNumber: {
             key: string;
@@ -701,8 +1512,10 @@ export interface components {
         MePatch: {
             /** @enum {string|null} */
             calendarDisplay?: "ETHIOPIAN" | "GREGORIAN" | null;
+            /** @description 1-60 characters after removing surrounding space; no control or invisible characters, < or > */
             firstName?: string | null;
             language?: string | null;
+            /** @description 1-60 characters after removing surrounding space; no control or invisible characters, < or > */
             lastName?: string | null;
             /** @enum {string|null} */
             timeDisplay?: "ETHIOPIAN" | "INTERNATIONAL" | null;
@@ -794,6 +1607,38 @@ export interface components {
             effectiveFrom?: string | null;
             locations: components["schemas"]["RouteLocationInput"][];
         };
+        NewStaff: {
+            /** Format: email */
+            email: string;
+            fullName: string;
+            roles: components["schemas"]["StaffRoleInput"][];
+        };
+        NewVehicle: {
+            categoryCode: string;
+            colourAm?: string | null;
+            colourEn: string;
+            make: string;
+            model: string;
+            /** Format: int32 */
+            modelYear: number;
+            plateCode: string;
+            plateNumber: string;
+            plateRegion: string;
+            /** @enum {string} */
+            relation: "OWNER" | "AUTHORISED_DRIVER";
+        };
+        NewVehicleDriver: {
+            /** Format: uuid */
+            driverId: string;
+            reason: string;
+        };
+        OperatorType: {
+            code: string;
+            nameAm: string;
+            nameEn: string;
+            requiredDocuments: components["schemas"]["RequiredDocument"][];
+            vehicleCategories: string[];
+        };
         OtpRequest: {
             deviceId: string;
             phone: string;
@@ -875,7 +1720,7 @@ export interface components {
             type: "HUB" | "LANDMARK" | "DESTINATION" | "STOP";
         };
         PlacePatch: {
-            /** Format: uuid */
+            /** @description Community id; an empty string clears it */
             communityId?: string | null;
             dropoffAllowed?: boolean | null;
             instructionsAm?: string | null;
@@ -898,6 +1743,47 @@ export interface components {
         RefreshRequest: {
             deviceId: string;
             refreshToken: string;
+        };
+        /** @description OWNER_AUTHORISATION is needed only for vehicles with relation AUTHORISED_DRIVER */
+        RequiredDocument: {
+            expiryRequired: boolean;
+            numberRequired: boolean;
+            /** @enum {string} */
+            ownerType: "DRIVER" | "VEHICLE";
+            /** @enum {string} */
+            type: "PHOTO" | "NATIONAL_ID" | "DRIVING_LICENCE" | "OPERATING_LICENCE" | "LIBRE" | "BOLO_INSPECTION" | "THIRD_PARTY_INSURANCE" | "VEHICLE_PHOTO" | "OWNER_AUTHORISATION";
+        };
+        ReviewChecklistItem: {
+            document?: components["schemas"]["ReviewDocument"] | null;
+            /** @enum {string} */
+            ownerType: "DRIVER" | "VEHICLE";
+            required: boolean;
+            /** @enum {string} */
+            type: "PHOTO" | "NATIONAL_ID" | "DRIVING_LICENCE" | "OPERATING_LICENCE" | "LIBRE" | "BOLO_INSPECTION" | "THIRD_PARTY_INSURANCE" | "VEHICLE_PHOTO" | "OWNER_AUTHORISATION";
+            /** Format: uuid */
+            vehicleId?: string | null;
+        };
+        ReviewDocument: {
+            contentType: string;
+            documentNumber?: string | null;
+            /** Format: date */
+            expiresOn?: string | null;
+            /** Format: uuid */
+            id: string;
+            rejectionReason?: string | null;
+            /** Format: date-time */
+            reviewedAt?: string | null;
+            reviewedByName?: string | null;
+            /** @enum {string} */
+            status: "AWAITING_UPLOAD" | "PENDING" | "APPROVED" | "REJECTED" | "EXPIRED" | "SUPERSEDED";
+            /** Format: date-time */
+            uploadedAt?: string | null;
+        };
+        ReviewNote: {
+            note: string;
+        };
+        ReviewReason: {
+            reason: string;
         };
         RouteDetail: {
             code: string;
@@ -1061,6 +1947,18 @@ export interface components {
             email: string;
             password: string;
         };
+        StaffMember: {
+            email: string;
+            fullName: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            lastSignedInAt?: string | null;
+            mfaEnrolled: boolean;
+            roles: components["schemas"]["StaffRoleAssignment"][];
+            /** @enum {string} */
+            status: "ACTIVE" | "DISABLED";
+        };
         StaffMfaChallenge: {
             mfaEnrolled: boolean;
             mfaToken: string;
@@ -1078,11 +1976,16 @@ export interface components {
         StaffMfaTokenRequest: {
             mfaToken: string;
         };
+        StaffPasswordChange: {
+            currentPassword: string;
+            newPassword: string;
+        };
         StaffProfile: {
             email: string;
             fullName: string;
             /** Format: uuid */
             id: string;
+            mustChangePassword: boolean;
             roles: components["schemas"]["StaffRoleAssignment"][];
         };
         StaffRoleAssignment: {
@@ -1093,11 +1996,25 @@ export interface components {
             /** @enum {string} */
             scopeType: "GLOBAL" | "COMMUNITY";
         };
+        StaffRoleInput: {
+            /** @enum {string} */
+            role: "PLATFORM_ADMIN" | "OPERATIONS_MANAGER" | "VERIFICATION_OFFICER" | "FINANCE_OFFICER" | "FINANCE_APPROVER" | "SUPPORT_AGENT" | "SAFETY_OFFICER" | "ANALYST";
+            /**
+             * Format: uuid
+             * @description The community, for COMMUNITY scope only
+             */
+            scopeId?: string | null;
+            /** @enum {string} */
+            scopeType: "GLOBAL" | "COMMUNITY";
+        };
         StaffSession: {
             accessToken: string;
             /** Format: date-time */
             accessTokenExpiresAt: string;
             staff: components["schemas"]["StaffProfile"];
+        };
+        StaffTemporaryPassword: {
+            temporaryPassword: string;
         };
         Tokens: {
             accessToken: string;
@@ -1107,12 +2024,77 @@ export interface components {
             /** Format: date-time */
             refreshTokenExpiresAt: string;
         };
+        UploadTarget: {
+            /** Format: date-time */
+            expiresAt: string;
+            headers: {
+                [key: string]: string;
+            };
+            /** @enum {string} */
+            method: "PUT";
+            /** Format: uri */
+            url: string;
+        };
+        Vehicle: {
+            /** Format: int32 */
+            approvedPassengerSeats?: number | null;
+            categoryCode: string;
+            colourAm?: string | null;
+            colourEn: string;
+            /** Format: uuid */
+            id: string;
+            make: string;
+            model: string;
+            /** Format: int32 */
+            modelYear: number;
+            plateCode: string;
+            plateNumber: string;
+            plateRegion: string;
+            registeredByMe: boolean;
+            /** @enum {string} */
+            relation: "OWNER" | "AUTHORISED_DRIVER";
+            reviewNote?: string | null;
+            /** @enum {string} */
+            status: "PENDING" | "APPROVED" | "REJECTED" | "SUSPENDED" | "RETIRED";
+        };
+        VehicleApproval: {
+            /**
+             * Format: int32
+             * @description Without the driver; at most the category's maximum
+             */
+            passengerSeats: number;
+        };
         VehicleCategory: {
             code: string;
             /** Format: int32 */
             defaultMaxSeats: number;
             nameAm: string;
             nameEn: string;
+        };
+        VehicleDriver: {
+            /** Format: uuid */
+            driverId: string;
+            /** @enum {string} */
+            relation: "OWNER" | "AUTHORISED_DRIVER";
+            /** @enum {string} */
+            status: "ACTIVE" | "REVOKED";
+        };
+        VehiclePatch: {
+            categoryCode?: string | null;
+            colourAm?: string | null;
+            colourEn?: string | null;
+            make?: string | null;
+            model?: string | null;
+            /** Format: int32 */
+            modelYear?: number | null;
+            plateCode?: string | null;
+            plateNumber?: string | null;
+            plateRegion?: string | null;
+            /** @enum {string|null} */
+            relation?: "OWNER" | "AUTHORISED_DRIVER" | null;
+        };
+        VehicleReason: {
+            reason: string;
         };
         VerifyRequest: {
             appVersion?: string | null;
@@ -1319,6 +2301,293 @@ export interface operations {
             };
         };
     };
+    adminApproveDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DocumentApproval"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverDocument"];
+                };
+            };
+        };
+    };
+    adminRejectDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewReason"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverDocument"];
+                };
+            };
+        };
+    };
+    adminViewDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentLink"];
+                };
+            };
+        };
+    };
+    adminListDrivers: {
+        parameters: {
+            query?: {
+                status?: "APPLICANT" | "SUBMITTED" | "UNDER_REVIEW" | "CHANGES_REQUESTED" | "APPROVED" | "REJECTED" | "SUSPENDED" | "DEACTIVATED";
+                query?: string;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CursorPageDriverQueueItem"];
+                };
+            };
+        };
+    };
+    adminCountDrivers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: number;
+                    };
+                };
+            };
+        };
+    };
+    adminGetDriver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverDetail"];
+                };
+            };
+        };
+    };
+    adminApproveDriver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverDetail"];
+                };
+            };
+        };
+    };
+    adminReinstateDriver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverDetail"];
+                };
+            };
+        };
+    };
+    adminRejectDriver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewReason"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverDetail"];
+                };
+            };
+        };
+    };
+    adminRequestDriverChanges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewNote"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverDetail"];
+                };
+            };
+        };
+    };
+    adminStartDriverReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverDetail"];
+                };
+            };
+        };
+    };
+    adminSuspendDriver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewReason"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverDetail"];
+                };
+            };
+        };
+    };
     getStaffMe: {
         parameters: {
             query?: never;
@@ -1336,6 +2605,28 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StaffProfile"];
                 };
+            };
+        };
+    };
+    changeStaffPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffPasswordChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -1808,6 +3099,408 @@ export interface operations {
             };
         };
     };
+    adminListStaff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffMember"][];
+                };
+            };
+        };
+    };
+    adminCreateStaff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewStaff"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedStaff"];
+                };
+            };
+        };
+    };
+    adminGetStaff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffMember"];
+                };
+            };
+        };
+    };
+    adminDisableStaff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffMember"];
+                };
+            };
+        };
+    };
+    adminEnableStaff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffMember"];
+                };
+            };
+        };
+    };
+    adminResetStaffMfa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffMember"];
+                };
+            };
+        };
+    };
+    adminResetStaffPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffTemporaryPassword"];
+                };
+            };
+        };
+    };
+    adminRevokeStaffSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffMember"];
+                };
+            };
+        };
+    };
+    adminReplaceStaffRoles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffRoleInput"][];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffMember"];
+                };
+            };
+        };
+    };
+    adminListVehicles: {
+        parameters: {
+            query?: {
+                status?: "PENDING" | "APPROVED" | "REJECTED" | "SUSPENDED" | "RETIRED";
+                query?: string;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CursorPageAdminVehicle"];
+                };
+            };
+        };
+    };
+    adminGetVehicle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminVehicle"];
+                };
+            };
+        };
+    };
+    adminApproveVehicle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VehicleApproval"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminVehicle"];
+                };
+            };
+        };
+    };
+    adminAddVehicleDriver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewVehicleDriver"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminVehicle"];
+                };
+            };
+        };
+    };
+    adminRemoveVehicleDriver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                driverId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VehicleReason"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminVehicle"];
+                };
+            };
+        };
+    };
+    adminReinstateVehicle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminVehicle"];
+                };
+            };
+        };
+    };
+    adminRejectVehicle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewReason"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminVehicle"];
+                };
+            };
+        };
+    };
+    adminSuspendVehicle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VehicleReason"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminVehicle"];
+                };
+            };
+        };
+    };
     getAppConfig: {
         parameters: {
             query?: never;
@@ -1940,6 +3633,230 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Community"][];
+                };
+            };
+        };
+    };
+    startDriverApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DriverApplicationRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverProfile"];
+                };
+            };
+        };
+    };
+    submitDriverApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverProfile"];
+                };
+            };
+        };
+    };
+    createDriverDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DriverDocumentRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentUpload"];
+                };
+            };
+        };
+    };
+    submitDriverDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverDocument"];
+                };
+            };
+        };
+    };
+    listOperatorTypes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorType"][];
+                };
+            };
+        };
+    };
+    getDriverProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverProfile"];
+                };
+            };
+        };
+    };
+    updateDriverProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DriverProfilePatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverProfile"];
+                };
+            };
+        };
+    };
+    listMyVehicles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Vehicle"][];
+                };
+            };
+        };
+    };
+    registerVehicle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewVehicle"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Vehicle"];
+                };
+            };
+        };
+    };
+    updateMyVehicle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VehiclePatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Vehicle"];
                 };
             };
         };

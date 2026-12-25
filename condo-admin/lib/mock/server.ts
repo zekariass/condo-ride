@@ -8,8 +8,9 @@ import "server-only";
  * Like the API, it omits fields with no value instead of sending `null`, answers 201 to creates, and keeps the
  * staff-auth and route rules of the backend (StaffSignIn, RouteService).
  *
- * Sign-in: password `dev-password` for admin@condoride.et (enrolled) or new@condoride.et (needs enrolment);
- * disabled@condoride.et → ACCOUNT_DISABLED; rate@condoride.et → RATE_LIMITED. The TOTP code is 123456. The real
+ * Sign-in: the staff accounts live in m2.ts (password `dev-password`: admin@ Platform admin, officer@ Verification
+ * officer, ops@ Operations manager, new@ enrols first, temp@ with `temporary-pass-1` must change it;
+ * disabled@condoride.et → ACCOUNT_DISABLED); rate@condoride.et → RATE_LIMITED. The TOTP code is 123456. The real
  * backend's local account (admin@condoride.local / condo-ride-local-admin, enrols on first sign-in) works too.
  */
 import { randomUUID } from "node:crypto";
@@ -22,7 +23,6 @@ import type {
   LineString,
   PatchRouteRequest,
   Place,
-  Problem,
   RouteDetail,
   RouteLocation,
   RouteLocationInput,
@@ -36,9 +36,9 @@ import type {
 } from "../api-types";
 import type { RawResponse } from "../api";
 import { haversineM } from "../geo";
+import { accountById, findAccount, handleM2, profileOf } from "./m2";
+import { empty, invalid, ok, problem } from "./util";
 
-const PASSWORD = "dev-password";
-const LOCAL_ADMIN = { email: "admin@condoride.local", password: "condo-ride-local-admin" };
 const CODE = "123456";
 const MFA_ATTEMPTS = 5;
 
@@ -49,8 +49,8 @@ type MockState = {
   places: Place[];
   routes: StoredRoute[];
   mfa: Map<string, { email: string; attempts: number; expiresAt: number; pendingSecret: boolean; dead: boolean }>;
-  sessions: Map<string, Staff>;
-  enrolled: Set<string>;
+  /** Access token → staff id (lib/mock/m2.ts holds the accounts). */
+  sessions: Map<string, string>;
   /** Older versions per route id (the current one lives on the route). */
   versions: Map<string, RouteVersion[]>;
 };
@@ -158,7 +158,6 @@ function seed(): MockState {
     routes: [],
     mfa: new Map(),
     sessions: new Map(),
-    enrolled: new Set(["admin@condoride.et"]),
     versions: new Map(),
   };
   const r12 = [
@@ -234,25 +233,6 @@ const db = () => (g.__condoAdminMock ??= seed());
 
 // ---------- helpers ----------
 
-/** Drops null and undefined members, as the API's JSON does. */
-function compact(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(compact);
-  if (value && typeof value === "object") {
-    return Object.fromEntries(
-      Object.entries(value)
-        .filter(([, v]) => v !== null && v !== undefined)
-        .map(([k, v]) => [k, compact(v)]),
-    );
-  }
-  return value;
-}
-const ok = (body: unknown, status = 200): RawResponse => ({ status, body: compact(body) });
-const empty = (): RawResponse => ({ status: 200, body: undefined });
-const problem = (status: number, code: string, extra: Partial<Problem> = {}): RawResponse => ({
-  status,
-  body: { status, code, title: code, correlationId: "mock-" + randomUUID().slice(0, 8), ...extra } satisfies Problem,
-});
-const invalid = (errors: FieldError[]) => problem(400, "VALIDATION_FAILED", { errors });
 const ROUTE_CODE = /^[A-Z0-9][A-Z0-9-]{1,19}$/;
 
 function summary(r: StoredRoute): RouteSummary {
@@ -428,21 +408,21 @@ export async function handleMock(method: string, path: string, body: unknown, to
   if (method === "POST" && p === "/auth/login") {
     const email = String(b.email ?? "").trim().toLowerCase();
     if (email === "rate@condoride.et") return problem(429, "RATE_LIMITED", { retryAfterSeconds: 270 });
-    const known =
-      (email === LOCAL_ADMIN.email && b.password === LOCAL_ADMIN.password) ||
-      (["admin@condoride.et", "new@condoride.et", "disabled@condoride.et"].includes(email) && b.password === PASSWORD);
-    if (!known) return problem(401, "INVALID_CREDENTIALS");
-    if (email === "disabled@condoride.et") return problem(403, "ACCOUNT_DISABLED");
+    const account = findAccount(email);
+    if (!account || account.password !== b.password) return problem(401, "INVALID_CREDENTIALS");
+    if (account.status === "DISABLED") return problem(403, "ACCOUNT_DISABLED");
     const mfaToken = randomUUID().replace(/-/g, "") + randomUUID().replace(/-/g, "").slice(0, 11);
     const expiresAt = Date.now() + 5 * 60_000;
     state.mfa.set(mfaToken, { email, attempts: 0, expiresAt, pendingSecret: false, dead: false });
-    return ok({ mfaToken, mfaTokenExpiresAt: new Date(expiresAt).toISOString(), mfaEnrolled: state.enrolled.has(email) });
+    return ok({ mfaToken, mfaTokenExpiresAt: new Date(expiresAt).toISOString(), mfaEnrolled: account.mfaEnrolled });
   }
   if (method === "POST" && p.startsWith("/auth/mfa/")) {
     const step = state.mfa.get(String(b.mfaToken ?? ""));
     // Unknown, used, expired or exhausted tokens.
     if (!step || step.dead || step.expiresAt < Date.now()) return problem(401, "UNAUTHENTICATED", { detail: "This sign-in attempt has expired." });
-    const enrolled = state.enrolled.has(step.email);
+    const account = findAccount(step.email);
+    if (!account) return problem(401, "UNAUTHENTICATED", { detail: "This sign-in attempt has expired." });
+    const enrolled = account.mfaEnrolled;
     if (p === "/auth/mfa/enrol") {
       if (enrolled) return problem(409, "INVALID_STATE", { detail: "An authenticator app is already set up for this account." });
       step.pendingSecret = true;
@@ -465,28 +445,31 @@ export async function handleMock(method: string, path: string, body: unknown, to
         return problem(401, "MFA_INVALID", { attemptsRemaining: remaining });
       }
       step.dead = true;
-      state.enrolled.add(step.email);
-      const staff: Staff = {
-        id: randomUUID(),
-        email: step.email,
-        fullName: step.email.startsWith("admin") ? "Selam Tesfaye" : "New Staff Member",
-        roles: [{ role: "PLATFORM_ADMIN", scopeType: "GLOBAL" }],
-      };
+      account.mfaEnrolled = true;
+      account.lastSignedInAt = new Date().toISOString();
+      const staff: Staff = profileOf(account);
       const accessToken = "mock_" + randomUUID();
-      state.sessions.set(accessToken, staff);
+      state.sessions.set(accessToken, account.id);
       return ok({ accessToken, accessTokenExpiresAt: new Date(Date.now() + 8 * 3600_000).toISOString(), staff } satisfies StaffSession);
     }
   }
 
   // --- everything below needs a staff session ---
-  const staff = token ? state.sessions.get(token) : undefined;
-  if (!staff) return problem(401, "UNAUTHENTICATED");
+  const staffId = token ? state.sessions.get(token) : undefined;
+  const me = staffId ? accountById(staffId) : undefined;
+  if (!me || me.status === "DISABLED") return problem(401, "UNAUTHENTICATED");
 
   if (method === "POST" && p === "/auth/logout") {
     state.sessions.delete(token!);
     return empty();
   }
-  if (method === "GET" && p === "/me") return ok(staff);
+  if (method === "GET" && p === "/me") return ok(profileOf(me));
+  // A temporary password must be changed before anything else.
+  if (me.mustChangePassword && p !== "/me/password")
+    return problem(403, "FORBIDDEN", { detail: "Change your temporary password before using the console." });
+
+  const m2 = handleM2({ method, p, q, b, body, me, token: token!, sessions: state.sessions, communityIds: state.communities.map((c) => c.id) });
+  if (m2) return m2;
   if (method === "GET" && p === "/communities") return ok(state.communities);
 
   if (method === "GET" && p === "/places") {
@@ -551,7 +534,9 @@ export async function handleMock(method: string, path: string, body: unknown, to
       if (errors.length) return invalid(errors);
       const next: Place = { ...pl };
       for (const key of ["type", "status", "location"] as const) if (req[key] != null) Object.assign(next, { [key]: req[key] });
-      if (req.communityId) next.communityId = req.communityId;
+      // An empty string clears the community (the place becomes city-wide).
+      if (req.communityId === "") next.communityId = undefined;
+      else if (req.communityId) next.communityId = req.communityId;
       for (const key of ["nameEn", "nameAm", "instructionsEn", "instructionsAm", "subcity", "woreda"] as const) {
         const v = req[key];
         if (v != null) Object.assign(next, { [key]: v.trim() || undefined });

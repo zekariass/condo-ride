@@ -2,7 +2,7 @@
  * The single formatting utility for money, times and dates (technical design §17).
  * Screens never format these values themselves.
  */
-import { addisParts, gregorianToEthiopian, toEthiopianClock, type DayPeriod } from './ethiopian';
+import { addisParts, gregorianToEthiopian, toEthiopianClock, type DayPeriod, type GregorianDate } from './ethiopian';
 
 export type Language = 'am' | 'en';
 export type ClockStyle = 'ethiopian' | 'international';
@@ -76,6 +76,37 @@ export function formatDate(instant: Date | string, prefs: Pick<DisplayPrefs, 'ca
   }
   const month = (am ? GREG_MONTHS_AM : GREG_MONTHS_EN)[date.month - 1];
   return am ? `${wd} ${month} ${date.day} ${date.year}` : `${wd} ${date.day} ${month} ${date.year}`;
+}
+
+export function monthNames(prefs: Pick<DisplayPrefs, 'calendar' | 'language'>): readonly string[] {
+  if (prefs.calendar === 'ethiopian') return prefs.language === 'am' ? ETH_MONTHS_AM : ETH_MONTHS_EN;
+  return prefs.language === 'am' ? GREG_MONTHS_AM : GREG_MONTHS_EN;
+}
+
+/**
+ * A calendar date with no time, such as a document's expiry (`YYYY-MM-DD`, always Gregorian in the API).
+ * ethiopian (am): "ጥር 14 2022" · ethiopian (en): "14 Tir 2022" · gregorian (en): "22 Jan 2030"
+ */
+export function formatDay(isoDate: string, prefs: Pick<DisplayPrefs, 'calendar' | 'language'>): string {
+  const gregorian = parseIsoDate(isoDate);
+  const { year, month, day } = prefs.calendar === 'ethiopian' ? gregorianToEthiopian(gregorian) : gregorian;
+  const name = monthNames(prefs)[month - 1];
+  return prefs.language === 'am' ? `${name} ${day} ${year}` : `${day} ${name} ${year}`;
+}
+
+export function parseIsoDate(isoDate: string): GregorianDate {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate);
+  if (!match) throw new RangeError('invalid date');
+  return { year: Number(match[1]), month: Number(match[2]), day: Number(match[3]) };
+}
+
+export function toIsoDate({ year, month, day }: GregorianDate): string {
+  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+/** The calendar date of an instant in Addis Ababa, as `YYYY-MM-DD`. */
+export function isoDateInAddis(instant: Date | string): string {
+  return toIsoDate(addisParts(toDate(instant)).date);
 }
 
 /** Morning / afternoon / evening greeting key by Addis local hour. */

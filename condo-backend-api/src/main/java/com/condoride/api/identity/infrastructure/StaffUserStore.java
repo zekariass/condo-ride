@@ -2,6 +2,7 @@ package com.condoride.api.identity.infrastructure;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -9,6 +10,7 @@ import com.condoride.api.identity.domain.StaffUser;
 import com.condoride.jooq.identity.tables.records.StaffRoleAssignmentsRecord;
 import com.condoride.jooq.identity.tables.records.StaffUsersRecord;
 import org.jooq.DSLContext;
+import org.jooq.Result;
 import org.jooq.impl.DSL;
 
 import org.springframework.stereotype.Repository;
@@ -62,6 +64,76 @@ public class StaffUserStore {
 			.set(STAFF_USERS.STATUS, StaffUser.Status.ACTIVE.name())
 			.set(STAFF_USERS.CREATED_AT, now)
 			.set(STAFF_USERS.UPDATED_AT, now)
+			.execute();
+	}
+
+	/** Every account, by name. */
+	public List<StaffUser> findAll() {
+		return db.selectFrom(STAFF_USERS)
+			.orderBy(STAFF_USERS.FULL_NAME, STAFF_USERS.ID)
+			.fetch(StaffUserStore::toStaff);
+	}
+
+	/** Role assignments of every account, by staff id. */
+	public Map<UUID, Result<StaffRoleAssignmentsRecord>> allRoles() {
+		return db.selectFrom(STAFF_ROLE_ASSIGNMENTS)
+			.orderBy(STAFF_ROLE_ASSIGNMENTS.ROLE, STAFF_ROLE_ASSIGNMENTS.SCOPE_TYPE, STAFF_ROLE_ASSIGNMENTS.SCOPE_ID)
+			.fetchGroups(STAFF_ROLE_ASSIGNMENTS.STAFF_ID);
+	}
+
+	/**
+	 * Serialises account and role changes for the rest of the transaction, so that each one checks the rules (such as
+	 * "one active platform administrator remains") against the result of the one before. Take it before any row lock.
+	 */
+	public void lockForManagement() {
+		db.select(DSL.field("pg_advisory_xact_lock(hashtext('identity.staff_management'))")).fetch();
+	}
+
+	/** Whether an ACTIVE staff member holds the role globally. */
+	public boolean anyActiveWithGlobalRole(String role) {
+		return db.fetchExists(db.selectOne()
+			.from(STAFF_USERS)
+			.join(STAFF_ROLE_ASSIGNMENTS)
+			.on(STAFF_ROLE_ASSIGNMENTS.STAFF_ID.eq(STAFF_USERS.ID))
+			.where(STAFF_USERS.STATUS.eq(StaffUser.Status.ACTIVE.name()))
+			.and(STAFF_ROLE_ASSIGNMENTS.ROLE.eq(role))
+			.and(STAFF_ROLE_ASSIGNMENTS.SCOPE_TYPE.eq("GLOBAL")));
+	}
+
+	public void deleteRoles(UUID staffId) {
+		db.deleteFrom(STAFF_ROLE_ASSIGNMENTS).where(STAFF_ROLE_ASSIGNMENTS.STAFF_ID.eq(staffId)).execute();
+	}
+
+	public void updateStatus(UUID id, StaffUser.Status status, Instant now) {
+		db.update(STAFF_USERS)
+			.set(STAFF_USERS.STATUS, status.name())
+			.set(STAFF_USERS.UPDATED_AT, now)
+			.where(STAFF_USERS.ID.eq(id))
+			.execute();
+	}
+
+	/** @param temporary the person must change it before doing anything else */
+	public void setPassword(UUID id, String passwordHash, boolean temporary, Instant now) {
+		db.update(STAFF_USERS)
+			.set(STAFF_USERS.PASSWORD_HASH, passwordHash)
+			.set(STAFF_USERS.MUST_CHANGE_PASSWORD, temporary)
+			.set(STAFF_USERS.UPDATED_AT, now)
+			.where(STAFF_USERS.ID.eq(id))
+			.execute();
+	}
+
+	public boolean mustChangePassword(UUID id) {
+		return db.fetchExists(STAFF_USERS, STAFF_USERS.ID.eq(id).and(STAFF_USERS.MUST_CHANGE_PASSWORD.isTrue()));
+	}
+
+	/** The next sign-in enrols an authenticator app again. */
+	public void clearMfa(UUID id, Instant now) {
+		db.update(STAFF_USERS)
+			.setNull(STAFF_USERS.TOTP_SECRET_ENC)
+			.setNull(STAFF_USERS.MFA_ENROLLED_AT)
+			.setNull(STAFF_USERS.TOTP_LAST_STEP)
+			.set(STAFF_USERS.UPDATED_AT, now)
+			.where(STAFF_USERS.ID.eq(id))
 			.execute();
 	}
 
@@ -143,6 +215,20 @@ public class StaffUserStore {
 			.execute() == 1;
 	}
 
+	/**
+	 * Revokes the open sessions of a staff member.
+	 *
+	 * @param except a session to keep, or {@code null}
+	 */
+	public int revokeSessions(UUID staffId, UUID except, Instant now) {
+		return db.update(STAFF_SESSIONS)
+			.set(STAFF_SESSIONS.REVOKED_AT, now)
+			.where(STAFF_SESSIONS.STAFF_ID.eq(staffId))
+			.and(STAFF_SESSIONS.REVOKED_AT.isNull())
+			.and(except == null ? DSL.noCondition() : STAFF_SESSIONS.ID.ne(except))
+			.execute();
+	}
+
 	/** Retention: sessions that ended (expired) before {@code cutoff}. */
 	public int purgeSessionsExpiredBefore(Instant cutoff) {
 		return db.deleteFrom(STAFF_SESSIONS).where(STAFF_SESSIONS.EXPIRES_AT.lt(cutoff)).execute();
@@ -151,7 +237,7 @@ public class StaffUserStore {
 	private static StaffUser toStaff(StaffUsersRecord row) {
 		return new StaffUser(row.getId(), row.getEmail(), row.getFullName(), row.getPasswordHash(),
 				row.getTotpSecretEnc(), StaffUser.Status.valueOf(row.getStatus()), row.getMfaEnrolledAt(),
-				row.getTotpLastStep());
+				row.getTotpLastStep(), row.getMustChangePassword(), row.getLastSignedInAt());
 	}
 
 }

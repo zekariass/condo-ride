@@ -4,13 +4,21 @@
 package com.condoride.jooq.fleet;
 
 
+import com.condoride.jooq.fleet.tables.DriverVehicleAuthorisations;
 import com.condoride.jooq.fleet.tables.VehicleCategories;
+import com.condoride.jooq.fleet.tables.Vehicles;
+import com.condoride.jooq.fleet.tables.records.DriverVehicleAuthorisationsRecord;
 import com.condoride.jooq.fleet.tables.records.VehicleCategoriesRecord;
+import com.condoride.jooq.fleet.tables.records.VehiclesRecord;
+import com.condoride.jooq.identity.tables.Users;
+import com.condoride.jooq.identity.tables.records.UsersRecord;
 
+import org.jooq.ForeignKey;
 import org.jooq.TableField;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.QOM.ForeignKeyRule;
 
 
 /**
@@ -24,5 +32,16 @@ public class Keys {
     // UNIQUE and PRIMARY KEY definitions
     // -------------------------------------------------------------------------
 
+    public static final UniqueKey<DriverVehicleAuthorisationsRecord> DRIVER_VEHICLE_AUTHORISATIONS_PKEY = Internal.createUniqueKey(DriverVehicleAuthorisations.DRIVER_VEHICLE_AUTHORISATIONS, DSL.name("driver_vehicle_authorisations_pkey"), new TableField[] { DriverVehicleAuthorisations.DRIVER_VEHICLE_AUTHORISATIONS.DRIVER_ID, DriverVehicleAuthorisations.DRIVER_VEHICLE_AUTHORISATIONS.VEHICLE_ID, DriverVehicleAuthorisations.DRIVER_VEHICLE_AUTHORISATIONS.VALID_FROM }, true);
     public static final UniqueKey<VehicleCategoriesRecord> VEHICLE_CATEGORIES_PKEY = Internal.createUniqueKey(VehicleCategories.VEHICLE_CATEGORIES, DSL.name("vehicle_categories_pkey"), new TableField[] { VehicleCategories.VEHICLE_CATEGORIES.CODE }, true);
+    public static final UniqueKey<VehiclesRecord> VEHICLES_PKEY = Internal.createUniqueKey(Vehicles.VEHICLES, DSL.name("vehicles_pkey"), new TableField[] { Vehicles.VEHICLES.ID }, true);
+
+    // -------------------------------------------------------------------------
+    // FOREIGN KEY definitions
+    // -------------------------------------------------------------------------
+
+    public static final ForeignKey<DriverVehicleAuthorisationsRecord, UsersRecord> DRIVER_VEHICLE_AUTHORISATIONS__DRIVER_VEHICLE_AUTHORISATIONS_DRIVER_FKEY = Internal.createForeignKey(DriverVehicleAuthorisations.DRIVER_VEHICLE_AUTHORISATIONS, DSL.name("driver_vehicle_authorisations_driver_fkey"), new TableField[] { DriverVehicleAuthorisations.DRIVER_VEHICLE_AUTHORISATIONS.DRIVER_ID }, com.condoride.jooq.identity.Keys.USERS_PKEY, new TableField[] { Users.USERS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<DriverVehicleAuthorisationsRecord, VehiclesRecord> DRIVER_VEHICLE_AUTHORISATIONS__DRIVER_VEHICLE_AUTHORISATIONS_VEHICLE_FKEY = Internal.createForeignKey(DriverVehicleAuthorisations.DRIVER_VEHICLE_AUTHORISATIONS, DSL.name("driver_vehicle_authorisations_vehicle_fkey"), new TableField[] { DriverVehicleAuthorisations.DRIVER_VEHICLE_AUTHORISATIONS.VEHICLE_ID }, Keys.VEHICLES_PKEY, new TableField[] { Vehicles.VEHICLES.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<VehiclesRecord, VehicleCategoriesRecord> VEHICLES__VEHICLES_CATEGORY_FKEY = Internal.createForeignKey(Vehicles.VEHICLES, DSL.name("vehicles_category_fkey"), new TableField[] { Vehicles.VEHICLES.CATEGORY_CODE }, Keys.VEHICLE_CATEGORIES_PKEY, new TableField[] { VehicleCategories.VEHICLE_CATEGORIES.CODE }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<VehiclesRecord, UsersRecord> VEHICLES__VEHICLES_REGISTERED_BY_FKEY = Internal.createForeignKey(Vehicles.VEHICLES, DSL.name("vehicles_registered_by_fkey"), new TableField[] { Vehicles.VEHICLES.REGISTERED_BY }, com.condoride.jooq.identity.Keys.USERS_PKEY, new TableField[] { Users.USERS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
 }

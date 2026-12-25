@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Stream;
 
 import com.condoride.api.admin.application.AuditTrail;
@@ -182,6 +183,9 @@ public class RouteService {
 			if (target != current && target.needsVersion() && !routes.hasVersion(id)) {
 				throw new ApiException(ErrorCode.INVALID_STATE, "problem.route.needsVersion");
 			}
+			if (target != current && target == RouteStatus.ACTIVE) {
+				requirePlacesInService(id);
+			}
 			DirectionType direction = changes.directionType() == null ? DirectionType.valueOf(route.getDirectionType())
 					: changes.directionType();
 			routes.update(id, Strings.orStripped(changes.nameEn(), route.getNameEn()),
@@ -205,13 +209,17 @@ public class RouteService {
 		if (effectiveFrom.isBefore(now.minus(PAST_TOLERANCE))) {
 			errors.add("effectiveFrom", "must not be in the past");
 		}
-		List<PlaceView> ordered = validateLocations(request.locations(), true, errors);
+		List<PlaceView> ordered = validateLocations(request.locations(), true, errors, places::findAll);
 		errors.throwIfAny();
 		Plan plan = planner.plan(ordered.stream().map(place -> place.location().toPoint()).toList());
 
 		return tx.execute(status -> {
 			RoutesRecord route = routes.lock(id).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
 			requireNotRetired(route);
+			// Again under lock: a place may have been suspended, or lost a permission, while the line was routed.
+			FieldErrors changed = new FieldErrors();
+			validateLocations(request.locations(), true, changed, places::lockAllShared);
+			changed.throwIfAny();
 			RouteVersionsRecord version = routes.newVersionRecord()
 				.setId(Ids.newId())
 				.setRouteId(id)
@@ -253,7 +261,7 @@ public class RouteService {
 	 */
 	public Preview preview(List<LocationInput> locations) {
 		FieldErrors errors = new FieldErrors();
-		List<PlaceView> ordered = validateLocations(locations, false, errors);
+		List<PlaceView> ordered = validateLocations(locations, false, errors, places::findAll);
 		errors.throwIfAny();
 		Plan plan = planner.plan(ordered.stream().map(place -> place.location().toPoint()).toList());
 		List<PreviewLocation> previewLocations = new ArrayList<>();
@@ -341,12 +349,13 @@ public class RouteService {
 	 * must meet: places ACTIVE, first location allows pickup, last allows drop-off, and no permission wider than the
 	 * place's own (pickup only where the place allows pickup, which needs the compliance check).
 	 */
-	private List<PlaceView> validateLocations(List<LocationInput> locations, boolean full, FieldErrors errors) {
+	private static List<PlaceView> validateLocations(List<LocationInput> locations, boolean full, FieldErrors errors,
+			Function<List<UUID>, Map<UUID, PlaceView>> lookup) {
 		if (locations == null || locations.size() < MIN_LOCATIONS) {
 			errors.add("locations", "at least " + MIN_LOCATIONS + " locations are required");
 			return List.of();
 		}
-		Map<UUID, PlaceView> found = places.findAll(locations.stream().map(LocationInput::placeId).toList());
+		Map<UUID, PlaceView> found = lookup.apply(locations.stream().map(LocationInput::placeId).toList());
 		Set<UUID> seen = new HashSet<>();
 		List<PlaceView> ordered = new ArrayList<>();
 		for (int i = 0; i < locations.size(); i++) {
@@ -388,6 +397,28 @@ public class RouteService {
 			}
 		}
 		return errors.isEmpty() ? List.copyOf(ordered) : List.of();
+	}
+
+	/**
+	 * A route that was not ACTIVE did not protect its places, so one of them may have been suspended, or have lost a
+	 * permission, in the meantime. Locks the places until the end of the transaction (see {@link PlaceService#update}).
+	 */
+	private void requirePlacesInService(UUID routeId) {
+		RouteVersionsRecord version = routes.currentVersions(List.of(routeId), clock.instant()).get(routeId);
+		if (version == null) {
+			return;
+		}
+		List<Location> locations = routes.locations(List.of(version.getId())).getOrDefault(version.getId(), List.of());
+		Map<UUID, PlaceView> found = places.lockAllShared(locations.stream().map(Location::placeId).toList());
+		List<String> unusable = locations.stream().filter(location -> {
+			PlaceView place = found.get(location.placeId());
+			return place.status() != PlaceStatus.ACTIVE || (location.pickupAllowed() && !place.pickupAllowed())
+					|| (location.dropoffAllowed() && !place.dropoffAllowed());
+		}).map(location -> location.place().nameEn()).toList();
+		if (!unusable.isEmpty()) {
+			throw new ApiException(ErrorCode.INVALID_STATE, "problem.route.placesUnavailable",
+					String.join(", ", unusable));
+		}
 	}
 
 	private static List<Window> parseWindows(List<ServiceWindowInput> input) {

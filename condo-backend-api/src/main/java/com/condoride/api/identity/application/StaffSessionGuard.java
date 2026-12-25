@@ -26,4 +26,9 @@ class StaffSessionGuard implements StaffSessionCheck {
 		return staff.hasActiveSession(staffId, sessionId, clock.instant());
 	}
 
+	@Override
+	public boolean mustChangePassword(UUID staffId) {
+		return staff.mustChangePassword(staffId);
+	}
+
 }

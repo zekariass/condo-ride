@@ -3,7 +3,7 @@ import "server-only";
 import { cookies } from "next/headers";
 
 import type { StaffSession } from "./api-types";
-import { MFA_COOKIE, SESSION_COOKIE } from "./auth-cookies";
+import { MFA_COOKIE, PASSWORD_CHANGE_COOKIE, SESSION_COOKIE } from "./auth-cookies";
 import { SECURE_COOKIES } from "./config";
 
 /**
@@ -28,14 +28,23 @@ export async function getAccessToken(): Promise<string | null> {
 /** Server Functions only (cookies cannot be set while rendering). */
 export async function startSession(session: StaffSession): Promise<void> {
   const store = await cookies();
-  store.set(SESSION_COOKIE, session.accessToken, { ...BASE, maxAge: secondsUntil(session.accessTokenExpiresAt, 15 * 60) });
+  const maxAge = secondsUntil(session.accessTokenExpiresAt, 15 * 60);
+  store.set(SESSION_COOKIE, session.accessToken, { ...BASE, maxAge });
+  if (session.staff.mustChangePassword) store.set(PASSWORD_CHANGE_COOKIE, "1", { ...BASE, maxAge });
+  else store.delete(PASSWORD_CHANGE_COOKIE);
   store.delete(MFA_COOKIE);
+}
+
+/** After the password change, or when the API no longer asks for one. Server Functions only. */
+export async function clearPasswordChange(): Promise<void> {
+  (await cookies()).delete(PASSWORD_CHANGE_COOKIE);
 }
 
 export async function endSession(): Promise<void> {
   const store = await cookies();
   store.delete(SESSION_COOKIE);
   store.delete(MFA_COOKIE);
+  store.delete(PASSWORD_CHANGE_COOKIE);
 }
 
 export async function setMfaStep(step: MfaStep, expiresAt: string): Promise<void> {

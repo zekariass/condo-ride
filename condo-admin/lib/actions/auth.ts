@@ -7,7 +7,7 @@ import QRCode from "qrcode";
 
 import { staffAuth } from "@/lib/admin-api";
 import { toActionError, type ActionError } from "@/lib/api";
-import { safeNext } from "@/lib/auth-cookies";
+import { PASSWORD_PATH, safeNext } from "@/lib/auth-cookies";
 import { BRAND } from "@/lib/brand-colors";
 import { clearMfaStep, endSession, getMfaStep, setMfaStep, startSession } from "@/lib/session";
 import { t } from "@/lib/strings";
@@ -43,9 +43,11 @@ async function finishWithCode(form: FormData, call: (mfaToken: string, code: str
   const code = String(form.get("code") ?? "").replace(/\D/g, "");
   if (!CODE.test(code)) return { ok: false, code: "REQUIRED", message: t.auth.code.incomplete } satisfies ActionError;
 
+  let mustChangePassword = false;
   try {
     const session = await call(step.mfaToken, code);
     await startSession(session);
+    mustChangePassword = session.staff.mustChangePassword;
   } catch (err) {
     const e = toActionError(err);
     if (DEAD_MFA_TOKEN.has(e.code)) {
@@ -61,7 +63,8 @@ async function finishWithCode(form: FormData, call: (mfaToken: string, code: str
     // the next sign-in replaces the cookie.
     return e;
   }
-  redirect(safeNext(step.next));
+  // A temporary password is changed first (A00d); the proxy would bounce there anyway, but without the right URL.
+  redirect(mustChangePassword ? PASSWORD_PATH : safeNext(step.next));
 }
 
 export type EnrolmentSecret = { secret: string; qrSrc: string };

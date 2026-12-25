@@ -2,8 +2,8 @@
  * Who is using the app and in which role (technical design §17).
  *
  * Phone OTP sign-in (P02) creates the session; on start the stored refresh token restores it. The driver group is
- * shown only when the server's capabilities allow it; the server still enforces every capability on every call.
- * Until driver onboarding (M2), development builds keep a driver preview that never talks to the server.
+ * shown to people with the DRIVER role (given on first approval); publishing also needs CAN_PUBLISH_RIDES, which
+ * comes and goes with documents and vehicles. The server still enforces every capability on every call.
  */
 import { createContext, useCallback, useContext, useEffect, useEffectEvent, useMemo, useState, type ReactNode } from 'react';
 
@@ -28,15 +28,18 @@ export type Capability = 'CAN_PUBLISH_RIDES' | 'CASH_ELIGIBLE';
 export type Session =
   | { status: 'restoring' }
   | { status: 'signedOut' }
-  | { status: 'signedIn'; user: Me; mode: Mode; preview: boolean };
+  | { status: 'signedIn'; user: Me; mode: Mode };
 
 interface SessionValue {
   session: Session;
+  /** Has the DRIVER role: the driver tabs are available. */
   canDrive: boolean;
+  /** The server allows publishing rides now. */
+  canPublish: boolean;
   /** After POST /v1/auth/otp/verify; `clockOffsetMs` is `clockOffset` of that response. */
   signIn(result: SignedInSession, clockOffsetMs: number): Promise<void>;
-  /** Development builds only, until driver onboarding exists (M2). */
-  devPreviewDriver(): void;
+  /** Reads /v1/me again, for example when an approval has just been seen. Best effort. */
+  refreshUser(): Promise<void>;
   switchMode(mode: Mode): void;
   signOut(): Promise<void>;
   /** Saves display choices to the account so they follow the person to another phone. Best effort. */
@@ -69,19 +72,6 @@ function differences(local: DisplayPrefs, server: DisplayPrefs): Partial<Display
   return out;
 }
 
-const PREVIEW_DRIVER: Me = {
-  id: '00000000-0000-0000-0000-000000000000',
-  phone: '',
-  firstName: 'Hana',
-  preferredLanguage: 'am',
-  timeDisplay: 'ETHIOPIAN',
-  calendarDisplay: 'ETHIOPIAN',
-  status: 'ACTIVE',
-  roles: ['PASSENGER', 'DRIVER'],
-  capabilities: ['CAN_PUBLISH_RIDES', 'CASH_ELIGIBLE'],
-  version: 0,
-};
-
 export function SessionProvider({ children }: { children: ReactNode }) {
   const { language, clock, calendar, setLanguage, setClock, setCalendar } = useI18n();
   const [session, setSession] = useState<Session>({ status: 'restoring' });
@@ -90,8 +80,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setSession((current) => ({
       status: 'signedIn',
       user,
-      mode: current.status === 'signedIn' && !current.preview ? current.mode : 'passenger',
-      preview: false,
+      mode: current.status === 'signedIn' ? current.mode : 'passenger',
     }));
   }, []);
 
@@ -106,7 +95,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       try {
         const user = await unwrap(api.PATCH('/v1/me', { body: patchOf(prefs) }));
         await tokenStore.setProfile(user);
-        setSession((current) => (current.status === 'signedIn' && !current.preview ? { ...current, user } : current));
+        setSession((current) => (current.status === 'signedIn' ? { ...current, user } : current));
       } catch {
         // Kept on this phone only until the next start or sign-in, which adopt the account's choices: a change
         // made while offline is lost. Acceptable; saving is immediate whenever there is a network.
@@ -114,6 +103,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     },
     [],
   );
+
+  const refreshUser = useCallback(async () => {
+    try {
+      const user = await unwrap(api.GET('/v1/me'));
+      await tokenStore.setProfile(user);
+      setSession((current) => (current.status === 'signedIn' && current.user.id === user.id ? { ...current, user } : current));
+    } catch {
+      // The profile shown stays; the next refresh or start reads it again.
+    }
+  }, []);
 
   /** The account's display choices replace this phone's, so they follow the person to another phone. */
   const adoptPreferences = useCallback(
@@ -148,10 +147,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [endLocally]);
 
   const value = useMemo<SessionValue>(() => {
-    const canDrive = session.status === 'signedIn' && session.user.capabilities.includes('CAN_PUBLISH_RIDES');
+    const canDrive = session.status === 'signedIn' && session.user.roles.includes('DRIVER');
+    const canPublish = session.status === 'signedIn' && session.user.capabilities.includes('CAN_PUBLISH_RIDES');
     return {
       session,
       canDrive,
+      canPublish,
+      refreshUser,
       async signIn(result, clockOffsetMs) {
         await authTokens.adopt(result, clockOffsetMs);
         await tokenStore.setProfile(result.user);
@@ -163,11 +165,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           // A returning person gets the choices saved on their account.
           adoptPreferences(server);
         }
-        setSession({ status: 'signedIn', user: result.user, mode: 'passenger', preview: false });
-      },
-      devPreviewDriver() {
-        if (!__DEV__) return;
-        setSession({ status: 'signedIn', user: PREVIEW_DRIVER, mode: 'driver', preview: true });
+        setSession({ status: 'signedIn', user: result.user, mode: 'passenger' });
       },
       switchMode(mode) {
         if (session.status !== 'signedIn') return;
@@ -175,7 +173,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         setSession({ ...session, mode });
       },
       async signOut() {
-        if (session.status === 'signedIn' && !session.preview) {
+        if (session.status === 'signedIn') {
           const refreshToken = await tokenStore.getRefreshToken();
           if (refreshToken) {
             // Best effort: the server revokes the token family; signing out on the phone never waits for the network.
@@ -186,10 +184,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         endLocally();
       },
       savePreferences(prefs) {
-        if (session.status === 'signedIn' && !session.preview) void pushPreferences(prefs);
+        if (session.status === 'signedIn') void pushPreferences(prefs);
       },
     };
-  }, [session, language, clock, calendar, adoptPreferences, pushPreferences, endLocally]);
+  }, [session, language, clock, calendar, adoptPreferences, pushPreferences, refreshUser, endLocally]);
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

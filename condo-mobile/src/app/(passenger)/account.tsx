@@ -1,4 +1,5 @@
 import { AccountActions } from '@/components/account-actions';
+import { DriveCard } from '@/components/driver/entry';
 import { DisplaySettings } from '@/components/display-settings';
 import { Screen } from '@/components/ui';
 import { useI18n } from '@/i18n/i18n';
@@ -8,6 +9,7 @@ export default function Account() {
   const { m } = useI18n();
   return (
     <Screen title={m.account.title}>
+      <DriveCard />
       <DisplaySettings />
       <AccountActions />
     </Screen>
