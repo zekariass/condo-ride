@@ -69,9 +69,6 @@ class JoinRideTests {
 	@Autowired
 	HoldExpiry expiry;
 
-	@Autowired
-	CashSwitch cash;
-
 	private BookingApi api;
 
 	private OnTheWay way;
@@ -169,7 +166,7 @@ class JoinRideTests {
 		db.execute("UPDATE ride.ride_stops SET departed_at = now() WHERE ride_id = ? AND seq = 2", ride.id());
 		refused(api.book(hana, quoteId), 409, "PICKUP_NOT_REACHABLE");
 		db.execute("UPDATE ride.ride_stops SET departed_at = NULL WHERE ride_id = ? AND seq = 2", ride.id());
-		cash.block(ride.driverId());
+		api.restrict(ride.driverId());
 		refused(api.book(hana, quoteId), 409, "CASH_NOT_AVAILABLE");
 		db.execute("UPDATE ride.rides SET en_route_booking_enabled = false WHERE id = ?", ride.id());
 		refused(api.quote(hana, ride, 2, 4, 1), 409, "RIDE_NOT_BOOKABLE");
@@ -306,7 +303,7 @@ class JoinRideTests {
 	@Test
 	void aDriverWhoMayNotTakeCashCannotAccept() throws Exception {
 		UUID id = api.booked(hana, ride, 1, 4, 1);
-		cash.block(ride.driverId());
+		api.restrict(ride.driverId());
 		refused(way.accept(ride, id), 409, "CASH_NOT_AVAILABLE");
 		assertThat(api.storedStatus(id)).isEqualTo("PENDING_DRIVER_APPROVAL");
 	}

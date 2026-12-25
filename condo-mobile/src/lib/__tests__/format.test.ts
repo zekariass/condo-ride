@@ -1,4 +1,4 @@
-import { formatDate, formatMoney, formatTime, greetingPeriod } from '../format';
+import { dayNumber, formatDayRange, formatDate, formatMoney, formatTime, greetingPeriod } from '../format';
 
 describe('formatMoney', () => {
   it('formats ETB in both languages without floating point', () => {
@@ -51,5 +51,25 @@ describe('greetingPeriod', () => {
     expect(greetingPeriod(new Date('2026-12-08T04:30:00Z'))).toBe('morning');
     expect(greetingPeriod(new Date('2026-12-08T10:00:00Z'))).toBe('afternoon');
     expect(greetingPeriod(new Date('2026-12-08T16:00:00Z'))).toBe('evening');
+  });
+});
+
+describe('formatDayRange', () => {
+  const EN = { language: 'en', calendar: 'gregorian' } as const;
+  const AM = { language: 'am', calendar: 'ethiopian' } as const;
+
+  it('says month and year once when they are the same', () => {
+    expect(formatDayRange('2026-12-21', '2026-12-27', EN)).toBe('21 – 27 Dec 2026');
+    expect(formatDayRange('2026-11-30', '2026-12-06', EN)).toBe('30 Nov – 6 Dec 2026');
+    expect(formatDayRange('2026-12-28', '2027-01-03', EN)).toBe('28 Dec 2026 – 3 Jan 2027');
+    expect(formatDayRange('2026-12-25', '2026-12-25', EN)).toBe('25 Dec 2026');
+  });
+
+  it('uses the Ethiopian calendar for both ends', () => {
+    expect(formatDayRange('2026-12-21', '2026-12-27', AM)).toBe('ታኅሣሥ 12 – 18 2019');
+    expect(formatDayRange('2026-12-01', '2026-12-31', AM)).toBe('ኅዳር 22 – ታኅሣሥ 22 2019');
+    expect(formatDayRange('2026-12-01', '2026-12-31', { language: 'en', calendar: 'ethiopian' })).toBe('22 Hidar – 22 Tahsas 2019');
+    expect(dayNumber('2026-12-25', 'ethiopian')).toBe(16);
+    expect(dayNumber('2026-12-25', 'gregorian')).toBe(25);
   });
 });

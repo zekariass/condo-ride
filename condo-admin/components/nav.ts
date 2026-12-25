@@ -54,7 +54,7 @@ export const NAV: NavSection[] = [
   {
     title: "Money",
     items: [
-      { href: "/payments", label: "Payments & payouts", icon: Wallet, milestone: "M4", summary: "Cash commission balances, then digital payments and payouts (M6)." },
+      { href: "/payments", label: "Payments", icon: Wallet, frame: "A08", milestone: "M4", summary: "Commission that drivers owe on cash rides, approvals, limits and account checks." },
       { href: "/pricing", label: "Pricing", icon: Tag, frame: "A07", milestone: "M3", summary: "Platform-set fares: fixed per section or by distance, commission rules and approvals." },
     ],
   },

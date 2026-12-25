@@ -44,6 +44,13 @@ public class VehicleStore {
 		return db.selectFrom(VEHICLES).where(VEHICLES.ID.eq(id)).fetchOptional();
 	}
 
+	public Map<UUID, String> plates(Collection<UUID> ids) {
+		return db.selectFrom(VEHICLES)
+			.where(VEHICLES.ID.in(ids))
+			.fetchMap(VEHICLES.ID,
+					vehicle -> vehicle.getPlateCode() + " " + vehicle.getPlateRegion() + " " + vehicle.getPlateNumber());
+	}
+
 	public Optional<VehiclesRecord> lock(UUID id) {
 		return db.selectFrom(VEHICLES).where(VEHICLES.ID.eq(id)).forUpdate().fetchOptional();
 	}

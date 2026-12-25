@@ -253,6 +253,21 @@ public class BookingStore {
 					row -> new Confirmed(row.value2().intValueExact(), row.value3().longValueExact()));
 	}
 
+	/** Santim by ride id, of bookings whose cash was collected; rides without any are left out. */
+	public Map<UUID, Long> collectedCommission(Collection<UUID> rideIds) {
+		if (rideIds.isEmpty()) {
+			return Map.of();
+		}
+		return db.select(BOOKINGS.RIDE_ID, DSL.sum(BOOKINGS.COMMISSION_MINOR))
+			.from(BOOKINGS)
+			.where(BOOKINGS.RIDE_ID.in(rideIds))
+			.and(BOOKINGS.STATUS.eq(BookingStatus.COMPLETED.name()))
+			.and(BOOKINGS.CASH_COLLECTION_STATUS.eq(CashCollectionStatus.COLLECTED.name()))
+			.and(BOOKINGS.COMMISSION_MINOR.gt(0L))
+			.groupBy(BOOKINGS.RIDE_ID)
+			.fetchMap(BOOKINGS.RIDE_ID, row -> row.value2().longValueExact());
+	}
+
 	private static Condition lapsed(BookingStatus status, Instant now) {
 		return BOOKINGS.STATUS.eq(DSL.inline(status.name()))
 			.and(switch (status) {

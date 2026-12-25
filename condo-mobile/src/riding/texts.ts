@@ -96,6 +96,8 @@ export function notBookableText(reason: NotBookableReason | null | undefined, m:
     case 'ALREADY_ASKED':
       // Also when they have booked it ahead.
       return { title: m.join.yoursTitle, body: m.join.yoursBody };
+    case 'CASH_NOT_AVAILABLE':
+      return { title: m.riding.driverPausedTitle, body: m.riding.driverPausedBody };
     default:
       return { title: m.riding.unavailableTitle, body: m.riding.unavailableBody };
   }
@@ -198,8 +200,10 @@ export function bookingRefusal(error: unknown, sent: boolean, m: Messages, askin
       return refusal(m.riding.overlapTitle, m.riding.overlapBody, 'booking');
     case 'INVALID_STOPS':
       return refusal(m.riding.stopsTitle, detail ?? m.riding.stopsBody, 'rides');
-    case 'PAYMENT_METHOD_NOT_ALLOWED':
+    // Never why: what a driver owes is nobody else's business.
     case 'CASH_NOT_AVAILABLE':
+      return refusal(m.riding.driverPausedTitle, m.riding.driverPausedBody, 'rides');
+    case 'PAYMENT_METHOD_NOT_ALLOWED':
       return refusal(m.riding.noCashTitle, m.riding.noCashBody, 'rides');
     case 'FARE_NOT_AVAILABLE':
       return refusal(m.riding.noFareTitle, m.riding.noFareBody, 'rides');

@@ -31,7 +31,10 @@ export function Modal({
     <dialog
       ref={ref}
       aria-labelledby={labelledBy}
-      onClose={onClose}
+      // React lets the close event of a dialog opened from this one bubble up to here.
+      onClose={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
       className={`m-auto max-h-[calc(100vh-2rem)] rounded-card bg-white text-ink shadow-card backdrop:bg-sidebar/55 ${className}`}
     >
       {open ? children : null}

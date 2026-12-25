@@ -19,6 +19,8 @@ import com.condoride.jooq.ride.tables.RideServiceLocations.RideServiceLocationsP
 import com.condoride.jooq.ride.tables.RideStatusHistory.RideStatusHistoryPath;
 import com.condoride.jooq.ride.tables.RideStops.RideStopsPath;
 import com.condoride.jooq.ride.tables.records.RidesRecord;
+import com.condoride.jooq.settlement.tables.CommissionLiabilities.CommissionLiabilitiesPath;
+import com.condoride.jooq.settlement.tables.RideEarnings.RideEarningsPath;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -456,6 +458,32 @@ public class Rides extends TableImpl<RidesRecord> {
             _rideStops = new RideStopsPath(this, null, Keys.RIDE_STOPS__RIDE_STOPS_RIDE_FKEY.getInverseKey());
 
         return _rideStops;
+    }
+
+    private transient CommissionLiabilitiesPath _commissionLiabilities;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>settlement.commission_liabilities</code> table
+     */
+    public CommissionLiabilitiesPath commissionLiabilities() {
+        if (_commissionLiabilities == null)
+            _commissionLiabilities = new CommissionLiabilitiesPath(this, null, com.condoride.jooq.settlement.Keys.COMMISSION_LIABILITIES__COMMISSION_LIABILITIES_RIDE_FKEY.getInverseKey());
+
+        return _commissionLiabilities;
+    }
+
+    private transient RideEarningsPath _rideEarnings;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>settlement.ride_earnings</code> table
+     */
+    public RideEarningsPath rideEarnings() {
+        if (_rideEarnings == null)
+            _rideEarnings = new RideEarningsPath(this, null, com.condoride.jooq.settlement.Keys.RIDE_EARNINGS__RIDE_EARNINGS_RIDE_FKEY.getInverseKey());
+
+        return _rideEarnings;
     }
 
     /**

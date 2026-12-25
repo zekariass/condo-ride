@@ -7,6 +7,7 @@ import java.util.UUID;
 import com.condoride.api.booking.application.BookingTypes.CashCollectionStatus;
 import com.condoride.api.booking.application.BookingTypes.ParticipationType;
 import com.condoride.api.booking.application.BookingTypes.PaymentMethod;
+import com.condoride.api.booking.application.RideSettlement.CashStanding;
 import com.condoride.api.platform.money.Money;
 import com.condoride.api.ride.application.RideStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -73,16 +74,49 @@ public final class DriverRunViews {
 
 	/**
 	 * @param passengers travellers who were carried, one per seat; {@code noShows} likewise
-	 * @param earnings an estimate from the bookings; nothing is posted yet
+	 * @param commissionStatus what the driver owes for cash rides, this one included
 	 */
 	@Schema(name = "RideCompletion")
 	public record Completion(UUID rideId, RideStatus status, Instant completedAt, int passengers, int noShows,
-			Earnings earnings) {
+			Earnings earnings, CommissionStatus commissionStatus) {
 	}
 
 	/** Fares that were paid. Cash the driver did not get counts neither as a fare nor for the commission. */
 	@Schema(name = "RideEarnings")
 	public record Earnings(Money cashFares, Money digitalFares, Money commission, Money net) {
+	}
+
+	/** @param owedForThisRide after what the prepaid balance paid at once */
+	@Schema(name = "RideCommissionStatus")
+	public record CommissionStatus(Money owedForThisRide, Money paidFromPrepaid, Money totalOwed,
+			CashEligibilityView cashEligibility) {
+	}
+
+	/**
+	 * @param eligible whether passengers can book with cash
+	 * @param warning a limit is near or reached
+	 * @param overrideUntil cash is allowed until then whatever is owed; absent without such an exception
+	 * @param reason the limit that was reached; present exactly when {@code eligible} is false
+	 */
+	@Schema(name = "CashEligibility")
+	public record CashEligibilityView(boolean eligible, boolean warning, int unsettledRides, int maxRides,
+			Money outstanding, Money maxOutstanding, int warningAtPercent,
+			@Schema(types = { "string", "null" }, format = "date-time") Instant overrideUntil,
+			@Schema(types = { "string", "null" }) CashRestriction reason) {
+
+		public static CashEligibilityView of(CashStanding standing) {
+			return new CashEligibilityView(standing.eligible(), standing.warning(), standing.unsettledRides(),
+					standing.maxRides(), standing.outstanding(), standing.maxOutstanding(), standing.warningAtPercent(),
+					standing.overrideUntil(),
+					standing.reason() == null ? null : CashRestriction.valueOf(standing.reason()));
+		}
+
+	}
+
+	public enum CashRestriction {
+
+		MAX_RIDES, MAX_AMOUNT, BOTH
+
 	}
 
 	@Schema(name = "JoinRequests")

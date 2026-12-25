@@ -46,6 +46,13 @@ condoride:
     bucket: condoride-private
     access-key: condoride-local
     secret-key: condoride-local-secret
+  settlement:
+    # NOT REAL: an obvious sample, so that the wallet screen has something to show. Amharic is a draft.
+    pay-to:
+      - bank-en: Sample Bank (test)
+        bank-am: የሙከራ ባንክ
+        account-name: CONDO RIDE TEST ONLY
+        account-number: "0000000000000"
 
 springdoc:
   api-docs:

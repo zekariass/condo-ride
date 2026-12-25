@@ -11,13 +11,17 @@
  *   what is done. `trouble=offline|lost|refuse|unresolved|noCash|none` changes how it answers. `do=<action,…>` does things through
  *   the real checks and queue: qr:Samuel, pin:Samuel, noshow:Hana, cash:Hana, nocash:Hana, off:Hana, arrive:2, depart:2,
  *   ready, start, complete. The run screen reads `open=list|complete|byHand|noShow|scan` and `press=main|accept|decline|pin4821`.
- * - `tab=today|trips|account` goes to a tab (`tab=account&open=signout`: the question before signing out). Trip ids of the busy scenario: next, past, cancelled; schedules: first, paused.
+ * - `money=<scenario>` with a name from SCENARIOS (earnings-answers.ts): earnings and commission; `money=off` ends it. Screens:
+ *   `…/--/driving/commission`, `…/--/driving/how-to-pay` (`press=copy`), and `tab=earnings` with `open=day|week|month`, or
+ *   `open=week-2` for two weeks back. With `run=…` completing the trip adds its commission.
+ * - `tab=today|trips|earnings|account` goes to a tab (`tab=account&open=signout`: the question before signing out). Trip ids of the busy scenario: next, past, cancelled; schedules: first, paused.
  */
 import { useEffect, useEffectEvent } from 'react';
 import { useGlobalSearchParams, useRouter } from 'expo-router';
 import Storage from 'expo-sqlite/kv-store';
 
 import { setDevInterceptor } from '@/api/client';
+import { earningsKeys } from '@/api/earnings';
 import { queryClient } from '@/api/queries';
 import { useI18n } from '@/i18n/i18n';
 import { isoDateInAddis } from '@/lib/format';
@@ -29,6 +33,7 @@ import { record, runQueue, runSession, runStore } from '@/running/runs';
 import { DEFAULT_TIME, nextDate, type TripDraft } from '@/trips/draft';
 
 import { answer } from './driver-fixture';
+import { chooseEarnings } from './earnings-answers';
 import { answerRun, chooseRun, chooseTrouble, passOf } from './run-answers';
 import { chooseScenario } from './trips-answers';
 
@@ -49,6 +54,9 @@ function draftFrom(text: string): TripDraft {
 }
 
 const RUN = 'run';
+
+/** The running trip, if one was chosen, then everything else. */
+const answerAll = async (request: Request) => (await answerRun(request)) ?? answer(request);
 
 /** Waits for the trip to be on the phone, then does each thing as the screens would. */
 async function act(list: string): Promise<void> {
@@ -87,7 +95,7 @@ export function TripsFixture(): null {
   const router = useRouter();
 
   const apply = useEffectEvent(() => {
-    const { trips, lang, clock, calendar, draft, tab, run, trouble, open } = params;
+    const { trips, lang, clock, calendar, draft, tab, run, trouble, open, money } = params;
     if (lang === 'am' || lang === 'en') setLanguage(lang);
     if (clock === 'ethiopian' || clock === 'international') setClock(clock);
     if (calendar === 'ethiopian' || calendar === 'gregorian') setCalendar(calendar);
@@ -97,12 +105,16 @@ export function TripsFixture(): null {
       if (draft !== 'clear') tripDraftStore.save(session.user.id, { draft: draftFrom(draft), attempt: null });
     }
     if (trips && chooseScenario(trips)) {
-      setDevInterceptor(answer);
+      setDevInterceptor(answerAll);
       void queryClient.resetQueries({ queryKey: ['driver'] });
+    }
+    if (money && chooseEarnings(money)) {
+      setDevInterceptor(answerAll);
+      void queryClient.resetQueries({ queryKey: earningsKeys.all });
     }
     if (trouble) chooseTrouble(trouble);
     if (run && session.status === 'signedIn' && chooseRun(run)) {
-      setDevInterceptor(async (request) => (await answerRun(request)) ?? answer(request));
+      setDevInterceptor(answerAll);
       // A new trip with the same id: nothing of the last one may be left.
       runSession.clear();
       runSession.open(session.user.id);
@@ -110,6 +122,7 @@ export function TripsFixture(): null {
     }
     if (params.do) void act(params.do);
     if (tab === 'account') router.dismissTo({ pathname: '/profile', params: open ? { open } : {} });
+    else if (tab === 'earnings') router.dismissTo({ pathname: '/earnings', params: { ...(open ? { open } : {}), ...(params.n ? { n: params.n } : {}) } });
     else if (tab) router.dismissTo(tab === 'trips' ? '/trips' : '/today');
   });
   const link = JSON.stringify(params);

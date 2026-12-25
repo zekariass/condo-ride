@@ -53,6 +53,8 @@ const SCENARIOS = [
   'overlap',
   'seats',
   'cutoff',
+  /** The driver reached the limit of unpaid commission after the fare was read. */
+  'paused',
   /** Bookings on rides that are running or have just ended (follow-answers.ts). */
   'road',
   /** The driver's answer to a request to join, some seconds after it: yes, no, none. */
@@ -205,6 +207,8 @@ function details(ride: Ride, from: string, to: string, seats: number): RideDetai
     ...(notBookable ? { enRoute: undefined } : {}),
     bookable: !notBookable,
     ...(notBookable ? { notBookableReason: notBookable } : {}),
+    // As the server: without cash there is no way to pay yet.
+    ...(notBookable === 'CASH_NOT_AVAILABLE' ? { paymentMethods: [] } : {}),
     bookingCutoffAt: iso(ride.departureAt - 10 * MINUTE),
     stops,
     geometry: { type: 'LineString', coordinates: [[38.8, 9.02], [38.76, 9.01]] },
@@ -345,6 +349,8 @@ function reset(name: Scenario): void {
     ride('full', out, soon + 90 * MINUTE, { free: 0, notBookable: 'FULL' }),
     ride('closed', out, soon + 8 * MINUTE, { notBookable: 'CUTOFF_PASSED' }),
     ride('own', out, soon + 200 * MINUTE, { notBookable: 'OWN_RIDE' }),
+    ride('nocash', out, soon + 200 * MINUTE, { notBookable: 'CASH_NOT_AVAILABLE' }),
+    ride('nocashjoin', out, Date.now() - 4 * MINUTE, { underway: 2, notBookable: 'CASH_NOT_AVAILABLE' }),
     ride('nofare', out, soon + 200 * MINUTE, { notBookable: 'NOT_AVAILABLE' }),
     ride('gone', out, soon + 200 * MINUTE, { notBookable: 'NOT_AVAILABLE' }),
   ];
@@ -417,7 +423,7 @@ function quote(request: QuoteRequest): Response {
   if (scenario === 'duplicate' || scenario === 'overlap') return problem(409, REFUSALS[scenario]!);
   if (ride.underway !== undefined && scenario === 'asked') return problem(409, 'JOIN_REQUEST_CLOSED');
   if (!reachable(ride, request.pickupPlaceId)) return problem(409, 'PICKUP_NOT_REACHABLE');
-  if (ride.notBookable) return problem(409, ride.notBookable === 'CUTOFF_PASSED' ? 'BOOKING_CUTOFF_PASSED' : 'RIDE_NOT_BOOKABLE');
+  if (ride.notBookable) return problem(409, ride.notBookable === 'CUTOFF_PASSED' ? 'BOOKING_CUTOFF_PASSED' : ride.notBookable === 'CASH_NOT_AVAILABLE' ? 'CASH_NOT_AVAILABLE' : 'RIDE_NOT_BOOKABLE');
   const nth = [...quotes.values()].filter((held) => held.request.rideId === ride.id).length;
   const change = scenario === 'dearer' ? 500 : scenario === 'cheaper' ? -500 : scenario === 'runout' ? nth * 500 : 0;
   const perSeat = fare(pickup.stop.seq, dropoff.stop.seq) + change;
@@ -445,6 +451,7 @@ const REFUSALS: Partial<Record<Scenario, string>> = {
   overlap: 'OVERLAPPING_BOOKING',
   seats: 'SEATS_UNAVAILABLE',
   cutoff: 'BOOKING_CUTOFF_PASSED',
+  paused: 'CASH_NOT_AVAILABLE',
   toolate: 'PICKUP_NOT_REACHABLE',
 };
 

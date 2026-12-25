@@ -112,6 +112,29 @@ export function formatDay(isoDate: string, prefs: Pick<DisplayPrefs, 'calendar' 
   return prefs.language === 'am' ? `${name} ${day} ${year}` : `${day} ${name} ${year}`;
 }
 
+/**
+ * From one calendar date to another, saying month and year once when they are the same.
+ * gregorian (en): "21 – 27 Dec 2026", "28 Dec 2026 – 3 Jan 2027" · ethiopian (am): "ታኅሣሥ 12 – 18 2019"
+ */
+export function formatDayRange(from: string, to: string, prefs: Pick<DisplayPrefs, 'calendar' | 'language'>): string {
+  if (from === to) return formatDay(from, prefs);
+  const [a, b] = [from, to].map((isoDate) => {
+    const gregorian = parseIsoDate(isoDate);
+    const { year, month, day } = prefs.calendar === 'ethiopian' ? gregorianToEthiopian(gregorian) : gregorian;
+    return { year, month, day, name: monthNames(prefs)[month - 1] };
+  });
+  const am = prefs.language === 'am';
+  if (a.year !== b.year) return `${formatDay(from, prefs)} – ${formatDay(to, prefs)}`;
+  if (a.month !== b.month) return am ? `${a.name} ${a.day} – ${b.name} ${b.day} ${b.year}` : `${a.day} ${a.name} – ${b.day} ${b.name} ${b.year}`;
+  return am ? `${a.name} ${a.day} – ${b.day} ${b.year}` : `${a.day} – ${b.day} ${b.name} ${b.year}`;
+}
+
+/** Day of the month alone, for the axis of a chart. */
+export function dayNumber(isoDate: string, calendar: CalendarStyle): number {
+  const gregorian = parseIsoDate(isoDate);
+  return (calendar === 'ethiopian' ? gregorianToEthiopian(gregorian) : gregorian).day;
+}
+
 export function parseIsoDate(isoDate: string): GregorianDate {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate);
   if (!match) throw new RangeError('invalid date');

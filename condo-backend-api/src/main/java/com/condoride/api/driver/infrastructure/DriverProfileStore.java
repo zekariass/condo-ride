@@ -7,6 +7,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import com.condoride.api.driver.domain.DocumentType;
@@ -159,6 +160,14 @@ public class DriverProfileStore {
 			.orderBy(position, DRIVER_PROFILES.USER_ID)
 			.limit(limit)
 			.fetch(DriverProfileStore::toProfile);
+	}
+
+	/** @param name part of the name */
+	public Set<UUID> idsByName(String name) {
+		return db.select(DRIVER_PROFILES.USER_ID)
+			.from(DRIVER_PROFILES)
+			.where(DSL.concatWs(" ", DRIVER_PROFILES.FIRST_NAME, DRIVER_PROFILES.LAST_NAME).containsIgnoreCase(name))
+			.fetchSet(DRIVER_PROFILES.USER_ID);
 	}
 
 	private static TableField<DriverProfilesRecord, String> hashColumn(DocumentType type) {

@@ -177,6 +177,15 @@ final class BookingApi {
 				+ "hold_expires_at = now() + ? * interval '1 second' WHERE id = ?", left.toSeconds(), bookingId);
 	}
 
+	/** As if the driver owed more commission than allowed; the ledger knows nothing of it. */
+	void restrict(UUID driverId) {
+		db.execute("INSERT INTO settlement.driver_cash_positions (driver_id, unsettled_rides_count, outstanding_minor, "
+				+ "max_rides_threshold, max_amount_threshold_minor, cash_eligible, restriction_reason) "
+				+ "VALUES (?, 10, 1000, 10, 100000, false, 'MAX_RIDES') ON CONFLICT (driver_id) DO UPDATE SET "
+				+ "unsettled_rides_count = 10, max_rides_threshold = 10, cash_eligible = false, "
+				+ "restriction_reason = 'MAX_RIDES'", driverId);
+	}
+
 	// ------------------------------------------------------------------------------------------------ threads
 
 	/** Runs the tasks at the same moment, each on its own thread, and returns their results in order. */

@@ -6,6 +6,7 @@ import { useRouter } from 'expo-router';
 
 import { ApiError } from '@/api/client';
 import type { Vehicle } from '@/api/driver-types';
+import { useWallet } from '@/api/earnings';
 import { queryClient } from '@/api/queries';
 import { rideApi, rideKeys, tripsChanged, useEstimate, useUpcomingRides } from '@/api/rides';
 import type { Route, RouteLocation } from '@/api/ride-types';
@@ -14,6 +15,7 @@ import { Notice } from '@/components/driver/parts';
 import { StepScreen } from '@/components/driver/step-screen';
 import { AppText, Button, Card, Icon } from '@/components/ui';
 import { listOf, plateText } from '@/driver/texts';
+import { standingOf } from '@/earnings/standing';
 import { interpolate, useI18n } from '@/i18n/i18n';
 import { addDays, stepTime } from '@/lib/addis-time';
 import { formatTime, isoDateInAddis } from '@/lib/format';
@@ -88,6 +90,8 @@ export function PublishForm({ userId, routes, vehicles, initial, pending }: {
   const [open, setOpen] = useState<Open | null>((dev.open as Open | undefined) ?? null);
   const busy = useRef(false);
   const upcoming = useUpcomingRides();
+  const wallet = useWallet();
+  const cashPaused = wallet.data ? standingOf(wallet.data.cashEligibility) === 'paused' : false;
 
   const change = (patch: Partial<TripDraft>) => {
     if (busy.current) return;
@@ -342,8 +346,14 @@ export function PublishForm({ userId, routes, vehicles, initial, pending }: {
               {m.trips.cashHelp}
             </AppText>
           </View>
-          <Icon name="cash" size={24} color={colors.success} />
+          <Icon name="cash" size={24} color={cashPaused ? colors.gray : colors.success} />
         </View>
+        {cashPaused ? (
+          <>
+            <Notice tone="warning" body={m.money.publishPaused} />
+            <Button variant="soft" label={m.money.toPay} onPress={() => router.push('/driving/commission')} />
+          </>
+        ) : null}
       </Card>
 
       {outBody ? (

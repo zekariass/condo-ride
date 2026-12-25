@@ -5,6 +5,7 @@
 import type { DirectionType, PlaceAlias, PlaceStatus, PlaceType, Problem, RouteStatus } from "./api-types";
 import type { DocumentStatus, DocumentType, DriverStatus, OperatorType, VehicleStatus } from "./api-types-m2";
 import type { RideAttention, RideStatus } from "./api-types-m3c";
+import type { ApprovalStatus, CashState, CheckFinding, LiabilityStatus, PaymentMethod, TransactionType } from "./api-types-m4";
 
 export const t = {
   common: {
@@ -415,6 +416,305 @@ export const t = {
       openIt: "Open it",
     },
   },
+  payments: {
+    title: "Payments",
+    subtitle: "Commission that drivers owe on cash rides. Condo Ride never holds this cash.",
+    tabs: { label: "Payment sections", balances: "Driver balances", approvals: "Approvals", limits: "Limits", checks: "Checks" },
+    noAccessTitle: "Payments need another role",
+    noAccessBody: "Ask for the Finance officer role to record payments, Finance approver to approve them, or Operations manager to read driver balances.",
+    financeOnlyTitle: "This page needs a finance role",
+    financeOnlyBody: "Ask for the Finance officer or Finance approver role. Operations managers can read driver balances.",
+    readOnlyTitle: "You can read balances, not change them",
+    readOnlyBody: (have: string) => `Recording payments needs the Finance officer role. You have ${have}.`,
+    you: "You",
+    trips: (n: number) => plural(n, "trip"),
+    drivers: (n: number) => plural(n, "driver"),
+    limitPair: (rides: number, amount: string) => `${plural(rides, "trip")} · ${amount}`,
+    cards: {
+      owed: "Commission owed",
+      owedBy: (n: number) => `by ${plural(n, "driver")}`,
+      paused: "Cash paused",
+      pausedSub: "at a limit",
+      near: "Near a limit",
+      nearSub: "still allowed",
+      nearFrom: (percent: number) => `${percent}% or more, still allowed`,
+      paid: "Paid this month",
+      paidSub: (charged: string) => `of ${charged} charged`,
+    },
+    list: {
+      title: "Drivers",
+      subtitle: "Most owed first.",
+      search: "Name or phone number",
+      searchHint: "A phone number is found by its last 4 digits or more.",
+      filterLabel: "Show drivers",
+      filters: { OWING: "Owing", NEAR_LIMIT: "Near a limit", RESTRICTED: "Cash paused", OWN_LIMITS: "Own limits", ALL: "All" },
+      col: { driver: "Driver", owed: "Owed", trips: "Unpaid trips", oldest: "Oldest unpaid", prepaid: "Prepaid", cash: "Cash bookings", action: "Open" },
+      of: (max: string) => `of ${max}`,
+      ofTrips: (n: number, max: number) => `${n} of ${max}`,
+      ownLimits: "Own limits",
+      open: "Open",
+      empty: { OWING: "No driver owes commission.", NEAR_LIMIT: "No driver is near a limit.", RESTRICTED: "No driver is paused.", OWN_LIMITS: "Every driver has the general limits.", ALL: "No drivers yet." },
+      emptySearch: "No driver matches in this list. Check the name, or enter at least the last 4 digits of the phone number.",
+      showing: (n: number) => `Showing ${plural(n, "driver")}`,
+    },
+    state: { allowedUntil: (day: string) => `Allowed until ${day}` },
+    driver: {
+      crumbs: "Breadcrumb",
+      notFound: "This driver was not found.",
+      back: "Back to driver balances",
+      owed: "Commission owed",
+      limit: (max: string) => `limit ${max}`,
+      trips: "Unpaid trips",
+      prepaid: "Prepaid balance",
+      prepaidSub: "pays the next commission",
+      cash: "Cash bookings",
+      since: (at: string) => `since ${at}`,
+      whateverOwed: "whatever is owed",
+      underLimits: "under both limits",
+      closeToLimit: "close to a limit",
+      ownLimits: "This driver has limits of their own.",
+      record: "Record a payment",
+      allow: "Allow cash until…",
+      endOverride: "End override…",
+      limits: "Change limits",
+      waiting: "One is already waiting for approval",
+      pendingTitle: "Waiting for approval",
+      pendingBody: "Nothing has changed yet.",
+      col: { request: "Request", amount: "Amount", by: "Asked by", expires: "Expires", action: "Action" },
+      openTitle: "Unpaid trips",
+      openBody: "Payments settle the oldest trip first.",
+      closedTitle: "Settled trips",
+      closedBody: "Paid, cancelled or written off, newest first.",
+      tripTabs: { label: "Trips", open: "Unpaid", closed: "Settled" },
+      tripCol: { trip: "Trip", completed: "Completed", cash: "Cash fares", commission: "Commission", owed: "Still owed", status: "Status", action: "Action" },
+      partly: "partly paid",
+      correct: "Correct…",
+      correctWaiting: "Correction waiting",
+      openEmpty: "No unpaid trips.",
+      closedEmpty: "No settled trips yet.",
+      showingTrips: (n: number) => `Showing ${plural(n, "trip")}`,
+      txTitle: "Account history",
+      txBody: "Commission, payments and corrections, newest first.",
+      txCol: { at: "When", what: "What", ref: "Reference", amount: "Amount" },
+      txEmpty: "Nothing has happened on this account yet.",
+      showingTx: (n: number) => `Showing ${plural(n, "entry", "entries")}`,
+      historyTitle: "Cash bookings on and off",
+      historyBody: "The last 20 changes.",
+      historyEmpty: "Cash bookings were never paused.",
+      on: "Allowed",
+      off: "Paused",
+      historyLine: (trips: number, owed: string) => `${plural(trips, "unpaid trip")}, ${owed} owed`,
+    },
+    approvals: {
+      waitingTitle: "Waiting for approval",
+      waitingBody: "Somebody else must check each request. Nothing changes before that.",
+      waitingEmpty: "Nothing is waiting for approval.",
+      decidedTitle: "Decided",
+      decidedBody: "Latest decision first.",
+      decidedEmpty: "No request has been decided yet.",
+      col: { request: "Request", target: "Driver", effect: "Effect", by: "Asked by", expires: "Expires", decidedBy: "Decided by", result: "Result", action: "Action" },
+      everybody: "Everybody",
+      review: "Review",
+      open: "Open",
+      own: "Your request",
+      showing: (n: number) => `Showing ${plural(n, "request")}`,
+      nobody: "Nobody in time",
+    },
+    request: {
+      payment: (method: string) => `Payment · ${method}`,
+      override: (day: string) => `Allow cash until ${day}`,
+      overrideSub: "Although a limit is reached",
+      endOverride: "End the override",
+      endOverrideSub: "The limits apply again",
+      generalLimits: "General limits",
+      ownLimits: "Own limits",
+      backToGeneral: "Back to the general limits",
+      reversal: "Correction · commission cancelled",
+      writeOff: "Correction · written off",
+      effect: {
+        owed: (before: string, after: string) => `Owed ${before} → ${after}`,
+        prepaid: (amount: string) => `${amount} prepaid`,
+        cashOn: "Cash bookings on",
+        limitsApply: (limits: string) => `Limits apply again: ${limits}`,
+        was: (limits: string) => `Was ${limits}`,
+        noLonger: (amount: string) => `${amount} no longer owed`,
+      },
+    },
+    review: {
+      title: {
+        MANUAL_SETTLEMENT: (method: string) => `Payment by ${method === "Bank transfer" ? "bank transfer" : method}`,
+        LIABILITY_REVERSAL: "Cancel the commission of a trip",
+        LIABILITY_WRITE_OFF: "Write off the commission of a trip",
+        CASH_OVERRIDE: "Allow cash bookings",
+        CASH_LIMITS: "Change the limits",
+      },
+      askedBy: (name: string, at: string) => `Asked by ${name}, ${at}.`,
+      askedByYou: (at: string) => `You asked for this, ${at}.`,
+      driver: "Driver",
+      everybody: "Every driver without limits of their own",
+      appliesTo: "Applies to",
+      newLimits: "New limits",
+      amount: "Amount",
+      reference: "Transaction number",
+      paidOn: "Paid on",
+      owedNow: "Owed now",
+      owedThen: "Owed when asked",
+      owedAfter: "Owed afterwards",
+      toPrepaid: (amount: string) => `${amount} to the prepaid balance`,
+      cashAgain: "cash bookings start again",
+      cashPaused: "cash bookings stay paused",
+      trip: "Trip",
+      commission: "Commission",
+      stillOwed: "Still owed",
+      paidBack: "Becomes prepaid balance",
+      endOverride: "End the override",
+      until: "Until the end of",
+      limits: "Limits",
+      ends: "Ends",
+      endsNow: "As soon as it is approved",
+      ridesLimit: "Unpaid cash trips",
+      amountLimit: "Unpaid commission",
+      change: (from: string, to: string) => `${from} → ${to}`,
+      general: "The general limits",
+      note: "Note",
+      reason: "Reason",
+      expires: "Expires",
+      result: "Result",
+      decidedBy: "Decided by",
+      decidedAt: (name: string, at: string) => `${name}, ${at}`,
+      whyRejected: "Why",
+      openReceipt: "Open the receipt",
+      noReceipt: "The receipt is not available.",
+      loading: "Loading what the driver owes now…",
+      loadFailed: "What the driver owes now could not be loaded.",
+      checkMoney: "Check that the money is in the Condo Ride account before you approve. This cannot be undone here.",
+      checkReason: "Check the reason before you approve. This cannot be undone here.",
+      ownTitle: "Your own request",
+      ownBody: "Somebody else with the Finance approver role must decide on it. You can withdraw it.",
+      waitingTitle: "Waiting for a decision",
+      waitingBody: "A Finance approver who did not ask for it must decide on it.",
+      expired: "This request expired without a decision. Ask again if it is still needed.",
+      approve: "Approve",
+      approving: "Approving…",
+      reject: "Reject…",
+      rejectTitle: "Reject this request",
+      rejectBody: "Nothing changes for the driver. The person who asked sees your reason.",
+      rejectConfirm: "Reject",
+      withdraw: "Withdraw",
+      withdrawTitle: "Withdraw your request",
+      withdrawBody: "Nothing changes for the driver. You can ask again later.",
+      close: "Close",
+      approved: "Approved. The change is in force.",
+      rejected: "Rejected. Nothing has changed.",
+      withdrawn: "Withdrawn. Nothing has changed.",
+      reload: "Close this and open the request again to see its current state.",
+      changed: "This request has changed since you opened it.",
+      notOwner: "Only the person who asked can withdraw a request.",
+      impossible: "Nothing has changed, and the request is still waiting. Reject it, so that the officer can ask again if it is still needed.",
+    },
+    receipt: {
+      title: "Receipt",
+      warning: "Receipts come from outside. Check the number and the amount with the bank, not only with this picture.",
+    },
+    form: {
+      ask: "Ask for approval",
+      asking: "Sending…",
+      sent: "Sent for approval. Somebody else must approve it before anything changes.",
+      reason: "Reason",
+      reasonLength: "Write 5 to 500 characters.",
+      unknownOutcome: "No answer arrived, so the request may or may not have been sent. Try again: it is not sent twice.",
+      pay: {
+        title: "Record a payment",
+        body: (name: string, owed: string) => `${name} owes ${owed}. A finance approver must confirm the payment before anything changes.`,
+        method: "How it was paid",
+        amount: "Amount in ETB",
+        amountInvalid: "Enter an amount like 600 or 600.50.",
+        amountRange: (min: string, max: string) => `Enter ${min} to ${max}.`,
+        over: (rest: string) => `${rest} more than is owed. The rest becomes prepaid balance and pays the next commission.`,
+        reference: "Transaction number",
+        referenceHint: "As printed on the receipt. Each number can be used once.",
+        referenceMissing: "Enter the transaction number from the receipt.",
+        referenceInvalid: "Use 3 to 64 letters, digits or / . _ # -",
+        paidOn: "Paid on",
+        paidOnInvalid: "Choose today or a day in the last 60 days.",
+        receipt: "Receipt",
+        receiptHint: "Photo or PDF, up to 10 MB.",
+        receiptMissing: "Add a photo or PDF of the receipt.",
+        receiptType: "Use a JPG or PNG photo, or a PDF.",
+        receiptSize: "This file is larger than 10 MB.",
+        receiptEmpty: "This file is empty.",
+        choose: "Choose a file",
+        change: "Change",
+        uploading: "Uploading the receipt…",
+        uploadFailed: "The receipt could not be uploaded. Try again.",
+        note: "Note (optional)",
+        notePlaceholder: "Anything the approver should know",
+      },
+      correct: {
+        title: "Correct the commission of a trip",
+        body: (route: string, at: string, owed: string, all: string) => `${route} · ${at} · ${owed} of ${all} still owed.`,
+        what: "What should happen",
+        reversal: "Cancel the commission of this trip",
+        writeOff: "Write off what is still owed",
+        hint: (owed: string) => `Cancel: the trip should not have cost commission; what was paid becomes prepaid balance. Write off: we no longer expect the ${owed}.`,
+      },
+      allow: {
+        title: "Allow cash bookings",
+        body: (name: string) => `${name} can take cash bookings until this day, whatever is owed. The limit applies again afterwards.`,
+        until: "Until the end of",
+        hint: "At most 30 days.",
+        invalid: "Choose a day in the next 30 days.",
+      },
+      endOverride: {
+        title: "End the override",
+        body: (name: string, day: string) => `${name} can take cash bookings until ${day}, whatever is owed. When this is approved, the limits apply again at once.`,
+      },
+      limits: {
+        title: "Change the general limits",
+        body: "For every driver without limits of their own.",
+        driverTitle: (name: string) => `Change the limits of ${name}`,
+        driverBody: "Only for this driver, instead of the general limits.",
+        which: "Which limits",
+        own: "Limits of their own",
+        general: "The general limits",
+        rides: "Unpaid cash trips",
+        ridesInvalid: "Enter a whole number from 1 to 100.",
+        amount: "Unpaid commission in ETB",
+      },
+    },
+    limits: {
+      title: "General limits",
+      body: "New cash bookings stop when a driver reaches either limit. They start again when enough is paid.",
+      rides: "Unpaid cash trips",
+      amount: "Unpaid commission",
+      warning: "Near a limit from",
+      percent: (n: number) => `${n}%`,
+      since: "In force since",
+      fromStart: "The start",
+      change: "Change limits",
+      pending: (limits: string) => `A change to ${limits} is waiting for approval.`,
+      ownTitle: "Drivers with their own limits",
+      ownNone: "Every driver has the general limits. Open a driver to give them their own.",
+      ownBody: (n: number) => `${plural(n, "driver")}. Open a driver to change theirs.`,
+      show: "Show these drivers",
+      showAll: "Show all drivers",
+    },
+    checks: {
+      title: "Account checks",
+      body: "Every night the books are compared with the trips and payments. You can also run it now.",
+      ok: "All correct",
+      problems: (n: number) => plural(n, "problem"),
+      lastRun: (at: string) => `Last run ${at}`,
+      never: "The checks have not run yet.",
+      run: "Run now",
+      running: "Checking…",
+      col: { check: "Check", count: "Found", result: "Result" },
+      repaired: "Repaired",
+      partly: (repaired: number, count: number) => `${repaired} of ${count} repaired`,
+      open: "Needs a developer",
+      openBody: "Tell the technical team before you approve more payments. The books are never corrected automatically.",
+    },
+  },
   places: {
     title: "Places",
     subtitle: "Hubs, landmarks, destinations and stops that routes are built from. Pickup needs a compliance check first.",
@@ -652,6 +952,7 @@ export const t = {
     openFailed: "The document could not be opened.",
     linkExpired: "The link expired. Reopen the document.",
     reopen: "Reopen",
+    unsupported: "This file is not a photo or a PDF, so it is not shown.",
     signedNote: "Opened through a signed link that expires in 5 minutes. Opening a document is recorded.",
     pdfTitle: "PDF document",
     details: { driver: "Driver", number: "Number", uploaded: "Uploaded", file: "File", reviewed: "Reviewed", rejection: "Rejection reason" },
@@ -989,6 +1290,65 @@ export const ALIAS_LANG_LABEL: Record<PlaceAlias["lang"], string> = {
   "am-Latn": "Amharic in Latin letters",
 };
 
+export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = { BANK_TRANSFER: "Bank transfer", TELEBIRR: "telebirr" };
+
+export const APPROVAL_STATUS_LABEL: Record<ApprovalStatus, string> = {
+  PENDING: "Waiting",
+  EXECUTED: "Done",
+  REJECTED: "Rejected",
+  WITHDRAWN: "Withdrawn",
+  EXPIRED: "Expired",
+};
+
+export const CASH_STATE_LABEL: Record<CashState, string> = { OK: "Allowed", NEAR_LIMIT: "Near a limit", RESTRICTED: "Paused", OVERRIDE: "Allowed" };
+
+export const LIABILITY_STATUS_LABEL: Record<LiabilityStatus, string> = {
+  OPEN: "Not paid",
+  PARTIALLY_SETTLED: "Partly paid",
+  SETTLED: "Paid",
+  REVERSED: "Cancelled",
+  WRITTEN_OFF: "Written off",
+};
+
+export const TRANSACTION_LABEL: Record<TransactionType, string> = {
+  COMMISSION: "Commission of a trip",
+  PAYMENT: "Payment",
+  FROM_PREPAID: "Paid from the prepaid balance",
+  TO_PREPAID: "Added to the prepaid balance",
+  CORRECTION: "Commission cancelled",
+  WRITE_OFF: "Written off",
+};
+
+/** Why cash bookings went on or off. The API types it as text. */
+const HISTORY_REASON_LABEL: Record<string, string> = {
+  RIDE_COMPLETED: "A cash trip was completed",
+  PAYMENT_RECEIVED: "A payment was approved",
+  COMMISSION_REVERSED: "The commission of a trip was cancelled",
+  COMMISSION_WRITTEN_OFF: "The commission of a trip was written off",
+  OVERRIDE_SET: "Cash was allowed until a day",
+  OVERRIDE_REMOVED: "The override was ended",
+  OVERRIDE_ENDED: "The override ran out",
+  LIMITS_CHANGED: "The limits changed",
+  REPAIRED: "Put right by the account checks",
+};
+
+export const CHECK_LABEL: Record<CheckFinding["check"], string> = {
+  JOURNALS_BALANCE: "Every entry in the books balances",
+  BALANCES_MATCH_POSTINGS: "Account balances match their entries",
+  LIABILITIES_MATCH_ALLOCATIONS: "Unpaid commission matches the payments",
+  RECEIVABLES_MATCH_LIABILITIES: "What drivers owe in the books matches their trips",
+  POSITIONS_MATCH_LIABILITIES: "Driver balances match their unpaid trips",
+  RIDES_SETTLED: "Every completed cash trip has its commission",
+};
+
+/** Codes this console does not know yet still show as words: "BANK_FEE" → "Bank fee". */
+export function codeText(code: string): string {
+  const words = code.replace(/[_-]+/g, " ").trim().toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+export const historyReason = (code: string): string => HISTORY_REASON_LABEL[code] ?? codeText(code);
+
 export const RIDE_STATUS_LABEL: Record<RideStatus, string> = {
   DRAFT: "Draft",
   PUBLISHED: "Scheduled",
@@ -1029,8 +1389,8 @@ export function formatWait(seconds: number): string {
   return rest ? `${m} min ${rest} s` : `${m} min`;
 }
 
-function plural(n: number, word: string) {
-  return `${n} ${word}${n === 1 ? "" : "s"}`;
+function plural(n: number, word: string, many = `${word}s`) {
+  return `${n} ${n === 1 ? word : many}`;
 }
 
 /** Friendly English text for a backend problem. Branch on `code`, never on the backend's `detail`. */
@@ -1069,6 +1429,10 @@ export function problemMessage(p: Pick<Problem, "code" | "status" | "attemptsRem
       return "Someone else changed this at the same time. Reload and try again.";
     case "FARE_NOT_AVAILABLE":
       return "No price is available: a distance rule or fixed fare, and a commission rule, must be in effect.";
+    case "OWN_REQUEST":
+      return "This is your own request. Somebody else must decide on it.";
+    case "REFERENCE_ALREADY_USED":
+      return "This transaction number was already recorded. Check the receipt.";
     case "NETWORK_ERROR":
       return "The Condo Ride API could not be reached. Check that it is running, then try again.";
     case "SERVICE_UNAVAILABLE":

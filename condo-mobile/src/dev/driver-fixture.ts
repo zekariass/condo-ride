@@ -29,6 +29,7 @@ import { useI18n } from '@/i18n/i18n';
 import { useSession, type Me } from '@/session/session';
 import { tokenStore } from '@/session/token-store';
 
+import { answerEarnings } from './earnings-answers';
 import { answerTrips } from './trips-answers';
 
 const DRIVER_DOCS: DocumentType[] = ['PHOTO', 'NATIONAL_ID', 'DRIVING_LICENCE', 'OPERATING_LICENCE'];
@@ -157,10 +158,10 @@ function recount(next: DriverProfile): DriverProfile {
   return { ...next, missing, canSubmit: missing.length === 0 };
 }
 
-/** Also answers for the driver's trips when a scenario for them is on (trips-fixture.ts). */
+/** Also answers for the driver's trips and money when a scenario for them is on (trips-fixture.ts). */
 export async function answer(request: Request): Promise<Response | null> {
-  const trips = await answerTrips(request);
-  if (trips) return trips;
+  const known = (await answerTrips(request)) ?? (await answerEarnings(request));
+  if (known) return known;
   if (!active) return null;
   const path = new URL(request.url).pathname;
   if (request.method === 'GET' && path === '/v1/me' && profile) {
@@ -235,11 +236,15 @@ export function DriverFixture(): null {
     if (fixture) install(fixture);
   }, [fixture, uploads]);
 
-  // What the buttons do, without tapping: `then=drive` (Start driving, once approved) or `then=signout`.
+  // What the buttons do, without tapping: `then=drive` (Start driving, once approved), `then=ride` (back to passenger) or `then=signout`.
   const router = useRouter();
   const { canDrive, switchMode, signOut } = useSession();
   const act = useEffectEvent((what: string) => {
     if (what === 'signout') void signOut();
+    if (what === 'ride') {
+      router.dismissTo('/');
+      switchMode('passenger');
+    }
     if (what === 'drive' && canDrive) {
       router.dismissTo('/');
       switchMode('driver');

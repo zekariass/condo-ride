@@ -251,6 +251,14 @@ condoride:
       min-pickup-lead: ${condoride.ride.en-route.min-pickup-lead:180s}
       driver-response: 120s
       answer-lead: 60s
+  approvals:
+    # Changes that need a second person (payments §11) are given up when nobody decides in this time.
+    open-for: 14d
+  finance:
+    # Receipts of transfers that finance staff record (API specification §2.9.8).
+    upload-url-ttl: 15m
+    view-url-ttl: 5m
+    uploads-per-staff: { max: 60, window: 1h }
   demand:
     # Search (technical design §9). What counts as newly published and as departing soon:
     newly-published: 12h
@@ -264,6 +272,15 @@ condoride:
     search-retention: 90d
     # Ranking (technical design §9.5). Raise the version with every change: it is stored with each search.
     weights: { version: 1, time: 0.25, origin-walk: 0.15, destination-walk: 0.10, fare: 0.15, fill: 0.10 }
+  settlement:
+    # Commission on cash rides (payments §8). Reaching either limit ends new cash bookings of a driver. Values open: D-28.
+    # They count until finance sets general limits in the console; drivers can also have limits of their own.
+    default-limits: { max-rides: 10, max-amount-minor: 100000 }
+    # Warn the driver from this share of either limit on.
+    warning-at-percent: 80
+    # Condo Ride's own accounts for transfers: {bank-en, bank-am, account-name, account-number}. Empty: the app asks
+    # drivers to get in touch.
+    pay-to: []
   sms:
     # none (default until D-24 picks an aggregator) | dev-inbox (local and tests only)
     provider: ${CONDO_SMS_PROVIDER:none}

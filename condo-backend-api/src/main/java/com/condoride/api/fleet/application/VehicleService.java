@@ -102,6 +102,11 @@ public class VehicleService implements Vehicles {
 	}
 
 	@Override
+	public Map<UUID, String> plates(Collection<UUID> vehicleIds) {
+		return vehicles.plates(vehicleIds);
+	}
+
+	@Override
 	public Map<UUID, List<VehicleView>> ofDrivers(Collection<UUID> driverIds) {
 		List<DrivenVehicle> rows = vehicles.ofDrivers(driverIds, today());
 		Map<UUID, List<DriverRef>> drivers = vehicles

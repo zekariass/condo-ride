@@ -47,6 +47,7 @@ import com.condoride.api.ride.application.RideSearch.Offer;
 import com.condoride.api.ride.application.RideSearch.Point;
 import com.condoride.api.ride.application.RideSearch.Section;
 import com.condoride.api.ride.application.RideStatus;
+import com.condoride.api.ride.application.RideTypes.PaymentMethod;
 import com.condoride.api.ride.application.Rides;
 import com.condoride.api.ride.application.Rides.Ride;
 import com.condoride.api.ride.application.Rides.Segment;
@@ -136,7 +137,13 @@ public class RideReads {
 		boolean open = RideStatus.NOT_STARTED.contains(ride.status());
 		NotBookableReason reason = underWay ? reason(joining) : notBookable(ride, passengerId,
 				open && blocker == null && route.active(), section.seatsFree() >= seats);
-		Joining joined = underWay ? joining.joining() : null;
+		List<PaymentMethod> paymentMethods = sections.paymentMethods(offer);
+		// Before what another stop or fewer seats could solve.
+		if (paymentMethods.isEmpty() && (reason == null || reason == NotBookableReason.NOT_REACHABLE
+				|| reason == NotBookableReason.FULL)) {
+			reason = NotBookableReason.CASH_NOT_AVAILABLE;
+		}
+		Joining joined = underWay && reason == null ? joining.joining() : null;
 		boolean joinable = joined != null;
 		Map<UUID, StopPlace> stopPlaces = stopPlaces(ride);
 		return new RideDetails(underWay ? CandidateType.EN_ROUTE_RIDE : CandidateType.PUBLISHED_RIDE, rideId,
@@ -148,7 +155,7 @@ public class RideReads {
 				OfferedSections.vehicle(vehicles.find(ride.vehicleId()).orElseThrow()),
 				new ResultDriver(standing.driverFirstName(), blocker != Blocker.DRIVER_NOT_APPROVED,
 						ratings.averages(List.of(ride.driverId())).get(ride.driverId())),
-				section.seatsFree(), price.farePerSeat(), price.total(), OfferedSections.paymentMethods(offer),
+				section.seatsFree(), price.farePerSeat(), price.total(), paymentMethods,
 				ride.departureCommitment(),
 				OfferedSections.conditional(offer, underWay, bookings.confirmed(List.of(rideId)).get(rideId)),
 				joinable ? joined.enRoute() : null,

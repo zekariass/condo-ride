@@ -32,6 +32,8 @@ public class FareQuotes {
 
 	private final Bookability bookability;
 
+	private final CashEligibility cash;
+
 	private final Fares fares;
 
 	private final RateLimiter rateLimiter;
@@ -40,11 +42,12 @@ public class FareQuotes {
 
 	private final Clock clock;
 
-	FareQuotes(Rides rides, RideRuns runs, Bookability bookability, Fares fares, RateLimiter rateLimiter,
-			BookingProperties properties, Clock clock) {
+	FareQuotes(Rides rides, RideRuns runs, Bookability bookability, CashEligibility cash, Fares fares,
+			RateLimiter rateLimiter, BookingProperties properties, Clock clock) {
 		this.rides = rides;
 		this.runs = runs;
 		this.bookability = bookability;
+		this.cash = cash;
 		this.fares = fares;
 		this.rateLimiter = rateLimiter;
 		this.properties = properties;
@@ -64,6 +67,9 @@ public class FareQuotes {
 				clock.instant());
 		bookability.requireFreeTime(trip, passengerId);
 		bookability.requireSeats(trip, request.seats());
+		if (!ride.digitalAllowed() && !cash.restricted(Set.of(ride.driverId())).isEmpty()) {
+			throw new ApiException(ErrorCode.CASH_NOT_AVAILABLE);
+		}
 		Quote quote = fares.quote(passengerId, ride.id(), trip.section(), request.seats());
 		Price price = quote.price();
 		return new FareQuote(quote.id(), quote.expiresAt(), price.farePerSeat(),

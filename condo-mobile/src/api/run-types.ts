@@ -1,4 +1,5 @@
 /** Names for the generated schemas of a running ride (`npm run api:types`). */
+import type { RideCompletion } from './earnings-types';
 import type { components } from './schema';
 
 type Schemas = components['schemas'];
@@ -30,8 +31,8 @@ export type RunEventDetail =
 export type RunEvent = Pick<Schemas['RideEvent'], 'eventId' | 'deviceRecordedAt' | 'offline' | 'location'> & RunEventDetail;
 export type EventResult = Schemas['RideEventResult'];
 
-/** `passengers` and `noShows` count seats. Earnings are estimates: nothing is posted before M4. */
-export type Completion = Schemas['RideCompletion'];
+/** `passengers` and `noShows` count seats. */
+export type Completion = RideCompletion;
 
 export type LocationPoint = Schemas['LocationPoint'];
 

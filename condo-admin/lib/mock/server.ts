@@ -39,6 +39,7 @@ import { haversineM } from "../geo";
 import { accountById, findAccount, handleM2, profileOf } from "./m2";
 import { handleM3a } from "./m3a";
 import { handleM3c } from "./m3c";
+import { handleM4 } from "./m4";
 import { empty, invalid, ok, problem } from "./util";
 
 const CODE = "123456";
@@ -412,7 +413,7 @@ function aliasErrors(list: Place["aliases"], field: string): FieldError[] {
 
 // ---------- dispatcher ----------
 
-export async function handleMock(method: string, path: string, body: unknown, token: string | null): Promise<RawResponse> {
+export async function handleMock(method: string, path: string, body: unknown, token: string | null, idempotencyKey?: string): Promise<RawResponse> {
   await new Promise((r) => setTimeout(r, 120));
   const state = db();
   const url = new URL(path, "http://mock.local");
@@ -490,6 +491,8 @@ export async function handleMock(method: string, path: string, body: unknown, to
   if (pricing) return pricing;
   const rides = handleM3c({ method, p, q, me, routes: state.routes });
   if (rides) return rides;
+  const payments = handleM4({ method, p, q, b, me, idempotencyKey });
+  if (payments) return payments;
   // Finance roles read routes and nothing else here. (The API refuses every role but Platform admin and Operations
   // manager; the mock is looser for the other roles.)
   const mine = me.roles.map((r) => r.role);

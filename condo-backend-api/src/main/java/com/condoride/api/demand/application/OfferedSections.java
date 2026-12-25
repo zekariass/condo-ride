@@ -7,9 +7,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import com.condoride.api.booking.application.CashEligibility;
 import com.condoride.api.booking.application.JoinableRides;
 import com.condoride.api.booking.application.JoinableRides.Joining;
 import com.condoride.api.booking.application.RideBookings.Confirmed;
@@ -54,22 +56,25 @@ class OfferedSections {
 
 	private final Fares fares;
 
+	private final CashEligibility cash;
+
 	private final DemandProperties properties;
 
 	private final Clock clock;
 
-	OfferedSections(PublishEligibility eligibility, RouteCatalog routes, Fares fares, DemandProperties properties,
-			Clock clock) {
+	OfferedSections(PublishEligibility eligibility, RouteCatalog routes, Fares fares, CashEligibility cash,
+			DemandProperties properties, Clock clock) {
 		this.eligibility = eligibility;
 		this.routes = routes;
 		this.fares = fares;
+		this.cash = cash;
 		this.properties = properties;
 		this.clock = clock;
 	}
 
 	/**
-	 * The sections whose driver, vehicle, documents and route are still valid on the departure day and that have a
-	 * fare. Same order.
+	 * The sections whose driver, vehicle, documents and route are still valid on the departure day, that have a fare, and
+	 * that can be paid: a driver who owes too much commission takes no cash. Same order.
 	 */
 	List<Offered> valid(List<Section> sections, int seats) {
 		if (sections.isEmpty()) {
@@ -79,9 +84,12 @@ class OfferedSections {
 			.checkAll(sections.stream().map(section -> trip(section.ride())).collect(Collectors.toSet()));
 		Map<UUID, RouteVersion> versions = routes
 			.findAll(sections.stream().map(section -> section.ride().routeVersionId()).collect(Collectors.toSet()));
+		Set<UUID> withoutCash = cash
+			.restricted(sections.stream().map(section -> section.ride().driverId()).collect(Collectors.toSet()));
 		List<Section> valid = sections.stream()
 			.filter(section -> standings.get(trip(section.ride())).eligibility().blocker() == null)
 			.filter(section -> versions.get(section.ride().routeVersionId()).route().active())
+			.filter(section -> !paymentMethods(section.ride(), withoutCash).isEmpty())
 			.toList();
 		List<Optional<Price>> prices = fares.priceAvailable(valid.stream()
 			.map(section -> priced(section, versions.get(section.ride().routeVersionId()).route()))
@@ -93,10 +101,10 @@ class OfferedSections {
 			Route route = versions.get(section.ride().routeVersionId()).route();
 			prices.get(i)
 				.ifPresentOrElse(price -> offered.add(new Offered(section, route, standing.eligibility().vehicle(),
-						standing.driverFirstName(), price, null)), () -> log.warn(
-								"Ride {} on route {} left out: no {} fare from stop {} to stop {}", section.ride().id(),
-								route.code(), section.ride().vehicleCategoryCode(), section.pickup().seq(),
-								section.dropoff().seq()));
+						standing.driverFirstName(), price, paymentMethods(section.ride(), withoutCash), null)),
+						() -> log.warn("Ride {} on route {} left out: no {} fare from stop {} to stop {}",
+								section.ride().id(), route.code(), section.ride().vehicleCategoryCode(),
+								section.pickup().seq(), section.dropoff().seq()));
 		}
 		return offered;
 	}
@@ -138,9 +146,15 @@ class OfferedSections {
 		return List.copyOf(tabs);
 	}
 
-	static List<PaymentMethod> paymentMethods(Offer ride) {
+	/** What the ride accepts now: empty for a cash ride whose driver may not take cash. */
+	List<PaymentMethod> paymentMethods(Offer ride) {
+		return paymentMethods(ride, cash.restricted(Set.of(ride.driverId())));
+	}
+
+	/** @param withoutCash drivers who may not take cash */
+	private static List<PaymentMethod> paymentMethods(Offer ride, Set<UUID> withoutCash) {
 		List<PaymentMethod> methods = new ArrayList<>();
-		if (ride.cashAllowed()) {
+		if (ride.cashAllowed() && !withoutCash.contains(ride.driverId())) {
 			methods.add(PaymentMethod.CASH);
 		}
 		if (ride.digitalAllowed()) {
@@ -183,12 +197,15 @@ class OfferedSections {
 		return vehicle.plateCode() + "-" + vehicle.plateRegion() + "••••" + number.charAt(number.length() - 1);
 	}
 
-	/** @param joining only for a ride on its way; the times of {@code section} are planned ones, also then */
+	/**
+	 * @param paymentMethods at least one
+	 * @param joining only for a ride on its way; the times of {@code section} are planned ones, also then
+	 */
 	record Offered(Section section, Route route, VehicleView vehicle, String driverFirstName, Price price,
-			Joining joining) {
+			List<PaymentMethod> paymentMethods, Joining joining) {
 
 		Offered joinedAs(Joining joining) {
-			return new Offered(section, route, vehicle, driverFirstName, price, joining);
+			return new Offered(section, route, vehicle, driverFirstName, price, paymentMethods, joining);
 		}
 
 		boolean onTheWay() {

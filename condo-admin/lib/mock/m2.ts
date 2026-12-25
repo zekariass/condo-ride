@@ -494,8 +494,12 @@ function sampleSvg(title: string, name: string, doc: MDoc): string {
 }
 
 function samplePdf(title: string, name: string, doc: MDoc): Uint8Array {
+  return pdfOf([`${title} (sample)`, `Name: ${name}`, `Number: ${doc.documentNumber ?? "-"}`, `Expires: ${doc.expiresOn ?? "-"}`, "Dev mock document. Not a real record."]);
+}
+
+/** A one-page PDF with these lines, for sample documents and receipts (lib/mock/m4.ts). */
+export function pdfOf(lines: string[]): Uint8Array {
   const safe = (s: string) => s.replace(/[^\x20-\x7e]/g, "?").replace(/[\\()]/g, (c) => "\\" + c);
-  const lines = [`${title} (sample)`, `Name: ${name}`, `Number: ${doc.documentNumber ?? "-"}`, `Expires: ${doc.expiresOn ?? "-"}`, "Dev mock document. Not a real record."];
   const stream = `BT /F1 20 Tf 60 760 Td ${lines.map((l, i) => `${i ? "0 -34 Td " : ""}(${safe(l)}) Tj`).join(" ")} ET`;
   const objects = [
     "<< /Type /Catalog /Pages 2 0 R >>",

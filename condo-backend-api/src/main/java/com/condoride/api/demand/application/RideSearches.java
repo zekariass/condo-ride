@@ -63,6 +63,7 @@ import com.condoride.api.ride.application.RideSearch.OnTheWayQuery;
 import com.condoride.api.ride.application.RideSearch.Query;
 import com.condoride.api.ride.application.RideSearch.Section;
 import com.condoride.api.ride.application.RideTypes.DepartureCommitment;
+import com.condoride.api.ride.application.RideTypes.PaymentMethod;
 import com.condoride.api.safety.application.Ratings;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -234,6 +235,7 @@ public class RideSearches {
 		List<Offered> offered = sections.valid(candidates, criteria.seats())
 			.stream()
 			.map(section -> section.joinedAs(onTheWay.get(section.section())))
+			.filter(section -> !cashOnly || section.paymentMethods().contains(PaymentMethod.CASH))
 			.filter(section -> criteria.maxFarePerSeat() == null
 					|| !section.price().farePerSeat().isGreaterThan(criteria.maxFarePerSeat()))
 			.toList();
@@ -293,7 +295,7 @@ public class RideSearches {
 					OfferedSections.vehicle(offered.vehicle()),
 					new ResultDriver(offered.driverFirstName(), true, averages.get(ride.driverId())),
 					offered.section().seatsFree(), offered.price().farePerSeat(), offered.price().total(),
-					OfferedSections.paymentMethods(ride), ride.departureCommitment(),
+					offered.paymentMethods(), ride.departureCommitment(),
 					OfferedSections.conditional(ride, offered.onTheWay(), match.confirmed()),
 					offered.onTheWay() ? offered.joining().enRoute() : null, sections.tabs(ride, offered.onTheWay(), true),
 					reasons(match, window, cheapest, seats));

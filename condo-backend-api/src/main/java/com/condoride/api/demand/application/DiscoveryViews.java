@@ -128,6 +128,8 @@ public final class DiscoveryViews {
 	public enum NotBookableReason {
 
 		CUTOFF_PASSED, FULL, NOT_AVAILABLE, OWN_RIDE,
+		/** The driver owes too much commission to take cash, and the ride accepts nothing else. */
+		CASH_NOT_AVAILABLE,
 		/** On its way: the pickup is passed or too close, or the position of the vehicle is unknown. */
 		NOT_REACHABLE,
 		/** On its way: the caller has a booking on it, or asked to join it before. */

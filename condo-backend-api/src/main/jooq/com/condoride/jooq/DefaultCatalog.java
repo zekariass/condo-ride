@@ -11,10 +11,12 @@ import com.condoride.jooq.driver.Driver;
 import com.condoride.jooq.fleet.Fleet;
 import com.condoride.jooq.geo.Geo;
 import com.condoride.jooq.identity.Identity;
+import com.condoride.jooq.ledger.Ledger;
 import com.condoride.jooq.platform.Platform;
 import com.condoride.jooq.pricing.Pricing;
 import com.condoride.jooq.ride.Ride;
 import com.condoride.jooq.safety.Safety;
+import com.condoride.jooq.settlement.Settlement;
 
 import java.util.Arrays;
 import java.util.List;
@@ -73,6 +75,11 @@ public class DefaultCatalog extends CatalogImpl {
     public final Identity IDENTITY = Identity.IDENTITY;
 
     /**
+     * The schema <code>ledger</code>.
+     */
+    public final Ledger LEDGER = Ledger.LEDGER;
+
+    /**
      * The schema <code>platform</code>.
      */
     public final Platform PLATFORM = Platform.PLATFORM;
@@ -93,6 +100,11 @@ public class DefaultCatalog extends CatalogImpl {
     public final Safety SAFETY = Safety.SAFETY;
 
     /**
+     * The schema <code>settlement</code>.
+     */
+    public final Settlement SETTLEMENT = Settlement.SETTLEMENT;
+
+    /**
      * No further instances allowed
      */
     private DefaultCatalog() {
@@ -109,10 +121,12 @@ public class DefaultCatalog extends CatalogImpl {
             Fleet.FLEET,
             Geo.GEO,
             Identity.IDENTITY,
+            Ledger.LEDGER,
             Platform.PLATFORM,
             Pricing.PRICING,
             Ride.RIDE,
-            Safety.SAFETY
+            Safety.SAFETY,
+            Settlement.SETTLEMENT
         );
     }
 

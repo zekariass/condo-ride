@@ -4,6 +4,7 @@
 package com.condoride.jooq.admin;
 
 
+import com.condoride.jooq.admin.tables.ApprovalRequests;
 import com.condoride.jooq.admin.tables.AuditLogs;
 import com.condoride.jooq.admin.tables.AuditLogsDefault;
 import com.condoride.jooq.admin.tables.FeatureFlags;
@@ -14,6 +15,11 @@ import com.condoride.jooq.admin.tables.FeatureFlags;
  */
 @SuppressWarnings({ "all", "unchecked", "rawtypes", "this-escape" })
 public class Tables {
+
+    /**
+     * The table <code>admin.approval_requests</code>.
+     */
+    public static final ApprovalRequests APPROVAL_REQUESTS = ApprovalRequests.APPROVAL_REQUESTS;
 
     /**
      * The table <code>admin.audit_logs</code>.

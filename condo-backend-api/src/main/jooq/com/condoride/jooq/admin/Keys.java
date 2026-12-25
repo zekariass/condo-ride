@@ -4,17 +4,23 @@
 package com.condoride.jooq.admin;
 
 
+import com.condoride.jooq.admin.tables.ApprovalRequests;
 import com.condoride.jooq.admin.tables.AuditLogs;
 import com.condoride.jooq.admin.tables.AuditLogsDefault;
 import com.condoride.jooq.admin.tables.FeatureFlags;
+import com.condoride.jooq.admin.tables.records.ApprovalRequestsRecord;
 import com.condoride.jooq.admin.tables.records.AuditLogsDefaultRecord;
 import com.condoride.jooq.admin.tables.records.AuditLogsRecord;
 import com.condoride.jooq.admin.tables.records.FeatureFlagsRecord;
+import com.condoride.jooq.identity.tables.StaffUsers;
+import com.condoride.jooq.identity.tables.records.StaffUsersRecord;
 
+import org.jooq.ForeignKey;
 import org.jooq.TableField;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.QOM.ForeignKeyRule;
 
 
 /**
@@ -28,7 +34,15 @@ public class Keys {
     // UNIQUE and PRIMARY KEY definitions
     // -------------------------------------------------------------------------
 
+    public static final UniqueKey<ApprovalRequestsRecord> APPROVAL_REQUESTS_PKEY = Internal.createUniqueKey(ApprovalRequests.APPROVAL_REQUESTS, DSL.name("approval_requests_pkey"), new TableField[] { ApprovalRequests.APPROVAL_REQUESTS.ID }, true);
     public static final UniqueKey<AuditLogsRecord> AUDIT_LOGS_PKEY = Internal.createUniqueKey(AuditLogs.AUDIT_LOGS, DSL.name("audit_logs_pkey"), new TableField[] { AuditLogs.AUDIT_LOGS.ID, AuditLogs.AUDIT_LOGS.AT }, true);
     public static final UniqueKey<AuditLogsDefaultRecord> AUDIT_LOGS_DEFAULT_PKEY = Internal.createUniqueKey(AuditLogsDefault.AUDIT_LOGS_DEFAULT, DSL.name("audit_logs_default_pkey"), new TableField[] { AuditLogsDefault.AUDIT_LOGS_DEFAULT.ID, AuditLogsDefault.AUDIT_LOGS_DEFAULT.AT }, true);
     public static final UniqueKey<FeatureFlagsRecord> FEATURE_FLAGS_PKEY = Internal.createUniqueKey(FeatureFlags.FEATURE_FLAGS, DSL.name("feature_flags_pkey"), new TableField[] { FeatureFlags.FEATURE_FLAGS.KEY }, true);
+
+    // -------------------------------------------------------------------------
+    // FOREIGN KEY definitions
+    // -------------------------------------------------------------------------
+
+    public static final ForeignKey<ApprovalRequestsRecord, StaffUsersRecord> APPROVAL_REQUESTS__APPROVAL_REQUESTS_DECIDED_BY_FKEY = Internal.createForeignKey(ApprovalRequests.APPROVAL_REQUESTS, DSL.name("approval_requests_decided_by_fkey"), new TableField[] { ApprovalRequests.APPROVAL_REQUESTS.DECIDED_BY }, com.condoride.jooq.identity.Keys.STAFF_USERS_PKEY, new TableField[] { StaffUsers.STAFF_USERS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<ApprovalRequestsRecord, StaffUsersRecord> APPROVAL_REQUESTS__APPROVAL_REQUESTS_REQUESTED_BY_FKEY = Internal.createForeignKey(ApprovalRequests.APPROVAL_REQUESTS, DSL.name("approval_requests_requested_by_fkey"), new TableField[] { ApprovalRequests.APPROVAL_REQUESTS.REQUESTED_BY }, com.condoride.jooq.identity.Keys.STAFF_USERS_PKEY, new TableField[] { StaffUsers.STAFF_USERS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
 }

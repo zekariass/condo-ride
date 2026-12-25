@@ -61,9 +61,6 @@ class BookingTests {
 	BookingEventProbe events;
 
 	@Autowired
-	CashSwitch cash;
-
-	@Autowired
 	BoardingCodes codes;
 
 	@Autowired
@@ -263,7 +260,7 @@ class BookingTests {
 		db.execute("UPDATE ride.rides SET cash_allowed = false, digital_allowed = true WHERE id = ?", ride.id());
 		refused(api.book(passenger, quoteId), 409, "PAYMENT_METHOD_NOT_ALLOWED");
 		db.execute("UPDATE ride.rides SET cash_allowed = true WHERE id = ?", ride.id());
-		cash.block(ride.driverId());
+		api.restrict(ride.driverId());
 		refused(api.book(passenger, quoteId), 409, "CASH_NOT_AVAILABLE");
 		assertThat(api.seats(ride)).containsExactly(0, 0, 0, 0);
 	}

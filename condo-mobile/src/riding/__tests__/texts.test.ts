@@ -1,7 +1,8 @@
 import { ApiError, NETWORK_ERROR } from '@/api/client';
+import { am } from '@/i18n/am';
 import { en } from '@/i18n/en';
 
-import { bookingRefusal, bookingStatus, cancelledText } from '../texts';
+import { bookingRefusal, bookingStatus, cancelledText, notBookableText } from '../texts';
 
 const refused = (code: string, status = 409) => new ApiError({ status, code });
 
@@ -54,4 +55,14 @@ it('names what became of a request', () => {
   expect(label('CANCELLED', 'EN_ROUTE')).toBe(en.join.withdrawnPill);
   expect(label('CANCELLED', 'ADVANCE')).toBe(en.trips.statusCancelled);
   expect(label('EXPIRED', 'EN_ROUTE')).toBe(en.join.expiredPill);
+});
+
+it('never tells a passenger why a driver takes no bookings', () => {
+  for (const [m, debt] of [[en, /cash|commission|owe|pa(y|id)|debt/i], [am, /ገንዘብ|ኮሚሽን|ክፍያ|ዕዳ/]] as const) {
+    const before = notBookableText('CASH_NOT_AVAILABLE', m);
+    const { title, body, help } = bookingRefusal(new ApiError({ status: 409, code: 'CASH_NOT_AVAILABLE', detail: 'commission owed' }), true, m);
+    expect({ title, body }).toEqual(before);
+    expect(help).toBe('rides');
+    expect(`${title} ${body}`).not.toMatch(debt);
+  }
 });

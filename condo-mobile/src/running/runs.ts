@@ -3,6 +3,7 @@ import * as Crypto from 'expo-crypto';
 import * as Location from 'expo-location';
 
 import { ApiError, NETWORK_ERROR } from '@/api/client';
+import { moneyChanged } from '@/api/earnings';
 import { queryClient } from '@/api/queries';
 import { rideKeys } from '@/api/rides';
 import { runApi } from '@/api/runs';
@@ -54,7 +55,8 @@ export const runQueue = new RunQueue(runStore, {
   sendEvents: (rideId, events) => runApi.events(rideId, events),
   sendCommand(rideId, type, key, at) {
     if (type === 'READY') return runApi.ready(rideId, key);
-    return type === 'START' ? runApi.start(rideId, key, at) : runApi.complete(rideId, key, at);
+    // Its commission is owed from now on; also when only the answer was lost.
+    return type === 'START' ? runApi.start(rideId, key, at) : runApi.complete(rideId, key, at).finally(moneyChanged);
   },
   rideStatus: async (rideId) => (await runApi.ride(rideId)).status,
   onAnswered: () => void queryClient.invalidateQueries({ queryKey: rideKeys.rides }),

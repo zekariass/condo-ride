@@ -1,5 +1,5 @@
 /**
- * Who may do what in the console, from the M2 and M3a contracts. Only for hiding or disabling controls and saying which
+ * Who may do what in the console, from the M2, M3a and M4 contracts. Only for hiding or disabling controls and saying which
  * role is needed: the API checks every call and stays the authority (a 403 still shows its message).
  *
  * PLATFORM_ADMIN alone does not pass the driver and vehicle checks (W-18): it manages staff and settings.
@@ -24,7 +24,17 @@ export type Ability =
   /** Create, change and submit pricing drafts. */
   | "pricing.edit"
   /** Approve or return a submitted change made by somebody else. */
-  | "pricing.approve";
+  | "pricing.approve"
+  /** What drivers owe, and their limits. */
+  | "payments.read"
+  /** Approvals with their receipts, and the general limits. */
+  | "payments.finance"
+  /** Record a payment, ask for a correction, for cash until a day, or for other limits. */
+  | "payments.request"
+  /** Approve or reject what somebody else asked for. */
+  | "payments.approve"
+  | "payments.checks"
+  | "payments.runChecks";
 
 const NEEDS: Record<Ability, StaffRoleName[]> = {
   "verification.read": ["VERIFICATION_OFFICER", "OPERATIONS_MANAGER"],
@@ -36,6 +46,12 @@ const NEEDS: Record<Ability, StaffRoleName[]> = {
   "pricing.read": ["FINANCE_OFFICER", "FINANCE_APPROVER", "OPERATIONS_MANAGER"],
   "pricing.edit": ["FINANCE_OFFICER"],
   "pricing.approve": ["FINANCE_APPROVER"],
+  "payments.read": ["FINANCE_OFFICER", "FINANCE_APPROVER", "OPERATIONS_MANAGER"],
+  "payments.finance": ["FINANCE_OFFICER", "FINANCE_APPROVER"],
+  "payments.request": ["FINANCE_OFFICER"],
+  "payments.approve": ["FINANCE_APPROVER"],
+  "payments.checks": ["FINANCE_OFFICER", "FINANCE_APPROVER", "PLATFORM_ADMIN"],
+  "payments.runChecks": ["FINANCE_OFFICER", "FINANCE_APPROVER"],
 };
 
 export function can(roles: readonly StaffRole[] | undefined, ability: Ability): boolean {
@@ -102,4 +118,21 @@ export type PricingAccess = { staffId: string; edit: boolean; approve: boolean; 
 
 export function pricingAccess(staffId: string, roles: readonly StaffRole[] | undefined): PricingAccess {
   return { staffId, edit: can(roles, "pricing.edit"), approve: can(roles, "pricing.approve"), myRoles: describeRoles(roles) };
+}
+
+/** What the signed-in person may do on the payments screens. Whether a request is their own comes with it (`mine`). */
+export type PaymentAccess = { read: boolean; finance: boolean; request: boolean; approve: boolean; checks: boolean; runChecks: boolean; needsRequest: string; needsRunChecks: string; myRoles: string };
+
+export function paymentAccess(roles: readonly StaffRole[] | undefined): PaymentAccess {
+  return {
+    read: can(roles, "payments.read"),
+    finance: can(roles, "payments.finance"),
+    request: can(roles, "payments.request"),
+    approve: can(roles, "payments.approve"),
+    checks: can(roles, "payments.checks"),
+    runChecks: can(roles, "payments.runChecks"),
+    needsRequest: `Needs the ${rolesNeeded("payments.request")} role`,
+    needsRunChecks: `Needs the ${rolesNeeded("payments.runChecks")} role`,
+    myRoles: describeRoles(roles),
+  };
 }

@@ -5,6 +5,7 @@ package com.condoride.jooq.identity.tables;
 
 
 import com.condoride.api.platform.persistence.CitextBinding;
+import com.condoride.jooq.admin.tables.ApprovalRequests.ApprovalRequestsPath;
 import com.condoride.jooq.driver.tables.VerificationDocuments.VerificationDocumentsPath;
 import com.condoride.jooq.geo.tables.Places.PlacesPath;
 import com.condoride.jooq.geo.tables.RouteVersions.RouteVersionsPath;
@@ -18,6 +19,7 @@ import com.condoride.jooq.pricing.tables.CommissionRules.CommissionRulesPath;
 import com.condoride.jooq.pricing.tables.DirectionalPricingRules.DirectionalPricingRulesPath;
 import com.condoride.jooq.pricing.tables.DistanceFareRules.DistanceFareRulesPath;
 import com.condoride.jooq.pricing.tables.FareTables.FareTablesPath;
+import com.condoride.jooq.settlement.tables.TransferEvidence.TransferEvidencePath;
 
 import java.time.Instant;
 import java.util.Arrays;
@@ -206,6 +208,34 @@ public class StaffUsers extends TableImpl<StaffUsersRecord> {
     @Override
     public List<UniqueKey<StaffUsersRecord>> getUniqueKeys() {
         return Arrays.asList(Keys.STAFF_USERS_EMAIL_KEY);
+    }
+
+    private transient ApprovalRequestsPath _approvalRequestsDecidedByFkey;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>admin.approval_requests</code> table, via the
+     * <code>approval_requests_decided_by_fkey</code> key
+     */
+    public ApprovalRequestsPath approvalRequestsDecidedByFkey() {
+        if (_approvalRequestsDecidedByFkey == null)
+            _approvalRequestsDecidedByFkey = new ApprovalRequestsPath(this, null, com.condoride.jooq.admin.Keys.APPROVAL_REQUESTS__APPROVAL_REQUESTS_DECIDED_BY_FKEY.getInverseKey());
+
+        return _approvalRequestsDecidedByFkey;
+    }
+
+    private transient ApprovalRequestsPath _approvalRequestsRequestedByFkey;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>admin.approval_requests</code> table, via the
+     * <code>approval_requests_requested_by_fkey</code> key
+     */
+    public ApprovalRequestsPath approvalRequestsRequestedByFkey() {
+        if (_approvalRequestsRequestedByFkey == null)
+            _approvalRequestsRequestedByFkey = new ApprovalRequestsPath(this, null, com.condoride.jooq.admin.Keys.APPROVAL_REQUESTS__APPROVAL_REQUESTS_REQUESTED_BY_FKEY.getInverseKey());
+
+        return _approvalRequestsRequestedByFkey;
     }
 
     private transient VerificationDocumentsPath _verificationDocuments;
@@ -437,6 +467,19 @@ public class StaffUsers extends TableImpl<StaffUsersRecord> {
             _fareTablesSubmittedByFkey = new FareTablesPath(this, null, com.condoride.jooq.pricing.Keys.FARE_TABLES__FARE_TABLES_SUBMITTED_BY_FKEY.getInverseKey());
 
         return _fareTablesSubmittedByFkey;
+    }
+
+    private transient TransferEvidencePath _transferEvidence;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>settlement.transfer_evidence</code> table
+     */
+    public TransferEvidencePath transferEvidence() {
+        if (_transferEvidence == null)
+            _transferEvidence = new TransferEvidencePath(this, null, com.condoride.jooq.settlement.Keys.TRANSFER_EVIDENCE__TRANSFER_EVIDENCE_UPLOADED_BY_FKEY.getInverseKey());
+
+        return _transferEvidence;
     }
 
     @Override

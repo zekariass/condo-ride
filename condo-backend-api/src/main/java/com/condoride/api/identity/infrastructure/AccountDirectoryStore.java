@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 
@@ -35,6 +36,10 @@ public class AccountDirectoryStore {
 
 	public Optional<UUID> userIdByPhone(String phoneE164) {
 		return db.select(USERS.ID).from(USERS).where(USERS.PHONE_E164.eq(phoneE164)).fetchOptional(USERS.ID);
+	}
+
+	public Set<UUID> userIdsByPhoneEnding(String digits) {
+		return db.select(USERS.ID).from(USERS).where(USERS.PHONE_E164.endsWith(digits)).fetchSet(USERS.ID);
 	}
 
 	public Map<UUID, String> staffNames(Collection<UUID> ids) {

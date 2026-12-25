@@ -15,7 +15,8 @@
  * `booking/<name>?rides=road`, with `open=pass|cancel`, and for `arrived` `open=<stars>&press=rate`. `rides=elsewhere`:
  * the first route has no departures.
  *
- * Rides: soon, conditional, revenue, car, tomorrow, back, full, closed, own, gone, nofare. Bookings: next, late, terms, fee,
+ * Rides: soon, conditional, revenue, car, tomorrow, back, full, closed, own, gone, nofare, nocash, nocashjoin (its driver takes no
+ * cash; `rides=paused` refuses the booking itself). Bookings: next, late, terms, fee,
  * past, cancelled, noshow, mine, rideoff. For example `…/--/riding/ride/conditional?rides=busy&lang=en`.
  */
 import { useEffect, useEffectEvent } from 'react';

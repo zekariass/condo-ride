@@ -10,6 +10,270 @@
     "url" : "/"
   } ],
   "paths" : {
+    "/admin/v1/approvals" : {
+      "get" : {
+        "operationId" : "adminListApprovals",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "EXECUTED", "REJECTED", "WITHDRAWN", "EXPIRED", "DECIDED" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "type",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        }, {
+          "in" : "query",
+          "name" : "targetId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        }, {
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CursorPageApproval"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Approval requests, newest first; DECIDED: all that are not PENDING, latest decision first",
+        "tags" : [ "Admin: approvals" ]
+      }
+    },
+    "/admin/v1/approvals/{id}" : {
+      "get" : {
+        "operationId" : "adminGetApproval",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Approval"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "One approval request",
+        "tags" : [ "Admin: approvals" ]
+      }
+    },
+    "/admin/v1/approvals/{id}/approve" : {
+      "post" : {
+        "operationId" : "adminApprove",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "One key per intended action; send the same key when repeating a request.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 16,
+            "pattern" : "^[A-Za-z0-9-]+$"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ApprovalVersion"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Approval"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "PENDING → EXECUTED: carries the change out; OWN_REQUEST (403) for the person who asked",
+        "tags" : [ "Admin: approvals" ]
+      }
+    },
+    "/admin/v1/approvals/{id}/evidence" : {
+      "get" : {
+        "operationId" : "adminViewApprovalEvidence",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EvidenceLink"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Signed link to the receipt, 5 minutes (audited)",
+        "tags" : [ "Admin: finance" ]
+      }
+    },
+    "/admin/v1/approvals/{id}/reject" : {
+      "post" : {
+        "operationId" : "adminReject",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "One key per intended action; send the same key when repeating a request.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 16,
+            "pattern" : "^[A-Za-z0-9-]+$"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ApprovalRejection"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Approval"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "PENDING → REJECTED; OWN_REQUEST (403) for the person who asked",
+        "tags" : [ "Admin: approvals" ]
+      }
+    },
+    "/admin/v1/approvals/{id}/withdraw" : {
+      "post" : {
+        "operationId" : "adminWithdrawApproval",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "One key per intended action; send the same key when repeating a request.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 16,
+            "pattern" : "^[A-Za-z0-9-]+$"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ApprovalVersion"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Approval"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "PENDING → WITHDRAWN, by the person who asked",
+        "tags" : [ "Admin: approvals" ]
+      }
+    },
     "/admin/v1/auth/login" : {
       "post" : {
         "operationId" : "staffLogin",
@@ -136,6 +400,385 @@
         },
         "summary" : "Verify the authenticator code; starts the session",
         "tags" : [ "Staff auth" ]
+      }
+    },
+    "/admin/v1/cash-limits" : {
+      "get" : {
+        "operationId" : "adminGetCashLimits",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CashLimits"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "The general limits for unpaid cash commission",
+        "tags" : [ "Admin: finance" ]
+      },
+      "post" : {
+        "operationId" : "adminRequestCashLimits",
+        "parameters" : [ {
+          "description" : "One key per intended action; send the same key when repeating a request.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 16,
+            "pattern" : "^[A-Za-z0-9-]+$"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/GeneralCashLimitsRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "202" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Approval"
+                }
+              }
+            },
+            "description" : "Accepted"
+          }
+        },
+        "summary" : "Asks to change the general limits",
+        "tags" : [ "Admin: finance" ]
+      }
+    },
+    "/admin/v1/cash-positions" : {
+      "get" : {
+        "operationId" : "adminListCashPositions",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "OWING", "NEAR_LIMIT", "RESTRICTED", "OWN_LIMITS", "ALL" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          }
+        }, {
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CursorPageCashPosition"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Drivers by unpaid commission, most owed first",
+        "tags" : [ "Admin: finance" ]
+      }
+    },
+    "/admin/v1/cash-positions/{driverId}" : {
+      "get" : {
+        "operationId" : "adminGetCashPosition",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "driverId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CashPositionDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "One driver with open requests and the last changes of cash eligibility",
+        "tags" : [ "Admin: finance" ]
+      }
+    },
+    "/admin/v1/cash-positions/{driverId}/liabilities" : {
+      "get" : {
+        "operationId" : "adminListLiabilities",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "driverId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "OPEN", "CLOSED" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CursorPageAdminLiability"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Commission by ride: OPEN oldest first, CLOSED and all newest first",
+        "tags" : [ "Admin: finance" ]
+      }
+    },
+    "/admin/v1/cash-positions/{driverId}/limits" : {
+      "post" : {
+        "operationId" : "adminRequestDriverCashLimits",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "driverId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "One key per intended action; send the same key when repeating a request.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 16,
+            "pattern" : "^[A-Za-z0-9-]+$"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DriverCashLimitsRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "202" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Approval"
+                }
+              }
+            },
+            "description" : "Accepted"
+          }
+        },
+        "summary" : "Asks for limits of the driver's own, or to return to the general ones",
+        "tags" : [ "Admin: finance" ]
+      }
+    },
+    "/admin/v1/cash-positions/{driverId}/override" : {
+      "post" : {
+        "operationId" : "adminRequestCashOverride",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "driverId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "One key per intended action; send the same key when repeating a request.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 16,
+            "pattern" : "^[A-Za-z0-9-]+$"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CashOverrideRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "202" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Approval"
+                }
+              }
+            },
+            "description" : "Accepted"
+          }
+        },
+        "summary" : "Asks to allow cash until then whatever is owed, or to end that",
+        "tags" : [ "Admin: finance" ]
+      }
+    },
+    "/admin/v1/cash-positions/{driverId}/settlements" : {
+      "post" : {
+        "operationId" : "adminRequestSettlement",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "driverId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "One key per intended action; send the same key when repeating a request.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 16,
+            "pattern" : "^[A-Za-z0-9-]+$"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SettlementRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "202" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Approval"
+                }
+              }
+            },
+            "description" : "Accepted"
+          }
+        },
+        "summary" : "Asks to record a transfer from the driver; REFERENCE_ALREADY_USED (409) for a known one",
+        "tags" : [ "Admin: finance" ]
+      }
+    },
+    "/admin/v1/cash-positions/{driverId}/transactions" : {
+      "get" : {
+        "operationId" : "adminListDriverTransactions",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "driverId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CursorPageAdminWalletTransaction"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "What moved on the driver's accounts, newest first",
+        "tags" : [ "Admin: finance" ]
       }
     },
     "/admin/v1/commission-rules" : {
@@ -1265,6 +1908,202 @@
         },
         "summary" : "Fare of every bookable section of a route for one seat, optionally with drafts; stores nothing",
         "tags" : [ "Admin: pricing" ]
+      }
+    },
+    "/admin/v1/finance/checks" : {
+      "get" : {
+        "operationId" : "adminGetFinanceChecks",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceChecks"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Result of the last run",
+        "tags" : [ "Admin: finance" ]
+      }
+    },
+    "/admin/v1/finance/checks/run" : {
+      "post" : {
+        "operationId" : "adminRunFinanceChecks",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceChecks"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Check now; a wrong cash position is repaired, anything else is only reported",
+        "tags" : [ "Admin: finance" ]
+      }
+    },
+    "/admin/v1/finance/evidence" : {
+      "post" : {
+        "operationId" : "adminStartEvidenceUpload",
+        "parameters" : [ {
+          "description" : "One key per intended action; send the same key when repeating a request.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 16,
+            "pattern" : "^[A-Za-z0-9-]+$"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EvidenceRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EvidenceUpload"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Announces the receipt of a transfer; PUT the file to the returned URL",
+        "tags" : [ "Admin: finance" ]
+      }
+    },
+    "/admin/v1/finance/summary" : {
+      "get" : {
+        "operationId" : "adminGetFinanceSummary",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceSummary"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "What drivers owe altogether, and this month",
+        "tags" : [ "Admin: finance" ]
+      }
+    },
+    "/admin/v1/liabilities/{id}/reversal" : {
+      "post" : {
+        "operationId" : "adminRequestReversal",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "One key per intended action; send the same key when repeating a request.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 16,
+            "pattern" : "^[A-Za-z0-9-]+$"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FinanceReason"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "202" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Approval"
+                }
+              }
+            },
+            "description" : "Accepted"
+          }
+        },
+        "summary" : "Asks to cancel the commission of a ride; what was paid for it becomes prepaid balance",
+        "tags" : [ "Admin: finance" ]
+      }
+    },
+    "/admin/v1/liabilities/{id}/write-off" : {
+      "post" : {
+        "operationId" : "adminRequestWriteOff",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "One key per intended action; send the same key when repeating a request.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 16,
+            "pattern" : "^[A-Za-z0-9-]+$"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FinanceReason"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "202" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Approval"
+                }
+              }
+            },
+            "description" : "Accepted"
+          }
+        },
+        "summary" : "Asks to give up the unpaid commission of a ride",
+        "tags" : [ "Admin: finance" ]
       }
     },
     "/admin/v1/me" : {
@@ -3236,6 +4075,42 @@
         "tags" : [ "Driver onboarding" ]
       }
     },
+    "/v1/driver/earnings" : {
+      "get" : {
+        "operationId" : "getMyEarnings",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "period",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "DAY", "WEEK", "MONTH" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "date",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DriverEarnings"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Fares, commission and trips of the day, week (from Monday) or month with this date in Addis Ababa",
+        "tags" : [ "Driver wallet" ]
+      }
+    },
     "/v1/driver/earnings/estimate" : {
       "post" : {
         "operationId" : "estimateRide",
@@ -3263,6 +4138,50 @@
         },
         "summary" : "Planned times, fares and full-occupancy earnings of a journey; an estimate, nothing is stored",
         "tags" : [ "Driver rides" ]
+      }
+    },
+    "/v1/driver/liabilities" : {
+      "get" : {
+        "operationId" : "listMyLiabilities",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "OPEN",
+            "enum" : [ "OPEN", "CLOSED" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CursorPageDriverLiability"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Commission by ride: OPEN oldest first, which is the order of payment, or CLOSED newest first",
+        "tags" : [ "Driver wallet" ]
       }
     },
     "/v1/driver/locations" : {
@@ -3995,6 +4914,60 @@
         "tags" : [ "Driver: vehicles" ]
       }
     },
+    "/v1/driver/wallet" : {
+      "get" : {
+        "operationId" : "getMyWallet",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DriverWallet"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Commission owed, prepaid and earnings balance, and whether passengers can book with cash",
+        "tags" : [ "Driver wallet" ]
+      }
+    },
+    "/v1/driver/wallet/transactions" : {
+      "get" : {
+        "operationId" : "listMyWalletTransactions",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CursorPageDriverWalletTransaction"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "What changed the commission owed and the prepaid balance, newest first",
+        "tags" : [ "Driver wallet" ]
+      }
+    },
     "/v1/fare-quotes" : {
       "post" : {
         "operationId" : "createFareQuote",
@@ -4520,6 +5493,58 @@
   },
   "components" : {
     "schemas" : {
+      "AdminLiability" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "cashFares" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "completedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "outstanding" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "plate" : {
+            "type" : "string"
+          },
+          "rideId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "route" : {
+            "$ref" : "#/components/schemas/AdminLiabilityRoute"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "OPEN", "PARTIALLY_SETTLED", "SETTLED", "REVERSED", "WRITTEN_OFF" ]
+          }
+        },
+        "required" : [ "amount", "cashFares", "completedAt", "id", "outstanding", "plate", "rideId", "route", "status" ]
+      },
+      "AdminLiabilityRoute" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "nameAm" : {
+            "type" : "string"
+          },
+          "nameEn" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "nameAm", "nameEn" ]
+      },
       "AdminLiveRide" : {
         "type" : "object",
         "properties" : {
@@ -4697,6 +5722,40 @@
         },
         "required" : [ "categoryCode", "colourEn", "createdAt", "drivers", "id", "make", "model", "modelYear", "plateCode", "plateNumber", "plateRegion", "relation", "status" ]
       },
+      "AdminWalletTransaction" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "approvalId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "reference" : {
+            "type" : [ "string", "null" ]
+          },
+          "rideId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "routeCode" : {
+            "type" : [ "string", "null" ]
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "COMMISSION", "PAYMENT", "FROM_PREPAID", "TO_PREPAID", "CORRECTION", "WRITE_OFF" ]
+          }
+        },
+        "required" : [ "amount", "at", "id", "type" ]
+      },
       "AppConfig" : {
         "type" : "object",
         "properties" : {
@@ -4732,6 +5791,175 @@
           }
         },
         "required" : [ "defaultLanguage", "emergencyNumbers", "features", "languages", "latestVersion", "minSupportedVersion", "policies" ]
+      },
+      "Approval" : {
+        "type" : "object",
+        "properties" : {
+          "decidedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "decidedBy" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/StaffReference"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "decisionReason" : {
+            "type" : [ "string", "null" ]
+          },
+          "details" : {
+            "$ref" : "#/components/schemas/ApprovalDetails"
+          },
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "mine" : {
+            "type" : "boolean"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "requestedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "requestedBy" : {
+            "$ref" : "#/components/schemas/StaffReference"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "EXECUTED", "REJECTED", "WITHDRAWN", "EXPIRED" ]
+          },
+          "target" : {
+            "$ref" : "#/components/schemas/ApprovalTarget"
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "MANUAL_SETTLEMENT", "LIABILITY_REVERSAL", "LIABILITY_WRITE_OFF", "CASH_OVERRIDE", "CASH_LIMITS" ]
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "details", "expiresAt", "id", "mine", "reason", "requestedAt", "requestedBy", "status", "target", "type", "version" ]
+      },
+      "ApprovalDetails" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/Money"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "currentMaxAmount" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/Money"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "currentMaxRides" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "evidenceUrlAvailable" : {
+            "type" : [ "boolean", "null" ]
+          },
+          "maxAmount" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/Money"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "maxRides" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "CASH_LIMITS; absent when the driver returns to the general limits"
+          },
+          "method" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "BANK_TRANSFER", "TELEBIRR" ]
+          },
+          "outstanding" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/Money"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "paidOn" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "reference" : {
+            "type" : [ "string", "null" ]
+          },
+          "rideId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "routeCode" : {
+            "type" : [ "string", "null" ]
+          },
+          "until" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "CASH_OVERRIDE; absent when the request ends the override"
+          }
+        }
+      },
+      "ApprovalRejection" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 5
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "reason", "version" ]
+      },
+      "ApprovalTarget" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string",
+            "description" : "The driver's name, or \"All drivers\""
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "DRIVER", "LIABILITY", "GENERAL" ]
+          }
+        },
+        "required" : [ "id", "label", "type" ]
+      },
+      "ApprovalVersion" : {
+        "type" : "object",
+        "properties" : {
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "version" ]
       },
       "BoardingCode" : {
         "type" : "object",
@@ -5022,6 +6250,234 @@
         },
         "required" : [ "countsAgainstPassenger", "expiresAt", "fee", "previewToken", "refund" ]
       },
+      "CashEligibility" : {
+        "type" : "object",
+        "properties" : {
+          "eligible" : {
+            "type" : "boolean"
+          },
+          "maxOutstanding" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "maxRides" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "outstanding" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "overrideUntil" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "reason" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "MAX_RIDES", "MAX_AMOUNT", "BOTH" ]
+          },
+          "unsettledRides" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "warning" : {
+            "type" : "boolean"
+          },
+          "warningAtPercent" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "eligible", "maxOutstanding", "maxRides", "outstanding", "unsettledRides", "warning", "warningAtPercent" ]
+      },
+      "CashEligibilityChange" : {
+        "type" : "object",
+        "properties" : {
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "by" : {
+            "type" : [ "string", "null" ]
+          },
+          "eligible" : {
+            "type" : "boolean"
+          },
+          "outstanding" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "unsettledRides" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "at", "eligible", "outstanding", "reason", "unsettledRides" ]
+      },
+      "CashLimits" : {
+        "type" : "object",
+        "properties" : {
+          "driversWithOwnLimits" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "maxAmount" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "maxRides" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pending" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/Approval"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "since" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "warningAtPercent" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "driversWithOwnLimits", "maxAmount", "maxRides", "warningAtPercent" ]
+      },
+      "CashOverrideRequest" : {
+        "type" : "object",
+        "properties" : {
+          "end" : {
+            "type" : [ "boolean", "null" ],
+            "description" : "true, instead of until: end the active override"
+          },
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 5
+          },
+          "until" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "At most 30 days ahead"
+          }
+        },
+        "required" : [ "reason" ]
+      },
+      "CashPosition" : {
+        "type" : "object",
+        "properties" : {
+          "driver" : {
+            "$ref" : "#/components/schemas/CashPositionDriver"
+          },
+          "maxOutstanding" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "maxRides" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "oldestOwedSince" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "outstanding" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "overrideUntil" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "Only while the override is active"
+          },
+          "ownLimits" : {
+            "type" : "boolean"
+          },
+          "prepaid" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "OK", "NEAR_LIMIT", "RESTRICTED", "OVERRIDE" ]
+          },
+          "unsettledRides" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "driver", "maxOutstanding", "maxRides", "outstanding", "ownLimits", "prepaid", "state", "unsettledRides" ]
+      },
+      "CashPositionDetail" : {
+        "type" : "object",
+        "properties" : {
+          "driver" : {
+            "$ref" : "#/components/schemas/CashPositionDriver"
+          },
+          "history" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CashEligibilityChange"
+            }
+          },
+          "maxOutstanding" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "maxRides" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "oldestOwedSince" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "outstanding" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "overrideUntil" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "Only while the override is active"
+          },
+          "ownLimits" : {
+            "type" : "boolean"
+          },
+          "pending" : {
+            "type" : [ "array", "null" ],
+            "items" : {
+              "$ref" : "#/components/schemas/Approval"
+            }
+          },
+          "prepaid" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "OK", "NEAR_LIMIT", "RESTRICTED", "OVERRIDE" ]
+          },
+          "unsettledRides" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "driver", "history", "maxOutstanding", "maxRides", "outstanding", "ownLimits", "prepaid", "state", "unsettledRides" ]
+      },
+      "CashPositionDriver" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "phoneMasked" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "name", "phoneMasked" ]
+      },
       "CodeSent" : {
         "type" : "object",
         "properties" : {
@@ -5288,6 +6744,21 @@
         },
         "required" : [ "staff", "temporaryPassword" ]
       },
+      "CursorPageAdminLiability" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminLiability"
+            }
+          },
+          "nextCursor" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "items", "nextCursor" ]
+      },
       "CursorPageAdminRide" : {
         "type" : "object",
         "properties" : {
@@ -5318,6 +6789,36 @@
         },
         "required" : [ "items", "nextCursor" ]
       },
+      "CursorPageAdminWalletTransaction" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminWalletTransaction"
+            }
+          },
+          "nextCursor" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "items", "nextCursor" ]
+      },
+      "CursorPageApproval" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Approval"
+            }
+          },
+          "nextCursor" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "items", "nextCursor" ]
+      },
       "CursorPageBooking" : {
         "type" : "object",
         "properties" : {
@@ -5325,6 +6826,36 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/Booking"
+            }
+          },
+          "nextCursor" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "items", "nextCursor" ]
+      },
+      "CursorPageCashPosition" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CashPosition"
+            }
+          },
+          "nextCursor" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "items", "nextCursor" ]
+      },
+      "CursorPageDriverLiability" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DriverLiability"
             }
           },
           "nextCursor" : {
@@ -5355,6 +6886,21 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/DriverRide"
+            }
+          },
+          "nextCursor" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "items", "nextCursor" ]
+      },
+      "CursorPageDriverWalletTransaction" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DriverWalletTransaction"
             }
           },
           "nextCursor" : {
@@ -5567,6 +7113,35 @@
         },
         "required" : [ "operatorType" ]
       },
+      "DriverCashLimitsRequest" : {
+        "type" : "object",
+        "properties" : {
+          "maxAmount" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/Money"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "ETB 100 to ETB 100,000"
+          },
+          "maxRides" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1
+          },
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 5
+          },
+          "useGeneral" : {
+            "type" : [ "boolean", "null" ],
+            "description" : "true, without the limits: back to the general limits"
+          }
+        },
+        "required" : [ "reason" ]
+      },
       "DriverChecklistItem" : {
         "type" : "object",
         "properties" : {
@@ -5728,6 +7303,126 @@
           }
         },
         "required" : [ "contentType", "sizeBytes", "type" ]
+      },
+      "DriverEarnings" : {
+        "type" : "object",
+        "properties" : {
+          "cashFares" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "commission" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "days" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DriverEarningsDay"
+            }
+          },
+          "digitalFares" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "fares" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "from" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "net" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "period" : {
+            "type" : "string",
+            "enum" : [ "DAY", "WEEK", "MONTH" ]
+          },
+          "previousNet" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "riders" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "seatFillPercent" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "to" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "trips" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "cashFares", "commission", "days", "digitalFares", "fares", "from", "net", "period", "previousNet", "riders", "to", "trips" ]
+      },
+      "DriverEarningsDay" : {
+        "type" : "object",
+        "properties" : {
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "net" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "trips" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "date", "net", "trips" ]
+      },
+      "DriverLiability" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "cashFares" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "completedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "outstanding" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "rideId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "route" : {
+            "$ref" : "#/components/schemas/DriverLiabilityRoute"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "OPEN", "PARTIALLY_SETTLED", "SETTLED", "REVERSED", "WRITTEN_OFF" ]
+          }
+        },
+        "required" : [ "amount", "cashFares", "completedAt", "id", "outstanding", "rideId", "route", "status" ]
+      },
+      "DriverLiabilityRoute" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "nameAm" : {
+            "type" : "string"
+          },
+          "nameEn" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "nameAm", "nameEn" ]
       },
       "DriverProfile" : {
         "type" : "object",
@@ -6016,6 +7711,79 @@
         },
         "required" : [ "actorType", "at", "to" ]
       },
+      "DriverWallet" : {
+        "type" : "object",
+        "properties" : {
+          "cashEligibility" : {
+            "$ref" : "#/components/schemas/CashEligibility"
+          },
+          "commissionOwed" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "earningsBalance" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "oldestOwedSince" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "payTo" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DriverWalletPayTo"
+            }
+          },
+          "prepaidBalance" : {
+            "$ref" : "#/components/schemas/Money"
+          }
+        },
+        "required" : [ "cashEligibility", "commissionOwed", "earningsBalance", "payTo", "prepaidBalance" ]
+      },
+      "DriverWalletPayTo" : {
+        "type" : "object",
+        "properties" : {
+          "accountName" : {
+            "type" : "string"
+          },
+          "accountNumber" : {
+            "type" : "string"
+          },
+          "bankAm" : {
+            "type" : "string"
+          },
+          "bankEn" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "accountName", "accountNumber", "bankAm", "bankEn" ]
+      },
+      "DriverWalletTransaction" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "rideId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "routeCode" : {
+            "type" : [ "string", "null" ]
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "COMMISSION", "PAYMENT", "FROM_PREPAID", "TO_PREPAID", "CORRECTION", "WRITE_OFF" ]
+          }
+        },
+        "required" : [ "amount", "at", "id", "type" ]
+      },
       "EmergencyNumber" : {
         "type" : "object",
         "properties" : {
@@ -6029,6 +7797,73 @@
           }
         },
         "required" : [ "key", "number" ]
+      },
+      "EvidenceLink" : {
+        "type" : "object",
+        "properties" : {
+          "contentType" : {
+            "type" : "string"
+          },
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "url" : {
+            "type" : "string",
+            "format" : "uri"
+          }
+        },
+        "required" : [ "contentType", "expiresAt", "url" ]
+      },
+      "EvidenceRequest" : {
+        "type" : "object",
+        "properties" : {
+          "contentType" : {
+            "type" : "string",
+            "enum" : [ "image/jpeg", "image/png", "application/pdf" ],
+            "pattern" : "image/jpeg|image/png|application/pdf"
+          },
+          "sizeBytes" : {
+            "type" : "integer",
+            "format" : "int64",
+            "maximum" : 10485760,
+            "minimum" : 1
+          }
+        },
+        "required" : [ "contentType", "sizeBytes" ]
+      },
+      "EvidenceUpload" : {
+        "type" : "object",
+        "properties" : {
+          "evidenceId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "upload" : {
+            "$ref" : "#/components/schemas/EvidenceUploadTarget"
+          }
+        },
+        "required" : [ "evidenceId", "upload" ]
+      },
+      "EvidenceUploadTarget" : {
+        "type" : "object",
+        "properties" : {
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "headers" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            }
+          },
+          "url" : {
+            "type" : "string",
+            "format" : "uri"
+          }
+        },
+        "required" : [ "expiresAt", "headers", "url" ]
       },
       "FareLine" : {
         "type" : "object",
@@ -6339,6 +8174,118 @@
           }
         },
         "required" : [ "categoryCode", "entries", "routeId" ]
+      },
+      "FinanceCheckFinding" : {
+        "type" : "object",
+        "properties" : {
+          "check" : {
+            "type" : "string",
+            "enum" : [ "JOURNALS_BALANCE", "BALANCES_MATCH_POSTINGS", "LIABILITIES_MATCH_ALLOCATIONS", "RECEIVABLES_MATCH_LIABILITIES", "POSITIONS_MATCH_LIABILITIES", "RIDES_SETTLED" ]
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "repaired" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "check", "count", "repaired" ]
+      },
+      "FinanceCheckRun" : {
+        "type" : "object",
+        "properties" : {
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "findings" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FinanceCheckFinding"
+            }
+          },
+          "ok" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "at", "findings", "ok" ]
+      },
+      "FinanceChecks" : {
+        "type" : "object",
+        "properties" : {
+          "lastRun" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/FinanceCheckRun"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        }
+      },
+      "FinanceReason" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 5
+          }
+        },
+        "required" : [ "reason" ]
+      },
+      "FinanceSummary" : {
+        "type" : "object",
+        "properties" : {
+          "commissionThisMonth" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "driversNearLimit" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "driversOwing" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "driversRestricted" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "outstanding" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "pendingApprovals" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "settledThisMonth" : {
+            "$ref" : "#/components/schemas/Money"
+          }
+        },
+        "required" : [ "commissionThisMonth", "driversNearLimit", "driversOwing", "driversRestricted", "outstanding", "pendingApprovals", "settledThisMonth" ]
+      },
+      "GeneralCashLimitsRequest" : {
+        "type" : "object",
+        "properties" : {
+          "maxAmount" : {
+            "$ref" : "#/components/schemas/Money",
+            "description" : "ETB 100 to ETB 100,000"
+          },
+          "maxRides" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1
+          },
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 5
+          }
+        },
+        "required" : [ "maxAmount", "maxRides", "reason" ]
       },
       "GivenRating" : {
         "type" : "object",
@@ -7951,9 +9898,30 @@
         "type" : "string",
         "enum" : [ "PUBLISHED_RIDE", "EN_ROUTE_RIDE" ]
       },
+      "RideCommissionStatus" : {
+        "type" : "object",
+        "properties" : {
+          "cashEligibility" : {
+            "$ref" : "#/components/schemas/CashEligibility"
+          },
+          "owedForThisRide" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "paidFromPrepaid" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "totalOwed" : {
+            "$ref" : "#/components/schemas/Money"
+          }
+        },
+        "required" : [ "cashEligibility", "owedForThisRide", "paidFromPrepaid", "totalOwed" ]
+      },
       "RideCompletion" : {
         "type" : "object",
         "properties" : {
+          "commissionStatus" : {
+            "$ref" : "#/components/schemas/RideCommissionStatus"
+          },
           "completedAt" : {
             "type" : "string",
             "format" : "date-time"
@@ -7978,7 +9946,7 @@
             "enum" : [ "DRAFT", "PUBLISHED", "READY_TO_DEPART", "IN_PROGRESS", "COMPLETED", "CANCELLED", "NOT_OPERATED" ]
           }
         },
-        "required" : [ "completedAt", "earnings", "noShows", "passengers", "rideId", "status" ]
+        "required" : [ "commissionStatus", "completedAt", "earnings", "noShows", "passengers", "rideId", "status" ]
       },
       "RideCompletionRequest" : {
         "type" : "object",
@@ -8068,7 +10036,7 @@
           },
           "notBookableReason" : {
             "type" : [ "string", "null" ],
-            "enum" : [ "CUTOFF_PASSED", "FULL", "NOT_AVAILABLE", "OWN_RIDE", "NOT_REACHABLE", "ALREADY_ASKED" ]
+            "enum" : [ "CUTOFF_PASSED", "FULL", "NOT_AVAILABLE", "OWN_RIDE", "CASH_NOT_AVAILABLE", "NOT_REACHABLE", "ALREADY_ASKED" ]
           },
           "paymentMethods" : {
             "type" : "array",
@@ -9403,6 +11371,40 @@
         },
         "required" : [ "accessToken", "accessTokenExpiresAt", "newUser", "refreshToken", "refreshTokenExpiresAt", "user" ]
       },
+      "SettlementRequest" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "$ref" : "#/components/schemas/Money",
+            "description" : "ETB 1 to ETB 100,000. More than is owed becomes prepaid balance"
+          },
+          "evidenceId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "method" : {
+            "type" : "string",
+            "enum" : [ "BANK_TRANSFER", "TELEBIRR" ]
+          },
+          "paidOn" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Today or up to 60 days ago, in Addis Ababa"
+          },
+          "reason" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "reference" : {
+            "type" : "string",
+            "description" : "Of the bank or telebirr; stored in capitals and without spaces",
+            "maxLength" : 100,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "amount", "evidenceId", "method", "paidOn", "reference" ]
+      },
       "StaffLoginRequest" : {
         "type" : "object",
         "properties" : {
@@ -9548,6 +11550,19 @@
           }
         },
         "required" : [ "email", "fullName", "id", "mustChangePassword", "roles" ]
+      },
+      "StaffReference" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "name" ]
       },
       "StaffRoleAssignment" : {
         "type" : "object",

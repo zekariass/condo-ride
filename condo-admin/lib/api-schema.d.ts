@@ -4,6 +4,108 @@
  */
 
 export interface paths {
+    "/admin/v1/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Approval requests, newest first; DECIDED: all that are not PENDING, latest decision first */
+        get: operations["adminListApprovals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/approvals/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One approval request */
+        get: operations["adminGetApproval"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/approvals/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** PENDING → EXECUTED: carries the change out; OWN_REQUEST (403) for the person who asked */
+        post: operations["adminApprove"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/approvals/{id}/evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Signed link to the receipt, 5 minutes (audited) */
+        get: operations["adminViewApprovalEvidence"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/approvals/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** PENDING → REJECTED; OWN_REQUEST (403) for the person who asked */
+        post: operations["adminReject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/approvals/{id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** PENDING → WITHDRAWN, by the person who asked */
+        post: operations["adminWithdrawApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/v1/auth/login": {
         parameters: {
             query?: never;
@@ -83,6 +185,143 @@ export interface paths {
         put?: never;
         /** Verify the authenticator code; starts the session */
         post: operations["staffMfaVerify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/cash-limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The general limits for unpaid cash commission */
+        get: operations["adminGetCashLimits"];
+        put?: never;
+        /** Asks to change the general limits */
+        post: operations["adminRequestCashLimits"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/cash-positions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Drivers by unpaid commission, most owed first */
+        get: operations["adminListCashPositions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/cash-positions/{driverId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One driver with open requests and the last changes of cash eligibility */
+        get: operations["adminGetCashPosition"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/cash-positions/{driverId}/liabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Commission by ride: OPEN oldest first, CLOSED and all newest first */
+        get: operations["adminListLiabilities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/cash-positions/{driverId}/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Asks for limits of the driver's own, or to return to the general ones */
+        post: operations["adminRequestDriverCashLimits"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/cash-positions/{driverId}/override": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Asks to allow cash until then whatever is owed, or to end that */
+        post: operations["adminRequestCashOverride"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/cash-positions/{driverId}/settlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Asks to record a transfer from the driver; REFERENCE_ALREADY_USED (409) for a known one */
+        post: operations["adminRequestSettlement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/cash-positions/{driverId}/transactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What moved on the driver's accounts, newest first */
+        get: operations["adminListDriverTransactions"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -598,6 +837,108 @@ export interface paths {
         put?: never;
         /** Fare of every bookable section of a route for one seat, optionally with drafts; stores nothing */
         post: operations["adminPreviewFares"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/finance/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Result of the last run */
+        get: operations["adminGetFinanceChecks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/finance/checks/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check now; a wrong cash position is repaired, anything else is only reported */
+        post: operations["adminRunFinanceChecks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/finance/evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Announces the receipt of a transfer; PUT the file to the returned URL */
+        post: operations["adminStartEvidenceUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/finance/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What drivers owe altogether, and this month */
+        get: operations["adminGetFinanceSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/liabilities/{id}/reversal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Asks to cancel the commission of a ride; what was paid for it becomes prepaid balance */
+        post: operations["adminRequestReversal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/liabilities/{id}/write-off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Asks to give up the unpaid commission of a ride */
+        post: operations["adminRequestWriteOff"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1462,6 +1803,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/driver/earnings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fares, commission and trips of the day, week (from Monday) or month with this date in Addis Ababa */
+        get: operations["getMyEarnings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/driver/earnings/estimate": {
         parameters: {
             query?: never;
@@ -1473,6 +1831,23 @@ export interface paths {
         put?: never;
         /** Planned times, fares and full-occupancy earnings of a journey; an estimate, nothing is stored */
         post: operations["estimateRide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/driver/liabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Commission by ride: OPEN oldest first, which is the order of payment, or CLOSED newest first */
+        get: operations["listMyLiabilities"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1773,6 +2148,40 @@ export interface paths {
         patch: operations["updateMyVehicle"];
         trace?: never;
     };
+    "/v1/driver/wallet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Commission owed, prepaid and earnings balance, and whether passengers can book with cash */
+        get: operations["getMyWallet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/driver/wallet/transactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What changed the commission owed and the prepaid balance, newest first */
+        get: operations["listMyWalletTransactions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/fare-quotes": {
         parameters: {
             query?: never;
@@ -2016,6 +2425,26 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AdminLiability: {
+            amount: components["schemas"]["Money"];
+            cashFares: components["schemas"]["Money"];
+            /** Format: date-time */
+            completedAt: string;
+            /** Format: uuid */
+            id: string;
+            outstanding: components["schemas"]["Money"];
+            plate: string;
+            /** Format: uuid */
+            rideId: string;
+            route: components["schemas"]["AdminLiabilityRoute"];
+            /** @enum {string} */
+            status: "OPEN" | "PARTIALLY_SETTLED" | "SETTLED" | "REVERSED" | "WRITTEN_OFF";
+        };
+        AdminLiabilityRoute: {
+            code: string;
+            nameAm: string;
+            nameEn: string;
+        };
         AdminLiveRide: {
             /** @enum {string|null} */
             attention?: "OVERDUE" | "LATE_START" | "STALE_POSITION" | null;
@@ -2083,6 +2512,20 @@ export interface components {
             /** @enum {string} */
             status: "PENDING" | "APPROVED" | "REJECTED" | "SUSPENDED" | "RETIRED";
         };
+        AdminWalletTransaction: {
+            amount: components["schemas"]["Money"];
+            /** Format: uuid */
+            approvalId?: string | null;
+            /** Format: date-time */
+            at: string;
+            id: string;
+            reference?: string | null;
+            /** Format: uuid */
+            rideId?: string | null;
+            routeCode?: string | null;
+            /** @enum {string} */
+            type: "COMMISSION" | "PAYMENT" | "FROM_PREPAID" | "TO_PREPAID" | "CORRECTION" | "WRITE_OFF";
+        };
         AppConfig: {
             defaultLanguage: string;
             emergencyNumbers: components["schemas"]["EmergencyNumber"][];
@@ -2093,6 +2536,72 @@ export interface components {
             latestVersion: string;
             minSupportedVersion: string;
             policies: components["schemas"]["Policies"];
+        };
+        Approval: {
+            /** Format: date-time */
+            decidedAt?: string | null;
+            decidedBy?: components["schemas"]["StaffReference"] | null;
+            decisionReason?: string | null;
+            details: components["schemas"]["ApprovalDetails"];
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: uuid */
+            id: string;
+            mine: boolean;
+            reason: string;
+            /** Format: date-time */
+            requestedAt: string;
+            requestedBy: components["schemas"]["StaffReference"];
+            /** @enum {string} */
+            status: "PENDING" | "EXECUTED" | "REJECTED" | "WITHDRAWN" | "EXPIRED";
+            target: components["schemas"]["ApprovalTarget"];
+            /** @enum {string} */
+            type: "MANUAL_SETTLEMENT" | "LIABILITY_REVERSAL" | "LIABILITY_WRITE_OFF" | "CASH_OVERRIDE" | "CASH_LIMITS";
+            /** Format: int32 */
+            version: number;
+        };
+        ApprovalDetails: {
+            amount?: components["schemas"]["Money"] | null;
+            currentMaxAmount?: components["schemas"]["Money"] | null;
+            /** Format: int32 */
+            currentMaxRides?: number | null;
+            evidenceUrlAvailable?: boolean | null;
+            maxAmount?: components["schemas"]["Money"] | null;
+            /**
+             * Format: int32
+             * @description CASH_LIMITS; absent when the driver returns to the general limits
+             */
+            maxRides?: number | null;
+            /** @enum {string|null} */
+            method?: "BANK_TRANSFER" | "TELEBIRR" | null;
+            outstanding?: components["schemas"]["Money"] | null;
+            /** Format: date */
+            paidOn?: string | null;
+            reference?: string | null;
+            /** Format: uuid */
+            rideId?: string | null;
+            routeCode?: string | null;
+            /**
+             * Format: date-time
+             * @description CASH_OVERRIDE; absent when the request ends the override
+             */
+            until?: string | null;
+        };
+        ApprovalRejection: {
+            reason: string;
+            /** Format: int32 */
+            version: number;
+        };
+        ApprovalTarget: {
+            id: string;
+            /** @description The driver's name, or "All drivers" */
+            label: string;
+            /** @enum {string} */
+            type: "DRIVER" | "LIABILITY" | "GENERAL";
+        };
+        ApprovalVersion: {
+            /** Format: int32 */
+            version: number;
         };
         BoardingCode: {
             pin: string;
@@ -2201,6 +2710,102 @@ export interface components {
             previewToken: string;
             refund: components["schemas"]["Money"];
         };
+        CashEligibility: {
+            eligible: boolean;
+            maxOutstanding: components["schemas"]["Money"];
+            /** Format: int32 */
+            maxRides: number;
+            outstanding: components["schemas"]["Money"];
+            /** Format: date-time */
+            overrideUntil?: string | null;
+            /** @enum {string|null} */
+            reason?: "MAX_RIDES" | "MAX_AMOUNT" | "BOTH" | null;
+            /** Format: int32 */
+            unsettledRides: number;
+            warning: boolean;
+            /** Format: int32 */
+            warningAtPercent: number;
+        };
+        CashEligibilityChange: {
+            /** Format: date-time */
+            at: string;
+            by?: string | null;
+            eligible: boolean;
+            outstanding: components["schemas"]["Money"];
+            reason: string;
+            /** Format: int32 */
+            unsettledRides: number;
+        };
+        CashLimits: {
+            /** Format: int32 */
+            driversWithOwnLimits: number;
+            maxAmount: components["schemas"]["Money"];
+            /** Format: int32 */
+            maxRides: number;
+            pending?: components["schemas"]["Approval"] | null;
+            /** Format: date-time */
+            since?: string | null;
+            /** Format: int32 */
+            warningAtPercent: number;
+        };
+        CashOverrideRequest: {
+            /** @description true, instead of until: end the active override */
+            end?: boolean | null;
+            reason: string;
+            /**
+             * Format: date-time
+             * @description At most 30 days ahead
+             */
+            until?: string | null;
+        };
+        CashPosition: {
+            driver: components["schemas"]["CashPositionDriver"];
+            maxOutstanding: components["schemas"]["Money"];
+            /** Format: int32 */
+            maxRides: number;
+            /** Format: date-time */
+            oldestOwedSince?: string | null;
+            outstanding: components["schemas"]["Money"];
+            /**
+             * Format: date-time
+             * @description Only while the override is active
+             */
+            overrideUntil?: string | null;
+            ownLimits: boolean;
+            prepaid: components["schemas"]["Money"];
+            /** @enum {string} */
+            state: "OK" | "NEAR_LIMIT" | "RESTRICTED" | "OVERRIDE";
+            /** Format: int32 */
+            unsettledRides: number;
+        };
+        CashPositionDetail: {
+            driver: components["schemas"]["CashPositionDriver"];
+            history: components["schemas"]["CashEligibilityChange"][];
+            maxOutstanding: components["schemas"]["Money"];
+            /** Format: int32 */
+            maxRides: number;
+            /** Format: date-time */
+            oldestOwedSince?: string | null;
+            outstanding: components["schemas"]["Money"];
+            /**
+             * Format: date-time
+             * @description Only while the override is active
+             */
+            overrideUntil?: string | null;
+            ownLimits: boolean;
+            pending?: components["schemas"]["Approval"][] | null;
+            prepaid: components["schemas"]["Money"];
+            /** @enum {string} */
+            state: "OK" | "NEAR_LIMIT" | "RESTRICTED" | "OVERRIDE";
+            /** Format: int32 */
+            unsettledRides: number;
+        };
+        CashPositionDriver: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            phoneMasked: string;
+        };
         CodeSent: {
             /** Format: uuid */
             challengeId: string;
@@ -2295,6 +2900,10 @@ export interface components {
             staff: components["schemas"]["StaffMember"];
             temporaryPassword: string;
         };
+        CursorPageAdminLiability: {
+            items: components["schemas"]["AdminLiability"][];
+            nextCursor: string;
+        };
         CursorPageAdminRide: {
             items: components["schemas"]["AdminRide"][];
             nextCursor: string;
@@ -2303,8 +2912,24 @@ export interface components {
             items: components["schemas"]["AdminVehicle"][];
             nextCursor: string;
         };
+        CursorPageAdminWalletTransaction: {
+            items: components["schemas"]["AdminWalletTransaction"][];
+            nextCursor: string;
+        };
+        CursorPageApproval: {
+            items: components["schemas"]["Approval"][];
+            nextCursor: string;
+        };
         CursorPageBooking: {
             items: components["schemas"]["Booking"][];
+            nextCursor: string;
+        };
+        CursorPageCashPosition: {
+            items: components["schemas"]["CashPosition"][];
+            nextCursor: string;
+        };
+        CursorPageDriverLiability: {
+            items: components["schemas"]["DriverLiability"][];
             nextCursor: string;
         };
         CursorPageDriverQueueItem: {
@@ -2313,6 +2938,10 @@ export interface components {
         };
         CursorPageDriverRide: {
             items: components["schemas"]["DriverRide"][];
+            nextCursor: string;
+        };
+        CursorPageDriverWalletTransaction: {
+            items: components["schemas"]["DriverWalletTransaction"][];
             nextCursor: string;
         };
         CursorPagePlace: {
@@ -2393,6 +3022,15 @@ export interface components {
         DriverApplicationRequest: {
             operatorType: string;
         };
+        DriverCashLimitsRequest: {
+            /** @description ETB 100 to ETB 100,000 */
+            maxAmount?: components["schemas"]["Money"] | null;
+            /** Format: int32 */
+            maxRides?: number | null;
+            reason: string;
+            /** @description true, without the limits: back to the general limits */
+            useGeneral?: boolean | null;
+        };
         DriverChecklistItem: {
             document?: components["schemas"]["DriverDocument"] | null;
             /** @enum {string} */
@@ -2457,6 +3095,53 @@ export interface components {
              * @description Required for VEHICLE documents, left out for DRIVER documents
              */
             vehicleId?: string | null;
+        };
+        DriverEarnings: {
+            cashFares: components["schemas"]["Money"];
+            commission: components["schemas"]["Money"];
+            days: components["schemas"]["DriverEarningsDay"][];
+            digitalFares: components["schemas"]["Money"];
+            fares: components["schemas"]["Money"];
+            /** Format: date */
+            from: string;
+            net: components["schemas"]["Money"];
+            /** @enum {string} */
+            period: "DAY" | "WEEK" | "MONTH";
+            previousNet: components["schemas"]["Money"];
+            /** Format: int32 */
+            riders: number;
+            /** Format: int32 */
+            seatFillPercent?: number | null;
+            /** Format: date */
+            to: string;
+            /** Format: int32 */
+            trips: number;
+        };
+        DriverEarningsDay: {
+            /** Format: date */
+            date: string;
+            net: components["schemas"]["Money"];
+            /** Format: int32 */
+            trips: number;
+        };
+        DriverLiability: {
+            amount: components["schemas"]["Money"];
+            cashFares: components["schemas"]["Money"];
+            /** Format: date-time */
+            completedAt: string;
+            /** Format: uuid */
+            id: string;
+            outstanding: components["schemas"]["Money"];
+            /** Format: uuid */
+            rideId: string;
+            route: components["schemas"]["DriverLiabilityRoute"];
+            /** @enum {string} */
+            status: "OPEN" | "PARTIALLY_SETTLED" | "SETTLED" | "REVERSED" | "WRITTEN_OFF";
+        };
+        DriverLiabilityRoute: {
+            code: string;
+            nameAm: string;
+            nameEn: string;
         };
         DriverProfile: {
             /** Format: date-time */
@@ -2563,9 +3248,62 @@ export interface components {
             /** @enum {string} */
             to: "APPLICANT" | "SUBMITTED" | "UNDER_REVIEW" | "CHANGES_REQUESTED" | "APPROVED" | "REJECTED" | "SUSPENDED" | "DEACTIVATED";
         };
+        DriverWallet: {
+            cashEligibility: components["schemas"]["CashEligibility"];
+            commissionOwed: components["schemas"]["Money"];
+            earningsBalance: components["schemas"]["Money"];
+            /** Format: date-time */
+            oldestOwedSince?: string | null;
+            payTo: components["schemas"]["DriverWalletPayTo"][];
+            prepaidBalance: components["schemas"]["Money"];
+        };
+        DriverWalletPayTo: {
+            accountName: string;
+            accountNumber: string;
+            bankAm: string;
+            bankEn: string;
+        };
+        DriverWalletTransaction: {
+            amount: components["schemas"]["Money"];
+            /** Format: date-time */
+            at: string;
+            id: string;
+            /** Format: uuid */
+            rideId?: string | null;
+            routeCode?: string | null;
+            /** @enum {string} */
+            type: "COMMISSION" | "PAYMENT" | "FROM_PREPAID" | "TO_PREPAID" | "CORRECTION" | "WRITE_OFF";
+        };
         EmergencyNumber: {
             key: string;
             number: string;
+        };
+        EvidenceLink: {
+            contentType: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: uri */
+            url: string;
+        };
+        EvidenceRequest: {
+            /** @enum {string} */
+            contentType: "image/jpeg" | "image/png" | "application/pdf";
+            /** Format: int64 */
+            sizeBytes: number;
+        };
+        EvidenceUpload: {
+            /** Format: uuid */
+            evidenceId: string;
+            upload: components["schemas"]["EvidenceUploadTarget"];
+        };
+        EvidenceUploadTarget: {
+            /** Format: date-time */
+            expiresAt: string;
+            headers: {
+                [key: string]: string;
+            };
+            /** Format: uri */
+            url: string;
         };
         FareLine: {
             amount: components["schemas"]["Money"];
@@ -2685,6 +3423,46 @@ export interface components {
             roundingStepMinor?: number | null;
             /** Format: uuid */
             routeId: string;
+        };
+        FinanceCheckFinding: {
+            /** @enum {string} */
+            check: "JOURNALS_BALANCE" | "BALANCES_MATCH_POSTINGS" | "LIABILITIES_MATCH_ALLOCATIONS" | "RECEIVABLES_MATCH_LIABILITIES" | "POSITIONS_MATCH_LIABILITIES" | "RIDES_SETTLED";
+            /** Format: int32 */
+            count: number;
+            /** Format: int32 */
+            repaired: number;
+        };
+        FinanceCheckRun: {
+            /** Format: date-time */
+            at: string;
+            findings: components["schemas"]["FinanceCheckFinding"][];
+            ok: boolean;
+        };
+        FinanceChecks: {
+            lastRun?: components["schemas"]["FinanceCheckRun"] | null;
+        };
+        FinanceReason: {
+            reason: string;
+        };
+        FinanceSummary: {
+            commissionThisMonth: components["schemas"]["Money"];
+            /** Format: int32 */
+            driversNearLimit: number;
+            /** Format: int32 */
+            driversOwing: number;
+            /** Format: int32 */
+            driversRestricted: number;
+            outstanding: components["schemas"]["Money"];
+            /** Format: int32 */
+            pendingApprovals: number;
+            settledThisMonth: components["schemas"]["Money"];
+        };
+        GeneralCashLimitsRequest: {
+            /** @description ETB 100 to ETB 100,000 */
+            maxAmount: components["schemas"]["Money"];
+            /** Format: int32 */
+            maxRides: number;
+            reason: string;
         };
         GivenRating: {
             /** Format: int32 */
@@ -3267,7 +4045,14 @@ export interface components {
         };
         /** @enum {string} */
         RideCandidateType: "PUBLISHED_RIDE" | "EN_ROUTE_RIDE";
+        RideCommissionStatus: {
+            cashEligibility: components["schemas"]["CashEligibility"];
+            owedForThisRide: components["schemas"]["Money"];
+            paidFromPrepaid: components["schemas"]["Money"];
+            totalOwed: components["schemas"]["Money"];
+        };
         RideCompletion: {
+            commissionStatus: components["schemas"]["RideCommissionStatus"];
             /** Format: date-time */
             completedAt: string;
             earnings: components["schemas"]["RideEarnings"];
@@ -3310,7 +4095,7 @@ export interface components {
             geometry: components["schemas"]["LineGeometry"];
             needsDriverApproval: boolean;
             /** @enum {string|null} */
-            notBookableReason?: "CUTOFF_PASSED" | "FULL" | "NOT_AVAILABLE" | "OWN_RIDE" | "NOT_REACHABLE" | "ALREADY_ASKED" | null;
+            notBookableReason?: "CUTOFF_PASSED" | "FULL" | "NOT_AVAILABLE" | "OWN_RIDE" | "CASH_NOT_AVAILABLE" | "NOT_REACHABLE" | "ALREADY_ASKED" | null;
             paymentMethods: ("CASH" | "GATEWAY")[];
             pickup: components["schemas"]["RideResultStop"];
             position?: components["schemas"]["LatLng"] | null;
@@ -3808,6 +4593,22 @@ export interface components {
             refreshTokenExpiresAt: string;
             user: components["schemas"]["MeResponse"];
         };
+        SettlementRequest: {
+            /** @description ETB 1 to ETB 100,000. More than is owed becomes prepaid balance */
+            amount: components["schemas"]["Money"];
+            /** Format: uuid */
+            evidenceId: string;
+            /** @enum {string} */
+            method: "BANK_TRANSFER" | "TELEBIRR";
+            /**
+             * Format: date
+             * @description Today or up to 60 days ago, in Addis Ababa
+             */
+            paidOn: string;
+            reason?: string | null;
+            /** @description Of the bank or telebirr; stored in capitals and without spaces */
+            reference: string;
+        };
         StaffLoginRequest: {
             /** Format: email */
             email: string;
@@ -3853,6 +4654,11 @@ export interface components {
             id: string;
             mustChangePassword: boolean;
             roles: components["schemas"]["StaffRoleAssignment"][];
+        };
+        StaffReference: {
+            /** Format: uuid */
+            id: string;
+            name: string;
         };
         StaffRoleAssignment: {
             /** @enum {string} */
@@ -3983,6 +4789,163 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    adminListApprovals: {
+        parameters: {
+            query?: {
+                status?: "PENDING" | "EXECUTED" | "REJECTED" | "WITHDRAWN" | "EXPIRED" | "DECIDED";
+                type?: string;
+                targetId?: string;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CursorPageApproval"];
+                };
+            };
+        };
+    };
+    adminGetApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Approval"];
+                };
+            };
+        };
+    };
+    adminApprove: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description One key per intended action; send the same key when repeating a request. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalVersion"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Approval"];
+                };
+            };
+        };
+    };
+    adminViewApprovalEvidence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvidenceLink"];
+                };
+            };
+        };
+    };
+    adminReject: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description One key per intended action; send the same key when repeating a request. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalRejection"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Approval"];
+                };
+            };
+        };
+    };
+    adminWithdrawApproval: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description One key per intended action; send the same key when repeating a request. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalVersion"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Approval"];
+                };
+            };
+        };
+    };
     staffLogin: {
         parameters: {
             query?: never;
@@ -4093,6 +5056,238 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StaffSession"];
+                };
+            };
+        };
+    };
+    adminGetCashLimits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashLimits"];
+                };
+            };
+        };
+    };
+    adminRequestCashLimits: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description One key per intended action; send the same key when repeating a request. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GeneralCashLimitsRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Approval"];
+                };
+            };
+        };
+    };
+    adminListCashPositions: {
+        parameters: {
+            query?: {
+                status?: "OWING" | "NEAR_LIMIT" | "RESTRICTED" | "OWN_LIMITS" | "ALL";
+                query?: string;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CursorPageCashPosition"];
+                };
+            };
+        };
+    };
+    adminGetCashPosition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                driverId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashPositionDetail"];
+                };
+            };
+        };
+    };
+    adminListLiabilities: {
+        parameters: {
+            query?: {
+                status?: "OPEN" | "CLOSED";
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                driverId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CursorPageAdminLiability"];
+                };
+            };
+        };
+    };
+    adminRequestDriverCashLimits: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description One key per intended action; send the same key when repeating a request. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                driverId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DriverCashLimitsRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Approval"];
+                };
+            };
+        };
+    };
+    adminRequestCashOverride: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description One key per intended action; send the same key when repeating a request. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                driverId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CashOverrideRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Approval"];
+                };
+            };
+        };
+    };
+    adminRequestSettlement: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description One key per intended action; send the same key when repeating a request. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                driverId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettlementRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Approval"];
+                };
+            };
+        };
+    };
+    adminListDriverTransactions: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                driverId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CursorPageAdminWalletTransaction"];
                 };
             };
         };
@@ -4923,6 +6118,151 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FarePreview"];
+                };
+            };
+        };
+    };
+    adminGetFinanceChecks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceChecks"];
+                };
+            };
+        };
+    };
+    adminRunFinanceChecks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceChecks"];
+                };
+            };
+        };
+    };
+    adminStartEvidenceUpload: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description One key per intended action; send the same key when repeating a request. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvidenceRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvidenceUpload"];
+                };
+            };
+        };
+    };
+    adminGetFinanceSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceSummary"];
+                };
+            };
+        };
+    };
+    adminRequestReversal: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description One key per intended action; send the same key when repeating a request. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinanceReason"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Approval"];
+                };
+            };
+        };
+    };
+    adminRequestWriteOff: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description One key per intended action; send the same key when repeating a request. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinanceReason"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Approval"];
                 };
             };
         };
@@ -6320,6 +7660,29 @@ export interface operations {
             };
         };
     };
+    getMyEarnings: {
+        parameters: {
+            query: {
+                period: "DAY" | "WEEK" | "MONTH";
+                date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverEarnings"];
+                };
+            };
+        };
+    };
     estimateRide: {
         parameters: {
             query?: never;
@@ -6340,6 +7703,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RideEstimate"];
+                };
+            };
+        };
+    };
+    listMyLiabilities: {
+        parameters: {
+            query?: {
+                status?: "OPEN" | "CLOSED";
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CursorPageDriverLiability"];
                 };
             };
         };
@@ -6871,6 +8258,49 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Vehicle"];
+                };
+            };
+        };
+    };
+    getMyWallet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverWallet"];
+                };
+            };
+        };
+    };
+    listMyWalletTransactions: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CursorPageDriverWalletTransaction"];
                 };
             };
         };

@@ -53,7 +53,7 @@ function Form({ ride, section, busy, stale, onSection, refreshControl, userId, o
 
   const refusal = problem ? bookingRefusal(problem.error, problem.sent, m, true) : null;
   // A request without an answer matters more than what the ride says by now: it may be the reason for that.
-  const closed = open || busy || sending || problem?.sent ? null : cash ? notBookableText(ride.notBookableReason, m) : { title: m.riding.noCashTitle, body: m.riding.noCashBody };
+  const closed = open || busy || sending || problem?.sent ? null : cash || ride.notBookableReason ? notBookableText(ride.notBookableReason, m) : { title: m.riding.noCashTitle, body: m.riding.noCashBody };
   const money = (value: Money) => formatMoney(value, language);
   const enRoute = ride.enRoute;
   const others = <Button variant="soft" label={m.riding.otherRides} onPress={() => router.dismissTo('/')} />;
@@ -63,7 +63,7 @@ function Form({ ride, section, busy, stale, onSection, refreshControl, userId, o
       <Button variant="secondary" label={m.riding.seeBookings} onPress={() => router.dismissTo('/rides')} />
     ) : (
       <>
-        <Button variant="secondary" label={m.join.laterStop} onPress={onChoose} />
+        {ride.notBookableReason === 'CASH_NOT_AVAILABLE' ? null : <Button variant="secondary" label={m.join.laterStop} onPress={onChoose} />}
         {others}
       </>
     )

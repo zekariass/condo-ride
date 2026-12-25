@@ -5,6 +5,7 @@ package com.condoride.jooq.admin;
 
 
 import com.condoride.jooq.DefaultCatalog;
+import com.condoride.jooq.admin.tables.ApprovalRequests;
 import com.condoride.jooq.admin.tables.AuditLogs;
 import com.condoride.jooq.admin.tables.AuditLogsDefault;
 import com.condoride.jooq.admin.tables.FeatureFlags;
@@ -30,6 +31,11 @@ public class Admin extends SchemaImpl {
      * The reference instance of <code>admin</code>
      */
     public static final Admin ADMIN = new Admin();
+
+    /**
+     * The table <code>admin.approval_requests</code>.
+     */
+    public final ApprovalRequests APPROVAL_REQUESTS = ApprovalRequests.APPROVAL_REQUESTS;
 
     /**
      * The table <code>admin.audit_logs</code>.
@@ -62,6 +68,7 @@ public class Admin extends SchemaImpl {
     @Override
     public final List<Table<?>> getTables() {
         return Arrays.asList(
+            ApprovalRequests.APPROVAL_REQUESTS,
             AuditLogs.AUDIT_LOGS,
             AuditLogsDefault.AUDIT_LOGS_DEFAULT,
             FeatureFlags.FEATURE_FLAGS

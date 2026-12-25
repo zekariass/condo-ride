@@ -4,6 +4,7 @@
 package com.condoride.jooq.admin;
 
 
+import com.condoride.jooq.admin.tables.ApprovalRequests;
 import com.condoride.jooq.admin.tables.AuditLogs;
 import com.condoride.jooq.admin.tables.AuditLogsDefault;
 
@@ -23,6 +24,11 @@ public class Indexes {
     // INDEX definitions
     // -------------------------------------------------------------------------
 
+    public static final Index APPROVAL_REQUESTS_DECIDED_IDX = Internal.createIndex(DSL.name("approval_requests_decided_idx"), ApprovalRequests.APPROVAL_REQUESTS, new OrderField[] { ApprovalRequests.APPROVAL_REQUESTS.DECIDED_AT.desc(), ApprovalRequests.APPROVAL_REQUESTS.ID.desc() }, false);
+    public static final Index APPROVAL_REQUESTS_EXPIRY_IDX = Internal.createIndex(DSL.name("approval_requests_expiry_idx"), ApprovalRequests.APPROVAL_REQUESTS, new OrderField[] { ApprovalRequests.APPROVAL_REQUESTS.EXPIRES_AT }, false);
+    public static final Index APPROVAL_REQUESTS_NEWEST_IDX = Internal.createIndex(DSL.name("approval_requests_newest_idx"), ApprovalRequests.APPROVAL_REQUESTS, new OrderField[] { ApprovalRequests.APPROVAL_REQUESTS.REQUESTED_AT.desc(), ApprovalRequests.APPROVAL_REQUESTS.ID.desc() }, false);
+    public static final Index APPROVAL_REQUESTS_OPEN_KEY = Internal.createIndex(DSL.name("approval_requests_open_key"), ApprovalRequests.APPROVAL_REQUESTS, new OrderField[] { ApprovalRequests.APPROVAL_REQUESTS.ACTION_TYPE, ApprovalRequests.APPROVAL_REQUESTS.TARGET_TYPE, ApprovalRequests.APPROVAL_REQUESTS.TARGET_ID }, true);
+    public static final Index APPROVAL_REQUESTS_TARGET_IDX = Internal.createIndex(DSL.name("approval_requests_target_idx"), ApprovalRequests.APPROVAL_REQUESTS, new OrderField[] { ApprovalRequests.APPROVAL_REQUESTS.TARGET_ID, ApprovalRequests.APPROVAL_REQUESTS.REQUESTED_AT.desc(), ApprovalRequests.APPROVAL_REQUESTS.ID.desc() }, false);
     public static final Index AUDIT_LOGS_ACTOR_IDX = Internal.createIndex(DSL.name("audit_logs_actor_idx"), AuditLogs.AUDIT_LOGS, new OrderField[] { AuditLogs.AUDIT_LOGS.ACTOR_ID, AuditLogs.AUDIT_LOGS.AT.desc() }, false);
     public static final Index AUDIT_LOGS_DEFAULT_ACTOR_ID_AT_IDX = Internal.createIndex(DSL.name("audit_logs_default_actor_id_at_idx"), AuditLogsDefault.AUDIT_LOGS_DEFAULT, new OrderField[] { AuditLogsDefault.AUDIT_LOGS_DEFAULT.ACTOR_ID, AuditLogsDefault.AUDIT_LOGS_DEFAULT.AT.desc() }, false);
     public static final Index AUDIT_LOGS_DEFAULT_TARGET_TYPE_TARGET_ID_AT_IDX = Internal.createIndex(DSL.name("audit_logs_default_target_type_target_id_at_idx"), AuditLogsDefault.AUDIT_LOGS_DEFAULT, new OrderField[] { AuditLogsDefault.AUDIT_LOGS_DEFAULT.TARGET_TYPE, AuditLogsDefault.AUDIT_LOGS_DEFAULT.TARGET_ID, AuditLogsDefault.AUDIT_LOGS_DEFAULT.AT.desc() }, false);

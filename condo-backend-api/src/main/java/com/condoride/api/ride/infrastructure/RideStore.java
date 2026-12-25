@@ -301,6 +301,18 @@ public class RideStore {
 			.fetchGroups(RIDE_STOPS.RIDE_ID, RideStopsRecord.class);
 	}
 
+	/** In the order of the ids. @param after the last id of the previous page, or {@code null} */
+	public List<UUID> completedSince(Instant since, UUID after, int limit) {
+		return db.select(RIDES.ID)
+			.from(RIDES)
+			.where(RIDES.STATUS.eq(RideStatus.COMPLETED.name()))
+			.and(RIDES.COMPLETED_AT.ge(since))
+			.and(after == null ? DSL.noCondition() : RIDES.ID.gt(after))
+			.orderBy(RIDES.ID)
+			.limit(limit)
+			.fetch(RIDES.ID);
+	}
+
 	public Map<UUID, List<RideServiceLocationsRecord>> serviceLocations(Collection<UUID> rideIds) {
 		return db.selectFrom(RIDE_SERVICE_LOCATIONS)
 			.where(RIDE_SERVICE_LOCATIONS.RIDE_ID.in(rideIds))

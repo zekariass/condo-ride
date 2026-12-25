@@ -448,8 +448,8 @@ class RideDiscoveryTests {
 		}
 		int ten = queries.of(() -> ids(search(between(0, 4, 1)), 10));
 		int tenDepartures = queries.of(() -> timeline("").andExpect(jsonPath("$.length()").value(10)));
-		assertThat(ten).isEqualTo(one).isLessThanOrEqualTo(26);
-		assertThat(tenDepartures).isEqualTo(oneDeparture).isLessThanOrEqualTo(20);
+		assertThat(ten).isEqualTo(one).isLessThanOrEqualTo(27);
+		assertThat(tenDepartures).isEqualTo(oneDeparture).isLessThanOrEqualTo(21);
 	}
 
 	@Test
@@ -566,6 +566,37 @@ class RideDiscoveryTests {
 		reason(id, bearer, "", "NOT_AVAILABLE");
 		db.execute("UPDATE ride.rides SET status = 'IN_PROGRESS' WHERE id = ?", id);
 		reason(id, bearer, "", "NOT_AVAILABLE");
+	}
+
+	/** Nobody could pay for such a ride, so it is offered again only when the driver may take cash. */
+	@Test
+	void ridesOfDriversWhoMayNotTakeCashAreNotOffered() throws Exception {
+		UUID good = published(fixtures.driver(), morning(1), 3);
+		UUID cashOnly = published(driver, morning(1), 3);
+		mayTakeCash(false);
+		assertThat(ids(search(between(0, 4, 1)), 1)).containsExactly(good.toString());
+		timeline("").andExpect(jsonPath("$.length()").value(1));
+		reason(cashOnly, bearer, "", "CASH_NOT_AVAILABLE");
+		reason(cashOnly, bearer, "?seats=4", "CASH_NOT_AVAILABLE");
+		reason(cashOnly, driver.bearer(), "", "OWN_RIDE");
+
+		// With another way to pay it stays, without cash.
+		db.execute("UPDATE ride.rides SET digital_allowed = true WHERE id = ?", cashOnly);
+		ids(search(between(0, 4, 1)), 2);
+		ids(search(between(0, 4, 1, "\"paymentPreference\":\"CASH\"")), 1);
+		db.execute("UPDATE ride.rides SET digital_allowed = false WHERE id = ?", cashOnly);
+
+		mayTakeCash(true);
+		ids(search(between(0, 4, 1)), 2);
+		details(cashOnly, "").andExpect(jsonPath("$.bookable").value(true));
+	}
+
+	private void mayTakeCash(boolean allowed) {
+		db.execute("INSERT INTO settlement.driver_cash_positions (driver_id, unsettled_rides_count, outstanding_minor, "
+				+ "max_rides_threshold, max_amount_threshold_minor, cash_eligible, restriction_reason) "
+				+ "VALUES (?, 10, 1000, 10, 100000, false, 'MAX_RIDES') ON CONFLICT (driver_id) DO UPDATE SET "
+				+ "unsettled_rides_count = ?, cash_eligible = ?, restriction_reason = ?", driver.id(), allowed ? 0 : 10,
+				allowed, allowed ? null : "MAX_RIDES");
 	}
 
 	@Test

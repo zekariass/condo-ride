@@ -1,9 +1,11 @@
 import { RefreshControl } from 'react-native';
 import { useRouter } from 'expo-router';
 
+import { useWallet } from '@/api/earnings';
 import { useUpcomingRides } from '@/api/rides';
 import { Notice, Loading } from '@/components/driver/parts';
 import { PublishNotice } from '@/components/driver/entry';
+import { CashNotice } from '@/components/earnings/parts';
 import { LoadFailed } from '@/components/trips/parts';
 import { NextTripCard, TripsByDay } from '@/components/trips/ride-cards';
 import { AppText, Button, EmptyState, Screen } from '@/components/ui';
@@ -31,8 +33,10 @@ export default function DriverToday() {
   // Keeps the role and publishing permission in step with the server while driving.
   const profile = useFreshDriverProfile();
   const query = useUpcomingRides();
+  const wallet = useWallet();
   useFresh(query.refetch);
-  const pull = usePull(() => Promise.all([query.refetch(), profile.refetch()]));
+  useFresh(wallet.refetch);
+  const pull = usePull(() => Promise.all([query.refetch(), profile.refetch(), wallet.refetch()]));
 
   const greeting = { morning: m.home.greetingMorning, afternoon: m.home.greetingAfternoon, evening: m.home.greetingEvening }[greetingPeriod(now)];
   const name = session.status === 'signedIn' ? session.user.firstName : null;
@@ -43,6 +47,7 @@ export default function DriverToday() {
   return (
     <Screen title={name ? `${greeting}, ${name}` : greeting} refreshControl={<RefreshControl {...pull} />}>
       <PublishNotice />
+      <CashNotice />
       {query.data ? (
         <>
           {query.isError ? <Notice tone="warning" icon="wifiOff" body={m.common.offline} /> : null}

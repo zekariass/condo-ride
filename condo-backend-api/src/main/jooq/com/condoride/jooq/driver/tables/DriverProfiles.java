@@ -13,6 +13,11 @@ import com.condoride.jooq.driver.tables.records.DriverProfilesRecord;
 import com.condoride.jooq.identity.tables.Users.UsersPath;
 import com.condoride.jooq.ride.tables.RecurringSchedules.RecurringSchedulesPath;
 import com.condoride.jooq.ride.tables.Rides.RidesPath;
+import com.condoride.jooq.settlement.tables.CashLimits.CashLimitsPath;
+import com.condoride.jooq.settlement.tables.CommissionLiabilities.CommissionLiabilitiesPath;
+import com.condoride.jooq.settlement.tables.DriverCashEligibilityHistory.DriverCashEligibilityHistoryPath;
+import com.condoride.jooq.settlement.tables.DriverCashPositions.DriverCashPositionsPath;
+import com.condoride.jooq.settlement.tables.RideEarnings.RideEarningsPath;
 
 import java.time.Instant;
 import java.util.Arrays;
@@ -289,6 +294,71 @@ public class DriverProfiles extends TableImpl<DriverProfilesRecord> {
             _rides = new RidesPath(this, null, com.condoride.jooq.ride.Keys.RIDES__RIDES_DRIVER_FKEY.getInverseKey());
 
         return _rides;
+    }
+
+    private transient CashLimitsPath _cashLimits;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>settlement.cash_limits</code> table
+     */
+    public CashLimitsPath cashLimits() {
+        if (_cashLimits == null)
+            _cashLimits = new CashLimitsPath(this, null, com.condoride.jooq.settlement.Keys.CASH_LIMITS__CASH_LIMITS_DRIVER_FKEY.getInverseKey());
+
+        return _cashLimits;
+    }
+
+    private transient CommissionLiabilitiesPath _commissionLiabilities;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>settlement.commission_liabilities</code> table
+     */
+    public CommissionLiabilitiesPath commissionLiabilities() {
+        if (_commissionLiabilities == null)
+            _commissionLiabilities = new CommissionLiabilitiesPath(this, null, com.condoride.jooq.settlement.Keys.COMMISSION_LIABILITIES__COMMISSION_LIABILITIES_DRIVER_FKEY.getInverseKey());
+
+        return _commissionLiabilities;
+    }
+
+    private transient DriverCashEligibilityHistoryPath _driverCashEligibilityHistory;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>settlement.driver_cash_eligibility_history</code> table
+     */
+    public DriverCashEligibilityHistoryPath driverCashEligibilityHistory() {
+        if (_driverCashEligibilityHistory == null)
+            _driverCashEligibilityHistory = new DriverCashEligibilityHistoryPath(this, null, com.condoride.jooq.settlement.Keys.DRIVER_CASH_ELIGIBILITY_HISTORY__DRIVER_CASH_ELIGIBILITY_HISTORY_DRIVER_FKEY.getInverseKey());
+
+        return _driverCashEligibilityHistory;
+    }
+
+    private transient DriverCashPositionsPath _driverCashPositions;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>settlement.driver_cash_positions</code> table
+     */
+    public DriverCashPositionsPath driverCashPositions() {
+        if (_driverCashPositions == null)
+            _driverCashPositions = new DriverCashPositionsPath(this, null, com.condoride.jooq.settlement.Keys.DRIVER_CASH_POSITIONS__DRIVER_CASH_POSITIONS_DRIVER_FKEY.getInverseKey());
+
+        return _driverCashPositions;
+    }
+
+    private transient RideEarningsPath _rideEarnings;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>settlement.ride_earnings</code> table
+     */
+    public RideEarningsPath rideEarnings() {
+        if (_rideEarnings == null)
+            _rideEarnings = new RideEarningsPath(this, null, com.condoride.jooq.settlement.Keys.RIDE_EARNINGS__RIDE_EARNINGS_DRIVER_FKEY.getInverseKey());
+
+        return _rideEarnings;
     }
 
     @Override

@@ -28,9 +28,9 @@ import org.springframework.stereotype.Service;
 
 /**
  * Whether a passenger could ask to join rides on their way now (technical design §8.3), for whoever shows them. It asks
- * the rules of {@link Bookability}, so what search offers can be quoted at once. Two things only the quote says, as it
- * does for rides that have not started: that the passenger travels elsewhere at that time, and that the driver may not
- * take cash.
+ * the rules of {@link Bookability}, so what search offers can be quoted at once. That the passenger travels elsewhere at
+ * that time only the quote says, as it does for rides that have not started. Whether the driver may take cash is the same
+ * question for every kind of ride: whoever shows them asks {@link CashEligibility#restricted}.
  *
  * <p>Reads only, and with the same few queries however many sections are asked about.
  */

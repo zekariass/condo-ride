@@ -27,6 +27,9 @@ public interface Vehicles {
 	/** {@link #ofDriver} for several drivers at once, by driver id; drivers without a vehicle are left out. */
 	Map<UUID, List<VehicleView>> ofDrivers(Collection<UUID> driverIds);
 
+	/** For lists: the plate as people read it, by vehicle id; unknown ids are left out. One query. */
+	Map<UUID, String> plates(Collection<UUID> vehicleIds);
+
 	/** Sets the approved seats and status, with an audit row. Requires an active transaction. */
 	VehicleView approve(UUID vehicleId, int passengerSeats, UUID staffId);
 

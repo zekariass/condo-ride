@@ -57,7 +57,8 @@ function origin(url: string | undefined): string | null {
 
 /**
  * Documents are shown straight from object storage through short-lived signed links (A02e), so the storage origin
- * is allowed for images and frames (PDFs). `STORAGE_PUBLIC_ORIGIN` takes one or more origins separated by spaces or
+ * is allowed for images and frames (PDFs), and for connections: receipts of payments go straight from the browser to
+ * storage through a signed upload (A08). `STORAGE_PUBLIC_ORIGIN` takes one or more origins separated by spaces or
  * commas; locally the API signs links for `http://127.0.0.1:58333` (its storage.public-endpoint), so both spellings
  * of the local SeaweedFS are allowed by default. Map tiles come from OSM or the configured style. No nonces: the
  * console uses partial prerendering, which cannot carry one, so inline scripts are allowed (Next.js CSP guide,
@@ -77,7 +78,7 @@ function contentSecurityPolicy(): string {
     `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' data: blob: ${tiles} ${storage}`.trim(),
-    `connect-src 'self' ${tiles}${isDev ? " ws: wss:" : ""}`,
+    `connect-src 'self' ${tiles} ${storage}${isDev ? " ws: wss:" : ""}`,
     "worker-src 'self' blob:",
     "font-src 'self' data:",
     `frame-src ${files}`,

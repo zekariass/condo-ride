@@ -55,6 +55,29 @@ import type {
   FareTableRequest,
 } from "./api-types-m3a";
 import type { LiveRides, RidePage, RideQuery } from "./api-types-m3c";
+import type {
+  Approval,
+  ApprovalQuery,
+  ApprovalRejection,
+  ApprovalVersion,
+  CashLimits,
+  CashPosition,
+  DriverLimitsRequest,
+  DriverPosition,
+  EvidenceLink,
+  EvidenceRequest,
+  EvidenceTicket,
+  FinanceChecks,
+  FinanceSummary,
+  GeneralLimitsRequest,
+  Liability,
+  LiabilityFilter,
+  OverrideRequest,
+  Page,
+  PositionQuery,
+  SettlementRequest,
+  Transaction,
+} from "./api-types-m4";
 
 const A = "/admin/v1";
 
@@ -280,3 +303,84 @@ export function listRides(q: RideQuery) {
 
 /** Every ride that is ready to depart or on its way, without pages: the map shows them together. */
 export const listLiveRides = () => api<LiveRides>("GET", `${A}/rides/live`);
+
+// ---------- payments: commission on cash rides (FINANCE_OFFICER asks; FINANCE_APPROVER decides) ----------
+
+export const getFinanceSummary = cache(() => api<FinanceSummary>("GET", `${A}/finance/summary`));
+
+/** Most owed first. `query`: a name, or the last 4 digits or more of the phone. */
+export function listPositions(q: PositionQuery) {
+  return api<Page<CashPosition>>("GET", `${A}/cash-positions`, { query: q });
+}
+
+export const getPosition = cache((driverId: string) => api<DriverPosition>("GET", `${A}/cash-positions/${id(driverId)}`));
+
+/** OPEN oldest first, as payments settle them; CLOSED newest first. */
+export function listLiabilities(driverId: string, status: LiabilityFilter, cursor?: string, limit?: number) {
+  return api<Page<Liability>>("GET", `${A}/cash-positions/${id(driverId)}/liabilities`, { query: { status, cursor, limit } });
+}
+
+export function listTransactions(driverId: string, cursor?: string, limit?: number) {
+  return api<Page<Transaction>>("GET", `${A}/cash-positions/${id(driverId)}/transactions`, { query: { cursor, limit } });
+}
+
+export const getCashLimits = cache(() => api<CashLimits>("GET", `${A}/cash-limits`));
+
+export function listApprovals(q: ApprovalQuery) {
+  return api<Page<Approval>>("GET", `${A}/approvals`, { query: q });
+}
+
+export const getApproval = (approvalId: string) => api<Approval>("GET", `${A}/approvals/${id(approvalId)}`);
+
+/**
+ * 403 OWN_REQUEST for your own; 412 PRECONDITION_FAILED when it changed; 409 INVALID_STATE (with `detail`) when somebody
+ * was faster, and also when the change itself is no longer possible: then the request is still PENDING.
+ */
+export function approveApproval(approvalId: string, body: ApprovalVersion, idempotencyKey: string) {
+  return api<Approval>("POST", `${A}/approvals/${id(approvalId)}/approve`, { body, idempotencyKey });
+}
+
+export function rejectApproval(approvalId: string, body: ApprovalRejection, idempotencyKey: string) {
+  return api<Approval>("POST", `${A}/approvals/${id(approvalId)}/reject`, { body, idempotencyKey });
+}
+
+/** Only the person who asked; anybody else gets 403 NOT_OWNER. */
+export function withdrawApproval(approvalId: string, body: ApprovalVersion, idempotencyKey: string) {
+  return api<Approval>("POST", `${A}/approvals/${id(approvalId)}/withdraw`, { body, idempotencyKey });
+}
+
+/** A short-lived signed link to the receipt; every call is audited. Fetch it only when the receipt is opened. */
+export function viewEvidence(approvalId: string) {
+  return api<EvidenceLink>("GET", `${A}/approvals/${id(approvalId)}/evidence`);
+}
+
+/** Where the browser may put one receipt of exactly this type and size. */
+export function createEvidence(body: EvidenceRequest, idempotencyKey: string) {
+  return api<EvidenceTicket>("POST", `${A}/finance/evidence`, { body, idempotencyKey });
+}
+
+// Requests answer 202 with the open approval. Nothing changes until somebody else approves it.
+
+export function requestSettlement(driverId: string, body: SettlementRequest, idempotencyKey: string) {
+  return api<Approval>("POST", `${A}/cash-positions/${id(driverId)}/settlements`, { body, idempotencyKey });
+}
+
+export function requestOverride(driverId: string, body: OverrideRequest, idempotencyKey: string) {
+  return api<Approval>("POST", `${A}/cash-positions/${id(driverId)}/override`, { body, idempotencyKey });
+}
+
+export function requestDriverLimits(driverId: string, body: DriverLimitsRequest, idempotencyKey: string) {
+  return api<Approval>("POST", `${A}/cash-positions/${id(driverId)}/limits`, { body, idempotencyKey });
+}
+
+export function requestGeneralLimits(body: GeneralLimitsRequest, idempotencyKey: string) {
+  return api<Approval>("POST", `${A}/cash-limits`, { body, idempotencyKey });
+}
+
+export function requestCorrection(liabilityId: string, kind: "reversal" | "write-off", reason: string, idempotencyKey: string) {
+  return api<Approval>("POST", `${A}/liabilities/${id(liabilityId)}/${kind}`, { body: { reason }, idempotencyKey });
+}
+
+export const getChecks = cache(() => api<FinanceChecks>("GET", `${A}/finance/checks`));
+
+export const runChecks = () => api<FinanceChecks>("POST", `${A}/finance/checks/run`);

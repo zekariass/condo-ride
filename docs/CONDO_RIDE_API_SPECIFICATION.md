@@ -190,15 +190,16 @@ Route alerts are managed through `/v1/me/saved-routes` (§2.1). When a matching 
 | POST | `/v1/driver/rides/{id}/start` **(I)** | `{deviceRecordedAt?}` → DriverRide (`IN_PROGRESS`): the vehicle leaves the first pickup stop. From 10 minutes before the departure, otherwise `INVALID_STATE`. `BOOKINGS_UNRESOLVED` with `bookingIds` while a passenger of the first stop is neither boarded, no-show nor cancelled; `DRIVER_NOT_ELIGIBLE` |
 | POST | `/v1/driver/rides/{id}/operate-anyway` **(I)** | A `CONDITIONAL` ride operates whatever its minimum says → DriverRide. Before `conditionalDeadlineAt`, otherwise `INVALID_STATE`; repeating it is harmless |
 | POST | `/v1/driver/rides/{id}/events` **(I per event)** | Batched stop, boarding, no-show, cash and drop-off events, online or offline replay (§3.7) |
-| POST | `/v1/driver/rides/{id}/complete` **(I)** | → `COMPLETED`; returns the passengers and estimated earnings (§3.8) |
+| POST | `/v1/driver/rides/{id}/complete` **(I)** | → `COMPLETED`; settles the ride; returns the passengers, earnings and commission owed (§3.8) |
 | GET | `/v1/driver/rides/{id}/requests` | Passengers who ask to join the ride on its way (§3.11) |
 | POST | `/v1/driver/rides/{id}/cancel` **(I)** | `{reason}` (1–500 characters) → DriverRide. Only before the ride starts, otherwise `INVALID_STATE` |
 | POST | `/v1/driver/bookings/{bookingId}/accept` **(I)** | Accept a request to join the ride on its way (§3.11) |
 | POST | `/v1/driver/bookings/{bookingId}/reject` **(I)** | Decline it, with an optional reason |
 | POST | `/v1/driver/earnings/estimate` | RideDraft → Estimate: planned times, fares, full-occupancy earnings (§3.10). Stores nothing |
-| GET | `/v1/driver/wallet` | Earnings, prepaid, commission owed, cash eligibility |
-| GET | `/v1/driver/wallet/transactions` | History with ride drill-down |
-| GET | `/v1/driver/liabilities?status=` | Liabilities by ride |
+| GET | `/v1/driver/wallet` | Commission owed, prepaid and earnings balance, cash eligibility, where to pay (§3.9) |
+| GET | `/v1/driver/wallet/transactions?cursor=&limit=` | What changed the commission owed and the prepaid balance, newest first (§3.9) |
+| GET | `/v1/driver/liabilities?status=OPEN\|CLOSED&cursor=&limit=` | Commission by ride: `OPEN` (default) oldest first, `CLOSED` newest first (§3.9) |
+| GET | `/v1/driver/earnings?period=DAY\|WEEK\|MONTH&date=` | Fares, commission and trips of a period (§3.9) |
 | POST | `/v1/driver/deposits` **(I)** | Prepaid deposit → payment intent |
 | POST | `/v1/driver/settlements` **(I)** | Direct settlement payment `{liabilityIds?}` → payment intent |
 | POST | `/v1/driver/prepaid-refund-requests` **(I)** | Request a refund of the unused prepaid balance |
@@ -266,12 +267,13 @@ Route alerts are managed through `/v1/me/saved-routes` (§2.1). When a matching 
 - **Operations:** `communities`, `places` (including the hub compliance check), `pickup-zones`, `routes` and versions/locations, reverse-route links, `directional-pricing-rules`, `policies`, `feature-flags`, `notification-templates`.
 - **Passengers:** `passengers` (restrict, unrestrict). Drivers: §2.9.2. Staff: §2.9.3. Vehicles: §2.9.4. Fares and commission: §2.9.5.
 - **Rides:** reading: §2.9.6. `rides` (cancel, complete-on-behalf with evidence), `bookings` (including segment allocations and en-route participation tracking).
-- **Finance:** `payments`, `refunds` (create, approve, record manual), `payouts` (batches, approve), `liabilities` (adjust, reverse, write-off via approvals), `cash-positions` (override via approval), `ledger/journals` (read; manual journal via approval), `reconciliation` (runs, exceptions, resolve).
+- **Finance:** cash commission: §2.9.8. `payments`, `refunds` (create, approve, record manual), `payouts` (batches, approve), `ledger/journals` (read; manual journal via approval), `reconciliation` (runs, exceptions, resolve).
+- **Finance checks (M4):** `GET /admin/v1/finance/checks` (FINANCE_OFFICER, FINANCE_APPROVER, PLATFORM_ADMIN) → `{ "lastRun"?: { "at", "ok", "findings": [{ "check", "count", "repaired" }] } }`; `POST /admin/v1/finance/checks/run` (FINANCE_OFFICER, FINANCE_APPROVER) runs them now, returns the same and is audited. Only failed checks are listed: `JOURNALS_BALANCE`, `BALANCES_MATCH_POSTINGS`, `LIABILITIES_MATCH_ALLOCATIONS`, `RECEIVABLES_MATCH_LIABILITIES`, `POSITIONS_MATCH_LIABILITIES`, `RIDES_SETTLED` (payments document §10). `repaired` is above zero for cash positions only.
 - **Rewards:** `reward-programmes`, `campaigns`, `awards`, `waivers`, promotion/reward spend versus commission and contribution margin.
 - **Support and safety:** `support-cases`, `incidents`, `sos-events`.
-- **Reporting and audit:** `reports/*` including directional demand/supply, peak-hour demand heatmaps, unfulfilled route alerts, `regulatory-exports/*`, `audit-logs`, `approvals` (list, approve, reject).
+- **Reporting and audit:** `reports/*` including directional demand/supply, peak-hour demand heatmaps, unfulfilled route alerts, `regulatory-exports/*`, `audit-logs`. Approvals: §2.9.7.
 
-Every admin mutation writes to `admin.audit_logs`. Endpoints that move money create an `approval_request` when dual control applies, and return `202 PENDING_APPROVAL`.
+Every admin mutation writes to `admin.audit_logs`. Endpoints that need a second person change nothing: they create an approval request and return it with `202` (§2.9.7).
 
 #### 2.9.1 Geography and routes (M1)
 
@@ -410,6 +412,62 @@ Roles: `PLATFORM_ADMIN` or `OPERATIONS_MANAGER`. Read only. Nothing about passen
 - **AdminLiveRide** = `{ride: AdminRide, position?, nextStop?, delayMinutes, attention?}` with `position` and `nextStop` as in RideLive (§2.3). `delayMinutes` is measured at the next stop, 0 when on time or early.
 - **attention**, the most urgent one: `OVERDUE` (3 hours after the planned arrival), `LATE_START` (not started 10 minutes after the departure), `STALE_POSITION` (under way, no position for 5 minutes).
 
+#### 2.9.7 Approvals (M4)
+
+Changes that need two people. A finance officer asks (§2.9.8), somebody else decides, and approving carries the change out in the same transaction.
+
+| Method | Path | Role | Body → response |
+|---|---|---|---|
+| GET | `/admin/v1/approvals?status=&type=&targetId=&cursor=&limit=` | `FINANCE_OFFICER`, `FINANCE_APPROVER` | → `{items:[Approval], nextCursor?}`, newest first. `status`: one of the five below, or `DECIDED` for all that are not `PENDING`, latest decision first |
+| GET | `/admin/v1/approvals/{id}` | the same | → Approval |
+| POST | `/admin/v1/approvals/{id}/approve` **(I)** | `FINANCE_APPROVER` | `{version}` → Approval (`EXECUTED`) |
+| POST | `/admin/v1/approvals/{id}/reject` **(I)** | `FINANCE_APPROVER` | `{version, reason}` (5–500 characters) → Approval (`REJECTED`) |
+| POST | `/admin/v1/approvals/{id}/withdraw` **(I)** | the requester | `{version}` → Approval (`WITHDRAWN`) |
+
+- **Approval** = `{id, type, status: PENDING|EXECUTED|REJECTED|WITHDRAWN|EXPIRED, target:{type: DRIVER|LIABILITY|GENERAL, id, label}, details, reason, requestedBy:{id, name}, requestedAt, expiresAt, decidedBy?:{id, name}, decidedAt?, decisionReason?, version, mine}`. `label` is the driver's name, also for a liability; the general limits have the target id `GENERAL`. `mine`: the caller asked for it.
+- **details**, as things were when the request was made; which members are there depends on `type`:
+
+| `type` | `details` |
+|---|---|
+| `MANUAL_SETTLEMENT` | `amount, method, reference, paidOn, evidenceUrlAvailable, outstanding` (owed by the driver) |
+| `LIABILITY_REVERSAL`, `LIABILITY_WRITE_OFF` | `rideId, routeCode, amount, outstanding` (of the liability) |
+| `CASH_OVERRIDE` | `until?` (absent: end the override), `currentMaxRides, currentMaxAmount, outstanding` |
+| `CASH_LIMITS` | `maxRides?, maxAmount?` (absent: back to the general limits), `currentMaxRides, currentMaxAmount, outstanding?` (not for the general limits) |
+
+- **Two people:** the requester gets `403 OWN_REQUEST` when approving or rejecting, whatever roles they hold. Withdrawing somebody else's request is `403 NOT_OWNER`.
+- **One decision:** of two people deciding at once, one wins and the other gets `409 INVALID_STATE`. So does any decision on a closed or overdue request. A wrong `version` on an open one is `412 PRECONDITION_FAILED`.
+- **When the change is no longer possible** (for example the liability was closed meanwhile), approving fails with the reason of the change itself, mostly `INVALID_STATE`; nothing changes and the request stays `PENDING`, to be rejected or withdrawn.
+- One open request per type and target; another one is `409 INVALID_STATE`. Requests expire after 14 days (`condoride.approvals.open-for`).
+- Audit actions: `APPROVAL_{REQUESTED|APPROVED|REJECTED|WITHDRAWN|EXPIRED|EVIDENCE_VIEWED}`. They name type and target, never the bank reference.
+
+#### 2.9.8 Finance (M4)
+
+Reading the summary and drivers' positions needs `FINANCE_OFFICER`, `FINANCE_APPROVER` or `OPERATIONS_MANAGER`; everything else a finance role; asking for a change `FINANCE_OFFICER`. `PLATFORM_ADMIN` alone gets `403`. Phone numbers are always masked.
+
+| Method | Path | Body → response |
+|---|---|---|
+| GET | `/admin/v1/finance/summary` | → `{outstanding, driversOwing, driversRestricted, driversNearLimit, pendingApprovals, commissionThisMonth, settledThisMonth}` |
+| GET | `/admin/v1/cash-positions?status=OWING\|NEAR_LIMIT\|RESTRICTED\|OWN_LIMITS\|ALL&query=&cursor=&limit=` | → `{items:[CashPosition], nextCursor?}`, most owed first. `query`: part of the name, or at least the last 4 digits of the phone number |
+| GET | `/admin/v1/cash-positions/{driverId}` | → CashPosition + `{pending?:[Approval], history:[{at, eligible, reason, unsettledRides, outstanding, by?}]}` (the last 20 changes). `pending` includes requests about the driver's liabilities |
+| GET | `/admin/v1/cash-positions/{driverId}/liabilities?status=OPEN\|CLOSED&cursor=&limit=` | → `{items:[{id, rideId, route:{code, nameEn, nameAm}, plate, completedAt, cashFares, amount, outstanding, status}], nextCursor?}`. `OPEN` oldest first (the order in which they are paid), otherwise newest first |
+| GET | `/admin/v1/cash-positions/{driverId}/transactions?cursor=&limit=` | → the driver's statement (§3.9) with `approvalId?` and `reference?` |
+| POST | `/admin/v1/finance/evidence` **(I)** | `{contentType: image/jpeg\|image/png\|application/pdf, sizeBytes}` (at most 10 MB) → 201 `{evidenceId, upload:{url, headers, expiresAt}}`; PUT the file to `url` with these headers |
+| GET | `/admin/v1/approvals/{id}/evidence` | → `{url, contentType, expiresAt}`, valid for 5 minutes. Audited |
+| POST | `/admin/v1/cash-positions/{driverId}/settlements` **(I)** | `{amount, method: BANK_TRANSFER\|TELEBIRR, reference, paidOn, evidenceId, reason?}` → 202 Approval |
+| POST | `/admin/v1/cash-positions/{driverId}/override` **(I)** | `{until, reason}`, an instant at most 30 days ahead, or `{end: true, reason}` to end the active override → 202 Approval |
+| POST | `/admin/v1/cash-positions/{driverId}/limits` **(I)** | `{maxRides, maxAmount, reason}` or `{useGeneral: true, reason}` → 202 Approval |
+| GET | `/admin/v1/cash-limits` | → `{maxRides, maxAmount, since?, pending?: Approval, driversWithOwnLimits, warningAtPercent}`; `since` is absent while the configured limits apply |
+| POST | `/admin/v1/cash-limits` **(I)** | `{maxRides, maxAmount, reason}` → 202 Approval |
+| POST | `/admin/v1/liabilities/{id}/reversal` **(I)** | `{reason}` → 202 Approval. The ride should not have cost commission; what was paid for it becomes prepaid balance |
+| POST | `/admin/v1/liabilities/{id}/write-off` **(I)** | `{reason}` → 202 Approval. Gives up what is still unpaid |
+
+- **CashPosition** = `{driver:{id, name, phoneMasked}, unsettledRides, maxRides, outstanding, maxOutstanding, prepaid, state, overrideUntil?, oldestOwedSince?, ownLimits}`. **state:** `OVERRIDE` (cash is allowed until `overrideUntil`, whatever is owed), `RESTRICTED` (a limit is reached), `NEAR_LIMIT` (80% of either limit, `condoride.settlement.warning-at-percent`) or `OK`. Drivers who never had a cash ride are not listed; their detail shows zeros.
+- **Operations managers** get no `pending`, and neither `approvalId` nor `reference` in transactions.
+- **This month** starts on the first in Addis Ababa. `commissionThisMonth` is the commission of the rides completed since then, without what was reversed; `settledThisMonth` is commission paid since then, by transfer or from prepaid balances.
+- **Transfers:** ETB 1 to ETB 100,000, paid today or at most 60 days ago. What is more than the driver owes becomes prepaid balance. The reference is stored in capitals without spaces and must then have 3–64 letters, digits or `/ . _ # -`. A reference that is open or was approved with the same method is `409 REFERENCE_ALREADY_USED`; after a rejection, withdrawal or expiry it is free again.
+- **Evidence** belongs to the officer who uploaded it and to one request. Sending the request checks size and content: `400 VALIDATION_FAILED` on `evidenceId`, `409 INVALID_STATE` when the file has not arrived or was used before (also by a request that was turned down: upload it again). At most 60 uploads per person and hour.
+- **Limits:** 1 to 100 rides and ETB 100 to ETB 100,000. `reason` has 5–500 characters; for a transfer it is optional.
+
 ## 3. Critical contracts
 
 ### 3.1 Shared search criteria
@@ -501,7 +559,7 @@ Request: `{ "criteria": {…}, "tab": "DEPARTING_SOON", "limit": 20, "cursor": "
 | Member | Meaning |
 |---|---|
 | `status` | Ride status. `candidateType` is `EN_ROUTE_RIDE` exactly while it is `IN_PROGRESS` |
-| `bookable`, `notBookableReason` | The reason is present exactly when `bookable` is false: `OWN_RIDE`, `ALREADY_ASKED` (started, and the caller has a booking on it or asked to join it before), `NOT_AVAILABLE` (started and takes nobody on its way, or driver, vehicle, documents or route no longer valid), `CUTOFF_PASSED` (not started), `NOT_REACHABLE` (started: the pickup is passed or less than 180 s away, or the vehicle's position is not known) or `FULL` (not enough seats for this section), checked in this order |
+| `bookable`, `notBookableReason` | The reason is present exactly when `bookable` is false: `OWN_RIDE`, `ALREADY_ASKED` (started, and the caller has a booking on it or asked to join it before), `NOT_AVAILABLE` (started and takes nobody on its way, or driver, vehicle, documents or route no longer valid), `CUTOFF_PASSED` (not started), `CASH_NOT_AVAILABLE` (the ride can only be paid in cash, and its driver owes too much commission to take it at present), `NOT_REACHABLE` (started: the pickup is passed or less than 180 s away, or the vehicle's position is not known) or `FULL` (not enough seats for this section), checked in this order |
 | `needsDriverApproval` | Booking now asks the driver instead of confirming at once: the ride is on its way and `bookable` |
 | `enRoute`, `position` | Only when `needsDriverApproval`. `enRoute` as in §3.2; `position` `{lat, lng}` is where the vehicle is to three decimals (about 100 m). The exact one is only for people on the ride (`live`, §2.3) |
 | `bookingCutoffAt` | |
@@ -660,7 +718,7 @@ Response `201` (absent members are left out):
 - The fare charged is always the quote's. A quote belongs to one passenger (otherwise `NOT_FOUND`), expires, and is used once; both later cases are `QUOTE_EXPIRED`.
 - The full plate is shown because the passenger must find the car. `plate` is left out until the booking has been confirmed: a request to join that waits, was refused, expired or was withdrawn never shows it. The driver's first name is the one verified with the documents; the last name and phone number are not shown.
 - `boarding` is present only while the booking is `CONFIRMED`. `qrPayload` is `v1.<payload>.<signature>`: payload = base64url JSON `{b: bookingId, r: rideId, s: seats, exp: epoch seconds}` with `exp` 3 hours after the planned arrival; signature = base64url Ed25519 over the ASCII text `v1.<payload>`.
-- Errors: `QUOTE_EXPIRED`, `SEATS_UNAVAILABLE`, `RIDE_NOT_BOOKABLE` (ride, driver, vehicle, documents or route no longer valid, or the caller's own ride), `BOOKING_CUTOFF_PASSED`, `INVALID_STOPS`, `CASH_NOT_AVAILABLE`, `PAYMENT_METHOD_NOT_ALLOWED`, `DUPLICATE_ACTIVE_BOOKING`, `OVERLAPPING_BOOKING`. A quote also returns `FARE_NOT_AVAILABLE` and `RATE_LIMITED`.
+- Errors: `QUOTE_EXPIRED`, `SEATS_UNAVAILABLE`, `RIDE_NOT_BOOKABLE` (ride, driver, vehicle, documents or route no longer valid, or the caller's own ride), `BOOKING_CUTOFF_PASSED`, `INVALID_STOPS`, `CASH_NOT_AVAILABLE` (the driver owes too much commission to take cash; quotes answer it too), `PAYMENT_METHOD_NOT_ALLOWED`, `DUPLICATE_ACTIVE_BOOKING`, `OVERLAPPING_BOOKING`. A quote also returns `FARE_NOT_AVAILABLE` and `RATE_LIMITED`.
 - Later: exact pins (`pickupAlternativeAcceptedAt`, `ROUTE_INCOMPATIBLE`, `PICKUP_DISTANCE_EXCEEDED`), promotional credit, and passenger restrictions (`PASSENGER_RESTRICTED`, `DIGITAL_PAYMENT_REQUIRED`).
 - **Joining a ride on its way.** The same two calls accept a ride that is `IN_PROGRESS` with `enRouteBookingEnabled`; the cutoff does not apply then. The booking is `participationType: EN_ROUTE` and `status: PENDING_DRIVER_APPROVAL` with `driverResponseExpiresAt`; its seats are held while the driver decides (§3.11). `pickup.at` and `dropoff.at` are the estimates at that moment. `enRoute: { "estimatedPickupAt": "2026-12-08T04:33:00Z", "waitingTimeMinutes": 8, "stopsAway": 2 }` is current and present until the passenger is on board; `stopsAway` includes the pickup. A quote made before the start stays valid, and the booking then becomes a request.
   Errors: `PICKUP_NOT_REACHABLE` (the stop is passed or less than 180 s away, or the vehicle's position is not known), `JOIN_REQUEST_CLOSED` (one request per passenger and ride, whatever became of it).
@@ -749,28 +807,64 @@ Request: `{ "deviceRecordedAt"? }`. An implausible time (§3.7) is replaced by t
     "digitalFares": { "amountMinor": 0,     "currency": "ETB" },
     "commission":   { "amountMinor": 1800,  "currency": "ETB" },
     "net":          { "amountMinor": 16200, "currency": "ETB" }
+  },
+  "commissionStatus": {
+    "owedForThisRide": { "amountMinor": 1300, "currency": "ETB" },
+    "paidFromPrepaid": { "amountMinor": 500,  "currency": "ETB" },
+    "totalOwed":       { "amountMinor": 7200, "currency": "ETB" },
+    "cashEligibility": { "eligible": true, "warning": false, "unsettledRides": 3, "maxRides": 10, "…": "as in §3.9" }
   }
 }
 ```
 
 - Only from `IN_PROGRESS`, otherwise `INVALID_STATE`. `BOARDED` bookings with recorded cash become `COMPLETED`; requests to join that nobody answered expire.
 - `BOOKINGS_UNRESOLVED` with `bookingIds` while a booking is `CONFIRMED`, or on board without a word about the cash. Nothing has changed then.
-- `passengers` and `noShows` count travellers, one per seat. `earnings` are estimates from the bookings; nothing is posted before M4, which adds waivers and the wallet. Cash that was not collected counts neither as a fare nor for the commission.
+- `passengers` and `noShows` count travellers, one per seat. Cash that was not collected counts neither as a fare nor for the commission.
+- The ride is settled in the same transaction (payments document §8.3): if that fails, the ride is not completed. `earnings` and `commissionStatus` come from the amounts stored with the bookings. `owedForThisRide` is what is left after `paidFromPrepaid`, which is everything the prepaid balance paid at once.
 
 ### 3.9 Driver wallet — `GET /v1/driver/wallet`
 
 ```json
 {
-  "earningsBalance": { "amountMinor": 5600, "currency": "ETB" },
-  "nextPayout": { "scheduledAt": "2026-12-14T06:00:00Z", "minimum": { "amountMinor": 20000, "currency": "ETB" } },
-  "prepaidBalance": { "amountMinor": 0, "currency": "ETB" },
-  "prepaidMaxBalance": { "amountMinor": 500000, "currency": "ETB" },
-  "commissionOwed": { "amountMinor": 7200, "currency": "ETB" },
-  "liabilities": [ { "rideId": "…", "completedAt": "…", "amount": {…}, "outstanding": {…} } ],
-  "cashEligibility": { "eligible": true, "unsettledRides": 3, "maxRides": 10, "outstanding": {…}, "maxOutstanding": {…}, "warningAtPercent": 80 },
-  "rewards": { "commissionFreeJourneysRemaining": 2 }
+  "commissionOwed":  { "amountMinor": 7200, "currency": "ETB" },
+  "prepaidBalance":  { "amountMinor": 0, "currency": "ETB" },
+  "earningsBalance": { "amountMinor": 0, "currency": "ETB" },
+  "cashEligibility": {
+    "eligible": true, "warning": false,
+    "unsettledRides": 3, "maxRides": 10,
+    "outstanding":    { "amountMinor": 7200, "currency": "ETB" },
+    "maxOutstanding": { "amountMinor": 100000, "currency": "ETB" },
+    "warningAtPercent": 80
+  },
+  "payTo": [ { "bankEn": "…", "bankAm": "…", "accountName": "…", "accountNumber": "…" } ],
+  "oldestOwedSince": "2026-12-05T05:12:00Z"
 }
 ```
+
+All endpoints of this section need the role `DRIVER` and only show the caller's own data.
+
+- `cashEligibility`: reaching either limit ends new cash bookings (`eligible: false`, with `reason` `MAX_RIDES`, `MAX_AMOUNT` or `BOTH`). `warning` is true from `warningAtPercent` of either limit on, also after it was reached. `overrideUntil` is present while finance allows cash in spite of the limits.
+- `payTo` are Condo Ride's own accounts (`condoride.settlement.pay-to`). Empty: tell the driver to get in touch. `oldestOwedSince` is absent when nothing is owed.
+- `earningsBalance` is always 0 until rides can be paid digitally (M6). Payouts, deposits by gateway and rewards come with their milestones.
+
+**Commission by ride — `GET /v1/driver/liabilities`:** `{ "items": [{ "id", "rideId", "route": { "code", "nameEn", "nameAm" }, "completedAt", "cashFares", "amount", "outstanding", "status" }], "nextCursor"? }`. `OPEN` lists `OPEN` and `PARTIALLY_SETTLED`, in the order in which they are paid; `CLOSED` lists `SETTLED`, `REVERSED` and `WRITTEN_OFF`.
+
+**Transactions — `GET /v1/driver/wallet/transactions`:** `{ "items": [{ "id", "at", "type", "amount", "rideId"?, "routeCode"? }], "nextCursor"? }`. Amounts are above zero; the type says what they did. `rideId` is left out when a payment covered several rides.
+
+| Type | Commission owed | Prepaid balance |
+|---|---|---|
+| `COMMISSION` (a cash ride ended) | + | |
+| `PAYMENT` (the part of a payment that paid commission) | − | |
+| `FROM_PREPAID` | − | − |
+| `TO_PREPAID` (the rest of a payment, or what a correction gave back) | | + |
+| `CORRECTION` (the ride should not have cost commission) | − | |
+| `WRITE_OFF` | − | |
+
+**Earnings — `GET /v1/driver/earnings?period=DAY|WEEK|MONTH&date=YYYY-MM-DD`:** `{ "period", "from", "to", "net", "previousNet", "fares", "cashFares", "digitalFares", "commission", "trips", "riders", "seatFillPercent"?, "days": [{ "date", "net", "trips" }] }`.
+
+- The period contains `date`, in Addis Ababa: that day, the week from Monday, or the Gregorian month. Default: today. A date in the future or more than 13 months ago is `VALIDATION_FAILED`.
+- `net` is fares minus commission; commission that was reversed does not count. `previousNet` is that of the period before, to compare with: the whole of it once the asked period is over. While that is still running (it contains today in Addis Ababa), only the same number of days from the start of the period before: on a Wednesday, Monday to Wednesday of last week; on the 12th, days 1 to 12 of last month, at most to the end of that month. `days` has every day of the period, also those without trips and those to come.
+- `seatFillPercent` is travellers carried per seat offered, at most 100 (a seat can be sold twice on different sections); absent without trips.
 
 ### 3.10 Publish a ride — `POST /v1/driver/rides` **(I)**
 
@@ -889,6 +983,7 @@ STOMP 1.2 over WebSocket at `/ws`, text frames. The `CONNECT` frame carries `Aut
 | `ACCOUNT_DISABLED` | 403 | The account is suspended or closed (sign-in and token refresh) |
 | `INVALID_CREDENTIALS` / `MFA_REQUIRED` / `MFA_INVALID` | 401 | Staff sign-in: wrong email or password; MFA not enrolled yet; wrong or reused code (`attemptsRemaining`). An unusable `mfaToken` is `UNAUTHENTICATED` |
 | `FORBIDDEN` / `NOT_OWNER` | 403 | Role or ownership check failed |
+| `OWN_REQUEST` | 403 | Admin dual control: the requester cannot approve or reject (§2.9.7) |
 | `NOT_FOUND` | 404 | Also returned for resources the caller may not see (avoids enumeration) |
 | `IDEMPOTENCY_KEY_REUSED` | 409 | |
 | `REQUEST_IN_PROGRESS` | 409 | The first request with this idempotency key has not finished |
@@ -909,7 +1004,7 @@ STOMP 1.2 over WebSocket at `/ws`, text frames. The `CONNECT` frame carries `Aut
 | `BOOKINGS_UNRESOLVED`, `INVALID_STATE` | 409 | Ride operations. `BOOKINGS_UNRESOLVED` lists `bookingIds`. `INVALID_STATE` is also a state-machine move that is not allowed (for example a route status change) and a unique natural key already in use (route `code`, community `slug`; with `errors[{field}]`). Any other unique, foreign-key or exclusion conflict with stored data is `INVALID_STATE` without `errors` |
 | `FEATURE_DISABLED` | 403 | Flag-gated capability (for example wallet top-ups) |
 | `RATE_LIMITED` | 429 | `Retry-After` header and `retryAfterSeconds` member |
-| `PENDING_APPROVAL` | 202 | Admin dual control |
+| `REFERENCE_ALREADY_USED` | 409 | A transfer with this method and reference is recorded or waiting for approval (§2.9.8) |
 | `INTERNAL_ERROR` / `SERVICE_UNAVAILABLE` | 500 / 503 | Unexpected failure; quote the `correlationId` to support |
 
 ## 5. Security requirements per endpoint

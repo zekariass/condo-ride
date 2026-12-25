@@ -61,6 +61,14 @@ export function formatAddisDate(iso: string): string {
   return Number.isNaN(d.getTime()) ? iso : dateOnly.format(d);
 }
 
+const dayMonth = new Intl.DateTimeFormat("en-GB", { timeZone: ADDIS_TZ, day: "numeric", month: "short" });
+
+/** "30 Dec" for an instant, in Addis Ababa time. */
+export function formatAddisDayMonth(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : dayMonth.format(d);
+}
+
 /** "14 Mar 2028" for a calendar date (`YYYY-MM-DD`, no time zone). */
 export function formatDay(day: string): string {
   const d = new Date(`${day}T00:00:00Z`);

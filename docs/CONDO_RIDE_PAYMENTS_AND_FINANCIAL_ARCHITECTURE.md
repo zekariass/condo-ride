@@ -170,7 +170,7 @@ In the same transaction:
 
 - Insert `settlement.commission_liabilities` (one per ride; `UNIQUE(ride_id)`) with amount 24.00, outstanding 24.00, status `OPEN`.
 - Update `settlement.driver_cash_positions`: increment the unsettled count, add to the outstanding amount, recompute eligibility.
-- Write an outbox event.
+- If eligibility changed, write history and an outbox event (`DriverCashEligibilityChanged`).
 
 If the driver has a prepaid balance and auto-apply is on (default), allocation J6 follows immediately.
 
@@ -217,9 +217,9 @@ If the liabilities were meanwhile settled by another source, so the payment exce
 
 If online settlement is unavailable (provider outage, or before gateway go-live), a finance officer may record a driver's verified bank or telebirr transfer to Condo Ride's account:
 
-- Evidence and the bank reference are mandatory.
+- Evidence and the bank reference are mandatory. A reference is recorded once per method (bank transfer, telebirr) unless its request was rejected, withdrawn or expired.
 - A finance approver must approve (dual control).
-- Journal: Dr bank, Cr driver commission receivable. The allocation `source_type` is `ADJUSTMENT`.
+- Journal: Dr bank, Cr driver commission receivable (oldest first) and, for what is left, Cr driver prepaid balance. The allocation `source_type` is `ADJUSTMENT`, its `source_ref` the approval.
 
 This is an exception path with its own reconciliation report. It does not replace the three agreed methods.
 
@@ -302,7 +302,7 @@ The driver's fare and the commission base stay at 200 because the promotion is p
 | Digital no-show | Treated as retained per `no_show.digital.driver_share_bps` (default 100% of the fare to the driver, commission applies) |
 | Driver cancellation or no-show | Full refund, including any promotion (Cr passenger promotional balance) |
 | Refund after completion (dispute upheld) | Reverse J2 proportionally (Dr driver earnings payable, Dr commission revenue, Cr refunds payable). If earnings were already paid out, the driver's payable may go negative only through a "driver receivable — adjustments" account, recovered from future proceeds |
-| Cash ride invalidated or dispute upheld | Reverse J4: Dr commission revenue, Cr driver commission receivable. If already settled, credit back the original allocation source |
+| Cash ride invalidated or dispute upheld | Reverse J4: Dr commission revenue, Cr driver commission receivable for what is outstanding. What had already been paid, from whatever source, is credited to the driver prepaid balance, which then pays the driver's other open liabilities (J6) |
 
 **Refund destinations**
 
@@ -388,12 +388,16 @@ eligible = override_active
                AND outstanding_minor < max_amount_threshold)
 ```
 
-"Reaching" a threshold means `count ≥ max` or `amount ≥ max`, either of which disables cash. **[AGREED]** Thresholds resolve from policy (driver override > category > global) and are copied into the row on each recomputation, for an audit trail.
+"Reaching" a threshold means `count ≥ max` or `amount ≥ max`, either of which disables cash. **[AGREED]** Thresholds are the driver's own (`settlement.cash_limits`), else the general ones there, else `condoride.settlement.default-limits` (10 rides, ETB 1,000; `D-28`), and are copied into the row on each recomputation, for an audit trail. Finance changes them with approval. A warning starts at 80% of either threshold.
+
+The row is created when it is first needed, and eligibility is always judged with the current time, so an override ends on its own.
 
 ### 8.2 Enforcement points (all inside a transaction that locks the position row `FOR UPDATE`)
 
 1. Confirming a cash booking (Browse, Smart search, en-route booking, recurring instance generation).
-2. A driver publishing a ride with cash allowed. Allowed when ineligible, but the ride accepts digital only until the driver is eligible again; the UI explains this.
+2. Accepting a request to join a ride on its way.
+
+A driver may publish rides while ineligible. Such a ride takes no cash until the driver is eligible again; while it can be paid in no other way, search and timeline leave it out and its details say `CASH_NOT_AVAILABLE`. Quotes, search, details and timeline read eligibility without the lock.
 
 ### 8.3 Ride completion order (one transaction per ride)
 
@@ -409,6 +413,8 @@ eligible = override_active
 7. Recompute eligibility. If it changed, write history and an outbox event (`DriverCashEligibilityChanged`).
 8. Write reward-progress and cashback events to the outbox (processed asynchronously, idempotently).
 
+Built in M4: steps 1, 2, J4 of step 4, 5, J6 of step 6, and 7. Waivers come with rewards (M7), digital fares with M6; until then a digitally paid booking makes the completion fail instead of dropping the driver's money.
+
 ### 8.4 FIFO allocation algorithm
 
 ```text
@@ -421,10 +427,10 @@ allocate(driverId, sourceType, sourceRef, available):
       available -= a
       if L.status == SETTLED: position.unsettled_rides_count -= 1
       position.outstanding_minor -= a
-  post one journal for the total allocated (idempotency key = sourceType:sourceRef:ALLOC)
+  post one journal for the total allocated (idempotency key derived from the event, e.g. RIDE_COMPLETED:{rideId}:PREPAID)
 ```
 
-Invariant (checked nightly): `L.outstanding = L.amount − Σ allocations − reversals`, and the position equals the recomputation over open liabilities.
+Invariant (checked nightly): `L.outstanding = L.amount − Σ allocations − L.reduced`, where `reduced` is what a reversal or write-off took off, and the position equals the recomputation over open liabilities.
 
 ### 8.5 Honouring existing cash bookings [RECOMMENDATION]
 
@@ -432,7 +438,7 @@ When a driver becomes ineligible, cash bookings already confirmed on future ride
 
 ### 8.6 Overrides
 
-A finance approver can set `override_until` with a reason, recorded in the audit log and eligibility history. Overrides expire automatically.
+A finance officer asks for an override of at most 30 days, or to end one, with a reason; a finance approver decides (§11). It is recorded in the audit log and eligibility history. Overrides expire automatically. The same goes for the general limits and for a driver's own.
 
 ## 9. Wallets
 
@@ -471,15 +477,19 @@ The app shows each part separately, with transaction history drill-down to rides
 | Payouts submitted vs provider transfer status | Daily | Reverse failed payouts (J8 reversal) |
 | Gateway clearing balance vs provider-reported balance (`GET /v1/balances` for Chapa) | Daily | Variance report |
 | Bank statement vs J13 settlements | Daily/weekly | Manual match |
-| Materialised balances vs ledger sums | Nightly | Alert; must be zero |
-| Liabilities vs allocations; cash positions vs recomputation | Nightly | Alert; auto-repair the position row, never the ledger |
+| Journals balance; materialised balances vs ledger sums | Nightly | Alert; must be zero |
+| Liabilities vs allocations; account 1310 of each driver vs open liabilities; cash positions vs recomputation | Nightly | Alert; auto-repair the position row, never the ledger |
+| Completed rides with collected cash vs ride earnings and liabilities | Nightly | Alert |
 | Booking funds held for rides completed more than 24 h ago | Daily | Stuck completion → operations |
 
-Reconciliation runs and exceptions are stored (`payment.reconciliation_runs`, `payment.reconciliation_exceptions`). Exceptions have owners, states (`OPEN`, `INVESTIGATING`, `RESOLVED`, `WRITTEN_OFF`) and require a resolution note. Nothing is silently discarded. **[AGREED]**
+The nightly checks run at 02:30 in Addis Ababa from one snapshot of the database, and whenever finance asks; results are kept in `settlement.check_runs`.
+
+Reconciliation runs and exceptions with providers are stored (`payment.reconciliation_runs`, `payment.reconciliation_exceptions`). Exceptions have owners, states (`OPEN`, `INVESTIGATING`, `RESOLVED`, `WRITTEN_OFF`) and require a resolution note. Nothing is silently discarded. **[AGREED]**
 
 ## 11. Controls
 
 - **Dual approval** (requester ≠ approver): manual journals, write-offs, refunds above the threshold, payout batches above the threshold, cash-limit overrides, changes to commission rules or cash thresholds, and changes to a driver's payout destination initiated by staff.
+- Cash commission (M4) uses this for manual settlements, reversals, write-offs, overrides and limits: API specification §2.9.7 and §2.9.8.
 - **No balance edits.** Admins create adjustment journals with a reason code; they cannot edit balances.
 - **Daily close:** a report of journals by type, revenue, expenses and clearing balances, exportable for accounting.
 - **Commercial spend control:** promotion and reward expenditure is reported daily against commission revenue and contribution margin by route, direction and campaign; configurable alerts require finance review when spend exceeds approved ratios.

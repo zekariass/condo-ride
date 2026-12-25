@@ -5,7 +5,9 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Vibration, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
+import { useRouter } from 'expo-router';
 
+import { moneyChanged } from '@/api/earnings';
 import { queryClient } from '@/api/queries';
 import { rideKeys } from '@/api/rides';
 import { runApi, runKeys, useJoinRequests } from '@/api/runs';
@@ -23,7 +25,7 @@ import { colors, radius, spacing } from '@/theme/tokens';
 import { nameOf } from '@/trips/texts';
 import { useDevParams } from '@/trips/dev-params';
 
-import { RiderRow } from './parts';
+import { RiderRow, SmallButton } from './parts';
 
 const ATTENTION = [0, 500, 200, 500];
 /** A tap meant for the previous request must not answer the next one. */
@@ -69,6 +71,7 @@ export function JoinRequestPanel({ view, request, more, now, onDecided }: {
   const i18n = useI18n();
   const { m, language } = i18n;
   const dev = useDevParams();
+  const router = useRouter();
   const [busy, setBusy] = useState<Answer | null>(null);
   const [trouble, setTrouble] = useState<'unknown' | 'cash' | null>(null);
   const [armed, setArmed] = useState(false);
@@ -93,6 +96,7 @@ export function JoinRequestPanel({ view, request, more, now, onDecided }: {
     if (decision === 'unknown' || decision === 'cash') {
       setBusy(null);
       setTrouble(decision);
+      if (decision === 'cash') moneyChanged();
       return;
     }
     queryClient.setQueryData<JoinRequest[]>(runKeys.requests(view.ride.id), (old) =>
@@ -161,6 +165,7 @@ export function JoinRequestPanel({ view, request, more, now, onDecided }: {
           {trouble === 'cash' ? m.run.requestCash : m.run.requestUnknown}
         </AppText>
       ) : null}
+      {trouble === 'cash' ? <SmallButton label={m.run.requestCashLink} onPress={() => router.push('/driving/commission')} /> : null}
       <View style={styles.choice}>
         <BigButton label={m.run.decline} busy={busy === 'reject'} disabled={!!busy || !armed} onPress={() => void answer('reject')} />
         <BigButton primary label={m.run.accept} busy={busy === 'accept'} disabled={!!busy || !armed} onPress={() => void answer('accept')} />

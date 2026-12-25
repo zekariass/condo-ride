@@ -278,7 +278,7 @@ States: `CREATED`, `PENDING`, `SUCCEEDED`, `FAILED`, `EXPIRED`, `CANCELLED`. Ver
 
 ### 8.5 Commission liability
 
-`OPEN` → `PARTIALLY_SETTLED` → `SETTLED`; `OPEN`/`PARTIALLY_SETTLED` → `REVERSED` (ride invalidated or dispute upheld) or `WRITTEN_OFF` (finance approver, dual control).
+`OPEN` → `PARTIALLY_SETTLED` → `SETTLED`; `OPEN`/`PARTIALLY_SETTLED`/`SETTLED` → `REVERSED` (ride invalidated or dispute upheld; what had been paid becomes prepaid balance) and `OPEN`/`PARTIALLY_SETTLED` → `WRITTEN_OFF`, both by finance with dual control.
 
 ### 8.6 Driver verification
 
@@ -352,7 +352,7 @@ WHERE r.status IN ('PUBLISHED','READY_TO_DEPART')
   AND r.booking_cutoff_at > now()
   AND r.driver_id <> :passenger
   AND (:category IS NULL OR r.vehicle_category_code = :category)
-  AND (:payment <> 'CASH' OR r.cash_allowed)                 -- driver cash eligibility joins in M4
+  AND (:payment <> 'CASH' OR r.cash_allowed)                 -- driver cash eligibility is checked afterwards, for all drivers at once
   AND (
     SELECT min(seg.capacity_seats - seg.seats_reserved)
       FROM ride.ride_segments seg
@@ -415,7 +415,7 @@ For saved routes, a ride matches if both the origin and destination lie within a
 
 Re-check: ride bookable; driver and vehicle eligible; no conflicting journey; route/direction still compatible; pickup still reachable (en-route); detours within limits (en-route); segment seats free (atomic allocation); fare quote not expired, re-quoting if it is and requiring consent if the fare increased; cash eligibility under lock. Stale results fail gracefully with refreshed alternatives. **[AGREED]**
 
-`booking.application.Bookability` does this for quotes (no locks) and bookings (under the ride lock). Its rules for rides on their way also decide what search, ride details and the timeline show (`JoinableRides`), so a passenger is not offered what the quote refuses. Exceptions, for every kind of ride: an overlapping booking and the driver's cash eligibility are only checked by the quote and the booking. Driver, vehicle, documents and route are read without locks: publishing locks driver → vehicle → ride, so taking them after the ride could deadlock. Nothing is lost: suspending a driver cancels the rides under the ride lock, and a booking that got in just before is cancelled with the ride. Cash eligibility is the port `CashEligibility`, which always says yes until settlement (M4) implements it.
+`booking.application.Bookability` does this for quotes (no locks) and bookings (under the ride lock). Its rules for rides on their way also decide what search, ride details and the timeline show (`JoinableRides`), so a passenger is not offered what the quote refuses. Exception, for every kind of ride: an overlapping booking is only checked by the quote and the booking. Driver, vehicle, documents and route are read without locks: publishing locks driver → vehicle → ride, so taking them after the ride could deadlock. Nothing is lost: suspending a driver cancels the rides under the ride lock, and a booking that got in just before is cancelled with the ride. Cash eligibility is the port `CashEligibility` of the booking module, implemented by settlement, so that booking does not depend on it. `mayTakeCash` locks the driver's cash position until the end of the transaction (booking, and accepting a request to join); `restricted` reads many drivers at once without a lock (quotes, search, details, timeline). A ride that can only be paid in cash and whose driver may not take it is left out of search and timeline; its details say `CASH_NOT_AVAILABLE`.
 
 ## 10. Seat inventory and booking consistency
 
@@ -444,7 +444,7 @@ insert booking_segment_allocations(booking_id, segment_seq, seats, ACTIVE)
 write history + outbox event
 ```
 
-Because rows are always locked in ascending `seq`, concurrent overlapping reservations serialise without deadlock. A multi-segment, multi-seat reservation is all-or-nothing. The passenger's lock comes first so that one person cannot book two overlapping rides at the same moment. The order everywhere is passenger → ride → bookings → segments.
+Because rows are always locked in ascending `seq`, concurrent overlapping reservations serialise without deadlock. A multi-segment, multi-seat reservation is all-or-nothing. The passenger's lock comes first so that one person cannot book two overlapping rides at the same moment. The order everywhere is passenger → ride → bookings → segments → the driver's cash position → commission liabilities (`created_at`, `id`) → ledger balances (by account id). An approval row is locked before all of them.
 
 The ride module offers these steps to booking through `ride.application.Rides`:
 
@@ -497,7 +497,10 @@ Consumers are idempotent: `platform.processed_events(consumer, event_id)` has a 
 | Payment status polling for `PENDING` intents | 1 min with backoff | Covers missed webhooks |
 | Provider settlement import and reconciliation | Daily (configurable) | |
 | Payout batch | Weekly (configurable) | Requires finance approval above a threshold |
-| Cash position recompute (safety net) | Hourly | Recomputes from liabilities; alerts on drift |
+| Cash position upkeep (`cash-position-upkeep`) | 5 min | Records overrides that ended (they stop counting at once, without the job) and applies changed default limits |
+| Finance checks (`finance-checks`) | Daily, 02:30 Addis Ababa | Payments document §10. Repairs cash positions, never the ledger; findings are logged as `ERROR` with ids only |
+| Approval expiry (`approval-expiry`) | Hourly | Requests nobody decided within `condoride.approvals.open-for` (14 days). A new request also closes overdue ones first |
+| Transfer evidence clean-up (`evidence-cleanup`) | Daily, 03:10 in Addis Ababa | Upload objects older than a day, and receipts that never became part of a request |
 | Reward period close and award issuance | Hourly / at period end | |
 | Document expiry reminders and suspension | Daily | |
 | Search log purge (`search-purge`) | Daily | `demand.match_searches` older than `condoride.demand.search-retention` (90 days) |
@@ -519,6 +522,8 @@ Each event has `eventId` (UUID), `type`, `version`, `occurredAt`, `aggregateId`,
 `RideStopPassed` is published once for each stop, in the transaction that sets `departed_at`: when the driver starts, when the vehicle is seen beyond the stop, or when a stop event reports it. Leaving a stop also leaves every earlier one.
 
 The events of the booking module carry ids, seats, statuses, reason codes and, for `CashCollectionRecorded`, the amount; never a PIN, a QR payload, a position, or the passenger's or driver's words. `BookingDriverAccepted` is followed by `BookingConfirmed` for a cash booking. `PassengerBoarded`, `PassengerNoShow` (with `flagged`), `PassengerDroppedOff` and `CashCollectionRecorded` have both `recordedAt` (the driver's phone) and `at` (the server); a second `CashCollectionRecorded` for a booking corrects the first.
+
+`DriverCashEligibilityChanged` is the only settlement event published so far (M4): `driverId`, `eligible`, the restriction, what caused it, the unpaid rides and the amount owed. `CommissionLiabilityCreated` and `CommissionLiabilitySettled` follow when something consumes them.
 
 ## 12. Pricing engine
 
@@ -544,6 +549,14 @@ The full design is in the payments document. Key decisions:
 - Gateway payments are captured at booking and held as a liability until completion or refund.
 - Cash commission liabilities are created at ride completion, settled FIFO from three sources, and drive the cash-eligibility row (`settlement.driver_cash_positions`), which is locked during cash booking confirmation.
 - Payouts of driver earnings go through the provider payout API or a manual bank batch.
+
+**Dual control** (`admin.application.Approvals`, payments §11):
+
+- A module asks with a type, a target and a payload; the `admin` module knows nothing about their meaning. The module's `ApprovalHandler` for that type carries the change out. `ApprovalTargets` and `StaffNames` are ports for the names that are shown, implemented by the module that owns the target and by `identity`.
+- Approving locks the request, checks that somebody else asked, runs the handler and closes the request in one transaction. There is no state between approved and done. If the handler refuses, all of it is rolled back and the request stays open.
+- **Lock order:** approval request, cash position, liabilities, ledger balances. No external call under these locks.
+- **Evidence** takes the path of driver documents (§20.3): a presigned upload, then a copy to a key without an upload URL, checked for size and content before the transaction. Two requests with one bank reference are serialised by an advisory lock on it, with a unique index behind.
+- Bank references are in the request only. Neither logs nor the audit trail repeat them.
 
 ## 14. Rewards engine
 

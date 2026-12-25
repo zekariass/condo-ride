@@ -43,8 +43,9 @@ demand.match_searches ; demand.route_alert_matches
 passenger.saved_routes ─> geo.routes                                   -- route alerts
 pricing.fare_tables ─< pricing.fare_table_entries ; pricing.distance_fare_rules ; pricing.directional_pricing_rules ; pricing.commission_rules ; pricing.fare_quotes
 payment.payment_intents ─< payment.payment_intent_targets ; payment.provider_events ; payment.refunds ; payment.payouts
-ledger.ledger_accounts ─< ledger.ledger_postings >─ ledger.ledger_journals ; ledger.account_balances ; ledger.wallet_holds
-settlement.ride_earnings ; settlement.commission_liabilities ─< settlement.settlement_allocations ; settlement.driver_cash_positions
+ledger.ledger_accounts ─< ledger.ledger_postings >─ ledger.ledger_journals ; ledger.account_balances ; ledger.wallet_holds (later)
+settlement.ride_earnings ; settlement.commission_liabilities ─< settlement.settlement_allocations
+settlement.driver_cash_positions ─< settlement.driver_cash_eligibility_history ; settlement.cash_limits ; settlement.executed_decisions ; settlement.check_runs ; settlement.settled_since
 reward.driver_reward_programmes ─< reward.driver_reward_awards ─< reward.commission_waivers
 reward.passenger_campaigns ─< reward.promo_credit_lots ─< reward.promo_redemptions ; reward.referrals
 ```
@@ -1045,6 +1046,8 @@ CREATE TABLE payment.reconciliation_exceptions (
 
 ## 12. Ledger
 
+Built in M4 (`V19__ledger.sql`), except `wallet_holds`, which comes with wallets. The chart of accounts is the enum `LedgerAccount`; the migration creates the platform's accounts, the others appear when they are first used.
+
 ```sql
 CREATE TABLE ledger.ledger_accounts (
   id uuid PRIMARY KEY,
@@ -1073,14 +1076,16 @@ CREATE INDEX ON ledger.ledger_journals (business_ref_type, business_ref_id);
 CREATE TABLE ledger.ledger_postings (
   id bigserial PRIMARY KEY,
   journal_id uuid NOT NULL REFERENCES ledger.ledger_journals(id),
-  account_id uuid NOT NULL REFERENCES ledger.ledger_accounts(id),
+  account_id uuid NOT NULL,
   direction text NOT NULL CHECK (direction IN ('DEBIT','CREDIT')),
   amount_minor bigint NOT NULL CHECK (amount_minor > 0),                 -- ★
   currency char(3) NOT NULL,
-  sub_ref_type text, sub_ref_id uuid                                      -- e.g. booking id for 2110 sub-ledger
+  sub_ref_type text, sub_ref_id uuid,                                     -- e.g. booking id for 2110 sub-ledger
+  FOREIGN KEY (account_id, currency) REFERENCES ledger.ledger_accounts (id, currency)   -- ★ never another currency
 );
 CREATE INDEX ON ledger.ledger_postings (account_id, id);
--- ★ Deferred constraint trigger: for each journal, SUM(debits) = SUM(credits) per currency; journals are immutable.
+-- ★ Deferred constraint triggers: each journal has at least two postings, SUM(debits) = SUM(credits) per currency, and
+-- nothing is added to it after its own transaction. Triggers refuse UPDATE, DELETE and TRUNCATE on journals and postings.
 
 CREATE TABLE ledger.account_balances (                 -- materialised; updated in the same transaction as postings
   account_id uuid PRIMARY KEY REFERENCES ledger.ledger_accounts(id),
@@ -1102,6 +1107,8 @@ CREATE TABLE ledger.wallet_holds (
 
 ## 13. Settlement
 
+Built in M4 (`V20__settlement.sql`). Triggers refuse changes to `settlement_allocations`, `cash_limits` and `driver_cash_eligibility_history`.
+
 ```sql
 CREATE TABLE settlement.ride_earnings (               -- one row per completed ride; explanation for drivers
   ride_id uuid PRIMARY KEY REFERENCES ride.rides(id),
@@ -1110,6 +1117,8 @@ CREATE TABLE settlement.ride_earnings (               -- one row per completed r
   commission_digital_minor bigint NOT NULL, commission_cash_minor bigint NOT NULL,
   waived_minor bigint NOT NULL DEFAULT 0, tax_minor bigint NOT NULL DEFAULT 0,
   net_to_earnings_minor bigint NOT NULL,
+  riders int NOT NULL, seats_offered int NOT NULL,     -- travellers carried, one per seat
+  completed_at timestamptz NOT NULL,
   journal_ids uuid[] NOT NULL, computed_at timestamptz NOT NULL
 );
 
@@ -1120,6 +1129,8 @@ CREATE TABLE settlement.commission_liabilities (
   commission_minor bigint NOT NULL, tax_minor bigint NOT NULL DEFAULT 0,
   amount_minor bigint NOT NULL CHECK (amount_minor > 0),
   outstanding_minor bigint NOT NULL CHECK (outstanding_minor >= 0),
+  reduced_minor bigint NOT NULL DEFAULT 0,             -- what a reversal or write-off took off the outstanding part
+  closing_journal_id uuid,                             -- of the reversal or write-off
   status text NOT NULL CHECK (status IN ('OPEN','PARTIALLY_SETTLED','SETTLED','REVERSED','WRITTEN_OFF')),
   journal_id uuid NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), settled_at timestamptz,
   CHECK (outstanding_minor <= amount_minor),
@@ -1151,8 +1162,40 @@ CREATE TABLE settlement.driver_cash_positions (
 CREATE TABLE settlement.driver_cash_eligibility_history (
   id uuid PRIMARY KEY, driver_id uuid NOT NULL, cash_eligible boolean NOT NULL,
   unsettled_rides_count int NOT NULL, outstanding_minor bigint NOT NULL,
-  thresholds jsonb NOT NULL, reason text NOT NULL, actor_type text NOT NULL, actor_id uuid,
+  thresholds jsonb NOT NULL,                           -- {maxRides, maxAmountMinor, overrideUntil?}
+  reason text NOT NULL,                                -- RIDE_COMPLETED, PAYMENT_RECEIVED, COMMISSION_REVERSED, COMMISSION_WRITTEN_OFF,
+                                                       -- OVERRIDE_SET, OVERRIDE_REMOVED, OVERRIDE_ENDED, LIMITS_CHANGED, REPAIRED
+  note text, approval_id uuid,                         -- the words of the approved request
+  actor_type text NOT NULL, actor_id uuid,
   at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE settlement.cash_limits (                  -- the latest row counts; none: condoride.settlement.default-limits
+  id uuid PRIMARY KEY,
+  driver_id uuid REFERENCES driver.driver_profiles(user_id),                -- null: everybody without limits of their own
+  max_rides int, max_amount_minor bigint,              -- both null: the driver is back on the general limits
+  approval_id uuid NOT NULL UNIQUE, created_by uuid NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE settlement.executed_decisions (           -- ★ an approved decision is carried out once
+  approval_id uuid PRIMARY KEY, action text NOT NULL, target_id uuid, executed_at timestamptz NOT NULL
+);
+CREATE TABLE settlement.check_runs (                   -- results of the nightly finance checks
+  id uuid PRIMARY KEY, started_at timestamptz NOT NULL, finished_at timestamptz NOT NULL,
+  ok boolean NOT NULL, findings jsonb NOT NULL         -- [{check, count, repaired}]
+);
+CREATE TABLE settlement.settled_since (                -- one row: rides completed before this were never settled
+  only_row boolean PRIMARY KEY DEFAULT true, at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE settlement.transfer_evidence (            -- receipts of transfers that finance staff record
+  id uuid PRIMARY KEY, uploaded_by uuid NOT NULL REFERENCES identity.staff_users(id),
+  upload_key text,                                     -- where the browser puts the file; NULL once that object is deleted
+  storage_key text,                                    -- the checked copy, which no upload URL reaches
+  content_type text NOT NULL CHECK (content_type IN ('image/jpeg','image/png','application/pdf')),
+  size_bytes bigint NOT NULL CHECK (size_bytes BETWEEN 1 AND 10485760),
+  approval_id uuid UNIQUE REFERENCES admin.approval_requests(id),              -- ★ one request, one receipt
+  created_at timestamptz NOT NULL, attached_at timestamptz,
+  CHECK ((approval_id IS NULL) = (storage_key IS NULL) AND (approval_id IS NULL) = (attached_at IS NULL))
 );
 ```
 
@@ -1292,12 +1335,31 @@ CREATE TABLE admin.audit_logs (
   at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (id, at)
 ) PARTITION BY RANGE (at);
 CREATE TABLE admin.approval_requests (
-  id uuid PRIMARY KEY, action_type text NOT NULL, payload jsonb NOT NULL, reason text NOT NULL,
-  requested_by uuid NOT NULL, approved_by uuid,
-  status text NOT NULL CHECK (status IN ('PENDING','APPROVED','REJECTED','EXECUTED','EXPIRED')),
-  created_at timestamptz NOT NULL DEFAULT now(), decided_at timestamptz,
-  CHECK (approved_by IS NULL OR approved_by <> requested_by)                   -- ★ dual control
+  id uuid PRIMARY KEY, action_type text NOT NULL, target_type text NOT NULL, target_id text NOT NULL,
+  payload jsonb NOT NULL,                              -- what the handler needs: ids and amounts
+  summary jsonb NOT NULL,                              -- what the approver is shown, as it was when asked
+  reason text NOT NULL,
+  status text NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING','EXECUTED','REJECTED','WITHDRAWN','EXPIRED')),
+  requested_by uuid NOT NULL REFERENCES identity.staff_users(id), requested_at timestamptz NOT NULL,
+  expires_at timestamptz NOT NULL CHECK (expires_at > requested_at),
+  decided_by uuid REFERENCES identity.staff_users(id), -- the requester for WITHDRAWN; NULL for EXPIRED
+  decided_at timestamptz, decision_reason text,        -- a reason is required for REJECTED
+  version int NOT NULL DEFAULT 0,
+  CHECK (CASE status                                                           -- ★ dual control
+    WHEN 'EXECUTED' THEN decided_by IS NOT NULL AND decided_by <> requested_by
+    WHEN 'REJECTED' THEN decided_by IS NOT NULL AND decided_by <> requested_by
+    WHEN 'WITHDRAWN' THEN decided_by IS NOT NULL AND decided_by = requested_by
+    ELSE decided_by IS NULL END),
+  CHECK ((status = 'PENDING') = (decided_at IS NULL))
 );
+CREATE UNIQUE INDEX ON admin.approval_requests (action_type, target_type, target_id)
+  WHERE status = 'PENDING';                                                    -- ★ one open request per type and target
+CREATE UNIQUE INDEX ON admin.approval_requests ((payload->>'method'), (payload->>'reference'))
+  WHERE action_type = 'MANUAL_SETTLEMENT' AND status IN ('PENDING','EXECUTED');  -- ★ a transfer is recorded once
+CREATE INDEX ON admin.approval_requests (requested_at DESC, id DESC);
+CREATE INDEX ON admin.approval_requests (decided_at DESC, id DESC) WHERE status <> 'PENDING';
+CREATE INDEX ON admin.approval_requests (target_id, requested_at DESC, id DESC);
+CREATE INDEX ON admin.approval_requests (expires_at) WHERE status = 'PENDING';
 CREATE TABLE admin.policy_settings (
   id uuid PRIMARY KEY, key text NOT NULL, scope_type text NOT NULL, scope_id text,
   value jsonb NOT NULL, version int NOT NULL, effective_from timestamptz NOT NULL,
@@ -1348,10 +1410,12 @@ CREATE INDEX ON platform.idempotency_records (expires_at);
 | One active booking per passenger per ride | Partial unique index |
 | A passenger has no two active bookings at the same time | Advisory transaction lock per passenger around the overlap check |
 | A fare quote is booked at most once | `UNIQUE (fare_quote_id)` |
-| Journals balance | Deferred constraint trigger, plus the nightly check |
+| Journals balance and never change | Deferred constraint triggers, append-only triggers, plus the nightly check |
 | Balances equal the ledger | Same-transaction update, plus the nightly comparison |
 | One liability and one waiver per ride | `UNIQUE (ride_id)` |
 | Rewards issued once | Unique keys on qualifying rides and awards |
+| A driver over the cash limits gets no new cash booking | The booking locks the row of `driver_cash_positions`, as completions, payments and corrections do |
+| An approved finance decision is carried out once | Primary key of `executed_decisions` |
 | Allocations never exceed outstanding | Row lock + `CHECK (outstanding_minor >= 0)` |
 | Exactly two driver reward types | `CHECK` on `reward_type` |
 | No pickups at unchecked hubs | `CHECK` on `geo.places` |
@@ -1375,6 +1439,7 @@ CREATE INDEX ON platform.idempotency_records (expires_at);
 | Audit logs | 7 years (assumption) |
 | Ledger, payments and receipts | Statutory period (assume 10 years until confirmed) |
 | KYC documents | Duration of the relationship + the required period |
+| Receipts of recorded transfers | Like the ledger; upload objects and receipts that never became part of a request: 1 day |
 | Deleted accounts | Pseudonymised; financial records retained |
 
 ---

@@ -10,6 +10,8 @@ import type { DriverRide } from '@/api/ride-types';
 import type { EventResult, JoinRequest, ManifestPassenger, RunEvent, RunRide } from '@/api/run-types';
 import { pinCheckOf } from '@/running/boarding';
 
+import { settleTrip } from './earnings-answers';
+
 const RUN_SCENARIOS = [
   /** Published, an hour or less to go. */
   'ahead',
@@ -243,6 +245,7 @@ function command(action: string): Response {
   return json({
     rideId: ride.id, status: 'COMPLETED', completedAt: iso(Date.now()), passengers: seats('BOARDED', 'COMPLETED'), noShows: seats('NO_SHOW'),
     earnings: { cashFares: etb(paid), digitalFares: etb(0), commission: etb(paid / 10), net: etb(paid * 0.9) },
+    commissionStatus: settleTrip(paid, paid / 10),
   });
 }
 

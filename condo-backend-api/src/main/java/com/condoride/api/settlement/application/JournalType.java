@@ -1,0 +1,19 @@
+package com.condoride.api.settlement.application;
+
+/** {@code ledger_journals.journal_type} of what this module posts (payments document §6). */
+enum JournalType {
+
+	/** J4 */
+	CASH_COMMISSION,
+	/** J6 */
+	PREPAID_APPLIED,
+	/** J3 */
+	PROCEEDS_APPLIED,
+	/** J7 */
+	DIRECT_SETTLEMENT,
+	/** §6.5a */
+	MANUAL_SETTLEMENT,
+	COMMISSION_REVERSAL,
+	COMMISSION_WRITE_OFF
+
+}

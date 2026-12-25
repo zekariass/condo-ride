@@ -31,7 +31,15 @@ public final class PublishedRides {
 
 	/** By a new driver on a new route; cash, booking closes 10 minutes before departure. */
 	public Published publish(Instant departureAt, int seats) throws Exception {
-		RideFixtures.Driver driver = fixtures.driver();
+		return publish(fixtures.driver(), departureAt, seats);
+	}
+
+	/** Another ride of the same driver, on a new route. */
+	public Published another(Published ride, Instant departureAt, int seats) throws Exception {
+		return publish(driver(ride), departureAt, seats);
+	}
+
+	private Published publish(RideFixtures.Driver driver, Instant departureAt, int seats) throws Exception {
 		RideFixtures.Route route = fixtures.route();
 		String ride = JsonPath.read(RideFixtures.body(
 				fixtures.as(driver, post("/v1/driver/rides"), RideFixtures.ride(driver, route, departureAt, seats))
