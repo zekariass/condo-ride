@@ -35,7 +35,8 @@ class BoardingCodesTest {
 		environment.setActiveProfiles(profiles);
 		return new BoardingCodes(
 				new BookingProperties(new CancellationPolicy(1, 60, 50), Duration.ofMinutes(5),
-						new Limit(30, Duration.ofMinutes(1)), key, Duration.ofHours(3)),
+						new Limit(30, Duration.ofMinutes(1)), key, Duration.ofHours(3),
+						Duration.ofDays(7)),
 				FieldCipher.withKey(FieldCipher.DEV_KEY_BASE64), JSON, environment);
 	}
 

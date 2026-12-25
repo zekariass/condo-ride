@@ -12,6 +12,7 @@ import java.util.concurrent.ThreadLocalRandom;
 
 import com.condoride.api.IntegrationTest;
 import com.condoride.api.booking.application.CancellationTerms;
+import com.condoride.api.booking.application.JoinableRides;
 import com.condoride.api.booking.application.RideBookings;
 import com.condoride.api.demand.QueryCount;
 import com.condoride.api.demand.infrastructure.SearchStore;
@@ -28,6 +29,7 @@ import com.condoride.api.ride.application.RideFixtures.Driver;
 import com.condoride.api.ride.application.RideFixtures.Route;
 import com.condoride.api.ride.application.RideSearch;
 import com.condoride.api.ride.application.Rides;
+import com.condoride.api.safety.application.Ratings;
 import com.jayway.jsonpath.JsonPath;
 import org.jooq.DSLContext;
 import org.junit.jupiter.api.BeforeEach;
@@ -83,6 +85,12 @@ class RideDiscoveryTests {
 
 	@Autowired
 	RideSearch rideSearch;
+
+	@Autowired
+	JoinableRides joinableRides;
+
+	@Autowired
+	Ratings ratings;
 
 	@Autowired
 	OfferedSections sections;
@@ -364,7 +372,7 @@ class RideDiscoveryTests {
 		ids(tab("AVAILABLE_SEATS"), 2);
 		tab("ON_THE_WAY").andExpect(status().isOk())
 			.andExpect(jsonPath("$.items.length()").value(0))
-			.andExpect(jsonPath("$.emptyState.actions.length()").value(0));
+			.andExpect(jsonPath("$.emptyState.actions", org.hamcrest.Matchers.contains("INCREASE_WALK")));
 		search(between(0, 4, 1))
 			.andExpect(jsonPath("$.items[0].tabs", org.hamcrest.Matchers.contains("NEW", "DEPARTING_SOON", "AVAILABLE_SEATS")))
 			.andExpect(jsonPath("$.items[1].tabs", org.hamcrest.Matchers.contains("SCHEDULED", "AVAILABLE_SEATS")));
@@ -442,6 +450,34 @@ class RideDiscoveryTests {
 		int tenDepartures = queries.of(() -> timeline("").andExpect(jsonPath("$.length()").value(10)));
 		assertThat(ten).isEqualTo(one).isLessThanOrEqualTo(26);
 		assertThat(tenDepartures).isEqualTo(oneDeparture).isLessThanOrEqualTo(20);
+	}
+
+	@Test
+	void theNumberOfQueriesDoesNotGrowWithRidesOnTheirWay() throws Exception {
+		underWay(driver);
+		int one = queries.of(() -> ids(search(between(1, 4, 1)), 1));
+		int oneDeparture = queries.of(() -> timeline("").andExpect(jsonPath("$.length()").value(1)));
+		for (int i = 0; i < 5; i++) {
+			underWay(fixtures.driver());
+		}
+		int six = queries.of(() -> ids(search(between(1, 4, 1)), 6));
+		int sixDepartures = queries.of(() -> timeline("").andExpect(jsonPath("$.length()").value(6)));
+		assertThat(six).isEqualTo(one).isLessThanOrEqualTo(48);
+		assertThat(sixDepartures).isEqualTo(oneDeparture).isLessThanOrEqualTo(48);
+	}
+
+	/** Started 5 minutes ago, 10 minutes away from stop 1, as the ride module stores it. */
+	private void underWay(Driver by) throws Exception {
+		UUID id = published(by, Instant.now().plus(Duration.ofHours(1)).truncatedTo(ChronoUnit.SECONDS), 3);
+		db.execute("UPDATE ride.rides SET status = 'IN_PROGRESS', started_at = now() - interval '5 minutes', "
+				+ "departure_at = departure_at - interval '65 minutes', arrival_at = arrival_at - interval '65 minutes', "
+				+ "booking_cutoff_at = booking_cutoff_at - interval '65 minutes' WHERE id = ?", id);
+		db.execute("UPDATE ride.ride_stops SET planned_arrival_at = planned_arrival_at - interval '65 minutes', "
+				+ "planned_departure_at = planned_departure_at - interval '65 minutes', "
+				+ "departed_at = CASE WHEN seq = 0 THEN now() END WHERE ride_id = ?", id);
+		db.execute("INSERT INTO ride.ride_positions (ride_id, recorded_at, location, offset_m, offset_at, legs_from, "
+				+ "legs_stop_seqs, legs_drive_s, legs_approximate) VALUES (?, now(), ST_MakePoint(38.7, 9.01)::geography, 10, "
+				+ "now(), now(), '{1,2,3,4}', '{600,1200,1800,2400}', false)", id);
 	}
 
 	// ------------------------------------------------------------------------------------------------ refusals
@@ -563,8 +599,8 @@ class RideDiscoveryTests {
 		var details = reads(two).details(passenger, id, null, null, 1);
 		assertThat(details.conditionalDeparture().confirmedPassengers()).isEqualTo(2);
 		assertThat(details.conditionalDeparture().committedRevenue().amountMinor()).isEqualTo(4200);
-		RideSearches withBookings = new RideSearches(rideSearch, two, sections, walkableStops, places, searches,
-				rateLimiter, properties, json, clock);
+		RideSearches withBookings = new RideSearches(rideSearch, two, joinableRides, ratings, sections, walkableStops,
+				places, searches, rateLimiter, properties, json, clock);
 		var request = json.readValue("{\"criteria\":" + between(0, 4, 1) + "}", SearchCommands.SearchRequest.class);
 		assertThat(withBookings.search(passenger, request).items().getFirst().reasons()).contains("FILLS_MINIMUM");
 	}
@@ -702,8 +738,8 @@ class RideDiscoveryTests {
 	}
 
 	private RideReads reads(RideBookings bookings) {
-		return new RideReads(rides, rideSearch, bookings, sections, eligibility, vehicles, routes, places, fares,
-				cancellation, clock);
+		return new RideReads(rides, rideSearch, bookings, joinableRides, ratings, sections, eligibility, vehicles, routes,
+				places, fares, cancellation, clock);
 	}
 
 	/** Bookings as the booking module would report them. */

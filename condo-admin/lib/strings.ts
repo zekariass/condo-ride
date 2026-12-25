@@ -4,6 +4,7 @@
  */
 import type { DirectionType, PlaceAlias, PlaceStatus, PlaceType, Problem, RouteStatus } from "./api-types";
 import type { DocumentStatus, DocumentType, DriverStatus, OperatorType, VehicleStatus } from "./api-types-m2";
+import type { RideAttention, RideStatus } from "./api-types-m3c";
 
 export const t = {
   common: {
@@ -670,6 +671,58 @@ export const t = {
     fileKind: (contentType: string) =>
       contentType === "application/pdf" ? "PDF" : contentType === "image/png" ? "PNG image" : contentType === "image/jpeg" ? "JPEG image" : contentType,
   },
+  rides: {
+    noAccessTitle: "Rides need another role",
+    noAccessBody: "Ask for the Operations manager or Platform admin role to follow rides.",
+    seats: (booked: number, total: number) => `${booked} of ${total}`,
+  },
+  liveMap: {
+    title: "Live map",
+    subtitle: "Rides that are ready to depart or on their way. Refreshes every 15 seconds while this tab is open.",
+    count: (n: number) => (n === 1 ? "1 ride" : `${n} rides`),
+    attention: (n: number) => (n === 0 ? "none needs attention" : n === 1 ? "1 needs attention" : `${n} need attention`),
+    updated: (time: string) => `Updated ${time}`,
+    refreshFailed: (time: string) => `Couldn't refresh. Showing the rides as of ${time}; trying again shortly.`,
+    empty: "No ride is ready to depart or on its way.",
+    leaves: (time: string) => `Leaves ${time}`,
+    leavesFrom: (time: string, stop: string) => `Leaves ${time} from ${stop}`,
+    atStop: (stop: string) => `At ${stop}`,
+    nextStop: (stop: string, time: string, about: boolean) => `Next ${stop}, ${about ? "about " : ""}${time}`,
+    nextStopNoTime: (stop: string) => `Next ${stop}`,
+    lastStopPassed: "Past the last stop",
+    late: (minutes: number) => `${minutes} min late`,
+    onTime: "On time",
+    seats: (booked: number, total: number) => `${booked} of ${total} seats taken`,
+    noPosition: "No position yet",
+    positionAt: (time: string) => `Position from ${time}`,
+    map: {
+      label: "Map of the rides on their way",
+      title: (n: number) => (n === 1 ? "1 ride on the map" : `${n} rides on the map`),
+      onTheWay: "On the way",
+      lateStart: "Not started yet",
+      overdue: "Should have arrived",
+      oldPosition: "Old position",
+      hint: "Select a ride in the list or on the map to find it in the other. Times are Addis Ababa time.",
+    },
+  },
+  trips: {
+    title: "Trips",
+    subtitle: "Published, running and past rides, latest departure first. Times are Addis Ababa time.",
+    all: "All",
+    route: "Route",
+    allRoutes: "All routes",
+    from: "From",
+    to: "To",
+    clear: "Clear filters",
+    empty: "No rides yet.",
+    emptyFiltered: "No rides match these filters.",
+    showing: (n: number) => `Showing ${n} ride${n === 1 ? "" : "s"}`,
+    col: { departure: "Departure", route: "Route", driver: "Driver", vehicle: "Vehicle", seats: "Seats taken", status: "Status" },
+    arrives: (time: string) => `Arrives ${time}`,
+    conditional: "Leaves only with enough bookings",
+    started: (time: string) => `Started ${time}`,
+    ended: (time: string) => `Ended ${time}`,
+  },
   vehicles: {
     title: "Vehicles",
     subtitle: "Every registered vehicle, its documents and the drivers who may use it.",
@@ -934,6 +987,22 @@ export const ALIAS_LANG_LABEL: Record<PlaceAlias["lang"], string> = {
   en: "English",
   am: "Amharic",
   "am-Latn": "Amharic in Latin letters",
+};
+
+export const RIDE_STATUS_LABEL: Record<RideStatus, string> = {
+  DRAFT: "Draft",
+  PUBLISHED: "Scheduled",
+  READY_TO_DEPART: "Ready to depart",
+  IN_PROGRESS: "On the way",
+  COMPLETED: "Completed",
+  CANCELLED: "Cancelled",
+  NOT_OPERATED: "Did not run",
+};
+
+export const ATTENTION_LABEL: Record<RideAttention, string> = {
+  OVERDUE: "Should have arrived",
+  LATE_START: "Not started yet",
+  STALE_POSITION: "No recent position",
 };
 
 const CATEGORY_LABEL: Record<string, string> = { CAR: "Car", MINIVAN: "Minivan", MINIBUS: "Minibus" };

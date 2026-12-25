@@ -30,7 +30,7 @@ class CancellationTermsTest {
 	private static CancellationTerms at(Instant now, CancellationPolicy policy) {
 		return new CancellationTerms(
 				new BookingProperties(policy, Duration.ofMinutes(5), new Limit(30, Duration.ofMinutes(1)), null,
-						Duration.ofHours(3)),
+						Duration.ofHours(3), Duration.ofDays(7)),
 				FieldCipher.withKey(FieldCipher.DEV_KEY_BASE64), JsonMapper.builder().build(),
 				Clock.fixed(now, ZoneOffset.UTC));
 	}

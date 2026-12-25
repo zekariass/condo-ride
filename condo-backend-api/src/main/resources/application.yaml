@@ -10,6 +10,10 @@ spring:
   threads:
     virtual:
       enabled: true
+  task:
+    execution:
+      # The WebSocket channels bring executors of their own, which would switch off the one that @Async listeners use.
+      mode: force
   datasource:
     url: ${CONDO_DB_URL:}
     username: ${CONDO_DB_USER:}
@@ -109,6 +113,9 @@ logging:
   structured:
     format:
       console: ecs
+  level:
+    # Writes an ERROR for every refused frame, so any client could fill the log. WebSocketConfig logs real failures.
+    org.springframework.web.socket.messaging.StompSubProtocolHandler: "OFF"
 
 condoride:
   network:
@@ -172,6 +179,50 @@ condoride:
     conditional-decision-before: 30m
     # Recurring schedules: rides are published this many days ahead by the hourly job.
     generation-days: 14
+    # Running a ride (technical design §8.1, §15).
+    run:
+      ready-before: 60m
+      auto-ready-before: 15m
+      start-before: 10m
+      # Not started by then: NOT_OPERATED, unless somebody is on board or the vehicle's position is recent.
+      not-started-after: 60m
+      recent-position: 10m
+      # In progress this long after the planned arrival: operations are warned, nothing is completed automatically.
+      overdue-after: 3h
+      # From the arrival, and never before the planned departure plus this: a missing passenger is a no-show.
+      grace-periods: { CAR: 3m, MINIVAN: 3m, MINIBUS: 5m }
+      default-grace-period: 3m
+      # Location points: older or further ahead than this are ignored; a less accurate one never moves the vehicle.
+      points-max-age: 24h
+      points-max-ahead: 2m
+      max-accuracy-m: 100
+      trail-interval: 30s
+      trail-retention: 90d
+      # A latest position older than this is not shown any more.
+      position-ttl: 2h
+      # A stop is passed when the vehicle, at most this far from the route line, is this far beyond it.
+      line-distance-m: 200
+      passed-beyond-m: 100
+      # Faster than any vehicle: how far along the route it can be since it was last seen there.
+      max-speed-mps: 40
+      estimate-interval: 30s
+      stop-dwell: 60s
+      # The attention marks of the live list for operations.
+      late-start-after: 10m
+      stale-position-after: 5m
+      locations-per-driver: { max: 60, window: 1m }
+      live-per-user: { max: 60, window: 1m }
+    # Joining a ride on its way (technical design §8.3).
+    en-route:
+      min-pickup-lead: 180s
+      max-location-age: 60s
+  realtime:
+    # Browser origins that may open the WebSocket besides the API's own. Native apps need no entry.
+    allowed-origins: []
+    # A connection without a valid CONNECT is closed after this.
+    connect-timeout: 15s
+    # How long a permission to follow a vehicle is remembered before it is checked again.
+    access-recheck: 30s
   pricing:
     # How long a passenger may book at a quoted fare (technical design §12).
     quote-ttl: 10m
@@ -188,6 +239,18 @@ condoride:
     # the local and test profiles, which use a throwaway key when it is empty.
     boarding-signing-key: ${CONDO_BOARDING_SIGNING_KEY:}
     boarding-code-grace: 3h
+    # Counted from getting off. Afterwards a trip can no longer be rated.
+    rating-window: 7d
+    # The day of the ride: what the driver records, and joining a ride on its way (technical design §8.2, §8.3).
+    run:
+      max-clock-ahead: 2m
+      earliest-before-departure: 2h
+      no-show-distance-m: 300
+      code-tries: 5
+      # The ride module's setting; the default only counts while it has none.
+      min-pickup-lead: ${condoride.ride.en-route.min-pickup-lead:180s}
+      driver-response: 120s
+      answer-lead: 60s
   demand:
     # Search (technical design §9). What counts as newly published and as departing soon:
     newly-published: 12h

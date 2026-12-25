@@ -10,12 +10,14 @@ import com.condoride.jooq.booking.Keys;
 import com.condoride.jooq.booking.tables.BookingSegmentAllocations.BookingSegmentAllocationsPath;
 import com.condoride.jooq.booking.tables.BookingStatusHistory.BookingStatusHistoryPath;
 import com.condoride.jooq.booking.tables.BookingTravellers.BookingTravellersPath;
+import com.condoride.jooq.booking.tables.DriverRideEvents.DriverRideEventsPath;
 import com.condoride.jooq.booking.tables.records.BookingsRecord;
 import com.condoride.jooq.geo.tables.Places.PlacesPath;
 import com.condoride.jooq.identity.tables.Users.UsersPath;
 import com.condoride.jooq.pricing.tables.FareQuotes.FareQuotesPath;
 import com.condoride.jooq.ride.tables.RideStops.RideStopsPath;
 import com.condoride.jooq.ride.tables.Rides.RidesPath;
+import com.condoride.jooq.safety.tables.Ratings.RatingsPath;
 
 import java.time.Instant;
 import java.util.Arrays;
@@ -270,6 +272,31 @@ public class Bookings extends TableImpl<BookingsRecord> {
      */
     public final TableField<BookingsRecord, Integer> VERSION = createField(DSL.name("version"), SQLDataType.INTEGER.nullable(false).defaultValue(DSL.field(DSL.raw("0"), SQLDataType.INTEGER)), this, "");
 
+    /**
+     * The column <code>booking.bookings.boarded_at</code>.
+     */
+    public final TableField<BookingsRecord, Instant> BOARDED_AT = createField(DSL.name("boarded_at"), SQLDataType.INSTANT, this, "");
+
+    /**
+     * The column <code>booking.bookings.boarding_method</code>.
+     */
+    public final TableField<BookingsRecord, String> BOARDING_METHOD = createField(DSL.name("boarding_method"), SQLDataType.CLOB, this, "");
+
+    /**
+     * The column <code>booking.bookings.boarding_offline</code>.
+     */
+    public final TableField<BookingsRecord, Boolean> BOARDING_OFFLINE = createField(DSL.name("boarding_offline"), SQLDataType.BOOLEAN, this, "");
+
+    /**
+     * The column <code>booking.bookings.dropped_off_at</code>.
+     */
+    public final TableField<BookingsRecord, Instant> DROPPED_OFF_AT = createField(DSL.name("dropped_off_at"), SQLDataType.INSTANT, this, "");
+
+    /**
+     * The column <code>booking.bookings.cash_recorded_at</code>.
+     */
+    public final TableField<BookingsRecord, Instant> CASH_RECORDED_AT = createField(DSL.name("cash_recorded_at"), SQLDataType.INSTANT, this, "");
+
     private Bookings(Name alias, Table<BookingsRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }
@@ -339,7 +366,7 @@ public class Bookings extends TableImpl<BookingsRecord> {
 
     @Override
     public List<Index> getIndexes() {
-        return Arrays.asList(Indexes.BOOKINGS_BOOKER_IDX, Indexes.BOOKINGS_DRIVER_RESPONSE_IDX, Indexes.BOOKINGS_HOLD_IDX, Indexes.BOOKINGS_ONE_ACTIVE_PER_RIDE);
+        return Arrays.asList(Indexes.BOOKINGS_BOOKER_IDX, Indexes.BOOKINGS_DRIVER_RESPONSE_IDX, Indexes.BOOKINGS_HOLD_IDX, Indexes.BOOKINGS_ONE_ACTIVE_PER_RIDE, Indexes.BOOKINGS_ONE_EN_ROUTE_PER_RIDE, Indexes.BOOKINGS_RIDE_IDX);
     }
 
     @Override
@@ -484,14 +511,44 @@ public class Bookings extends TableImpl<BookingsRecord> {
         return _bookingTravellers;
     }
 
+    private transient DriverRideEventsPath _driverRideEvents;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>booking.driver_ride_events</code> table
+     */
+    public DriverRideEventsPath driverRideEvents() {
+        if (_driverRideEvents == null)
+            _driverRideEvents = new DriverRideEventsPath(this, null, Keys.DRIVER_RIDE_EVENTS__DRIVER_RIDE_EVENTS_BOOKING_FKEY.getInverseKey());
+
+        return _driverRideEvents;
+    }
+
+    private transient RatingsPath _ratings;
+
+    /**
+     * Get the implicit to-many join path to the <code>safety.ratings</code>
+     * table
+     */
+    public RatingsPath ratings() {
+        if (_ratings == null)
+            _ratings = new RatingsPath(this, null, com.condoride.jooq.safety.Keys.RATINGS__RATINGS_BOOKING_FKEY.getInverseKey());
+
+        return _ratings;
+    }
+
     @Override
     public List<Check<BookingsRecord>> getChecks() {
         return Arrays.asList(
+            Internal.createCheck(this, DSL.name("bookings_boarded_check"), "((((boarded_at IS NULL) = (boarding_method IS NULL)) AND ((status <> ALL (ARRAY['BOARDED'::text, 'COMPLETED'::text])) OR (boarded_at IS NOT NULL))))", true),
+            Internal.createCheck(this, DSL.name("bookings_boarding_method_check"), "((boarding_method = ANY (ARRAY['PIN'::text, 'QR'::text, 'MANUAL'::text])))", true),
             Internal.createCheck(this, DSL.name("bookings_cancelled_by_check"), "((cancelled_by_type = ANY (ARRAY['PASSENGER'::text, 'DRIVER'::text, 'SYSTEM'::text, 'STAFF'::text])))", true),
             Internal.createCheck(this, DSL.name("bookings_cancelled_check"), "((((status = 'CANCELLED'::text) = (cancelled_at IS NOT NULL)) AND ((cancelled_at IS NULL) = (cancelled_by_type IS NULL))))", true),
             Internal.createCheck(this, DSL.name("bookings_cash_check"), "(((payment_method = 'CASH'::text) = (cash_collection_status <> 'NOT_APPLICABLE'::text)))", true),
             Internal.createCheck(this, DSL.name("bookings_cash_status_check"), "((cash_collection_status = ANY (ARRAY['NOT_APPLICABLE'::text, 'PENDING'::text, 'COLLECTED'::text, 'NOT_COLLECTED'::text, 'DISPUTED'::text])))", true),
             Internal.createCheck(this, DSL.name("bookings_commission_check"), "(((commission_minor >= 0) AND (commission_minor <= fare_total_minor)))", true),
+            Internal.createCheck(this, DSL.name("bookings_completed_cash_check"), "(((status <> 'COMPLETED'::text) OR (cash_collection_status <> 'PENDING'::text)))", true),
+            Internal.createCheck(this, DSL.name("bookings_completed_check"), "(((status = 'COMPLETED'::text) = (dropped_off_at IS NOT NULL)))", true),
             Internal.createCheck(this, DSL.name("bookings_confirmed_check"), "(((status <> ALL (ARRAY['CONFIRMED'::text, 'BOARDED'::text, 'COMPLETED'::text, 'NO_SHOW'::text])) OR (confirmed_at IS NOT NULL)))", true),
             Internal.createCheck(this, DSL.name("bookings_direction_check"), "((pickup_seq < dropoff_seq))", true),
             Internal.createCheck(this, DSL.name("bookings_fare_check"), "(((fare_per_seat_minor >= 0) AND (fare_total_minor = (fare_per_seat_minor * seats))))", true),

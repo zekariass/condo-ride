@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { RefreshControl, StyleSheet, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -6,6 +6,8 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ApiError } from '@/api/client';
 import { rideApi, tripsChanged, useRide, useRoutes } from '@/api/rides';
 import type { DriverRide } from '@/api/ride-types';
+import type { RunRide } from '@/api/run-types';
+import { runApi } from '@/api/runs';
 import { Loading, Notice } from '@/components/driver/parts';
 import { StepScreen } from '@/components/driver/step-screen';
 import { Divider, DriverSeats, KeyValue, LinkCard, LoadFailed, OptionRow, Overline, Sheet } from '@/components/trips/parts';
@@ -17,12 +19,12 @@ import { useSession } from '@/session/session';
 import { colors, spacing } from '@/theme/tokens';
 import { useDevParams } from '@/trips/dev-params';
 import { reverseOf } from '@/trips/draft';
-import { useFresh, usePull } from '@/trips/hooks';
+import { useFresh, useNow, usePull } from '@/trips/hooks';
 import { outcomeUnknown } from '@/trips/submit';
 import { CANCEL_REASONS, cancelReasonText, nameOf, rideStatus, type CancelReason } from '@/trips/texts';
-import { bookedAfter, canCancel } from '@/trips/view';
+import { bookedAfter, canCancel, isTimeToRun } from '@/trips/view';
 
-/** D13a–d One trip: seats per section, facts, cancelling (Figma 72:2856–72:3135). The manifest comes with M3c. */
+/** D13a–d One trip: seats per section, facts, cancelling (Figma 72:2856–72:3135). Running it is on the next screen. */
 export default function TripScreen() {
   const { m } = useI18n();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -93,6 +95,9 @@ function Trip({ ride, stale, refreshControl }: {
         </View>
       </Card>
 
+      {canCancel(ride) || ride.status === 'IN_PROGRESS' ? <OpenRun ride={ride} /> : null}
+      <Condition ride={ride} />
+
       {ride.cancelReason ? <Notice tone="danger" icon="info" title={m.trips.why} body={cancelReasonText(ride.cancelReason, m)} /> : null}
       {published && canPublish && reverse && ride.status === 'PUBLISHED' ? (
         <Button
@@ -121,6 +126,72 @@ function Trip({ ride, stale, refreshControl }: {
       {canCancel(ride) ? <Button variant="dangerOutline" label={m.trips.cancel} onPress={() => setCancelling(true)} /> : null}
       {cancelling && canCancel(ride) ? <CancelSheet ride={ride} onClose={() => setCancelling(false)} /> : null}
     </StepScreen>
+  );
+}
+
+/** The way to the riders and to running the trip: the main button once it is time, a plain card before. */
+function OpenRun({ ride }: { ride: DriverRide }) {
+  const { m } = useI18n();
+  const router = useRouter();
+  const now = useNow();
+  const open = () => router.push({ pathname: '/driving/run/[id]', params: { id: ride.id } });
+  if (isTimeToRun(ride, now)) return <Button variant="secondary" icon="route" label={m.run.openTrip} onPress={open} />;
+  return <LinkCard icon="people" title={m.run.manifest} onPress={open} />;
+}
+
+/** A conditional departure: what it depends on, and until the deadline the choice to run it in any case. */
+function Condition({ ride }: { ride: RunRide }) {
+  const i18n = useI18n();
+  const { m } = i18n;
+  const dev = useDevParams();
+  const now = useNow();
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // The same key until the server has answered.
+  const key = useRef<string | null>(null);
+
+  const operate = async () => {
+    if (sending) return;
+    setSending(true);
+    setError(null);
+    key.current ??= Crypto.randomUUID();
+    try {
+      tripsChanged(await runApi.operateAnyway(ride.id, key.current));
+    } catch (e) {
+      const unknown = outcomeUnknown(e);
+      if (!unknown) key.current = null;
+      setError(unknown ? m.trips.cancelUnknown : driverErrorMessage(e, m));
+      tripsChanged();
+    } finally {
+      setSending(false);
+    }
+  };
+  const press = useEffectEvent(operate);
+  useEffect(() => {
+    if (!__DEV__ || dev.press !== 'operate') return;
+    const timer = setTimeout(() => void press(), 500);
+    return () => clearTimeout(timer);
+  }, [dev.press]);
+
+  const { conditionalDeadlineAt: deadline, minimumPassengers, minimumJourneyRevenue } = ride;
+  if (ride.departureCommitment !== 'CONDITIONAL' || !canCancel(ride)) return null;
+  if (ride.operateAnyway) return <Notice tone="success" body={m.run.operating} />;
+  if (!deadline || Date.parse(deadline) <= now.getTime()) return null;
+  const time = formatTime(deadline, i18n);
+  const conditions = [
+    minimumPassengers ? interpolate(m.run.conditionPassengers, { count: minimumPassengers, time }) : null,
+    minimumJourneyRevenue ? interpolate(m.run.conditionRevenue, { amount: formatMoney(minimumJourneyRevenue, i18n.language), time }) : null,
+  ];
+  return (
+    <Card style={styles.card}>
+      <Notice tone="warning" title={m.run.condition} body={conditions.filter(Boolean).join(' ')} />
+      {error ? (
+        <AppText variant="caption" color={colors.danger} accessibilityRole="alert">
+          {error}
+        </AppText>
+      ) : null}
+      <Button variant="secondary" label={m.run.operateAnyway} loading={sending} onPress={() => void operate()} />
+    </Card>
   );
 }
 

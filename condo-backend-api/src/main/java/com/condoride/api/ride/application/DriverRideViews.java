@@ -2,6 +2,7 @@ package com.condoride.api.ride.application;
 
 import java.time.Clock;
 import java.time.DayOfWeek;
+import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -49,9 +50,12 @@ class DriverRideViews {
 
 	private final Vehicles vehicles;
 
+	private final RideRunProperties run;
+
 	private final Clock clock;
 
-	DriverRideViews(RideStore store, RouteCatalog routes, Vehicles vehicles, Clock clock) {
+	DriverRideViews(RideStore store, RouteCatalog routes, Vehicles vehicles, RideRunProperties run, Clock clock) {
+		this.run = run;
 		this.store = store;
 		this.routes = routes;
 		this.vehicles = vehicles;
@@ -80,7 +84,7 @@ class DriverRideViews {
 			.toList();
 	}
 
-	private static DriverRide ride(RidesRecord ride, RouteVersion version, RideVehicle vehicle,
+	private DriverRide ride(RidesRecord ride, RouteVersion version, RideVehicle vehicle,
 			List<RideStopsRecord> stops, List<RideServiceLocationsRecord> locations, List<RideSegmentsRecord> segments) {
 		Map<UUID, RideServiceLocationsRecord> served = locations.stream()
 			.collect(Collectors.toMap(RideServiceLocationsRecord::getPlaceId, Function.identity()));
@@ -92,13 +96,17 @@ class DriverRideViews {
 			RideServiceLocationsRecord location = served.get(stop.getPlaceId());
 			return new RideStop(stop.getSeq(), stop.getPlaceId(), place.nameEn(), place.nameAm(),
 					stop.getPlannedArrivalAt(), stop.getPlannedDepartureAt(),
-					location != null && location.getPickupEnabled(), location != null && location.getDropoffEnabled());
+					location != null && location.getPickupEnabled(), location != null && location.getDropoffEnabled(),
+					stop.getArrivedAt(), stop.getDepartedAt());
 		}).toList();
 		List<RideSegment> segmentViews = segments.stream()
 			.map(segment -> new RideSegment(segment.getSeq(), segment.getStartSeq(), segment.getEndSeq(),
 					segment.getCapacitySeats(), segment.getSeatsReserved()))
 			.toList();
-		return new DriverRide(ride.getId(), RideStatus.valueOf(ride.getStatus()), RideRoute.of(version.route()),
+		RideStatus status = RideStatus.valueOf(ride.getStatus());
+		Instant now = clock.instant();
+		boolean conditional = DepartureCommitment.valueOf(ride.getDepartureCommitment()) == DepartureCommitment.CONDITIONAL;
+		return new DriverRide(ride.getId(), status, RideRoute.of(version.route()),
 				ride.getRouteVersionId(), vehicle, ride.getDepartureAt(), ride.getArrivalAt(), ride.getBookingCutoffAt(),
 				ride.getSeatsTotal(), segmentViews.stream().mapToInt(RideSegment::seatsReserved).max().orElse(0),
 				stopViews, segmentViews, paymentMethods(ride.getCashAllowed(), ride.getDigitalAllowed()),
@@ -107,7 +115,9 @@ class DriverRideViews {
 				ride.getMinJourneyRevenueMinor() == null ? null
 						: new Money(ride.getMinJourneyRevenueMinor(), ride.getCurrency()),
 				ride.getConditionalDeadlineAt(), new Money(ride.getFullRouteFareMinor(), ride.getCurrency()),
-				ride.getScheduleId(), ride.getOccurrenceDate(), ride.getPublishedAt(), ride.getCancelReason());
+				ride.getScheduleId(), ride.getOccurrenceDate(), ride.getPublishedAt(), ride.getCancelReason(),
+				ride.getStartedAt(), ride.getCompletedAt(), conditional ? ride.getOperateAnywayAt() != null : null,
+				run.mayGetReady(status, ride.getDepartureAt(), now), run.mayStart(status, ride.getDepartureAt(), now));
 	}
 
 	Schedule schedule(RecurringSchedulesRecord schedule) {

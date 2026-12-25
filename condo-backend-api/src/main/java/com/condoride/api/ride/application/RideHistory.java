@@ -1,13 +1,22 @@
 package com.condoride.api.ride.application;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import com.condoride.api.platform.id.Ids;
+import com.condoride.api.platform.realtime.Realtime;
+import com.condoride.api.platform.realtime.Realtime.RideChannel;
 import com.condoride.api.platform.web.CorrelationId;
 import com.condoride.api.ride.application.RideEvents.RideCancelled;
+import com.condoride.api.ride.application.RideEvents.RideCompleted;
+import com.condoride.api.ride.application.RideEvents.RideNotOperated;
 import com.condoride.api.ride.application.RideEvents.RidePublished;
+import com.condoride.api.ride.application.RideEvents.RideReadyToDepart;
+import com.condoride.api.ride.application.RideEvents.RideStarted;
+import com.condoride.api.ride.application.RideMessages.StatusMessage;
 import com.condoride.api.ride.infrastructure.RideStore;
+import com.condoride.api.ride.infrastructure.RunStore;
 import com.condoride.jooq.ride.tables.records.RideStatusHistoryRecord;
 import com.condoride.jooq.ride.tables.records.RidesRecord;
 
@@ -22,10 +31,16 @@ class RideHistory {
 
 	private final RideStore rides;
 
+	private final RunStore runs;
+
+	private final Realtime realtime;
+
 	private final ApplicationEventPublisher events;
 
-	RideHistory(RideStore rides, ApplicationEventPublisher events) {
+	RideHistory(RideStore rides, RunStore runs, Realtime realtime, ApplicationEventPublisher events) {
 		this.rides = rides;
+		this.runs = runs;
+		this.realtime = realtime;
 		this.events = events;
 	}
 
@@ -51,9 +66,57 @@ class RideHistory {
 			throw new IllegalStateException("a ride that is " + from + " cannot be cancelled");
 		}
 		rides.cancel(locked.getId(), reason, now);
+		runs.forgetPosition(locked.getId());
 		record(locked.getId(), from, RideStatus.CANCELLED, reason, driverId, now);
 		events.publishEvent(
 				new RideCancelled(Ids.newId(), locked.getId(), locked.getDriverId(), from, reasonCode, now));
+	}
+
+	/** @param driverId {@code null} when the system does it shortly before the departure */
+	@Transactional(propagation = Propagation.MANDATORY)
+	void ready(RidesRecord locked, UUID driverId, Instant now) {
+		require(locked, RideStatus.PUBLISHED);
+		rides.ready(locked.getId(), now);
+		record(locked.getId(), RideStatus.PUBLISHED, RideStatus.READY_TO_DEPART, null, driverId, now);
+		events.publishEvent(new RideReadyToDepart(Ids.newId(), locked.getId(), locked.getDriverId(), now));
+	}
+
+	/** @param at when the vehicle left, by the driver's phone */
+	@Transactional(propagation = Propagation.MANDATORY)
+	void started(RidesRecord locked, Instant at) {
+		RideStatus from = RideStatus.valueOf(locked.getStatus());
+		require(locked, RideStatus.PUBLISHED, RideStatus.READY_TO_DEPART);
+		rides.start(locked.getId(), at);
+		record(locked.getId(), from, RideStatus.IN_PROGRESS, null, locked.getDriverId(), at);
+		events.publishEvent(new RideStarted(Ids.newId(), locked.getId(), locked.getDriverId(),
+				locked.getRouteVersionId(), locked.getEnRouteBookingEnabled(), at));
+	}
+
+	@Transactional(propagation = Propagation.MANDATORY)
+	void completed(RidesRecord locked, Instant at) {
+		require(locked, RideStatus.IN_PROGRESS);
+		rides.complete(locked.getId(), at);
+		runs.forgetPosition(locked.getId());
+		record(locked.getId(), RideStatus.IN_PROGRESS, RideStatus.COMPLETED, null, locked.getDriverId(), at);
+		events.publishEvent(new RideCompleted(Ids.newId(), locked.getId(), locked.getDriverId(), at));
+	}
+
+	/** @param reasonCode MINIMUM_NOT_REACHED or NOT_STARTED */
+	@Transactional(propagation = Propagation.MANDATORY)
+	void notOperated(RidesRecord locked, String reasonCode, Instant now) {
+		RideStatus from = RideStatus.valueOf(locked.getStatus());
+		require(locked, RideStatus.PUBLISHED, RideStatus.READY_TO_DEPART);
+		rides.notOperated(locked.getId(), reasonCode);
+		runs.forgetPosition(locked.getId());
+		record(locked.getId(), from, RideStatus.NOT_OPERATED, reasonCode, null, now);
+		events.publishEvent(
+				new RideNotOperated(Ids.newId(), locked.getId(), locked.getDriverId(), from, reasonCode, now));
+	}
+
+	private static void require(RidesRecord locked, RideStatus... expected) {
+		if (!List.of(expected).contains(RideStatus.valueOf(locked.getStatus()))) {
+			throw new IllegalStateException("not possible for a ride that is " + locked.getStatus());
+		}
 	}
 
 	private void record(UUID rideId, RideStatus from, RideStatus to, String reason, UUID driverId, Instant now) {
@@ -66,6 +129,9 @@ class RideHistory {
 			.setActorId(driverId)
 			.setCorrelationId(CorrelationId.current())
 			.setAt(now));
+		if (from != null) {
+			realtime.toRide(rideId, RideChannel.STATUS, new StatusMessage(rideId, to, null, now));
+		}
 	}
 
 }

@@ -88,7 +88,9 @@ class SecurityConfig {
 				.requestMatchers(HttpMethod.POST, "/v1/auth/otp", "/v1/auth/otp/verify", "/v1/auth/token/refresh",
 						"/v1/auth/logout")
 				.permitAll()
-				.requestMatchers("/error").permitAll();
+				.requestMatchers("/error").permitAll()
+				// Only the upgrade is open: the token comes in the first frame, never in the URL (platform.realtime).
+				.requestMatchers(HttpMethod.GET, "/ws").permitAll();
 			// Local development and tests only, for example the SMS that would have been sent (DevSmsInbox).
 			devEndpoints.forEach(endpoint -> endpoint.publicGetPaths()
 				.forEach(path -> auth.requestMatchers(HttpMethod.GET, path).permitAll()));

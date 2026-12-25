@@ -1,13 +1,15 @@
 /** The passenger's side: search, ride details, fare quotes and bookings. */
-import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query';
 
+import { learnServerTime } from '@/running/clock';
 import { savedBookings } from '@/riding/saved-bookings';
 import type { HeldQuote } from '@/riding/quote';
 import { useSession } from '@/session/session';
 
-import type { Booking, NewBooking, QuoteRequest, SearchCriteria, SearchTab } from './booking-types';
+import type { Booking, NewBooking, NewRating, QuoteRequest, RideDetails, SearchCriteria, SearchTab } from './booking-types';
 import { api, clockOffset, unwrap } from './client';
 import { queryClient } from './queries';
+import { runApi } from './runs';
 
 const PAGE = 50;
 const MAX_PAGES = 5;
@@ -57,10 +59,13 @@ export const bookingApi = {
     }
     return bookings;
   },
-  booking: (id: string) => unwrap(api.GET('/v1/bookings/{id}', { params: { path: { id } } })),
+  booking: (id: string) => timed(api.GET('/v1/bookings/{id}', { params: { path: { id } } })),
   cancellationPreview: (id: string) => timed(api.GET('/v1/bookings/{id}/cancellation-preview', { params: { path: { id } } })),
   cancel: (id: string, previewToken: string, key: string) =>
     unwrap(api.POST('/v1/bookings/{id}/cancel', { params: { path: { id }, header: idempotent(key) }, body: { previewToken } })),
+  /** Once; INVALID_STATE after that. */
+  rate: (id: string, body: NewRating, key: string) =>
+    unwrap(api.POST('/v1/bookings/{id}/rating', { params: { path: { id }, header: idempotent(key) }, body })),
 };
 
 export const bookingKeys = {
@@ -76,6 +81,7 @@ export const bookingKeys = {
   past: ['passenger', 'bookings', 'past'] as const,
   booking: (id: string) => ['passenger', 'bookings', 'one', id] as const,
   saved: ['passenger', 'saved'] as const,
+  live: (rideId: string) => ['passenger', 'live', rideId] as const,
 };
 
 const STALE = 15_000;
@@ -112,22 +118,49 @@ export function useRideSearch(criteria: SearchCriteria | null, tab?: SearchTab) 
   });
 }
 
-export function useRideDetails(id: string, section: Section) {
+/** `everyMs`: a ride on its way comes closer while it is looked at. */
+export function useRideDetails(id: string, section: Section, everyMs?: (ride: RideDetails | undefined) => number | false) {
   return useQuery({
     queryKey: bookingKeys.ride(id, section),
     queryFn: () => bookingApi.ride(id, section),
     staleTime: STALE,
     // The same ride with another stop or seat count: keep the screen while its numbers are read.
     placeholderData: (previous) => (previous?.rideId === id ? previous : undefined),
+    refetchInterval: ({ state }) => everyMs?.(state.data) ?? false,
   });
 }
 
-export function useTimeline(routeId?: string) {
+/** Departures of several routes, in their order. */
+export function useTimelines(routeIds: string[]) {
+  return useQueries({
+    queries: routeIds.map((routeId) => ({
+      queryKey: bookingKeys.timeline(routeId),
+      queryFn: () => bookingApi.timeline(routeId),
+      staleTime: STALE,
+    })),
+  });
+}
+
+/** Between 10 and 15 seconds (API specification §3.7). */
+const LIVE_MS = 12_000;
+
+/**
+ * Where the ride is and when it reaches each stop, asked again and again only while `watching`: the screen is in front.
+ * The last answer stays through a lost connection; what it says about time is judged by its age (src/riding/follow.ts).
+ */
+export function useLiveRide(rideId: string, watching: boolean) {
   return useQuery({
-    queryKey: bookingKeys.timeline(routeId),
-    queryFn: () => bookingApi.timeline(routeId as string),
-    enabled: !!routeId,
-    staleTime: STALE,
+    queryKey: bookingKeys.live(rideId),
+    queryFn: async () => {
+      const live = await runApi.live(rideId);
+      learnServerTime(live.serverTime);
+      return live;
+    },
+    enabled: watching,
+    staleTime: LIVE_MS / 2,
+    // The next poll is the retry.
+    retry: false,
+    refetchInterval: LIVE_MS,
   });
 }
 
@@ -170,17 +203,21 @@ export function usePastBookings(enabled: boolean) {
   });
 }
 
-export function useBooking(id: string) {
+/** `everyMs`: how often to ask again while something about it can change by itself. */
+export function useBooking(id: string, everyMs: (booking: Booking | undefined) => number | false = () => false) {
   const userId = useUserId();
   const query = useQuery({
     queryKey: bookingKeys.booking(id),
     queryFn: async () => {
-      const booking = await bookingApi.booking(id);
+      const { offsetMs, ...booking } = await bookingApi.booking(id);
+      // Countdowns are by the server's clock.
+      if (offsetMs) learnServerTime(new Date(Date.now() + offsetMs).toISOString());
       void keepOnPhone(userId as string, [booking], false);
       return booking;
     },
     enabled: userId !== null,
     staleTime: STALE,
+    refetchInterval: ({ state }) => everyMs(state.data),
   });
   const saved = useSaved(userId);
   return { query, booking: query.data ?? saved.data?.find((booking) => booking.id === id) };

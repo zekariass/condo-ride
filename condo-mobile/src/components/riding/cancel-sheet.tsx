@@ -1,4 +1,4 @@
-/** P13b What cancelling costs, then the cancelling itself (Figma 78:358). */
+/** P13b What cancelling costs, then the cancelling itself (Figma 78:358). A request (P12a) is withdrawn the same way. */
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import * as Crypto from 'expo-crypto';
 
@@ -19,6 +19,8 @@ export function CancelSheet({ booking, userId, onClose }: { booking: Booking; us
   const i18n = useI18n();
   const { m, language } = i18n;
   const dev = useDevParams();
+  // Decided once: when the driver answers meanwhile, the screen closes this sheet.
+  const [asked] = useState(booking.status === 'PENDING_DRIVER_APPROVAL');
   const [preview, setPreview] = useState<CancellationPreview | null>(null);
   const [changed, setChanged] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -61,7 +63,9 @@ export function CancelSheet({ booking, userId, onClose }: { booking: Booking; us
       setChanged(true);
     } else {
       attempt.current = outcome.attempt;
-      setError(outcome.attempt ? m.trips.cancelUnknown : driverErrorMessage(outcome.error, m));
+      setError(
+        outcome.attempt ? m.trips.cancelUnknown : asked ? interpolate(m.join.withdrawFailed, { name: booking.ride.driver.firstName }) : driverErrorMessage(outcome.error, m),
+      );
       // It may be cancelled, or the ride may have started: the screen closes this sheet when it is.
       bookingChanged(userId);
     }
@@ -79,7 +83,7 @@ export function CancelSheet({ booking, userId, onClose }: { booking: Booking; us
   const free = preview?.fee.amountMinor === 0;
   return (
     <Sheet
-      title={m.riding.cancelTitle}
+      title={asked ? m.join.withdrawTitle : m.riding.cancelTitle}
       onClose={onClose}
       footer={
         <>
@@ -89,17 +93,19 @@ export function CancelSheet({ booking, userId, onClose }: { booking: Booking; us
             </AppText>
           ) : null}
           {preview ? (
-            <Button variant="danger" label={free ? m.riding.cancelConfirm : interpolate(m.riding.cancelForFee, { fee: formatMoney(preview.fee, language) })} loading={busy} onPress={() => void confirm()} />
+            <Button variant="danger" label={free && asked ? m.join.withdrawConfirm : free ? m.riding.cancelConfirm : interpolate(m.riding.cancelForFee, { fee: formatMoney(preview.fee, language) })} loading={busy} onPress={() => void confirm()} />
           ) : error ? (
             <Button variant="secondary" label={m.common.retry} loading={busy} onPress={reload} />
           ) : null}
-          <Button variant="soft" label={m.riding.keepSeat} disabled={busy && !!preview} onPress={onClose} />
+          <Button variant="soft" label={asked ? m.join.keepWaiting : m.riding.keepSeat} disabled={busy && !!preview} onPress={onClose} />
         </>
       }>
       <AppText variant="caption" color={colors.gray}>
         {`${formatDate(booking.pickup.at, i18n)}, ${formatTime(booking.pickup.at, i18n)} · ${nameOf(booking.pickup, language)} → ${nameOf(booking.dropoff, language)}`}
       </AppText>
-      {preview ? (
+      {preview && asked && free ? (
+        <AppText variant="body">{m.join.withdrawBody}</AppText>
+      ) : preview ? (
         <>
           {changed ? <Notice tone="warning" title={m.riding.termsChangedTitle} body={m.riding.termsChangedBody} /> : null}
           <KeyValue label={m.riding.cancelFee} value={free ? m.riding.noFee : formatMoney(preview.fee, language)} />

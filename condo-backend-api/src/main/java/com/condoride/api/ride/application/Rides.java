@@ -53,9 +53,12 @@ public interface Rides {
 			Instant conditionalDeadlineAt, List<Stop> stops, List<Segment> segments, Instant publishedAt) {
 	}
 
-	/** @param pickup whether this ride collects here ({@code dropoff} likewise), within what the route allows */
+	/**
+	 * @param pickup whether this ride collects here ({@code dropoff} likewise), within what the route allows
+	 * @param departedAt when the vehicle left the stop behind, or {@code null}
+	 */
 	record Stop(int seq, UUID placeId, int offsetM, Instant plannedArrivalAt, Instant plannedDepartureAt,
-			boolean pickup, boolean dropoff) {
+			boolean pickup, boolean dropoff, Instant departedAt) {
 	}
 
 	/** Between the stops {@code seq} and {@code seq + 1}. */

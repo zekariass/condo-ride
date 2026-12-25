@@ -7,6 +7,8 @@ package com.condoride.jooq.ride;
 import com.condoride.jooq.DefaultCatalog;
 import com.condoride.jooq.ride.tables.RecurringScheduleLocations;
 import com.condoride.jooq.ride.tables.RecurringSchedules;
+import com.condoride.jooq.ride.tables.RideLocationPoints;
+import com.condoride.jooq.ride.tables.RidePositions;
 import com.condoride.jooq.ride.tables.RideSegments;
 import com.condoride.jooq.ride.tables.RideServiceLocations;
 import com.condoride.jooq.ride.tables.RideStatusHistory;
@@ -44,6 +46,16 @@ public class Ride extends SchemaImpl {
      * The table <code>ride.recurring_schedules</code>.
      */
     public final RecurringSchedules RECURRING_SCHEDULES = RecurringSchedules.RECURRING_SCHEDULES;
+
+    /**
+     * The table <code>ride.ride_location_points</code>.
+     */
+    public final RideLocationPoints RIDE_LOCATION_POINTS = RideLocationPoints.RIDE_LOCATION_POINTS;
+
+    /**
+     * The table <code>ride.ride_positions</code>.
+     */
+    public final RidePositions RIDE_POSITIONS = RidePositions.RIDE_POSITIONS;
 
     /**
      * The table <code>ride.ride_segments</code>.
@@ -88,6 +100,8 @@ public class Ride extends SchemaImpl {
         return Arrays.asList(
             RecurringScheduleLocations.RECURRING_SCHEDULE_LOCATIONS,
             RecurringSchedules.RECURRING_SCHEDULES,
+            RideLocationPoints.RIDE_LOCATION_POINTS,
+            RidePositions.RIDE_POSITIONS,
             RideSegments.RIDE_SEGMENTS,
             RideServiceLocations.RIDE_SERVICE_LOCATIONS,
             RideStatusHistory.RIDE_STATUS_HISTORY,

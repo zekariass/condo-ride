@@ -54,6 +54,7 @@ import type {
   FareTableQuery,
   FareTableRequest,
 } from "./api-types-m3a";
+import type { LiveRides, RidePage, RideQuery } from "./api-types-m3c";
 
 const A = "/admin/v1";
 
@@ -270,3 +271,12 @@ export function pricingAction(kind: PricingKind, ruleId: string, action: "submit
 export function previewFares(body: FarePreviewRequest) {
   return api<FarePreview>("POST", `${A}/fares/preview`, { body });
 }
+
+// ---------- rides ----------
+
+export function listRides(q: RideQuery) {
+  return api<RidePage>("GET", `${A}/rides`, { query: q });
+}
+
+/** Every ride that is ready to depart or on its way, without pages: the map shows them together. */
+export const listLiveRides = () => api<LiveRides>("GET", `${A}/rides/live`);

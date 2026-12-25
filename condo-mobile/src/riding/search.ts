@@ -31,8 +31,8 @@ const AROUND: Record<WindowSemantics, [number, number]> = {
   AROUND: [HOUR, HOUR],
 };
 
-/** Shown as tabs. ON_THE_WAY stays empty until rides can be joined (M3c); every result has the seats asked for. */
-export const TABS: readonly SearchTab[] = ['DEPARTING_SOON', 'SCHEDULED', 'NEW'];
+/** Shown as tabs. AVAILABLE_SEATS is not: every result has the seats asked for. */
+export const TABS: readonly SearchTab[] = ['ON_THE_WAY', 'DEPARTING_SOON', 'SCHEDULED', 'NEW'];
 
 export function newSearch(now: Date): RideSearch {
   return { from: null, to: null, date: isoDateInAddis(now), time: null, semantics: 'LEAVE_AFTER', seats: 1, days: 1, walkMeters: WALK_STEPS[0] };

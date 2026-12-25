@@ -25,10 +25,15 @@ public final class RideViews {
 			List<SectionFare> sections, FullOccupancy fullOccupancy) {
 	}
 
-	/** @param pickup whether this ride collects here; both flags are false where it passes without serving the stop */
+	/**
+	 * @param pickup whether this ride collects here; both flags are false where it passes without serving the stop
+	 * @param arrivedAt when the vehicle got there, {@code departedAt} when it left: only while and after the ride runs
+	 */
 	@Schema(name = "RideStop")
 	public record RideStop(int seq, UUID placeId, String nameEn, String nameAm, Instant plannedArrivalAt,
-			Instant plannedDepartureAt, boolean pickup, boolean dropoff) {
+			Instant plannedDepartureAt, boolean pickup, boolean dropoff,
+			@Schema(types = { "string", "null" }, format = "date-time") Instant arrivedAt,
+			@Schema(types = { "string", "null" }, format = "date-time") Instant departedAt) {
 	}
 
 	/** One bookable section: from a pickup to a later drop-off of this ride. */
@@ -69,7 +74,11 @@ public final class RideViews {
 	/**
 	 * @param seatsBooked the most seats taken at the same time, on any segment
 	 * @param farePerSeatFullRoute as it was when the ride was published
-	 * @param cancelReason the driver's words, or DRIVER_SUSPENDED / DRIVER_DEACTIVATED
+	 * @param cancelReason the driver's words, DRIVER_SUSPENDED or DRIVER_DEACTIVATED; for a ride that is NOT_OPERATED
+	 * MINIMUM_NOT_REACHED or NOT_STARTED
+	 * @param operateAnyway CONDITIONAL only: the driver has decided to operate whatever the minimum says
+	 * @param canReady whether boarding may be opened now, {@code canStart} whether the ride may be started: by time and
+	 * status only, starting can still fail because of passengers or documents
 	 */
 	@Schema(name = "DriverRide")
 	public record DriverRide(UUID id, RideStatus status, RideRoute route, UUID routeVersionId, RideVehicle vehicle,
@@ -81,7 +90,10 @@ public final class RideViews {
 			@Schema(types = { "string", "null" }, format = "date-time") Instant conditionalDeadlineAt,
 			Money farePerSeatFullRoute, @Schema(types = { "string", "null" }, format = "uuid") UUID scheduleId,
 			@Schema(types = { "string", "null" }, format = "date") LocalDate occurrenceDate, Instant publishedAt,
-			@Schema(types = { "string", "null" }) String cancelReason) {
+			@Schema(types = { "string", "null" }) String cancelReason,
+			@Schema(types = { "string", "null" }, format = "date-time") Instant startedAt,
+			@Schema(types = { "string", "null" }, format = "date-time") Instant completedAt,
+			@Schema(types = { "boolean", "null" }) Boolean operateAnyway, boolean canReady, boolean canStart) {
 	}
 
 	/**

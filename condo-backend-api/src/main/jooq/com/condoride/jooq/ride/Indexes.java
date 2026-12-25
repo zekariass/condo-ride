@@ -32,8 +32,10 @@ public class Indexes {
     public static final Index RIDE_STATUS_HISTORY_RIDE_IDX = Internal.createIndex(DSL.name("ride_status_history_ride_idx"), RideStatusHistory.RIDE_STATUS_HISTORY, new OrderField[] { RideStatusHistory.RIDE_STATUS_HISTORY.RIDE_ID, RideStatusHistory.RIDE_STATUS_HISTORY.AT }, false);
     public static final Index RIDE_STOPS_SEARCH_IDX = Internal.createIndex(DSL.name("ride_stops_search_idx"), RideStops.RIDE_STOPS, new OrderField[] { RideStops.RIDE_STOPS.PLACE_ID, RideStops.RIDE_STOPS.PLANNED_DEPARTURE_AT }, false);
     public static final Index RIDES_BOOKABLE_IDX = Internal.createIndex(DSL.name("rides_bookable_idx"), Rides.RIDES, new OrderField[] { Rides.RIDES.DEPARTURE_AT }, false);
+    public static final Index RIDES_DEPARTURE_IDX = Internal.createIndex(DSL.name("rides_departure_idx"), Rides.RIDES, new OrderField[] { Rides.RIDES.DEPARTURE_AT, Rides.RIDES.ID }, false);
     public static final Index RIDES_DRIVER_IDX = Internal.createIndex(DSL.name("rides_driver_idx"), Rides.RIDES, new OrderField[] { Rides.RIDES.DRIVER_ID, Rides.RIDES.DEPARTURE_AT, Rides.RIDES.ID }, false);
     public static final Index RIDES_EN_ROUTE_IDX = Internal.createIndex(DSL.name("rides_en_route_idx"), Rides.RIDES, new OrderField[] { Rides.RIDES.ROUTE_VERSION_ID }, false);
     public static final Index RIDES_ROUTE_IDX = Internal.createIndex(DSL.name("rides_route_idx"), Rides.RIDES, new OrderField[] { Rides.RIDES.ROUTE_VERSION_ID, Rides.RIDES.STATUS }, false);
+    public static final Index RIDES_RUNNING_IDX = Internal.createIndex(DSL.name("rides_running_idx"), Rides.RIDES, new OrderField[] { Rides.RIDES.ARRIVAL_AT }, false);
     public static final Index RIDES_VEHICLE_ACTIVE_IDX = Internal.createIndex(DSL.name("rides_vehicle_active_idx"), Rides.RIDES, new OrderField[] { Rides.RIDES.VEHICLE_ID, Rides.RIDES.DEPARTURE_AT }, false);
 }

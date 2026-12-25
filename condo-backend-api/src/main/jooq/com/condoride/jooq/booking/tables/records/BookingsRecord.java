@@ -622,6 +622,81 @@ public class BookingsRecord extends UpdatableRecordImpl<BookingsRecord> {
         return (Integer) get(39);
     }
 
+    /**
+     * Setter for <code>booking.bookings.boarded_at</code>.
+     */
+    public BookingsRecord setBoardedAt(Instant value) {
+        set(40, value);
+        return this;
+    }
+
+    /**
+     * Getter for <code>booking.bookings.boarded_at</code>.
+     */
+    public Instant getBoardedAt() {
+        return (Instant) get(40);
+    }
+
+    /**
+     * Setter for <code>booking.bookings.boarding_method</code>.
+     */
+    public BookingsRecord setBoardingMethod(String value) {
+        set(41, value);
+        return this;
+    }
+
+    /**
+     * Getter for <code>booking.bookings.boarding_method</code>.
+     */
+    public String getBoardingMethod() {
+        return (String) get(41);
+    }
+
+    /**
+     * Setter for <code>booking.bookings.boarding_offline</code>.
+     */
+    public BookingsRecord setBoardingOffline(Boolean value) {
+        set(42, value);
+        return this;
+    }
+
+    /**
+     * Getter for <code>booking.bookings.boarding_offline</code>.
+     */
+    public Boolean getBoardingOffline() {
+        return (Boolean) get(42);
+    }
+
+    /**
+     * Setter for <code>booking.bookings.dropped_off_at</code>.
+     */
+    public BookingsRecord setDroppedOffAt(Instant value) {
+        set(43, value);
+        return this;
+    }
+
+    /**
+     * Getter for <code>booking.bookings.dropped_off_at</code>.
+     */
+    public Instant getDroppedOffAt() {
+        return (Instant) get(43);
+    }
+
+    /**
+     * Setter for <code>booking.bookings.cash_recorded_at</code>.
+     */
+    public BookingsRecord setCashRecordedAt(Instant value) {
+        set(44, value);
+        return this;
+    }
+
+    /**
+     * Getter for <code>booking.bookings.cash_recorded_at</code>.
+     */
+    public Instant getCashRecordedAt() {
+        return (Instant) get(44);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -645,7 +720,7 @@ public class BookingsRecord extends UpdatableRecordImpl<BookingsRecord> {
     /**
      * Create a detached, initialised BookingsRecord
      */
-    public BookingsRecord(UUID id, String code, UUID rideId, UUID bookerUserId, String status, String participationType, Short seats, Short pickupSeq, Short dropoffSeq, UUID pickupPlaceId, UUID dropoffPlaceId, Integer pickupRouteOffsetM, Integer dropoffRouteOffsetM, Instant pickupAt, Instant dropoffAt, String source, UUID searchId, UUID fareQuoteId, Long farePerSeatMinor, Long fareTotalMinor, Long platformDiscountMinor, Long taxMinor, Long passengerPayableMinor, String currency, UUID commissionRuleId, Integer commissionRateBps, Long commissionMinor, String paymentMethod, String paymentStatus, String cashCollectionStatus, Instant holdExpiresAt, Instant driverResponseExpiresAt, byte[] boardingPinEnc, JSONB policyVersions, Instant cancelledAt, String cancelledByType, String cancelReason, Instant createdAt, Instant confirmedAt, Integer version) {
+    public BookingsRecord(UUID id, String code, UUID rideId, UUID bookerUserId, String status, String participationType, Short seats, Short pickupSeq, Short dropoffSeq, UUID pickupPlaceId, UUID dropoffPlaceId, Integer pickupRouteOffsetM, Integer dropoffRouteOffsetM, Instant pickupAt, Instant dropoffAt, String source, UUID searchId, UUID fareQuoteId, Long farePerSeatMinor, Long fareTotalMinor, Long platformDiscountMinor, Long taxMinor, Long passengerPayableMinor, String currency, UUID commissionRuleId, Integer commissionRateBps, Long commissionMinor, String paymentMethod, String paymentStatus, String cashCollectionStatus, Instant holdExpiresAt, Instant driverResponseExpiresAt, byte[] boardingPinEnc, JSONB policyVersions, Instant cancelledAt, String cancelledByType, String cancelReason, Instant createdAt, Instant confirmedAt, Integer version, Instant boardedAt, String boardingMethod, Boolean boardingOffline, Instant droppedOffAt, Instant cashRecordedAt) {
         super(Bookings.BOOKINGS);
 
         setId(id);
@@ -688,6 +763,11 @@ public class BookingsRecord extends UpdatableRecordImpl<BookingsRecord> {
         setCreatedAt(createdAt);
         setConfirmedAt(confirmedAt);
         setVersion(version);
+        setBoardedAt(boardedAt);
+        setBoardingMethod(boardingMethod);
+        setBoardingOffline(boardingOffline);
+        setDroppedOffAt(droppedOffAt);
+        setCashRecordedAt(cashRecordedAt);
         resetTouchedOnNotNull();
     }
 }

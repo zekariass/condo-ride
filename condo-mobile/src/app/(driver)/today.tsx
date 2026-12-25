@@ -13,19 +13,21 @@ import { greetingPeriod, isoDateInAddis } from '@/lib/format';
 import { useSession } from '@/session/session';
 import { colors } from '@/theme/tokens';
 import { useFresh, useNow, usePull } from '@/trips/hooks';
-import { tripsAhead } from '@/trips/view';
+import { isTimeToRun, tripsAhead } from '@/trips/view';
+import { useSharing } from '@/running/hooks';
 
 const LATER = 4;
 
 /**
- * D02 Driver home (Figma 23:124, 72:1697, 72:1740): the next trip, the ones after it and publishing. The map, manifest
- * and start button come with the ride lifecycle (M3c), the peak-hour prompt with M5.
+ * D02 Driver home (Figma 23:124, 72:1697, 72:1740): the next trip, the ones after it and publishing. From an hour
+ * before departure the way to running it. The map comes with W-9, the peak-hour prompt with M5.
  */
 export default function DriverToday() {
   const { m } = useI18n();
   const router = useRouter();
   const { session, canPublish } = useSession();
   const now = useNow();
+  const sharing = useSharing();
   // Keeps the role and publishing permission in step with the server while driving.
   const profile = useFreshDriverProfile();
   const query = useUpcomingRides();
@@ -50,6 +52,12 @@ export default function DriverToday() {
                 {today === 0 ? m.trips.greetingNone : today === 1 ? m.trips.greetingCountOne : interpolate(m.trips.greetingCount, { count: today })}
               </AppText>
               <NextTripCard ride={next} now={now} />
+              {isTimeToRun(next, now) ? (
+                <>
+                  {sharing === 'sharing' ? <Notice icon="location" body={m.run.sharing} /> : null}
+                  <Button icon="route" label={m.run.openTrip} onPress={() => router.push({ pathname: '/driving/run/[id]', params: { id: next.id } })} />
+                </>
+              ) : null}
             </>
           ) : (
             <EmptyState icon="car" title={m.trips.noneTitle} body={m.trips.noneBody} />

@@ -6,6 +6,8 @@ import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import com.condoride.api.booking.application.Bookability.Trip;
@@ -29,6 +31,8 @@ import com.condoride.api.platform.web.problem.ErrorCode;
 import com.condoride.api.pricing.application.Fares;
 import com.condoride.api.pricing.application.Fares.Price;
 import com.condoride.api.pricing.application.Fares.Quote;
+import com.condoride.api.ride.application.RideRuns;
+import com.condoride.api.ride.application.RideRuns.Progress;
 import com.condoride.api.ride.application.RideStatus;
 import com.condoride.api.ride.application.Rides;
 import com.condoride.api.ride.application.Rides.Ride;
@@ -56,6 +60,8 @@ public class Bookings {
 
 	private final Rides rides;
 
+	private final RideRuns runs;
+
 	private final Fares fares;
 
 	private final Bookability bookability;
@@ -72,14 +78,18 @@ public class Bookings {
 
 	private final BookingAssembler views;
 
+	private final RunProperties run;
+
 	private final TransactionTemplate tx;
 
 	private final Clock clock;
 
-	Bookings(Rides rides, Fares fares, Bookability bookability, CashEligibility cash, CancellationTerms cancellation,
-			BoardingCodes boarding, BookingTransitions transitions, BookingStore bookings, BookingAssembler views,
-			TransactionTemplate tx, Clock clock) {
+	Bookings(Rides rides, RideRuns runs, Fares fares, Bookability bookability, CashEligibility cash,
+			CancellationTerms cancellation, BoardingCodes boarding, BookingTransitions transitions, BookingStore bookings,
+			BookingAssembler views, RunProperties run, TransactionTemplate tx, Clock clock) {
 		this.rides = rides;
+		this.runs = runs;
+		this.run = run;
 		this.fares = fares;
 		this.bookability = bookability;
 		this.cash = cash;
@@ -92,7 +102,10 @@ public class Bookings {
 		this.clock = clock;
 	}
 
-	/** Cash only, so the booking is CONFIRMED at once. The passenger pays what the quote says. */
+	/**
+	 * Cash only, so the booking is CONFIRMED at once; on a ride that is already on its way it waits for the driver's
+	 * answer. The passenger pays what the quote says.
+	 */
 	public Booking create(UUID passengerId, NewBooking request) {
 		if (request.paymentMethod() != PaymentMethod.CASH) {
 			throw new ApiException(ErrorCode.PAYMENT_METHOD_NOT_ALLOWED);
@@ -101,16 +114,34 @@ public class Bookings {
 		Quote quote = fares.findQuote(request.fareQuoteId())
 			.filter(found -> found.passengerId().equals(passengerId))
 			.orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+		Booking booking = create(passengerId, request, quote);
+		if (booking == null) {
+			// It started between the two readings. Now it is on its way, and stays so.
+			booking = create(passengerId, request, quote);
+		}
+		if (booking == null) {
+			throw new ApiException(ErrorCode.PICKUP_NOT_REACHABLE);
+		}
+		return booking;
+	}
+
+	/** @return {@code null}, with nothing done, when the ride turns out to be on its way and its progress is unknown */
+	private Booking create(UUID passengerId, NewBooking request, Quote quote) {
+		// Before the locks (see Bookability#check); empty unless the ride is about to start or on its way.
+		Map<UUID, Progress> progress = runs.progress(Set.of(quote.rideId()));
 		return tx.execute(status -> {
 			bookings.lockPassenger(passengerId);
 			Ride ride = rides.lock(quote.rideId()).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
 			// After waiting for the locks: the cutoff and the quote may have passed meanwhile.
 			Instant now = now();
 			// First, because it is the most useful answer to somebody whose first booking did succeed.
-			bookability.requireNoActiveBooking(ride.id(), passengerId);
+			bookability.requireNoOtherBooking(ride, passengerId);
+			if (ride.status() == RideStatus.IN_PROGRESS && !progress.containsKey(ride.id())) {
+				return null;
+			}
 			requireUsable(quote, now);
 			Trip trip = bookability.check(ride, passengerId, quote.section().fromPlaceId(),
-					quote.section().toPlaceId(), now);
+					quote.section().toPlaceId(), progress.get(ride.id()), now);
 			bookability.requireFreeTime(trip, passengerId);
 			if (!ride.cashAllowed()) {
 				throw new ApiException(ErrorCode.PAYMENT_METHOD_NOT_ALLOWED);
@@ -122,16 +153,21 @@ public class Bookings {
 					quote.seats());
 			BookingsRecord booking = insert(cashBooking(passengerId, request, quote, trip, now));
 			bookings.insertAllocations(booking, segments);
-			transitions.confirmed(booking, now);
-			return views.booking(booking);
+			if (trip.approach() == null) {
+				transitions.confirmed(booking, now);
+			}
+			else {
+				transitions.requested(booking, ride.driverId(), now);
+			}
+			return views.booking(booking, progress);
 		});
 	}
 
 	/** Upcoming: soonest first. Past, ended and cancelled ones: newest first. */
 	public CursorPage<Booking> list(UUID passengerId, Scope scope, String cursor, Integer limit) {
 		int size = Cursors.limit(limit);
-		List<BookingsRecord> rows = bookings.page(passengerId, scope == Scope.UPCOMING, clock.instant(),
-				position(cursor), size + 1);
+		List<BookingsRecord> rows = bookings.page(passengerId, scope == Scope.UPCOMING, position(cursor),
+				size + 1);
 		if (rows.size() <= size) {
 			return CursorPage.last(views.bookings(rows));
 		}
@@ -152,7 +188,10 @@ public class Bookings {
 		return cancellation.preview(booking, ride.departureAt());
 	}
 
-	/** Before the ride starts, under the conditions of the preview. The seats are free again when it returns. */
+	/**
+	 * Before the ride starts, or while a request to join waits for the driver, under the conditions of the preview. The
+	 * seats are free again when it returns.
+	 */
 	public Booking cancel(UUID passengerId, UUID bookingId, Cancellation request) {
 		UUID rideId = own(passengerId, bookingId).getRideId();
 		String reason = request.reason() == null || request.reason().isBlank() ? null : request.reason().strip();
@@ -165,7 +204,7 @@ public class Bookings {
 			if (!transitions.cancel(booking, CancelledBy.PASSENGER, passengerId, reason, "PASSENGER_CANCELLED", now)) {
 				throw new ApiException(ErrorCode.INVALID_STATE, "problem.booking.notCancellable");
 			}
-			return views.booking(own(passengerId, bookingId));
+			return views.booking(own(passengerId, bookingId), Map.of());
 		});
 	}
 
@@ -185,18 +224,20 @@ public class Bookings {
 	}
 
 	static boolean cancellable(BookingsRecord booking, Ride ride) {
-		return BookingStatus.CANCELLABLE.contains(BookingStatus.valueOf(booking.getStatus()))
-				&& RideStatus.NOT_STARTED.contains(ride.status());
+		BookingStatus status = BookingStatus.valueOf(booking.getStatus());
+		return BookingStatus.CANCELLABLE.contains(status) && RideStatus.NOT_STARTED.contains(ride.status())
+				|| status == BookingStatus.PENDING_DRIVER_APPROVAL && ride.status() == RideStatus.IN_PROGRESS;
 	}
 
 	private BookingsRecord cashBooking(UUID passengerId, NewBooking request, Quote quote, Trip trip, Instant now) {
 		Price price = quote.price();
 		UUID id = Ids.newId();
+		boolean enRoute = trip.approach() != null;
 		return new BookingsRecord().setId(id)
 			.setRideId(trip.ride().id())
 			.setBookerUserId(passengerId)
-			.setStatus(BookingStatus.CONFIRMED.name())
-			.setParticipationType(ParticipationType.ADVANCE.name())
+			.setStatus((enRoute ? BookingStatus.PENDING_DRIVER_APPROVAL : BookingStatus.CONFIRMED).name())
+			.setParticipationType((enRoute ? ParticipationType.EN_ROUTE : ParticipationType.ADVANCE).name())
 			.setSeats((short) quote.seats())
 			.setPickupSeq((short) trip.pickup().seq())
 			.setDropoffSeq((short) trip.dropoff().seq())
@@ -224,8 +265,16 @@ public class Bookings {
 			.setBoardingPinEnc(boarding.newPin(id))
 			.setPolicyVersions(cancellation.snapshot())
 			.setCreatedAt(now)
-			.setConfirmedAt(now)
+			.setConfirmedAt(enRoute ? null : now)
+			.setDriverResponseExpiresAt(enRoute ? answerBy(trip.approach(), now) : null)
 			.setVersion(0);
+	}
+
+	/** The driver gets a fixed time, but must answer before the vehicle is nearly there. */
+	private Instant answerBy(Approach approach, Instant now) {
+		Instant usual = now.plus(run.driverResponse());
+		Instant latest = approach.pickupAt().minus(run.answerLead());
+		return latest.isBefore(usual) ? latest : usual;
 	}
 
 	/** With a free code: there are 28 million, so a second attempt is already rare. */

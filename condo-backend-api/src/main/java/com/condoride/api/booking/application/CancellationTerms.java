@@ -84,6 +84,11 @@ public class CancellationTerms {
 
 	/** Only money that was paid can be kept or given back, so both are zero for cash. */
 	private Outcome outcome(BookingsRecord booking, Instant departureAt, Instant now) {
+		if (BookingStatus.PENDING_DRIVER_APPROVAL.name().equals(booking.getStatus())) {
+			// Taking back a request the driver has not accepted: nothing was promised or paid.
+			Money nothing = Money.zero(booking.getCurrency());
+			return new Outcome(nothing, nothing, booking.getDriverResponseExpiresAt(), false);
+		}
 		CancellationPolicy policy = json.readValue(booking.getPolicyVersions().data(), Policies.class).cancellation();
 		Instant freeUntil = departureAt.minus(Duration.ofMinutes(policy.freeUntilMinutes()));
 		boolean late = now.isAfter(freeUntil);

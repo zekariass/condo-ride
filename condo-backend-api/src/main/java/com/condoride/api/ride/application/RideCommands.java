@@ -60,6 +60,11 @@ public final class RideCommands {
 			max = 500) String reason) {
 	}
 
+	/** @param deviceRecordedAt when the driver pressed the button, if that was earlier (no connection) */
+	@Schema(name = "RideStart")
+	public record Start(@Schema(types = { "string", "null" }, format = "date-time") Instant deviceRecordedAt) {
+	}
+
 	@Schema(name = "NewRecurringSchedule")
 	public record NewSchedule(@NotNull UUID vehicleId, @NotNull UUID routeVersionId,
 			@Schema(description = "ISO weekdays, Monday = 1") @NotEmpty @Size(

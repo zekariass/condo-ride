@@ -58,7 +58,7 @@ The system must be:
 | Database | PostgreSQL 18 with PostGIS 3.6, `pg_trgm`, `pgcrypto`, `citext` | **[AGREED, M0]** Pinned to 18 because open-source jOOQ supports only the latest PostgreSQL release; the managed host must offer 18. Local image `imresamu/postgis:18-3.6.1-bookworm` (native arm64). |
 | Module boundaries + outbox | **Spring Modulith 2.2** (module verification, JDBC event publication registry in schema `platform` as the transactional outbox) plus an ArchUnit rule that each module uses only its own jOOQ schema | **[AGREED, M0]** Compatible with Boot 4.2. |
 | Scheduling | Quartz with JDBC job store (clustered) | In repo. |
-| Cache / transient state | Redis (latest driver locations, rate limits, short-lived caches, WebSocket fan-out) | In repo. Never authoritative for money, seats or eligibility. |
+| Cache / transient state | Redis (rate limits, short-lived caches, WebSocket fan-out) | In repo. Never authoritative for money, seats or eligibility. |
 | Real-time | Spring WebSocket (STOMP), with push notifications and polling fallback | In repo. |
 | Auth | Backend-issued JWT access tokens (asymmetric signing) + rotating refresh tokens; phone OTP | Resource-server starter in repo. See Section 20. |
 | Routing / ETA / matrix | **Self-hosted OSRM or Valhalla on the OpenStreetMap Ethiopia extract** behind a `RoutingProvider` interface | **[RECOMMENDATION, OPEN D-23]** Lower cost and no foreign-currency per-request fees; validate accuracy on pilot routes. |
@@ -98,7 +98,7 @@ The system must be:
              +-----------+ +----------+ +------------+ +-------------------------------+
 ```
 
-PostgreSQL is the single source of truth for users, rides, seats, bookings, ledger, liabilities, rewards and audit. Losing Redis loses only latest-location caches and rate-limit counters, which rebuild automatically.
+PostgreSQL is the single source of truth for users, rides, seats, bookings, ledger, liabilities, rewards and audit. Losing Redis loses only rate-limit counters, which rebuild automatically, and WebSocket messages, which clients read again over REST.
 
 **Deployment units (MVP):** one backend service (two or more instances behind a load balancer for availability), one worker profile of the same artifact (runs Quartz jobs and outbox consumers; can be co-located in the pilot), one PostgreSQL primary with point-in-time recovery, Redis, a routing engine container, and the two Next.js apps.
 
@@ -185,11 +185,11 @@ States: `DRAFT`, `PUBLISHED`, `READY_TO_DEPART`, `IN_PROGRESS`, `COMPLETED`, `CA
 |---|---|---|---|---|
 | (new) → `DRAFT` | Driver saves without publishing | Approved driver | — | — |
 | `DRAFT` → `PUBLISHED` | Driver publishes; schedule generator | See *Publishing* below | `RidePublished`; route alerts evaluated; stops and segments generated | Yes, to `CANCELLED` |
-| `PUBLISHED` → `READY_TO_DEPART` | Driver "Ready" or system at T-15 min (configurable) | — | Manifest refreshed; passengers notified | No |
-| `PUBLISHED`/`READY_TO_DEPART` → `IN_PROGRESS` | Driver starts pickup navigation or ride | Required bookings are boarded, no-show or still pending at later pickups | `RideStarted`; live tracking on; en-route booking becomes available if enabled | No |
+| `PUBLISHED` → `READY_TO_DEPART` | Driver "Ready" from T-60 min, or system at T-15 min (both configurable) | — | `RideReadyToDepart`; the driver's location counts from here | No |
+| `PUBLISHED`/`READY_TO_DEPART` → `IN_PROGRESS` | Driver starts the ride: it leaves the first pickup stop | From T-10 min; see *Starting* below | `RideStarted`, `RideStopPassed` for the first pickup stop and any before it; live tracking on; en-route booking becomes available if enabled | No |
 | `IN_PROGRESS` → `COMPLETED` | Driver "Complete"; operations on behalf with evidence | Every booking is `COMPLETED`, `NO_SHOW` or `CANCELLED`; cash collection recorded for each cash booking | `RideCompleted` → earnings, liabilities, waivers, reward progress, cashback | No (corrections via adjustments) |
 | `DRAFT`/`PUBLISHED`/`READY_TO_DEPART` → `CANCELLED` | Driver, operations, system (driver suspended) | Not started | Active bookings cancelled with applicable refunds; driver reliability event when at fault | No |
-| `PUBLISHED`/`READY_TO_DEPART` → `NOT_OPERATED` | Conditional departure deadline or departure grace passes | Minimum passengers/revenue not met and driver declines to operate | Bookings cancelled without passenger fault; full digital/wallet refunds or explicit alternatives; no ride earnings or cash commission liability | No |
+| `PUBLISHED`/`READY_TO_DEPART` → `NOT_OPERATED` | System: conditional departure deadline, or T+60 min without a start | See *Not operated* below | Bookings cancelled without passenger fault; full digital/wallet refunds or explicit alternatives; no ride earnings or cash commission liability | No |
 | `IN_PROGRESS` (stale) | Not completed by planned arrival + 3 h | — | Operations alert; **no automatic completion** (protects cash-liability accuracy) | — |
 
 **Publishing** (M3a). There is no draft endpoint: `POST /v1/driver/rides` creates the ride as `PUBLISHED`. One transaction, in this order:
@@ -203,6 +203,17 @@ States: `DRAFT`, `PUBLISHED`, `READY_TO_DEPART`, `IN_PROGRESS`, `COMPLETED`, `CA
 
 Error codes are in API specification §3.10.
 
+**Starting** (M3c). The ride row is locked, then: status `PUBLISHED` or `READY_TO_DEPART`; at most `condoride.ride.run.start-before` (10 minutes) before the planned departure; the driver, vehicle and documents still eligible; no confirmed booking at the first pickup stop is unresolved (`BOOKINGS_UNRESOLVED` otherwise). Passengers of later stops do not matter. The time of the phone counts when it is plausible, otherwise the server's.
+
+**Not operated** (M3c). The `ride-transitions` job decides, and stores the reason in `cancel_reason`:
+
+- `MINIMUM_NOT_REACHED`: at the conditional deadline, unless the driver chose to operate anyway before it. Every minimum that is set must be reached. The decision is made once (`condition_met_at`); later cancellations change nothing.
+- `NOT_STARTED`: `not-started-after` (60 minutes) after the planned departure. Not when somebody is on board or the vehicle's position is younger than `recent-position` (10 minutes): then operations are warned once and decide.
+
+A ride that ends in any way (`COMPLETED`, `CANCELLED`, `NOT_OPERATED`) forgets its position in the same transaction (§15).
+
+**Lock order:** the ride row first, then its stops. The routing provider and Redis are never called while a ride is locked, so a slow one cannot hold up bookings.
+
 **Driver suspended or deactivated.** `DriverStatusChanged` cancels the driver's not-started rides (actor `SYSTEM`, reason `DRIVER_SUSPENDED` or `DRIVER_DEACTIVATED`) and pauses the active schedules. The consumer is idempotent, and a late event leaves rides alone that were created after it. A reinstated driver resumes schedules by hand. Rides in progress are left to operations.
 
 **Bookability** (computed): `PUBLISHED` or `READY_TO_DEPART` before cutoff with enough seats on every requested section; `IN_PROGRESS` when en-route booking is enabled and the pickup is still ahead.
@@ -215,7 +226,7 @@ The booking `status` tracks reservation and attendance only. Payment, cash colle
 
 States: `HELD`, `PENDING_DRIVER_APPROVAL`, `CONFIRMED`, `BOARDED`, `COMPLETED`, `NO_SHOW`, `CANCELLED`, `EXPIRED`, `REJECTED`.
 
-Active states for seat inventory are `HELD`, `PENDING_DRIVER_APPROVAL`, `CONFIRMED` and `BOARDED`.
+Active states are `HELD`, `PENDING_DRIVER_APPROVAL`, `CONFIRMED` and `BOARDED`. They hold seats, and `COMPLETED` keeps them (§10.2).
 
 | From → To | Trigger | Notes |
 |---|---|---|
@@ -224,36 +235,42 @@ Active states for seat inventory are `HELD`, `PENDING_DRIVER_APPROVAL`, `CONFIRM
 | (new) → `PENDING_DRIVER_APPROVAL` | En-route booking on an active ride, or approval-required ride | Segment seats temporarily reserved; `driver_response_expires_at` set; no payment intent created |
 | `PENDING_DRIVER_APPROVAL` → `HELD` | Driver accepts and payment is digital/wallet | Normal payment window starts |
 | `PENDING_DRIVER_APPROVAL` → `CONFIRMED` | Driver accepts and payment is cash | Cash eligibility rechecked under lock |
-| `PENDING_DRIVER_APPROVAL` → `REJECTED` | Driver rejects | Seats released exactly once; passenger offered alternatives |
-| `PENDING_DRIVER_APPROVAL` → `EXPIRED` | Driver response deadline passes | Seats released exactly once |
+| `PENDING_DRIVER_APPROVAL` → `REJECTED` | Driver rejects | Seats released exactly once; passenger offered alternatives. The driver's reason is kept in the history and not shown |
+| `PENDING_DRIVER_APPROVAL` → `EXPIRED` | Driver response deadline passes, the vehicle passes the pickup, the driver accepts when it can no longer be reached, or the ride is completed | Seats released exactly once |
 | `HELD` → `CONFIRMED` | Payment verified | `BookingConfirmed` |
 | `HELD` → `EXPIRED` | Hold-expiry job | Segment seats released exactly once |
 | `EXPIRED` → `CONFIRMED` | Late payment success and segment seats still free | Otherwise automatic refund (Section 8.4) |
-| `HELD` / `PENDING_DRIVER_APPROVAL` / `CONFIRMED` → `CANCELLED` | Passenger before the ride starts, driver (ride cancelled), operations, system | Cancellation policy computes refund; segment seats released. A cancelled ride also cancels `BOARDED` bookings |
-| `CONFIRMED` → `BOARDED` | Driver/assistant verifies PIN/QR (online or offline) | Offline events carry device time and are accepted if within ride window |
-| `CONFIRMED` → `NO_SHOW` | Driver after grace period at pickup | Driver must be within configured distance of pickup, else flagged for review |
-| `BOARDED` → `COMPLETED` | Drop-off confirmation or ride completion | Cash booking requires `cash_collection_status ∈ {COLLECTED, NOT_COLLECTED}` |
+| `HELD` / `PENDING_DRIVER_APPROVAL` / `CONFIRMED` → `CANCELLED` | Passenger before the ride starts, or while a request to join is pending (no fee); driver (ride cancelled), operations, system (ride not operated) | Cancellation policy computes refund; segment seats released. A cancelled ride also cancels `BOARDED` bookings |
+| `CONFIRMED` → `BOARDED` | Driver verifies PIN/QR (online or offline), or the name (`MANUAL`, recorded as such) | The server checks the code again and never stores it; after 5 wrong codes for a booking only `MANUAL` is left. Events carry device time: from 2 h before departure to 2 min ahead of the server |
+| `CONFIRMED` → `NO_SHOW` | Driver after grace period at pickup, by device time | Seats released. Flagged for review when recorded more than 300 m from the stop, without a location, or when the vehicle has passed a stop where no arrival was recorded |
+| `BOARDED` → `COMPLETED` | Drop-off confirmation or ride completion | Cash booking requires `cash_collection_status ∈ {COLLECTED, NOT_COLLECTED}`; the driver may correct one to the other until the ride completes. Seats are not released |
 
 Payment status (`payment_status`): `NOT_REQUIRED` (cash), `PENDING`, `PAID`, `PARTIALLY_REFUNDED`, `REFUNDED`, `FAILED`.
 Cash collection status: `NOT_APPLICABLE`, `PENDING`, `COLLECTED`, `NOT_COLLECTED`, `DISPUTED`.
 Participation type: `ADVANCE` or `EN_ROUTE`.
 
+Every change goes through `BookingTransitions`: ride locked first, conditional update, seats, history row, outbox event, and a realtime hint to the passenger (for requests to join also to the driver). Completing a ride (`RideCompletions`) is one transaction in `booking`, because the bookings decide whether it can end; it calls `RideRuns.complete` for the ride itself.
+
 ### 8.3 En-route booking rules
 
 For a ride already in progress with `en_route_booking_enabled = true`:
 
-- Route geometry check: `ST_LineLocatePoint(route, pickup) > currentFraction + safetyMargin` for in-progress pickups.
+- Pickup still ahead: `RideRuns.progress` says which stops are passed and when the vehicle reaches the others. It may ask Redis and the routing provider, and marks passed stops under the ride's lock, so it is read **before** the booking transaction locks the ride. Under the lock the ride's status and the stored `ride_stops.departed_at` are checked again: a stop passed in between refuses the request.
 - Pickup and drop-off must be enabled/permitted and in forward order on the remaining route.
 - Use the segment inventory check across the en-route passenger's full section.
-- Calculate added pickup/drop-off time and distance with the routing provider; reject when either limit fails or any existing passenger's committed arrival is delayed beyond the configured tolerance. MVP does not offer material-change consent flows; it simply rejects such insertions.
+- Pickup and drop-off are the route's own stops, so nobody causes a detour and no added time or distance is calculated. The limits (`DETOUR_LIMIT_EXCEEDED`) come with exact pins.
+- The advance cutoff does not apply once the ride has started. Before that a late booking stays `BOOKING_CUTOFF_PASSED`.
+- `pickup_at` and `dropoff_at` hold the estimates at the time of the request and are what the overlap check uses. The fare is priced with the **planned** times: a late ride costs what it costs everybody else.
 - Create the booking as `PENDING_DRIVER_APPROVAL`. Driver acceptance is mandatory for en-route bookings.
 - Record participation type `EN_ROUTE`. A booking made before the ride starts is always `ADVANCE`.
-- Require pickup ETA ≥ `en_route.min_pickup_lead_s` (default 180), else `PICKUP_NOT_REACHABLE`.
-- Driver deadline: `min(now + 120 s, pickupEta − 60 s)`.
+- Require pickup ETA ≥ `condoride.ride.en-route.min-pickup-lead` (default 180 s), else `PICKUP_NOT_REACHABLE`.
+- Driver deadline: `min(now + 120 s, pickupEta − 60 s)` (`condoride.booking.run`: `driver-response`, `answer-lead`).
+- Acceptance checks again, under the ride's lock: own request, still pending, before its deadline, ride under way, position fresh, stop ahead, pickup ETA ≥ 60 s, cash eligibility. When the pickup can no longer be reached, the booking becomes `EXPIRED` and its seats are released (committed), and the call answers `PICKUP_NOT_REACHABLE`. Accepting, rejecting, expiring and withdrawing exclude each other: exactly one wins.
 - Payment hold after acceptance (digital/wallet): `min(now + 10 min, pickupEta − 60 s)`. Acceptance re-runs every check in this section. If less than 60 s would remain to pay, acceptance fails with `PICKUP_NOT_REACHABLE` and the seats are released.
-- When the vehicle passes the pickup while a booking is `PENDING_DRIVER_APPROVAL` or `HELD`, expire it at once and release the seats; do not wait for the deadline job. A payment that succeeds later is refunded automatically, not late-confirmed.
-- No driver location for more than `en_route.max_location_age_s` (default 60): hide the ride from *On the way* and refuse new requests, because reachability cannot be checked.
-- Closed by default for a passenger who was declined or timed out on the same ride: one request per passenger and ride.
+- When the vehicle passes the pickup while a booking is `PENDING_DRIVER_APPROVAL` or `HELD`, expire it at once and release the seats (`StopPassedListener` on `RideStopPassed`); do not wait for the deadline job. A payment that succeeds later is refunded automatically, not late-confirmed.
+- No driver location for more than `condoride.ride.en-route.max-location-age` (default 60 s): hide the ride from *On the way* and refuse new requests, because reachability cannot be checked.
+- Whether the pickup is still ahead, and its ETA, come from `RideRuns.progress` (§15). It reads the database only, so it may be called with or without the ride locked. `ride_stops.departed_at` is written with the ride locked, so checking it again under the lock is final.
+- One request per passenger and ride, whatever became of it (declined, timed out, withdrawn): afterwards `JOIN_REQUEST_CLOSED`. A partial unique index backs it.
 
 ### 8.4 Payment intent
 
@@ -355,7 +372,9 @@ The pairs nearest to the wanted time come first, at most `condoride.demand.max-s
 
 The ranked ride ids are stored with the search (`demand.match_searches`), at most `max-results` (100). Later pages follow that order and run the same checks again for those rides only.
 
-**En-route candidate generation** uses the same structure but queries rides in `IN_PROGRESS` where `en_route_booking_enabled = true`, with the additional reachability and detour checks from Section 9.3.
+**En-route candidate generation** uses the same structure for rides in `IN_PROGRESS` with `en_route_booking_enabled` (partial index `rides_en_route_idx`), without the cutoff and without a time window in SQL: the planned times say little about a ride under way. It runs after the query for published rides, so a ride that starts in between is found by one of the two; one found by both counts as started. `booking.application.JoinableRides` then answers for all sections at once, with the rules of `Bookability` (§9.8) that quotes and requests follow: own ride, already asked or booked, eligibility and route, reachability (§8.3) and seats. What remains needs an estimate inside the window: at the pickup, or at the drop-off for *arrive by*. Fares, best pair and ranking are the same as above, with the estimates in place of the planned times. The number of statements does not grow with the number of rides.
+
+Stops are on the route, so filters 2 and 6 of §9.3 have nothing to measure until exact pins (P2). Passengers get the vehicle's position rounded to three decimals, and only while they can join.
 
 Time semantics: the pickup lies inside the window for *leave after* (target: its start) and *around* (target: its middle, so |pickup − target| ≤ half window); for *arrive by* the planned arrival at the drop-off does (target: its end).
 
@@ -373,7 +392,7 @@ Time semantics: the pickup lies inside the window for *leave after* (target: its
 | Reliability | Bayesian on-time rate: `(onTime + α) / (rides + α + β)`, prior α=8, β=2 | 0.10 |
 | Occupancy fill | Rewards rides close to minimum conditions or with confirmed passengers | 0.10 |
 
-Browse (M3b) uses the factors that have data: time, both walks, fare and occupancy fill. Route fit is the same for every published ride and reliability has no history yet; the remaining weights keep their values. For *arrive by*, time fit compares the drop-off. Occupancy fill is the share of the minimum already reached for a conditional ride (of both minimums, the lower share), otherwise confirmed passengers ÷ offered seats.
+Browse uses the factors that have data: time, both walks, fare and occupancy fill. Route fit is the same for every ride, on its way or not, and reliability has no history yet; the remaining weights keep their values. For *arrive by*, time fit compares the drop-off. Occupancy fill is the share of the minimum already reached for a conditional ride (of both minimums, the lower share), otherwise, and once a ride has started, confirmed passengers ÷ offered seats.
 
 Each result returns `reasons[]` (for example `PICKUP_IN_WINDOW`, `SAME_ROUTE`, `WALK_250M`, `CHEAPEST`, `FILLS_MINIMUM`) and `tradeOffs[]` (for example `LEAVES_12_MIN_LATER`, `ADDS_4_MIN_DETOUR`). Ties are broken by earlier departure, then a stable random seed per search, to avoid always favouring the same driver. **[AGREED fairness]**
 
@@ -396,7 +415,7 @@ For saved routes, a ride matches if both the origin and destination lie within a
 
 Re-check: ride bookable; driver and vehicle eligible; no conflicting journey; route/direction still compatible; pickup still reachable (en-route); detours within limits (en-route); segment seats free (atomic allocation); fare quote not expired, re-quoting if it is and requiring consent if the fare increased; cash eligibility under lock. Stale results fail gracefully with refreshed alternatives. **[AGREED]**
 
-For advance bookings `booking.application.Bookability` does this for quotes (no locks) and bookings (under the ride lock). Driver, vehicle, documents and route are read without locks: publishing locks driver → vehicle → ride, so taking them after the ride could deadlock. Nothing is lost: suspending a driver cancels the rides under the ride lock, and a booking that got in just before is cancelled with the ride. Cash eligibility is the port `CashEligibility`, which always says yes until settlement (M4) implements it.
+`booking.application.Bookability` does this for quotes (no locks) and bookings (under the ride lock). Its rules for rides on their way also decide what search, ride details and the timeline show (`JoinableRides`), so a passenger is not offered what the quote refuses. Exceptions, for every kind of ride: an overlapping booking and the driver's cash eligibility are only checked by the quote and the booking. Driver, vehicle, documents and route are read without locks: publishing locks driver → vehicle → ride, so taking them after the ride could deadlock. Nothing is lost: suspending a driver cancels the rides under the ride lock, and a booking that got in just before is cancelled with the ride. Cash eligibility is the port `CashEligibility`, which always says yes until settlement (M4) implements it.
 
 ## 10. Seat inventory and booking consistency
 
@@ -404,7 +423,7 @@ Segment-aware inventory is the MVP model. A journey-level count is not authorita
 
 - `rides.seats_total` (≤ approved vehicle capacity) is the maximum simultaneous occupancy.
 - When a ride is published, the ride service generates `ride.ride_segments` for consecutive planned route locations. Segment `seq` runs from the first location index to the penultimate location index.
-- `ride_segments.seats_reserved` counts seats in active booking states on that section. It never represents the whole journey by itself.
+- `ride_segments.seats_reserved` counts the seats of active and completed bookings on that section. It never represents the whole journey by itself.
 - `booking.booking_segment_allocations` records exactly which segments each booking occupies. It is the audit and release source.
 
 ### 10.1 Atomic reservation algorithm
@@ -437,11 +456,11 @@ All three need an active transaction (`MANDATORY`).
 
 ### 10.2 Release exactly once
 
-- Release happens in the same transaction as the booking transition from an active state (`HELD`, `PENDING_DRIVER_APPROVAL`, `CONFIRMED`, `BOARDED`) to an inactive one.
-- The transition uses `UPDATE … WHERE id = :booking AND status IN (active) RETURNING`; a duplicate cancellation finds no row and releases nothing.
+- Release happens in the same transaction as the booking transition from an active state (`HELD`, `PENDING_DRIVER_APPROVAL`, `CONFIRMED`, `BOARDED`) to `CANCELLED`, `EXPIRED`, `REJECTED` or `NO_SHOW`. **`COMPLETED` releases nothing**: its sections have been driven, and a past ride keeps its seat counts and `ACTIVE` allocations.
+- The transition uses `UPDATE … WHERE id = :booking AND status = :from`; a duplicate finds no row and releases nothing.
 - The same transaction marks allocation rows `RELEASED` and decrements segment counters.
-- Seat holds expire through a Quartz job every 30 seconds (`hold-expiry`, `HELD`/`PENDING_DRIVER_APPROVAL` with expired deadlines). It finds up to 100 rides with lapsed bookings without locking, then handles each ride in its own transaction: the ride row first, then its lapsed bookings `FOR UPDATE SKIP LOCKED`. Locking bookings before the ride would deadlock with a cancellation.
-- `RideCancelled` cancels the ride's active bookings (`RideCancellationListener`), without a fee. The consumer is idempotent, and takes the ride lock. A booking that races with the cancellation is either refused with `RIDE_NOT_BOOKABLE` or committed before it, and then found by the consumer.
+- Seat holds expire through a Quartz job every 30 seconds (`hold-expiry`, `HELD`), requests to join through another every 15 seconds (`driver-response-expiry`, `PENDING_DRIVER_APPROVAL`). Each finds up to 100 rides with lapsed bookings without locking, then handles each ride in its own transaction: the ride row first, then its lapsed bookings `FOR UPDATE SKIP LOCKED`. Locking bookings before the ride would deadlock with a cancellation.
+- `RideCancelled` and `RideNotOperated` cancel the ride's active bookings (`RideCancellationListener`), without a fee. The consumer is idempotent, and takes the ride lock. A booking that races with the cancellation is either refused with `RIDE_NOT_BOOKABLE` or committed before it, and then found by the consumer.
 
 ### 10.3 Section reuse and points
 
@@ -470,10 +489,10 @@ Consumers are idempotent: `platform.processed_events(consumer, event_id)` has a 
 | Job | Frequency | Notes |
 |---|---|---|
 | Recurring ride generation (`schedule-generation`) | Hourly | Details below the table. Also generates recurring seat bookings (M3b) |
-| Seat-hold expiry (`hold-expiry`) | 30 s | §10.2. Also covers `PENDING_DRIVER_APPROVAL` until the job below exists |
-| Driver response deadline expiry | 15 s | For en-route bookings awaiting driver approval |
+| Seat-hold expiry (`hold-expiry`) | 30 s | §10.2 |
+| Driver response deadline expiry (`driver-response-expiry`) | 15 s | §10.2. For en-route bookings awaiting driver approval |
 | Route alert matching (catch-up) | 1 min | Finds unmatched published rides and evaluates alerts |
-| Ride transitions (ready-to-depart, conditional-departure deadline, not-operated, stale ride alerts) | 1 min | |
+| Ride transitions (`ride-transitions`) | 1 min | Ready to depart, conditional deadline, not operated, warnings about late and overdue rides (§8.1). One transaction per ride with `FOR UPDATE SKIP LOCKED`: a ride somebody holds waits for the next round |
 | Reminders | 1 min | |
 | Payment status polling for `PENDING` intents | 1 min with backoff | Covers missed webhooks |
 | Provider settlement import and reconciliation | Daily (configurable) | |
@@ -482,7 +501,7 @@ Consumers are idempotent: `platform.processed_events(consumer, event_id)` has a 
 | Reward period close and award issuance | Hourly / at period end | |
 | Document expiry reminders and suspension | Daily | |
 | Search log purge (`search-purge`) | Daily | `demand.match_searches` older than `condoride.demand.search-retention` (90 days) |
-| Location trail retention purge | Daily | |
+| Location trail partitions (`location-partitions`) | Daily, and at every start | Creates the partitions of the coming months, drops those older than `condoride.ride.run.trail-retention` (90 days), and deletes leftover positions of ended rides |
 | Analytics aggregates | Hourly / daily | |
 
 **Recurring ride generation** (`ScheduleGenerator`): today and the next `condoride.ride.generation-days` (14) calendar days in Addis Ababa, for every `ACTIVE` schedule; also right after a schedule is created or changed.
@@ -493,11 +512,13 @@ Consumers are idempotent: `platform.processed_events(consumer, event_id)` has a 
 
 ### 11.3 Event catalogue (initial)
 
-`RidePublished`, `RideReadyToDepart`, `RideStarted`, `RideCompleted`, `RideCancelled`, `RideNotOperated`, `ScheduleInstancesGenerated`, `BookingHeld`, `BookingPendingDriverApproval`, `BookingDriverAccepted`, `BookingDriverRejected`, `BookingConfirmed`, `BookingCancelled`, `BookingExpired`, `PassengerBoarded`, `PassengerDroppedOff`, `PassengerNoShow`, `CashCollectionRecorded`, `CashCollectionDisputed`, `RouteAlertMatched`, `RouteAlertNotified`, `DriverApproved`, `DriverSuspended`, `DriverDocumentExpiring`, `DriverDocumentExpired`, `PaymentSucceeded`, `PaymentFailed`, `RefundCompleted`, `PayoutCompleted`, `PayoutFailed`, `DriverDepositPosted`, `CommissionLiabilityCreated`, `CommissionLiabilitySettled`, `DriverCashEligibilityChanged`, `DriverRewardQualified`, `DriverRewardAwarded`, `CommissionWaived`, `PassengerRewardAwarded`, `PassengerRewardReversed`, `SosTriggered`, `IncidentReported`.
+`RidePublished`, `RideReadyToDepart`, `RideStarted`, `RideStopPassed`, `RideCompleted`, `RideCancelled`, `RideNotOperated`, `ScheduleInstancesGenerated`, `BookingHeld`, `BookingPendingDriverApproval`, `BookingDriverAccepted`, `BookingDriverRejected`, `BookingConfirmed`, `BookingCancelled`, `BookingExpired`, `PassengerBoarded`, `PassengerDroppedOff`, `PassengerNoShow`, `CashCollectionRecorded`, `CashCollectionDisputed`, `RouteAlertMatched`, `RouteAlertNotified`, `DriverApproved`, `DriverSuspended`, `DriverDocumentExpiring`, `DriverDocumentExpired`, `PaymentSucceeded`, `PaymentFailed`, `RefundCompleted`, `PayoutCompleted`, `PayoutFailed`, `DriverDepositPosted`, `CommissionLiabilityCreated`, `CommissionLiabilitySettled`, `DriverCashEligibilityChanged`, `DriverRewardQualified`, `DriverRewardAwarded`, `CommissionWaived`, `PassengerRewardAwarded`, `PassengerRewardReversed`, `SosTriggered`, `IncidentReported`.
 
 Each event has `eventId` (UUID), `type`, `version`, `occurredAt`, `aggregateId`, `correlationId`, `actor` and a payload. Treat event schemas as versioned contracts.
 
-`BookingConfirmed`, `BookingCancelled` and `BookingExpired` carry ids, seats, statuses and reason codes; never a PIN, a QR payload or the passenger's words.
+`RideStopPassed` is published once for each stop, in the transaction that sets `departed_at`: when the driver starts, when the vehicle is seen beyond the stop, or when a stop event reports it. Leaving a stop also leaves every earlier one.
+
+The events of the booking module carry ids, seats, statuses, reason codes and, for `CashCollectionRecorded`, the amount; never a PIN, a QR payload, a position, or the passenger's or driver's words. `BookingDriverAccepted` is followed by `BookingConfirmed` for a cash booking. `PassengerBoarded`, `PassengerNoShow` (with `flagged`), `PassengerDroppedOff` and `CashCollectionRecorded` have both `recordedAt` (the driver's phone) and `at` (the server); a second `CashCollectionRecorded` for a booking corrects the first.
 
 ## 12. Pricing engine
 
@@ -537,9 +558,16 @@ The full design is in the payments document. Key decisions:
 
 - **Driver location** is sent while the driver is en route to a pickup or on an active ride. Interval: 15 s when moving on a ride, 30 s when stationary. Updates are batched over HTTPS (or WebSocket when connected) to keep data use low.
 - **Mobile:** foreground location during rides, plus an Android foreground service for background updates (`expo-location` with `expo-task-manager`; verify the SDK 58 APIs). The driver is clearly informed when location is shared.
-- **Storage:** latest location in Redis (`GEOADD`, with a TTL) plus `driver.driver_presence` updated at most every 30 s for search; ride trail points in `ride.ride_location_points` (monthly partitions), sampled at 30 s. **[ASSUMPTION]** Retained for 90 days, then aggregated or deleted (`D-21` data retention).
-- **Fan-out:** passengers on the ride and trip-share viewers subscribe to `/topic/rides/{id}/location`; the server authorises each subscription by booking or share token. With more than one backend instance, fan-out goes through Redis pub/sub (or a STOMP broker relay when justified).
-- **ETA updates:** while a ride is `IN_PROGRESS`, the system periodically recomputes per-stop ETAs using the driver's current location and the routing provider, and broadcasts updated waiting times to booked passengers via WebSocket. The `rides.estimated_arrival` JSONB column stores snapshots for API consumers.
+- **Latest position:** one row per running ride in `ride.ride_positions` (PostgreSQL, not Redis). En-route booking needs the position while the ride is locked, where Redis may not be called, and there is one source instead of two. The row has no foreign key and is not part of the ride row, so storing a position never waits for a booking. Batches of one ride take turns through an advisory lock.
+  - It is deleted in the transaction that completes, cancels or closes the ride. That transaction takes the same advisory lock, and a batch reads the ride's status again under it, so a late batch cannot create the row again.
+  - It is ignored `position-ttl` (2 h) after it was recorded, and stale after `en-route.max-location-age` (60 s).
+- **Which points count:** recorded after boarding opened, at most 24 h ago and at most 2 minutes ahead of the server. A point older than the known position never moves the vehicle back; one less accurate than 100 m goes only into the trail. Repeating a batch changes nothing.
+- **Trail:** `ride.ride_location_points`, monthly partitions, at most one point per 30 s. **[ASSUMPTION]** Deleted after 90 days (`D-21` data retention).
+- **Passing stops:** the position is projected onto the route line, forward only, at most 200 m from the line and no further than a vehicle can have come since it was last seen on it. A stop is passed when the vehicle is more than 100 m beyond it, or has arrived at or left a later one. Before the ride starts nothing is passed.
+- **ETA updates:** a new position asks the routing provider for the driving times to the stops ahead, at most every 30 s per ride, outside any transaction. ETA = time of that position + driving time + 60 s for every stop served in between. Without a fresh position it is the plan shifted by the last known delay. Such ETAs, and those from straight lines, are marked `approximate`.
+- **Waiting for passengers:** a driver waits from the arrival, and never before the planned time, for the grace period of the vehicle category (car and minivan 3 minutes, minibus 5).
+- **Fan-out:** STOMP over WebSocket at `/ws`, with an in-memory broker on every instance and Redis pub/sub between them. Messages are sent after the commit; a slow or missing Redis costs messages, never a request.
+- **Who may listen:** a connection signs in with the user's access token in the `CONNECT` frame and is closed when that token expires. Only the exact destinations of API specification §3.12 can be subscribed to. A ride's topics are for its driver and for passengers the booking module confirms; for positions this is checked again every 30 s, because a subscription can outlive a booking. Clients cannot send. Trip-share viewers follow with the share links (later).
 - **Fallback:** if the WebSocket connection fails, poll `GET /v1/rides/{id}/live` every 10–15 s. Push notifications carry important state changes. WebSocket delivery is never the source of truth.
 
 ## 16. Notifications
@@ -553,8 +581,8 @@ The full design is in the payments document. Key decisions:
 
 - **Structure:** Expo Router with route groups `(auth)`, `(passenger)`, `(driver)` and a role switch; the driver group is enabled only for approved drivers (the server-provided capabilities list drives this).
 - **Data layer:** a generated TypeScript API client; TanStack Query (or equivalent) for caching with persisted cache for reference data; secure token storage (`expo-secure-store`).
-- **Offline queue:** driver actions (board, no-show, cash collected, complete, location batch) are stored locally with an idempotency key and device timestamp and replayed in order. The server accepts them if they are consistent with the ride state and the timestamps are plausible.
-- **Offline boarding:** before departure, the manifest includes, per booking, a boarding PIN and a QR payload signed by the server (`bookingId`, `rideId`, `seats`, `exp`, Ed25519 signature). The driver app verifies the signature offline with the server's public key.
+- **Offline queue:** driver actions (board, no-show, cash collected, complete, location batch) are stored locally with an idempotency key and device timestamp and replayed in order. The server accepts them if they are consistent with the ride state and the timestamps are plausible. Each event has its own transaction and is decided once (API specification §3.7): after a lost answer the whole batch is sent again. A rejected event is final, so a corrected one needs a new id.
+- **Offline boarding:** the manifest includes the server's Ed25519 public key and, per booking, `pinCheck` = SHA-256 of `<bookingId>:<pin>`; never the PIN or the QR payload. The passenger's phone shows the QR payload (`bookingId`, `rideId`, `seats`, `exp`, signature), and the driver app verifies it, or the typed PIN, without a connection. `pinCheck` keeps PINs off the driver's screen but is no secret (four digits), so the server checks the code itself when the event arrives.
 - **i18n:** all strings externalised (Amharic and English in MVP); Ethiopic fonts verified on low-end devices; numbers, currency (`ETB 120` / `120 ብር`) and dates through a single formatting utility.
 - **Ethiopian time and calendar:** one well-tested utility. Ethiopian hour = `(hour24 − 6) mod 12` (0 shown as 12), with day-period words (ጠዋት morning, ከሰዓት afternoon, ማታ evening, ሌሊት night). Ethiopian-calendar conversion uses a vetted algorithm (13 months; the new year falls on 11 or 12 September depending on the leap year), with unit tests against reference dates. The backend never stores Ethiopian-format times.
 - **Payments UX:** open the provider checkout URL in an in-app browser (`expo-web-browser`); on return, poll the backend for verification. Never treat a return URL as success. Show "Waiting for telebirr confirmation…" with a timeout consistent with the seat hold.

@@ -21,6 +21,48 @@ class BookingEventProbe {
 
 	private final List<BookingExpired> expired = new CopyOnWriteArrayList<>();
 
+	private final List<Object> onTheWay = new CopyOnWriteArrayList<>();
+
+	/** Events of the day of the ride of this type, in the order of arrival. */
+	<T> List<T> of(Class<T> type, java.util.function.Predicate<T> which) {
+		return onTheWay.stream().filter(type::isInstance).map(type::cast).filter(which).toList();
+	}
+
+	@ApplicationModuleListener
+	void on(BookingEvents.BookingPendingDriverApproval event) {
+		onTheWay.add(event);
+	}
+
+	@ApplicationModuleListener
+	void on(BookingEvents.BookingDriverAccepted event) {
+		onTheWay.add(event);
+	}
+
+	@ApplicationModuleListener
+	void on(BookingEvents.BookingDriverRejected event) {
+		onTheWay.add(event);
+	}
+
+	@ApplicationModuleListener
+	void on(BookingEvents.PassengerBoarded event) {
+		onTheWay.add(event);
+	}
+
+	@ApplicationModuleListener
+	void on(BookingEvents.PassengerNoShow event) {
+		onTheWay.add(event);
+	}
+
+	@ApplicationModuleListener
+	void on(BookingEvents.PassengerDroppedOff event) {
+		onTheWay.add(event);
+	}
+
+	@ApplicationModuleListener
+	void on(BookingEvents.CashCollectionRecorded event) {
+		onTheWay.add(event);
+	}
+
 	List<BookingConfirmed> confirmed(UUID bookingId) {
 		return confirmed.stream().filter(event -> event.bookingId().equals(bookingId)).toList();
 	}

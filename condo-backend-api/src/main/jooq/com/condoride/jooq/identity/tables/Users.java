@@ -5,6 +5,7 @@ package com.condoride.jooq.identity.tables;
 
 
 import com.condoride.jooq.booking.tables.Bookings.BookingsPath;
+import com.condoride.jooq.booking.tables.DriverRideEvents.DriverRideEventsPath;
 import com.condoride.jooq.demand.tables.MatchSearches.MatchSearchesPath;
 import com.condoride.jooq.driver.tables.DriverProfiles.DriverProfilesPath;
 import com.condoride.jooq.fleet.tables.DriverVehicleAuthorisations.DriverVehicleAuthorisationsPath;
@@ -19,6 +20,7 @@ import com.condoride.jooq.identity.tables.UserDevices.UserDevicesPath;
 import com.condoride.jooq.identity.tables.UserRoles.UserRolesPath;
 import com.condoride.jooq.identity.tables.records.UsersRecord;
 import com.condoride.jooq.pricing.tables.FareQuotes.FareQuotesPath;
+import com.condoride.jooq.safety.tables.Ratings.RatingsPath;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -227,6 +229,19 @@ public class Users extends TableImpl<UsersRecord> {
         return _bookings;
     }
 
+    private transient DriverRideEventsPath _driverRideEvents;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>booking.driver_ride_events</code> table
+     */
+    public DriverRideEventsPath driverRideEvents() {
+        if (_driverRideEvents == null)
+            _driverRideEvents = new DriverRideEventsPath(this, null, com.condoride.jooq.booking.Keys.DRIVER_RIDE_EVENTS__DRIVER_RIDE_EVENTS_DRIVER_FKEY.getInverseKey());
+
+        return _driverRideEvents;
+    }
+
     private transient MatchSearchesPath _matchSearches;
 
     /**
@@ -355,6 +370,32 @@ public class Users extends TableImpl<UsersRecord> {
             _fareQuotes = new FareQuotesPath(this, null, com.condoride.jooq.pricing.Keys.FARE_QUOTES__FARE_QUOTES_PASSENGER_FKEY.getInverseKey());
 
         return _fareQuotes;
+    }
+
+    private transient RatingsPath _ratingsRateeFkey;
+
+    /**
+     * Get the implicit to-many join path to the <code>safety.ratings</code>
+     * table, via the <code>ratings_ratee_fkey</code> key
+     */
+    public RatingsPath ratingsRateeFkey() {
+        if (_ratingsRateeFkey == null)
+            _ratingsRateeFkey = new RatingsPath(this, null, com.condoride.jooq.safety.Keys.RATINGS__RATINGS_RATEE_FKEY.getInverseKey());
+
+        return _ratingsRateeFkey;
+    }
+
+    private transient RatingsPath _ratingsRaterFkey;
+
+    /**
+     * Get the implicit to-many join path to the <code>safety.ratings</code>
+     * table, via the <code>ratings_rater_fkey</code> key
+     */
+    public RatingsPath ratingsRaterFkey() {
+        if (_ratingsRaterFkey == null)
+            _ratingsRaterFkey = new RatingsPath(this, null, com.condoride.jooq.safety.Keys.RATINGS__RATINGS_RATER_FKEY.getInverseKey());
+
+        return _ratingsRaterFkey;
     }
 
     /**

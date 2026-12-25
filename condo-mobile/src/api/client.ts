@@ -35,6 +35,8 @@ export interface Problem {
   attemptsRemaining?: number;
   /** RATE_LIMITED. */
   retryAfterSeconds?: number;
+  /** BOOKINGS_UNRESOLVED. */
+  bookingIds?: string[];
 }
 
 export class ApiError extends Error {

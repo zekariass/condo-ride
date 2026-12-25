@@ -11,16 +11,22 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.BinaryOperator;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import com.condoride.api.booking.application.JoinableRides;
+import com.condoride.api.booking.application.JoinableRides.Answer;
+import com.condoride.api.booking.application.JoinableRides.Joining;
 import com.condoride.api.booking.application.RideBookings;
 import com.condoride.api.booking.application.RideBookings.Confirmed;
+import com.condoride.api.demand.application.DiscoveryViews.CandidateType;
 import com.condoride.api.demand.application.DiscoveryViews.EmptyAction;
 import com.condoride.api.demand.application.DiscoveryViews.EmptyState;
 import com.condoride.api.demand.application.DiscoveryViews.ResultDriver;
@@ -53,8 +59,11 @@ import com.condoride.api.platform.web.problem.ErrorCode;
 import com.condoride.api.platform.web.problem.FieldErrors;
 import com.condoride.api.ride.application.RideSearch;
 import com.condoride.api.ride.application.RideSearch.Offer;
+import com.condoride.api.ride.application.RideSearch.OnTheWayQuery;
 import com.condoride.api.ride.application.RideSearch.Query;
+import com.condoride.api.ride.application.RideSearch.Section;
 import com.condoride.api.ride.application.RideTypes.DepartureCommitment;
+import com.condoride.api.safety.application.Ratings;
 import tools.jackson.databind.json.JsonMapper;
 
 import org.springframework.stereotype.Service;
@@ -75,14 +84,18 @@ public class RideSearches {
 
 	/** The least walking, then the earliest. */
 	private static final Comparator<Match> BEST_SECTION = Comparator.comparingInt(Match::walk)
-		.thenComparing(match -> match.offered().section().pickup().at())
-		.thenComparing(match -> match.offered().section().dropoff().at())
+		.thenComparing(match -> match.offered().pickupAt())
+		.thenComparing(match -> match.offered().dropoffAt())
 		.thenComparing(match -> match.offered().section().pickup().seq())
 		.thenComparing(match -> match.offered().section().dropoff().seq());
 
 	private final RideSearch rides;
 
 	private final RideBookings bookings;
+
+	private final JoinableRides joinableRides;
+
+	private final Ratings ratings;
 
 	private final OfferedSections sections;
 
@@ -100,11 +113,13 @@ public class RideSearches {
 
 	private final Clock clock;
 
-	RideSearches(RideSearch rides, RideBookings bookings, OfferedSections sections, WalkableStops stops,
-			PlaceCatalog places, SearchStore searches, RateLimiter rateLimiter, DemandProperties properties,
-			JsonMapper json, Clock clock) {
+	RideSearches(RideSearch rides, RideBookings bookings, JoinableRides joinableRides, Ratings ratings,
+			OfferedSections sections, WalkableStops stops, PlaceCatalog places, SearchStore searches,
+			RateLimiter rateLimiter, DemandProperties properties, JsonMapper json, Clock clock) {
 		this.rides = rides;
 		this.bookings = bookings;
+		this.joinableRides = joinableRides;
+		this.ratings = ratings;
 		this.sections = sections;
 		this.stops = stops;
 		this.places = places;
@@ -128,7 +143,7 @@ public class RideSearches {
 
 	private SearchPage firstPage(UUID passengerId, Criteria criteria, Tab tab, int limit, String fingerprint) {
 		Window window = window(criteria.window());
-		Map<UUID, Match> matches = matches(passengerId, criteria, window, tab, null);
+		Map<UUID, Match> matches = matches(passengerId, criteria, window, tab, tab, null);
 		UUID searchId = Ids.newId();
 		Wish wish = new Wish(target(window), Duration.between(window.start(), window.end()).dividedBy(2),
 				maxWalk(criteria));
@@ -160,8 +175,9 @@ public class RideSearches {
 		var search = searches.find(searchId, passengerId).orElseThrow(RideSearches::invalidCursor);
 		Logged logged = json.readValue(search.criteria(), Logged.class);
 		List<UUID> order = List.of(json.readValue(search.rideIds(), UUID[].class));
-		// All of them, not only this page: CHEAPEST is about the whole search. The tab was applied on the first page.
-		Map<UUID, Match> matches = matches(passengerId, criteria, logged.criteria().window(), null, order);
+		// All of them, not only this page: CHEAPEST is about the whole search. The tab was applied on the first page, but
+		// a ride may have started since: then it stays only in a tab that shows rides on their way.
+		Map<UUID, Match> matches = matches(passengerId, criteria, logged.criteria().window(), logged.tab(), null, order);
 		return page(searchId, criteria, logged.criteria().window(), logged.tab(), order, offset, matches, limit,
 				fingerprint);
 	}
@@ -185,24 +201,39 @@ public class RideSearches {
 		return new SearchPage(searchId, results(page, matches.values(), window, criteria.seats()), empty, nextCursor);
 	}
 
-	/** The best section of each ride that fits, by ride id. */
-	private Map<UUID, Match> matches(UUID passengerId, Criteria criteria, Window window, Tab tab,
+	/**
+	 * The best section of each ride that fits, by ride id.
+	 *
+	 * @param tab decides whether rides are wanted before they start, on their way, or both
+	 * @param limits the tab whose limits on publishing and departure apply, or {@code null}
+	 */
+	private Map<UUID, Match> matches(UUID passengerId, Criteria criteria, Window window, Tab tab, Tab limits,
 			Collection<UUID> rideIds) {
 		// Checks the places too, so an unknown one is refused in every tab.
 		Ends ends = stops.of(criteria, maxWalk(criteria));
-		if (tab == Tab.ON_THE_WAY) {
-			return Map.of();
-		}
 		Instant now = clock.instant();
 		Instant soon = now.plus(properties.departingSoon());
-		List<RideSearch.Section> candidates = rides.find(new Query(passengerId, ends.origins().keySet(),
-				ends.destinations().keySet(), window.start(), window.end(), window.semantics() == Semantics.ARRIVE_BY,
+		boolean cashOnly = criteria.paymentPreference() == PaymentPreference.CASH;
+		Instant publishedAfter = limits == Tab.NEW ? now.minus(properties.newlyPublished()) : null;
+		List<Section> scheduled = tab == Tab.ON_THE_WAY ? List.of() : rides.find(new Query(passengerId,
+				ends.origins().keySet(), ends.destinations().keySet(), window.start(), window.end(), window.semantics() == Semantics.ARRIVE_BY,
 				target(window), criteria.seats(), criteria.vehicleCategory(),
-				criteria.paymentPreference() == PaymentPreference.CASH,
-				tab == Tab.NEW ? now.minus(properties.newlyPublished()) : null, tab == Tab.SCHEDULED ? soon : null,
-				tab == Tab.DEPARTING_SOON ? soon : null, rideIds, properties.maxSections()));
+				cashOnly, publishedAfter, limits == Tab.SCHEDULED ? soon : null, limits == Tab.DEPARTING_SOON ? soon : null,
+				rideIds, properties.maxSections()));
+		// After the others: a ride that starts in between is then found here, not lost.
+		Map<Section, Joining> onTheWay = tab == Tab.SCHEDULED || tab == Tab.DEPARTING_SOON ? Map.of()
+				: joinable(passengerId, rides.findOnTheWay(new OnTheWayQuery(passengerId, ends.origins().keySet(),
+						ends.destinations().keySet(), criteria.seats(), criteria.vehicleCategory(), cashOnly,
+						publishedAfter, rideIds, properties.maxSections())), window, criteria.seats());
+		// The later state counts for one that was found twice.
+		Set<UUID> started = onTheWay.keySet().stream().map(section -> section.ride().id()).collect(Collectors.toSet());
+		List<Section> candidates = Stream
+			.concat(scheduled.stream().filter(section -> !started.contains(section.ride().id())),
+					onTheWay.keySet().stream())
+			.toList();
 		List<Offered> offered = sections.valid(candidates, criteria.seats())
 			.stream()
+			.map(section -> section.joinedAs(onTheWay.get(section.section())))
 			.filter(section -> criteria.maxFarePerSeat() == null
 					|| !section.price().farePerSeat().isGreaterThan(criteria.maxFarePerSeat()))
 			.toList();
@@ -218,6 +249,24 @@ public class RideSearches {
 					BinaryOperator.minBy(BEST_SECTION)));
 	}
 
+	/** The sections the passenger can ask to join now, with an estimate inside the window; same order. */
+	private Map<Section, Joining> joinable(UUID passengerId, List<Section> candidates, Window window, int seats) {
+		Map<JoinableRides.Section, Answer> answers = joinableRides.ask(passengerId,
+				candidates.stream().map(OfferedSections::asked).toList(), seats);
+		Map<Section, Joining> joinable = new LinkedHashMap<>();
+		for (Section section : candidates) {
+			Joining joining = answers.get(OfferedSections.asked(section)).joining();
+			if (joining == null) {
+				continue;
+			}
+			Instant at = window.semantics() == Semantics.ARRIVE_BY ? joining.dropoffAt() : joining.pickupAt();
+			if (!at.isBefore(window.start()) && !at.isAfter(window.end())) {
+				joinable.put(section, joining);
+			}
+		}
+		return joinable;
+	}
+
 	private List<RideResult> results(List<Match> page, Collection<Match> all, Window window, int seats) {
 		if (page.isEmpty()) {
 			return List.of();
@@ -226,20 +275,27 @@ public class RideSearches {
 			.flatMap(match -> Stream.of(match.offered().section().pickup(), match.offered().section().dropoff()))
 			.map(RideSearch.Point::placeId)
 			.collect(Collectors.toSet()));
+		Map<UUID, Double> averages = ratings.averages(
+				page.stream().map(match -> match.offered().section().ride().driverId()).collect(Collectors.toSet()));
 		var fares = all.stream().mapToLong(Match::fareMinor).summaryStatistics();
 		return page.stream().map(match -> {
 			Offered offered = match.offered();
 			Offer ride = offered.section().ride();
 			boolean cheapest = fares.getMin() < fares.getMax() && match.fareMinor() == fares.getMin();
-			return new RideResult("PUBLISHED_RIDE", ride.id(), ResultRoute.of(offered.route()),
+			return new RideResult(offered.onTheWay() ? CandidateType.EN_ROUTE_RIDE : CandidateType.PUBLISHED_RIDE,
+					ride.id(), ResultRoute.of(offered.route()),
 					OfferedSections.stop(offered.section().pickup(),
-							stopPlaces.get(offered.section().pickup().placeId()), match.originWalk()),
+							stopPlaces.get(offered.section().pickup().placeId()), match.originWalk(),
+							offered.pickupAt()),
 					OfferedSections.stop(offered.section().dropoff(),
-							stopPlaces.get(offered.section().dropoff().placeId()), match.destinationWalk()),
-					OfferedSections.vehicle(offered.vehicle()), new ResultDriver(offered.driverFirstName(), true, null),
+							stopPlaces.get(offered.section().dropoff().placeId()), match.destinationWalk(),
+							offered.dropoffAt()),
+					OfferedSections.vehicle(offered.vehicle()),
+					new ResultDriver(offered.driverFirstName(), true, averages.get(ride.driverId())),
 					offered.section().seatsFree(), offered.price().farePerSeat(), offered.price().total(),
 					OfferedSections.paymentMethods(ride), ride.departureCommitment(),
-					OfferedSections.conditional(ride, match.confirmed()), sections.tabs(ride, true),
+					OfferedSections.conditional(ride, offered.onTheWay(), match.confirmed()),
+					offered.onTheWay() ? offered.joining().enRoute() : null, sections.tabs(ride, offered.onTheWay(), true),
 					reasons(match, window, cheapest, seats));
 		}).toList();
 	}
@@ -323,10 +379,9 @@ public class RideSearches {
 
 	private List<EmptyAction> helpful(Criteria criteria, Window window, Tab tab) {
 		List<EmptyAction> actions = new ArrayList<>();
-		if (tab == Tab.ON_THE_WAY) {
-			return actions;
-		}
-		if (Duration.between(window.start(), window.end()).compareTo(MAX_WINDOW) < 0) {
+		// Rides on their way come now: for them only a window that starts later can be too narrow.
+		if (Duration.between(window.start(), window.end()).compareTo(MAX_WINDOW) < 0
+				&& (tab != Tab.ON_THE_WAY || window.start().isAfter(clock.instant()))) {
 			actions.add(EmptyAction.WIDEN_WINDOW);
 		}
 		if (maxWalk(criteria) < SearchCommands.MAX_WALK) {
@@ -367,7 +422,7 @@ public class RideSearches {
 	private static Entry entry(Match match, Window window) {
 		var section = match.offered().section();
 		return new Entry(section.ride().id(), section.ride().departureAt(),
-				window.semantics() == Semantics.ARRIVE_BY ? section.dropoff().at() : section.pickup().at(),
+				window.semantics() == Semantics.ARRIVE_BY ? match.offered().dropoffAt() : match.offered().pickupAt(),
 				match.originWalk(), match.destinationWalk(), match.fareMinor(), match.fill());
 	}
 
@@ -394,10 +449,15 @@ public class RideSearches {
 			return confirmed == null ? 0 : confirmed.revenueMinor();
 		}
 
-		/** Conditional: how close to the minimum, the part furthest from it. Guaranteed: how full. */
+		private boolean stillConditional() {
+			return !offered.onTheWay()
+					&& offered.section().ride().departureCommitment() == DepartureCommitment.CONDITIONAL;
+		}
+
+		/** Conditional: how close to the minimum, the part furthest from it. Guaranteed or under way: how full. */
 		double fill() {
 			Offer ride = offered.section().ride();
-			if (ride.departureCommitment() != DepartureCommitment.CONDITIONAL) {
+			if (!stillConditional()) {
 				return (double) passengers() / ride.seatsTotal();
 			}
 			double byPassengers = ride.minimumPassengers() == null ? 1 : (double) passengers() / ride.minimumPassengers();
@@ -409,7 +469,7 @@ public class RideSearches {
 		/** This booking would make a conditional ride depart that is still short of its minimum. */
 		boolean fillsMinimum(int seats) {
 			Offer ride = offered.section().ride();
-			return ride.departureCommitment() == DepartureCommitment.CONDITIONAL && fill() < 1
+			return stillConditional() && fill() < 1
 					&& (ride.minimumPassengers() == null || passengers() + seats >= ride.minimumPassengers())
 					&& (ride.minimumJourneyRevenue() == null || revenueMinor()
 							+ offered.price().total().amountMinor() >= ride.minimumJourneyRevenue().amountMinor());

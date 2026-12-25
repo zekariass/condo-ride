@@ -1,7 +1,7 @@
 import { ApiError, NETWORK_ERROR } from '@/api/client';
 import { en } from '@/i18n/en';
 
-import { bookingRefusal, cancelledText } from '../texts';
+import { bookingRefusal, bookingStatus, cancelledText } from '../texts';
 
 const refused = (code: string, status = 409) => new ApiError({ status, code });
 
@@ -30,4 +30,28 @@ it('tells a request that never left from one without an answer', () => {
   const offline = refused(NETWORK_ERROR, 0);
   expect(bookingRefusal(offline, false, en).title).not.toBe(en.riding.unknownTitle);
   expect(bookingRefusal(offline, true, en).title).toBe(en.riding.unknownTitle);
+});
+
+it('speaks of a request, not of a booking, when the ride has left', () => {
+  const offline = refused(NETWORK_ERROR, 0);
+  const said = [
+    bookingRefusal(offline, false, en, true),
+    bookingRefusal(offline, true, en, true),
+    bookingRefusal(refused('PICKUP_NOT_REACHABLE'), true, en, true),
+    bookingRefusal(refused('SOMETHING_NEW'), true, en, true),
+  ];
+  expect(said.map(({ title, body }) => `${title} ${body}`).join(' ')).not.toMatch(/book/i);
+  expect(bookingRefusal(refused('PICKUP_NOT_REACHABLE'), true, en, true).help).toBe('rides');
+  expect(bookingRefusal(refused('JOIN_REQUEST_CLOSED'), true, en, true)).toMatchObject({ help: 'booking', title: en.join.askedTitle });
+});
+
+it('explains a ride that did not run', () => {
+  expect(cancelledText({ cancelledBy: 'SYSTEM', cancelReason: 'RIDE_NOT_OPERATED' }, en)).toBe(en.follow.notRunTitle);
+});
+
+it('names what became of a request', () => {
+  const label = (status: 'EXPIRED' | 'CANCELLED', participationType: 'ADVANCE' | 'EN_ROUTE') => bookingStatus({ status, participationType, cancelledBy: 'PASSENGER' }, en).label;
+  expect(label('CANCELLED', 'EN_ROUTE')).toBe(en.join.withdrawnPill);
+  expect(label('CANCELLED', 'ADVANCE')).toBe(en.trips.statusCancelled);
+  expect(label('EXPIRED', 'EN_ROUTE')).toBe(en.join.expiredPill);
 });

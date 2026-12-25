@@ -103,7 +103,7 @@ class RideInventory implements Rides {
 			RideServiceLocationsRecord location = locations.get(stop.getPlaceId());
 			return new Stop(stop.getSeq(), stop.getPlaceId(), stop.getOffsetM(), stop.getPlannedArrivalAt(),
 					stop.getPlannedDepartureAt(), location != null && location.getPickupEnabled(),
-					location != null && location.getDropoffEnabled());
+					location != null && location.getDropoffEnabled(), stop.getDepartedAt());
 		}).toList();
 		List<Segment> segments = rideSegments.stream()
 			.map(segment -> new Segment(segment.getSeq(), segment.getCapacitySeats(), segment.getSeatsReserved()))

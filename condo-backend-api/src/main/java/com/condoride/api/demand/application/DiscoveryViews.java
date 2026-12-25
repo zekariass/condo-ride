@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import com.condoride.api.booking.application.BookingViews.EnRoute;
 import com.condoride.api.booking.application.CancellationTerms;
 import com.condoride.api.demand.application.SearchCommands.Tab;
 import com.condoride.api.geo.application.LatLng;
@@ -46,15 +47,25 @@ public final class DiscoveryViews {
 	 *
 	 * @param seatsAvailable on the whole section from pickup to drop-off
 	 * @param total for the seats asked for
-	 * @param conditionalDeparture for CONDITIONAL departures only; show it before booking
+	 * @param conditionalDeparture for CONDITIONAL departures that have not started; show it before booking
+	 * @param enRoute only for EN_ROUTE_RIDE; booking it asks the driver, who has to accept
 	 * @param reasons PICKUP_IN_WINDOW, ARRIVES_IN_WINDOW, WALK_&lt;metres&gt;M, CHEAPEST, FILLS_MINIMUM; ignore others
 	 */
 	@Schema(name = "RideResult")
-	public record RideResult(@Schema(allowableValues = "PUBLISHED_RIDE") String candidateType, UUID rideId,
+	public record RideResult(CandidateType candidateType, UUID rideId,
 			ResultRoute route, ResultStop pickup, ResultStop dropoff, ResultVehicle vehicle, ResultDriver driver,
 			int seatsAvailable, Money farePerSeat, Money total, List<PaymentMethod> paymentMethods,
 			DepartureCommitment departureCommitment, @Schema(nullable = true) ConditionalDeparture conditionalDeparture,
-			List<Tab> tabs, List<String> reasons) {
+			@Schema(nullable = true) EnRoute enRoute, List<Tab> tabs, List<String> reasons) {
+	}
+
+	@Schema(name = "RideCandidateType", enumAsRef = true)
+	public enum CandidateType {
+
+		PUBLISHED_RIDE,
+		/** Under way: a passenger can ask to join it. */
+		EN_ROUTE_RIDE
+
 	}
 
 	@Schema(name = "RideResultRoute")
@@ -69,7 +80,7 @@ public final class DiscoveryViews {
 
 	/**
 	 * @param walkMeters approximate: straight line × 1.3; only in search results
-	 * @param at planned departure from the pickup, planned arrival at the drop-off
+	 * @param at planned departure from the pickup, planned arrival at the drop-off; for EN_ROUTE_RIDE the estimates
 	 */
 	@Schema(name = "RideResultStop")
 	public record ResultStop(int seq, UUID placeId, String nameEn, String nameAm, LatLng location,
@@ -82,7 +93,7 @@ public final class DiscoveryViews {
 			@Schema(example = "3-AA••••7") String plateMasked) {
 	}
 
-	/** @param rating absent until ratings exist */
+	/** @param rating average stars with one decimal; absent with fewer than 5 ratings */
 	@Schema(name = "RideResultDriver")
 	public record ResultDriver(String firstName, boolean verified,
 			@Schema(types = { "number", "null" }) Double rating) {
@@ -99,21 +110,28 @@ public final class DiscoveryViews {
 	 * {@link RideResult} for the chosen section, plus the whole ride.
 	 *
 	 * @param notBookableReason present exactly when {@code bookable} is false
+	 * @param needsDriverApproval whether booking now asks the driver instead of confirming at once
+	 * @param position roughly where the vehicle is, only while the ride can be joined on its way
 	 * @param geometry the line of the whole route
 	 */
 	@Schema(name = "RideDetails")
-	public record RideDetails(@Schema(allowableValues = "PUBLISHED_RIDE") String candidateType, UUID rideId,
+	public record RideDetails(CandidateType candidateType, UUID rideId,
 			ResultRoute route, ResultStop pickup, ResultStop dropoff, ResultVehicle vehicle, ResultDriver driver,
 			int seatsAvailable, Money farePerSeat, Money total, List<PaymentMethod> paymentMethods,
 			DepartureCommitment departureCommitment, @Schema(nullable = true) ConditionalDeparture conditionalDeparture,
-			List<Tab> tabs, List<String> reasons, RideStatus status, boolean bookable,
-			@Schema(types = { "string", "null" }) NotBookableReason notBookableReason, Instant bookingCutoffAt,
+			@Schema(nullable = true) EnRoute enRoute, List<Tab> tabs, List<String> reasons, RideStatus status,
+			boolean bookable, @Schema(types = { "string", "null" }) NotBookableReason notBookableReason,
+			boolean needsDriverApproval, @Schema(nullable = true) LatLng position, Instant bookingCutoffAt,
 			List<PassengerStop> stops, LineGeometry geometry, CancellationPolicy cancellationPolicy) {
 	}
 
 	public enum NotBookableReason {
 
-		CUTOFF_PASSED, FULL, NOT_AVAILABLE, OWN_RIDE
+		CUTOFF_PASSED, FULL, NOT_AVAILABLE, OWN_RIDE,
+		/** On its way: the pickup is passed or too close, or the position of the vehicle is unknown. */
+		NOT_REACHABLE,
+		/** On its way: the caller has a booking on it, or asked to join it before. */
+		ALREADY_ASKED
 
 	}
 
@@ -139,10 +157,14 @@ public final class DiscoveryViews {
 			@Schema(types = { "integer", "null" }) Integer seatsFreeFromHere) {
 	}
 
-	/** @param seatsAvailable over the whole route; 0 when only shorter sections still have seats */
+	/**
+	 * @param seatsAvailable over the whole route, or for a ride on its way from the next stop where it can be joined to
+	 * the last one; 0 when only shorter sections still have seats
+	 * @param onTheWay started, and the caller can ask to join it at a later stop
+	 */
 	@Schema(name = "RouteDeparture")
 	public record Departure(UUID rideId, Instant departureAt, String vehicleCategoryCode, int seatsAvailable,
-			Money farePerSeatFullRoute, DepartureCommitment departureCommitment) {
+			Money farePerSeatFullRoute, DepartureCommitment departureCommitment, boolean onTheWay) {
 	}
 
 }

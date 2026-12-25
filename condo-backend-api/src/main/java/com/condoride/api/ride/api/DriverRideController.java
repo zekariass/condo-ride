@@ -14,6 +14,8 @@ import com.condoride.api.ride.application.RideCommands.NewRide;
 import com.condoride.api.ride.application.RideCommands.NewSchedule;
 import com.condoride.api.ride.application.RideCommands.RideDraft;
 import com.condoride.api.ride.application.RideCommands.SchedulePatch;
+import com.condoride.api.ride.application.RideCommands.Start;
+import com.condoride.api.ride.application.RideOperations;
 import com.condoride.api.ride.application.RideTypes.Scope;
 import com.condoride.api.ride.application.RideViews.DriverRide;
 import com.condoride.api.ride.application.RideViews.Estimate;
@@ -46,10 +48,13 @@ class DriverRideController {
 
 	private final DriverRides rides;
 
+	private final RideOperations operations;
+
 	private final RecurringSchedules schedules;
 
-	DriverRideController(DriverRides rides, RecurringSchedules schedules) {
+	DriverRideController(DriverRides rides, RideOperations operations, RecurringSchedules schedules) {
 		this.rides = rides;
+		this.operations = operations;
 		this.schedules = schedules;
 	}
 
@@ -93,6 +98,30 @@ class DriverRideController {
 	@Idempotent
 	DriverRide cancel(@PathVariable UUID id, @Valid @RequestBody Cancellation request) {
 		return rides.cancel(CurrentUser.id(), id, request.reason());
+	}
+
+	@Operation(operationId = "makeMyRideReady",
+			summary = "Open boarding, at most 60 minutes before departure; a ride that is already READY_TO_DEPART is returned")
+	@PostMapping("/rides/{id}/ready")
+	@Idempotent
+	DriverRide ready(@PathVariable UUID id) {
+		return operations.ready(CurrentUser.id(), id);
+	}
+
+	@Operation(operationId = "startMyRide",
+			summary = "Leave the first pickup stop, at most 10 minutes before departure; BOOKINGS_UNRESOLVED (409) with bookingIds")
+	@PostMapping("/rides/{id}/start")
+	@Idempotent
+	DriverRide start(@PathVariable UUID id, @Valid @RequestBody(required = false) Start request) {
+		return operations.start(CurrentUser.id(), id, request == null ? null : request.deviceRecordedAt());
+	}
+
+	@Operation(operationId = "operateMyRideAnyway",
+			summary = "CONDITIONAL departure, before its decision deadline: the minimum no longer counts")
+	@PostMapping("/rides/{id}/operate-anyway")
+	@Idempotent
+	DriverRide operateAnyway(@PathVariable UUID id) {
+		return operations.operateAnyway(CurrentUser.id(), id);
 	}
 
 	@Operation(operationId = "createRecurringSchedule",

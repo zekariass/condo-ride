@@ -50,7 +50,7 @@ function Found({ initial }: { initial?: string }) {
       params: { id: ride.rideId, pickup: ride.pickup.placeId, dropoff: ride.dropoff.placeId, seats: String(search.seats), searchId },
     });
 
-  const tabName: Partial<Record<SearchTab, string>> = { DEPARTING_SOON: m.riding.tabSoon, SCHEDULED: m.riding.tabScheduled, NEW: m.riding.tabNew };
+  const tabName: Partial<Record<SearchTab, string>> = { ON_THE_WAY: m.join.onTheWay, DEPARTING_SOON: m.riding.tabSoon, SCHEDULED: m.riding.tabScheduled, NEW: m.riding.tabNew };
   const widenLabel = (action: EmptyAction, wider: RideSearch) =>
     action === 'INCREASE_WALK'
       ? interpolate(m.riding.walkUpTo, { distance: interpolate(m.riding.km, { count: wider.walkMeters / 1000 }) })

@@ -38,6 +38,7 @@ import type { RawResponse } from "../api";
 import { haversineM } from "../geo";
 import { accountById, findAccount, handleM2, profileOf } from "./m2";
 import { handleM3a } from "./m3a";
+import { handleM3c } from "./m3c";
 import { empty, invalid, ok, problem } from "./util";
 
 const CODE = "123456";
@@ -487,6 +488,8 @@ export async function handleMock(method: string, path: string, body: unknown, to
   if (m2) return m2;
   const pricing = handleM3a({ method, p, q, b, me, routes: state.routes });
   if (pricing) return pricing;
+  const rides = handleM3c({ method, p, q, me, routes: state.routes });
+  if (rides) return rides;
   // Finance roles read routes and nothing else here. (The API refuses every role but Platform admin and Operations
   // manager; the mock is looser for the other roles.)
   const mine = me.roles.map((r) => r.role);

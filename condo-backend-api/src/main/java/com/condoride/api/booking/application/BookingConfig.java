@@ -18,6 +18,24 @@ class BookingConfig {
 	}
 
 	@Bean
+	JobDetail driverResponseExpiryJob() {
+		return JobBuilder.newJob(DriverResponseExpiryJob.class)
+			.withIdentity("driver-response-expiry", "booking")
+			.storeDurably()
+			.build();
+	}
+
+	@Bean
+	Trigger driverResponseExpiryTrigger(JobDetail driverResponseExpiryJob) {
+		return TriggerBuilder.newTrigger()
+			.forJob(driverResponseExpiryJob)
+			.withIdentity("driver-response-expiry", "booking")
+			.withSchedule(
+					SimpleScheduleBuilder.repeatSecondlyForever(15).withMisfireHandlingInstructionNextWithRemainingCount())
+			.build();
+	}
+
+	@Bean
 	Trigger holdExpiryTrigger(JobDetail holdExpiryJob) {
 		return TriggerBuilder.newTrigger()
 			.forJob(holdExpiryJob)

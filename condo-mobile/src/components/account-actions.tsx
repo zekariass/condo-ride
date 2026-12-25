@@ -1,8 +1,12 @@
+import { useState } from 'react';
 import Constants from 'expo-constants';
 import { StyleSheet, View } from 'react-native';
 
-import { Card, ListRow } from '@/components/ui';
-import { useI18n } from '@/i18n/i18n';
+import { Sheet } from '@/components/trips/parts';
+import { AppText, Button, Card, ListRow } from '@/components/ui';
+import { interpolate, useI18n } from '@/i18n/i18n';
+import { useUnsent } from '@/running/hooks';
+import { useDevParams } from '@/trips/dev-params';
 import { useSession } from '@/session/session';
 import { radius } from '@/theme/tokens';
 
@@ -10,6 +14,9 @@ import { radius } from '@/theme/tokens';
 export function AccountActions() {
   const { m } = useI18n();
   const { session, canDrive, switchMode, signOut } = useSession();
+  // Signing out removes what a trip has not sent yet, for example recorded cash: say so first.
+  const unsent = useUnsent();
+  const [warning, setWarning] = useState(useDevParams().open === 'signout');
   const driving = session.status === 'signedIn' && session.mode === 'driver';
 
   return (
@@ -22,9 +29,22 @@ export function AccountActions() {
             <ListRow icon="car" label={m.account.switchToDriver} onPress={() => switchMode('driver')} />
           )
         ) : null}
-        <ListRow icon="logout" label={m.account.signOut} onPress={signOut} />
+        <ListRow icon="logout" label={m.account.signOut} onPress={() => (unsent > 0 ? setWarning(true) : void signOut())} />
         <ListRow label={m.account.version} value={Constants.expoConfig?.version ?? '—'} />
       </View>
+      {warning && unsent > 0 ? (
+        <Sheet
+          title={m.run.signOutTitle}
+          onClose={() => setWarning(false)}
+          footer={
+            <>
+              <Button variant="secondary" label={m.run.staySignedIn} onPress={() => setWarning(false)} />
+              <Button variant="dangerOutline" label={m.run.signOutAnyway} onPress={() => void signOut()} />
+            </>
+          }>
+          <AppText variant="body">{unsent === 1 ? m.run.signOutOne : interpolate(m.run.signOutMany, { count: unsent })}</AppText>
+        </Sheet>
+      ) : null}
     </Card>
   );
 }

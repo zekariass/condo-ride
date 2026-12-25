@@ -472,6 +472,66 @@ public class RidesRecord extends UpdatableRecordImpl<RidesRecord> {
         return (Integer) get(29);
     }
 
+    /**
+     * Setter for <code>ride.rides.ready_at</code>.
+     */
+    public RidesRecord setReadyAt(Instant value) {
+        set(30, value);
+        return this;
+    }
+
+    /**
+     * Getter for <code>ride.rides.ready_at</code>.
+     */
+    public Instant getReadyAt() {
+        return (Instant) get(30);
+    }
+
+    /**
+     * Setter for <code>ride.rides.operate_anyway_at</code>.
+     */
+    public RidesRecord setOperateAnywayAt(Instant value) {
+        set(31, value);
+        return this;
+    }
+
+    /**
+     * Getter for <code>ride.rides.operate_anyway_at</code>.
+     */
+    public Instant getOperateAnywayAt() {
+        return (Instant) get(31);
+    }
+
+    /**
+     * Setter for <code>ride.rides.condition_met_at</code>.
+     */
+    public RidesRecord setConditionMetAt(Instant value) {
+        set(32, value);
+        return this;
+    }
+
+    /**
+     * Getter for <code>ride.rides.condition_met_at</code>.
+     */
+    public Instant getConditionMetAt() {
+        return (Instant) get(32);
+    }
+
+    /**
+     * Setter for <code>ride.rides.late_warned_at</code>.
+     */
+    public RidesRecord setLateWarnedAt(Instant value) {
+        set(33, value);
+        return this;
+    }
+
+    /**
+     * Getter for <code>ride.rides.late_warned_at</code>.
+     */
+    public Instant getLateWarnedAt() {
+        return (Instant) get(33);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -495,7 +555,7 @@ public class RidesRecord extends UpdatableRecordImpl<RidesRecord> {
     /**
      * Create a detached, initialised RidesRecord
      */
-    public RidesRecord(UUID id, UUID driverId, UUID vehicleId, String vehicleCategoryCode, UUID routeVersionId, String routeDirectionType, UUID scheduleId, LocalDate occurrenceDate, String status, Instant departureAt, Instant arrivalAt, Instant bookingCutoffAt, Short seatsTotal, Long fullRouteFareMinor, String currency, UUID fareTableId, Boolean cashAllowed, Boolean digitalAllowed, String departureCommitment, Short minPassengers, Long minJourneyRevenueMinor, Instant conditionalDeadlineAt, Boolean enRouteBookingEnabled, Instant publishedAt, Instant startedAt, Instant completedAt, Instant cancelledAt, String cancelReason, Instant createdAt, Integer version) {
+    public RidesRecord(UUID id, UUID driverId, UUID vehicleId, String vehicleCategoryCode, UUID routeVersionId, String routeDirectionType, UUID scheduleId, LocalDate occurrenceDate, String status, Instant departureAt, Instant arrivalAt, Instant bookingCutoffAt, Short seatsTotal, Long fullRouteFareMinor, String currency, UUID fareTableId, Boolean cashAllowed, Boolean digitalAllowed, String departureCommitment, Short minPassengers, Long minJourneyRevenueMinor, Instant conditionalDeadlineAt, Boolean enRouteBookingEnabled, Instant publishedAt, Instant startedAt, Instant completedAt, Instant cancelledAt, String cancelReason, Instant createdAt, Integer version, Instant readyAt, Instant operateAnywayAt, Instant conditionMetAt, Instant lateWarnedAt) {
         super(Rides.RIDES);
 
         setId(id);
@@ -528,6 +588,10 @@ public class RidesRecord extends UpdatableRecordImpl<RidesRecord> {
         setCancelReason(cancelReason);
         setCreatedAt(createdAt);
         setVersion(version);
+        setReadyAt(readyAt);
+        setOperateAnywayAt(operateAnywayAt);
+        setConditionMetAt(conditionMetAt);
+        setLateWarnedAt(lateWarnedAt);
         resetTouchedOnNotNull();
     }
 }

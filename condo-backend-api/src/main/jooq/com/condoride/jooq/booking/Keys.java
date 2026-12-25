@@ -8,10 +8,12 @@ import com.condoride.jooq.booking.tables.BookingSegmentAllocations;
 import com.condoride.jooq.booking.tables.BookingStatusHistory;
 import com.condoride.jooq.booking.tables.BookingTravellers;
 import com.condoride.jooq.booking.tables.Bookings;
+import com.condoride.jooq.booking.tables.DriverRideEvents;
 import com.condoride.jooq.booking.tables.records.BookingSegmentAllocationsRecord;
 import com.condoride.jooq.booking.tables.records.BookingStatusHistoryRecord;
 import com.condoride.jooq.booking.tables.records.BookingTravellersRecord;
 import com.condoride.jooq.booking.tables.records.BookingsRecord;
+import com.condoride.jooq.booking.tables.records.DriverRideEventsRecord;
 import com.condoride.jooq.geo.tables.Places;
 import com.condoride.jooq.geo.tables.records.PlacesRecord;
 import com.condoride.jooq.identity.tables.Users;
@@ -51,6 +53,7 @@ public class Keys {
     public static final UniqueKey<BookingsRecord> BOOKINGS_FARE_QUOTE_KEY = Internal.createUniqueKey(Bookings.BOOKINGS, DSL.name("bookings_fare_quote_key"), new TableField[] { Bookings.BOOKINGS.FARE_QUOTE_ID }, true);
     public static final UniqueKey<BookingsRecord> BOOKINGS_ID_RIDE_KEY = Internal.createUniqueKey(Bookings.BOOKINGS, DSL.name("bookings_id_ride_key"), new TableField[] { Bookings.BOOKINGS.ID, Bookings.BOOKINGS.RIDE_ID }, true);
     public static final UniqueKey<BookingsRecord> BOOKINGS_PKEY = Internal.createUniqueKey(Bookings.BOOKINGS, DSL.name("bookings_pkey"), new TableField[] { Bookings.BOOKINGS.ID }, true);
+    public static final UniqueKey<DriverRideEventsRecord> DRIVER_RIDE_EVENTS_PKEY = Internal.createUniqueKey(DriverRideEvents.DRIVER_RIDE_EVENTS, DSL.name("driver_ride_events_pkey"), new TableField[] { DriverRideEvents.DRIVER_RIDE_EVENTS.EVENT_ID }, true);
 
     // -------------------------------------------------------------------------
     // FOREIGN KEY definitions
@@ -67,4 +70,7 @@ public class Keys {
     public static final ForeignKey<BookingsRecord, PlacesRecord> BOOKINGS__BOOKINGS_PICKUP_PLACE_FKEY = Internal.createForeignKey(Bookings.BOOKINGS, DSL.name("bookings_pickup_place_fkey"), new TableField[] { Bookings.BOOKINGS.PICKUP_PLACE_ID }, com.condoride.jooq.geo.Keys.PLACES_PKEY, new TableField[] { Places.PLACES.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<BookingsRecord, RideStopsRecord> BOOKINGS__BOOKINGS_PICKUP_STOP_FKEY = Internal.createForeignKey(Bookings.BOOKINGS, DSL.name("bookings_pickup_stop_fkey"), new TableField[] { Bookings.BOOKINGS.RIDE_ID, Bookings.BOOKINGS.PICKUP_SEQ }, com.condoride.jooq.ride.Keys.RIDE_STOPS_PKEY, new TableField[] { RideStops.RIDE_STOPS.RIDE_ID, RideStops.RIDE_STOPS.SEQ }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<BookingsRecord, RidesRecord> BOOKINGS__BOOKINGS_RIDE_FKEY = Internal.createForeignKey(Bookings.BOOKINGS, DSL.name("bookings_ride_fkey"), new TableField[] { Bookings.BOOKINGS.RIDE_ID }, com.condoride.jooq.ride.Keys.RIDES_PKEY, new TableField[] { Rides.RIDES.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<DriverRideEventsRecord, BookingsRecord> DRIVER_RIDE_EVENTS__DRIVER_RIDE_EVENTS_BOOKING_FKEY = Internal.createForeignKey(DriverRideEvents.DRIVER_RIDE_EVENTS, DSL.name("driver_ride_events_booking_fkey"), new TableField[] { DriverRideEvents.DRIVER_RIDE_EVENTS.BOOKING_ID, DriverRideEvents.DRIVER_RIDE_EVENTS.RIDE_ID }, Keys.BOOKINGS_ID_RIDE_KEY, new TableField[] { Bookings.BOOKINGS.ID, Bookings.BOOKINGS.RIDE_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<DriverRideEventsRecord, UsersRecord> DRIVER_RIDE_EVENTS__DRIVER_RIDE_EVENTS_DRIVER_FKEY = Internal.createForeignKey(DriverRideEvents.DRIVER_RIDE_EVENTS, DSL.name("driver_ride_events_driver_fkey"), new TableField[] { DriverRideEvents.DRIVER_RIDE_EVENTS.DRIVER_ID }, com.condoride.jooq.identity.Keys.USERS_PKEY, new TableField[] { Users.USERS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<DriverRideEventsRecord, RidesRecord> DRIVER_RIDE_EVENTS__DRIVER_RIDE_EVENTS_RIDE_FKEY = Internal.createForeignKey(DriverRideEvents.DRIVER_RIDE_EVENTS, DSL.name("driver_ride_events_ride_fkey"), new TableField[] { DriverRideEvents.DRIVER_RIDE_EVENTS.RIDE_ID }, com.condoride.jooq.ride.Keys.RIDES_PKEY, new TableField[] { Rides.RIDES.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
 }

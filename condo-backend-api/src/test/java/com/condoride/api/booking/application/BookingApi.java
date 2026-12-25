@@ -141,7 +141,7 @@ final class BookingApi {
 
 	// ------------------------------------------------------------------------------------------------ database
 
-	/** Seats taken per segment; fails unless they are exactly the seats of the ride's active bookings. */
+	/** Seats taken per segment; fails unless they are exactly the seats of the ride's active and completed bookings. */
 	List<Integer> seats(Published ride) {
 		List<Integer> reserved = db.resultQuery(
 				"SELECT seats_reserved::int FROM ride.ride_segments WHERE ride_id = ? ORDER BY seq", ride.id())
@@ -154,7 +154,7 @@ final class BookingApi {
 		assertThat(reserved).as("counters and active bookings")
 			.isEqualTo(db.resultQuery("SELECT coalesce(sum(b.seats), 0)::int FROM ride.ride_segments s "
 					+ "LEFT JOIN booking.bookings b ON b.ride_id = s.ride_id AND s.seq >= b.pickup_seq AND s.seq < b.dropoff_seq "
-					+ "AND b.status IN ('HELD', 'PENDING_DRIVER_APPROVAL', 'CONFIRMED', 'BOARDED') "
+					+ "AND b.status IN ('HELD', 'PENDING_DRIVER_APPROVAL', 'CONFIRMED', 'BOARDED', 'COMPLETED') "
 					+ "WHERE s.ride_id = ? GROUP BY s.seq ORDER BY s.seq", ride.id())
 				.fetch(0, Integer.class));
 		return reserved;

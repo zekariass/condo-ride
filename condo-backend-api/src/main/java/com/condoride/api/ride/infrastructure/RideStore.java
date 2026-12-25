@@ -2,6 +2,7 @@ package com.condoride.api.ride.infrastructure;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -9,6 +10,9 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+import com.condoride.api.platform.web.paging.Cursors;
+import com.condoride.api.platform.web.problem.ApiException;
+import com.condoride.api.platform.web.problem.ErrorCode;
 import com.condoride.api.ride.application.RideStatus;
 import com.condoride.jooq.ride.tables.records.RideSegmentsRecord;
 import com.condoride.jooq.ride.tables.records.RideServiceLocationsRecord;
@@ -88,14 +92,14 @@ public class RideStore {
 	}
 
 	/**
-	 * Upcoming: under way, or published and not past its planned arrival; soonest first. Past: everything else, newest
+	 * Upcoming: ready or under way, or published and not past its planned arrival; soonest first. Past: everything else, newest
 	 * first.
 	 *
 	 * @param after the last row of the previous page, or {@code null}
 	 */
 	public List<RidesRecord> page(UUID driverId, boolean upcoming, Instant now, Position after, int limit) {
-		Condition open = RIDES.STATUS.eq(RideStatus.IN_PROGRESS.name())
-			.or(RIDES.STATUS.in(names(RideStatus.NOT_STARTED)).and(RIDES.ARRIVAL_AT.ge(now)));
+		Condition open = RIDES.STATUS.in(RideStatus.READY_TO_DEPART.name(), RideStatus.IN_PROGRESS.name())
+			.or(RIDES.STATUS.eq(RideStatus.PUBLISHED.name()).and(RIDES.ARRIVAL_AT.ge(now)));
 		Condition condition = RIDES.DRIVER_ID.eq(driverId).and(upcoming ? open : DSL.not(open));
 		if (after != null) {
 			var position = DSL.row(RIDES.DEPARTURE_AT, RIDES.ID);
@@ -118,6 +122,154 @@ public class RideStore {
 			.set(RIDES.VERSION, RIDES.VERSION.plus(1))
 			.where(RIDES.ID.eq(id))
 			.execute();
+	}
+
+	public void ready(UUID id, Instant now) {
+		db.update(RIDES)
+			.set(RIDES.STATUS, RideStatus.READY_TO_DEPART.name())
+			.set(RIDES.READY_AT, now)
+			.set(RIDES.VERSION, RIDES.VERSION.plus(1))
+			.where(RIDES.ID.eq(id))
+			.execute();
+	}
+
+	public void start(UUID id, Instant at) {
+		db.update(RIDES)
+			.set(RIDES.STATUS, RideStatus.IN_PROGRESS.name())
+			.set(RIDES.READY_AT, DSL.coalesce(RIDES.READY_AT, DSL.val(at, RIDES.READY_AT)))
+			.set(RIDES.STARTED_AT, at)
+			.setNull(RIDES.LATE_WARNED_AT)
+			.set(RIDES.VERSION, RIDES.VERSION.plus(1))
+			.where(RIDES.ID.eq(id))
+			.execute();
+	}
+
+	public void complete(UUID id, Instant at) {
+		db.update(RIDES)
+			.set(RIDES.STATUS, RideStatus.COMPLETED.name())
+			.set(RIDES.COMPLETED_AT, at)
+			.set(RIDES.VERSION, RIDES.VERSION.plus(1))
+			.where(RIDES.ID.eq(id))
+			.execute();
+	}
+
+	public void notOperated(UUID id, String reasonCode) {
+		db.update(RIDES)
+			.set(RIDES.STATUS, RideStatus.NOT_OPERATED.name())
+			.set(RIDES.CANCEL_REASON, reasonCode)
+			.set(RIDES.VERSION, RIDES.VERSION.plus(1))
+			.where(RIDES.ID.eq(id))
+			.execute();
+	}
+
+	public void operateAnyway(UUID id, Instant now) {
+		db.update(RIDES)
+			.set(RIDES.OPERATE_ANYWAY_AT, now)
+			.set(RIDES.VERSION, RIDES.VERSION.plus(1))
+			.where(RIDES.ID.eq(id))
+			.execute();
+	}
+
+	public void conditionMet(UUID id, Instant now) {
+		db.update(RIDES).set(RIDES.CONDITION_MET_AT, now).where(RIDES.ID.eq(id)).execute();
+	}
+
+	public void warnedLate(UUID id, Instant now) {
+		db.update(RIDES).set(RIDES.LATE_WARNED_AT, now).where(RIDES.ID.eq(id)).execute();
+	}
+
+	/** @return {@code false} when the vehicle has already been there or has left */
+	public boolean arrive(UUID rideId, int seq, Instant at) {
+		return db.update(RIDE_STOPS)
+			.set(RIDE_STOPS.ARRIVED_AT, at)
+			.where(RIDE_STOPS.RIDE_ID.eq(rideId))
+			.and(RIDE_STOPS.SEQ.eq((short) seq))
+			.and(RIDE_STOPS.ARRIVED_AT.isNull())
+			.and(RIDE_STOPS.DEPARTED_AT.isNull())
+			.execute() == 1;
+	}
+
+	/**
+	 * The stop and every one before it. A stop without an arrival was reached at the latest when it was left; without
+	 * that, passengers missing there could never be marked as such.
+	 *
+	 * @return the stops that had not been left before, in order
+	 */
+	public List<Integer> depart(UUID rideId, int seq, Instant at) {
+		return db.update(RIDE_STOPS)
+			.set(RIDE_STOPS.DEPARTED_AT, at)
+			.set(RIDE_STOPS.ARRIVED_AT, DSL.coalesce(RIDE_STOPS.ARRIVED_AT, DSL.val(at, RIDE_STOPS.ARRIVED_AT)))
+			.where(RIDE_STOPS.RIDE_ID.eq(rideId))
+			.and(RIDE_STOPS.SEQ.le((short) seq))
+			.and(RIDE_STOPS.DEPARTED_AT.isNull())
+			.returning(RIDE_STOPS.SEQ)
+			.fetch(row -> row.getSeq().intValue())
+			.stream()
+			.sorted()
+			.toList();
+	}
+
+	/** Locks the ride unless somebody else holds it. */
+	public Optional<RidesRecord> lockIfFree(UUID id) {
+		return db.selectFrom(RIDES).where(RIDES.ID.eq(id)).forUpdate().skipLocked().fetchOptional();
+	}
+
+	/** Rides the transitions job has to look at, soonest departure first; it decides again with each one locked. */
+	public List<UUID> dueForTransition(Instant readyUntil, Instant decidedUntil, Instant notStartedSince,
+			Instant overdueSince, int limit) {
+		Condition ready = RIDES.STATUS.eq(RideStatus.PUBLISHED.name()).and(RIDES.DEPARTURE_AT.le(readyUntil));
+		Condition undecided = RIDES.CONDITIONAL_DEADLINE_AT.le(decidedUntil)
+			.and(RIDES.OPERATE_ANYWAY_AT.isNull())
+			.and(RIDES.CONDITION_MET_AT.isNull());
+		Condition overdue = RIDES.STATUS.eq(RideStatus.IN_PROGRESS.name())
+			.and(RIDES.ARRIVAL_AT.le(overdueSince))
+			.and(RIDES.LATE_WARNED_AT.isNull());
+		return db.select(RIDES.ID)
+			.from(RIDES)
+			.where(RIDES.STATUS.in(names(RideStatus.NOT_STARTED))
+				.and(ready.or(undecided).or(RIDES.DEPARTURE_AT.le(notStartedSince)))
+				.or(overdue))
+			.orderBy(RIDES.DEPARTURE_AT, RIDES.ID)
+			.limit(limit)
+			.fetch(RIDES.ID);
+	}
+
+	/**
+	 * For operations, latest departure first.
+	 *
+	 * @param status {@code null} for any, {@code routeVersionIds}, {@code from} (included) and {@code to} (excluded)
+	 * likewise
+	 * @param after the last row of the previous page, or {@code null}
+	 */
+	public List<RidesRecord> search(RideStatus status, Collection<UUID> routeVersionIds, Instant from, Instant to,
+			Position after, int limit) {
+		Condition condition = status == null ? DSL.noCondition() : RIDES.STATUS.eq(status.name());
+		if (routeVersionIds != null) {
+			condition = condition.and(RIDES.ROUTE_VERSION_ID.in(routeVersionIds));
+		}
+		if (from != null) {
+			condition = condition.and(RIDES.DEPARTURE_AT.ge(from));
+		}
+		if (to != null) {
+			condition = condition.and(RIDES.DEPARTURE_AT.lt(to));
+		}
+		if (after != null) {
+			condition = condition.and(DSL.row(RIDES.DEPARTURE_AT, RIDES.ID).lt(after.departureAt(), after.id()));
+		}
+		return db.selectFrom(RIDES)
+			.where(condition)
+			.orderBy(RIDES.DEPARTURE_AT.desc(), RIDES.ID.desc())
+			.limit(limit)
+			.fetch();
+	}
+
+	/** READY_TO_DEPART and IN_PROGRESS, soonest departure first. */
+	public List<RidesRecord> running(int limit) {
+		return db.selectFrom(RIDES)
+			.where(RIDES.STATUS.in(RideStatus.READY_TO_DEPART.name(), RideStatus.IN_PROGRESS.name()))
+			.orderBy(RIDES.DEPARTURE_AT, RIDES.ID)
+			.limit(limit)
+			.fetch();
 	}
 
 	/** Days from {@code from} on that have a ride of the schedule, whatever became of it. */
@@ -186,8 +338,27 @@ public class RideStore {
 		return statuses.stream().map(Enum::name).toList();
 	}
 
-	/** A place in a driver's list. */
+	/** A place in a list of rides. */
 	public record Position(Instant departureAt, UUID id) {
+
+		public String cursor() {
+			return Cursors.encode(departureAt.toString(), id.toString());
+		}
+
+		/** @return {@code null} for the first page */
+		public static Position of(String cursor) {
+			if (cursor == null || cursor.isBlank()) {
+				return null;
+			}
+			List<String> parts = Cursors.decode(cursor, 2);
+			try {
+				return new Position(Instant.parse(parts.get(0)), UUID.fromString(parts.get(1)));
+			}
+			catch (DateTimeParseException | IllegalArgumentException ex) {
+				throw new ApiException(ErrorCode.VALIDATION_FAILED, "problem.cursor.invalid");
+			}
+		}
+
 	}
 
 }

@@ -3,6 +3,7 @@ import type { components } from './schema';
 
 type Schemas = components['schemas'];
 
+
 export type Place = Schemas['PlaceMatch'];
 export type Money = Schemas['Money'];
 
@@ -18,15 +19,21 @@ export type SearchRequest = Schemas['RideSearchRequest'];
 export type SearchPage = Schemas['RideSearchPage'];
 export type EmptyAction = Schemas['RideSearchEmptyState']['actions'][number];
 
-/** `seatsAvailable` is on the requested section; walking distances are approximate. */
+/**
+ * `seatsAvailable` is on the requested section; walking distances are approximate. EN_ROUTE_RIDE: already on its way,
+ * with `enRoute`; `pickup.at` and `dropoff.at` are estimates then.
+ */
 export type RideResult = Schemas['RideResult'];
+/** Estimates of now, for the passenger's own pickup stop. */
+export type EnRoute = Schemas['BookingEnRoute'];
 export type SectionEnd = Schemas['RideResultStop'];
 export type ConditionalDeparture = Schemas['RideConditionalDeparture'];
 /** `seatsFreeFromHere`: from this stop to the next one; absent at the last stop. */
 export type PassengerRideStop = Schemas['PassengerRideStop'];
+/** `needsDriverApproval`, with `enRoute`: the ride can be joined on its way. */
 export type RideDetails = Schemas['RideDetails'];
 export type NotBookableReason = NonNullable<RideDetails['notBookableReason']>;
-/** Seats and fare are for the full route. */
+/** Seats and fare are for the full route. `onTheWay`: it has left and can still be joined at a later stop. */
 export type TimelineRide = Schemas['RouteDeparture'];
 
 export type QuoteRequest = Schemas['NewFareQuote'];
@@ -34,9 +41,14 @@ export type QuoteRequest = Schemas['NewFareQuote'];
 export type FareQuote = Schemas['FareQuote'];
 
 export type NewBooking = Schemas['NewBooking'];
+/** `canRate`: completed, within 7 days and not rated yet. */
 export type Booking = Schemas['Booking'];
 export type BookingStatus = Booking['status'];
 export type BookingEnd = Schemas['BookingStop'];
 /** Only while CONFIRMED. Never logged, never in plain storage (src/riding/saved-bookings.ts). */
 export type Boarding = Schemas['BoardingCode'];
 export type CancellationPreview = Schemas['CancellationPreview'];
+
+/** At most 4 tags and 500 characters. */
+export type NewRating = Schemas['NewRating'];
+export type RatingTag = NonNullable<NewRating['tags']>[number];

@@ -5,6 +5,7 @@ package com.condoride.jooq.ride.tables;
 
 
 import com.condoride.jooq.booking.tables.Bookings.BookingsPath;
+import com.condoride.jooq.booking.tables.DriverRideEvents.DriverRideEventsPath;
 import com.condoride.jooq.driver.tables.DriverProfiles.DriverProfilesPath;
 import com.condoride.jooq.fleet.tables.VehicleCategories.VehicleCategoriesPath;
 import com.condoride.jooq.fleet.tables.Vehicles.VehiclesPath;
@@ -222,6 +223,26 @@ public class Rides extends TableImpl<RidesRecord> {
      */
     public final TableField<RidesRecord, Integer> VERSION = createField(DSL.name("version"), SQLDataType.INTEGER.nullable(false).defaultValue(DSL.field(DSL.raw("0"), SQLDataType.INTEGER)), this, "");
 
+    /**
+     * The column <code>ride.rides.ready_at</code>.
+     */
+    public final TableField<RidesRecord, Instant> READY_AT = createField(DSL.name("ready_at"), SQLDataType.INSTANT, this, "");
+
+    /**
+     * The column <code>ride.rides.operate_anyway_at</code>.
+     */
+    public final TableField<RidesRecord, Instant> OPERATE_ANYWAY_AT = createField(DSL.name("operate_anyway_at"), SQLDataType.INSTANT, this, "");
+
+    /**
+     * The column <code>ride.rides.condition_met_at</code>.
+     */
+    public final TableField<RidesRecord, Instant> CONDITION_MET_AT = createField(DSL.name("condition_met_at"), SQLDataType.INSTANT, this, "");
+
+    /**
+     * The column <code>ride.rides.late_warned_at</code>.
+     */
+    public final TableField<RidesRecord, Instant> LATE_WARNED_AT = createField(DSL.name("late_warned_at"), SQLDataType.INSTANT, this, "");
+
     private Rides(Name alias, Table<RidesRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }
@@ -291,7 +312,7 @@ public class Rides extends TableImpl<RidesRecord> {
 
     @Override
     public List<Index> getIndexes() {
-        return Arrays.asList(Indexes.RIDES_BOOKABLE_IDX, Indexes.RIDES_DRIVER_IDX, Indexes.RIDES_EN_ROUTE_IDX, Indexes.RIDES_ROUTE_IDX, Indexes.RIDES_VEHICLE_ACTIVE_IDX);
+        return Arrays.asList(Indexes.RIDES_BOOKABLE_IDX, Indexes.RIDES_DEPARTURE_IDX, Indexes.RIDES_DRIVER_IDX, Indexes.RIDES_EN_ROUTE_IDX, Indexes.RIDES_ROUTE_IDX, Indexes.RIDES_RUNNING_IDX, Indexes.RIDES_VEHICLE_ACTIVE_IDX);
     }
 
     @Override
@@ -385,6 +406,19 @@ public class Rides extends TableImpl<RidesRecord> {
         return _bookings;
     }
 
+    private transient DriverRideEventsPath _driverRideEvents;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>booking.driver_ride_events</code> table
+     */
+    public DriverRideEventsPath driverRideEvents() {
+        if (_driverRideEvents == null)
+            _driverRideEvents = new DriverRideEventsPath(this, null, com.condoride.jooq.booking.Keys.DRIVER_RIDE_EVENTS__DRIVER_RIDE_EVENTS_RIDE_FKEY.getInverseKey());
+
+        return _driverRideEvents;
+    }
+
     private transient RideServiceLocationsPath _rideServiceLocations;
 
     /**
@@ -446,6 +480,7 @@ public class Rides extends TableImpl<RidesRecord> {
             Internal.createCheck(this, DSL.name("rides_cancelled_check"), "(((status <> 'CANCELLED'::text) OR ((cancelled_at IS NOT NULL) AND (cancel_reason IS NOT NULL))))", true),
             Internal.createCheck(this, DSL.name("rides_commitment_check"), "((departure_commitment = ANY (ARRAY['GUARANTEED'::text, 'CONDITIONAL'::text])))", true),
             Internal.createCheck(this, DSL.name("rides_condition_check"), "(\nCASE departure_commitment\n    WHEN 'CONDITIONAL'::text THEN (((min_passengers IS NOT NULL) OR (min_journey_revenue_minor IS NOT NULL)) AND (conditional_deadline_at IS NOT NULL) AND (conditional_deadline_at <= departure_at))\n    ELSE ((min_passengers IS NULL) AND (min_journey_revenue_minor IS NULL) AND (conditional_deadline_at IS NULL))\nEND)", true),
+            Internal.createCheck(this, DSL.name("rides_condition_decision_check"), "(((departure_commitment = 'CONDITIONAL'::text) OR ((operate_anyway_at IS NULL) AND (condition_met_at IS NULL))))", true),
             Internal.createCheck(this, DSL.name("rides_condition_values_check"), "(((min_passengers > 0) AND (min_journey_revenue_minor > 0)))", true),
             Internal.createCheck(this, DSL.name("rides_direction_check"), "((route_direction_type = ANY (ARRAY['OUTBOUND'::text, 'RETURN'::text, 'OTHER'::text])))", true),
             Internal.createCheck(this, DSL.name("rides_fare_check"), "((full_route_fare_minor >= 0))", true),

@@ -25,4 +25,25 @@ public final class RideEvents {
 			Instant at) {
 	}
 
+	/** Boarding is open and the vehicle is on its way to the first stop. By the driver, or by the system shortly before. */
+	public record RideReadyToDepart(UUID eventId, UUID rideId, UUID driverId, Instant at) {
+	}
+
+	public record RideStarted(UUID eventId, UUID rideId, UUID driverId, UUID routeVersionId,
+			boolean enRouteBookingEnabled, Instant at) {
+	}
+
+	/** The vehicle has left this stop behind, by the driver's word or by its position. */
+	public record RideStopPassed(UUID eventId, UUID rideId, int stopSeq, Instant at) {
+	}
+
+	/** Every booking is completed, cancelled or a no-show, and cash is recorded. */
+	public record RideCompleted(UUID eventId, UUID rideId, UUID driverId, Instant at) {
+	}
+
+	/** @param reasonCode MINIMUM_NOT_REACHED or NOT_STARTED */
+	public record RideNotOperated(UUID eventId, UUID rideId, UUID driverId, RideStatus from, String reasonCode,
+			Instant at) {
+	}
+
 }

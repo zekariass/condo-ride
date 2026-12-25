@@ -6,8 +6,10 @@ import type {
   Booking,
   BookingEnd,
   CancellationPreview,
+  EnRoute,
   FareQuote,
   NewBooking,
+  NewRating,
   NotBookableReason,
   PassengerRideStop,
   Place,
@@ -20,9 +22,13 @@ import type {
   SectionEnd,
 } from '@/api/booking-types';
 import type { Route } from '@/api/ride-types';
+import type { RideLive } from '@/api/run-types';
 import { addDays, addisInstant } from '@/lib/addis-time';
 import { isoDateInAddis } from '@/lib/format';
 
+import { ACTIVE_STATUSES } from '@/riding/book';
+
+import { ROAD, roadDeparture, roadLive, startRoad } from './follow-answers';
 import { ROUTES } from './trips-answers';
 
 const SCENARIOS = [
@@ -47,6 +53,17 @@ const SCENARIOS = [
   'overlap',
   'seats',
   'cutoff',
+  /** Bookings on rides that are running or have just ended (follow-answers.ts). */
+  'road',
+  /** The driver's answer to a request to join, some seconds after it: yes, no, none. */
+  'accept',
+  'decline',
+  'silent',
+  /** Joining is refused: asked before, or the vehicle is too close by now. */
+  'asked',
+  'toolate',
+  /** The usual route has no departures, another one has. */
+  'elsewhere',
   /** Nothing can be read or sent. */
   'down',
 ] as const;
@@ -61,6 +78,8 @@ interface Ride {
   isNew: boolean;
   conditional?: { minimumPassengers?: number; minimumRevenue?: number };
   notBookable?: NotBookableReason;
+  /** It has left and runs this many minutes later than planned. */
+  underway?: number;
 }
 
 const MINUTE = 60_000;
@@ -97,7 +116,7 @@ const PLACES: Place[] = [...new Map(ROUTES.flatMap((route) => route.locations.ma
 
 const end = (ride: Ride, placeId: string) => {
   const stop = ride.route.locations.find((location) => location.placeId === placeId);
-  return stop && { stop, at: ride.departureAt + stop.typicalOffsetS * 1000 };
+  return stop && { stop, at: ride.departureAt + stop.typicalOffsetS * 1000 + (ride.underway ?? 0) * MINUTE };
 };
 
 function sectionEnd(ride: Ride, placeId: string, walkMeters?: number): SectionEnd {
@@ -113,6 +132,15 @@ function sectionEnd(ride: Ride, placeId: string, walkMeters?: number): SectionEn
   };
 }
 
+/** As the server: from three minutes before the vehicle gets there nobody can ask any more. */
+const reachable = (ride: Ride, placeId: string) => ride.underway === undefined || end(ride, placeId)!.at - Date.now() > 3 * MINUTE;
+
+function enRoute(ride: Ride, placeId: string): EnRoute {
+  const { stop, at } = end(ride, placeId)!;
+  const ahead = ride.route.locations.filter((one) => one.seq < stop.seq && end(ride, one.placeId)!.at > Date.now());
+  return { estimatedPickupAt: iso(at), waitingTimeMinutes: Math.max(0, Math.floor((at - Date.now()) / MINUTE)), stopsAway: ahead.length };
+}
+
 const fare = (from: number, to: number) => 900 + 900 * (to - from);
 const vehicleOf = (ride: Ride) =>
   ride.van
@@ -124,16 +152,18 @@ function result(ride: Ride, from: string, to: string, seats: number, walkMeters?
   const pickup = sectionEnd(ride, from, walkMeters);
   const dropoff = sectionEnd(ride, to);
   const farePerSeat = etb(fare(pickup.seq, dropoff.seq));
-  const tabs: SearchTab[] = [ride.departureAt - Date.now() < 60 * MINUTE ? 'DEPARTING_SOON' : 'SCHEDULED'];
+  const underway = ride.underway !== undefined;
+  const tabs: SearchTab[] = [underway ? 'ON_THE_WAY' : ride.departureAt - Date.now() < 60 * MINUTE ? 'DEPARTING_SOON' : 'SCHEDULED'];
   if (ride.isNew) tabs.push('NEW');
   return {
-    candidateType: 'PUBLISHED_RIDE',
+    candidateType: underway ? 'EN_ROUTE_RIDE' : 'PUBLISHED_RIDE',
+    ...(underway && reachable(ride, from) ? { enRoute: enRoute(ride, from) } : {}),
     rideId: ride.id,
     route: routeOf(ride.route),
     pickup,
     dropoff,
     vehicle: { ...vehicleOf(ride), plateMasked: '3-AA••••3' },
-    driver: { firstName: ride.van ? 'Mulugeta' : 'Abebe', verified: true },
+    driver: { firstName: ride.van ? 'Mulugeta' : 'Abebe', verified: true, ...(ride.van ? { rating: 4.8 } : {}) },
     seatsAvailable: ride.free,
     farePerSeat,
     total: etb(farePerSeat.amountMinor * seats),
@@ -165,10 +195,14 @@ function details(ride: Ride, from: string, to: string, seats: number): RideDetai
     dropoff: stop.dropoffAllowed,
     ...(i < all.length - 1 ? { seatsFreeFromHere: ride.free + (i % 2) } : {}),
   }));
-  const notBookable = ride.notBookable ?? (ride.free < seats ? 'FULL' : undefined);
+  const underway = ride.underway !== undefined;
+  const asked = underway && (scenario === 'asked' || bookings.some((one) => one.ride.id === ride.id));
+  const notBookable = ride.notBookable ?? (asked ? 'ALREADY_ASKED' : !reachable(ride, from) ? 'NOT_REACHABLE' : ride.free < seats ? 'FULL' : undefined);
   return {
     ...result(ride, from, to, seats),
-    status: 'PUBLISHED',
+    status: underway ? 'IN_PROGRESS' : 'PUBLISHED',
+    needsDriverApproval: underway && !notBookable,
+    ...(notBookable ? { enRoute: undefined } : {}),
     bookable: !notBookable,
     ...(notBookable ? { notBookableReason: notBookable } : {}),
     bookingCutoffAt: iso(ride.departureAt - 10 * MINUTE),
@@ -184,6 +218,10 @@ function boarding(bookingId: string, rideId: string, seats: number): Booking['bo
   return { pin: String(1000 + ((serial * 2731) % 9000)), qrPayload: `v1.${claims}.${'SAMPLE-ONLY_'.repeat(8).slice(0, 86)}` };
 }
 
+const PLATE = '3 AA B45123';
+/** As on the server: no plate before the driver has accepted. */
+const UNCONFIRMED: Booking['status'][] = ['PENDING_DRIVER_APPROVAL', 'REJECTED', 'EXPIRED'];
+
 function bookingFor(ride: Ride, from: string, to: string, seats: number, extra: Partial<Booking> = {}): Booking {
   const bookingId = extra.id ?? id();
   const farePerSeat = etb(fare(end(ride, from)!.stop.seq, end(ride, to)!.stop.seq));
@@ -198,7 +236,7 @@ function bookingFor(ride: Ride, from: string, to: string, seats: number, extra: 
       status: 'PUBLISHED',
       route: routeOf(ride.route),
       departureAt: iso(ride.departureAt),
-      vehicle: { ...vehicleOf(ride), plate: '3 AA B45123' },
+      vehicle: { ...vehicleOf(ride), plate: extra.status && UNCONFIRMED.includes(extra.status) ? undefined : PLATE },
       driver: { firstName: ride.van ? 'Mulugeta' : 'Abebe' },
     },
     pickup: { ...place(from), instructionsEn: 'Beside the pharmacy, across from the gate', instructionsAm: 'ከፋርማሲው አጠገብ፣ ከበሩ ፊት ለፊት' },
@@ -211,8 +249,55 @@ function bookingFor(ride: Ride, from: string, to: string, seats: number, extra: 
     participationType: 'ADVANCE',
     boarding: boarding(bookingId, ride.id, seats),
     cancellable: true,
+    canRate: false,
     createdAt: iso(Date.now() - 60 * MINUTE),
     ...extra,
+  };
+}
+
+/** Seconds until the driver answers a request, and until its time is over. */
+const ANSWER_IN = 9_000;
+const ANSWER_TIME: Partial<Record<Scenario, number>> = { silent: 14_000 };
+
+function askFor(ride: Ride, from: string, to: string, seats: number, extra: Partial<Booking> = {}): Booking {
+  return bookingFor(ride, from, to, seats, {
+    status: 'PENDING_DRIVER_APPROVAL',
+    participationType: 'EN_ROUTE',
+    createdAt: iso(Date.now()),
+    driverResponseExpiresAt: iso(Date.now() + ((scenario && ANSWER_TIME[scenario]) ?? 120_000)),
+    enRoute: enRoute(ride, from),
+    boarding: undefined,
+    ...extra,
+  });
+}
+
+/** What the driver or the clock has done to a request by now. */
+function settle(booking: Booking): void {
+  if (booking.status !== 'PENDING_DRIVER_APPROVAL' || !booking.driverResponseExpiresAt) return;
+  const answeredBy = Date.now() - Date.parse(booking.createdAt) > ANSWER_IN;
+  const closed = { cancellable: false, driverResponseExpiresAt: undefined };
+  if (scenario === 'accept' && answeredBy) {
+    Object.assign(booking, closed, { status: 'CONFIRMED', boarding: boarding(booking.id, booking.ride.id, booking.seats) });
+    booking.ride.vehicle.plate = PLATE;
+  } else if (scenario === 'decline' && answeredBy) Object.assign(booking, closed, { status: 'REJECTED' });
+  else if (Date.parse(booking.driverResponseExpiresAt) < Date.now()) Object.assign(booking, closed, { status: 'EXPIRED' });
+}
+
+/** Where a joined ride is: between its stops by the clock. */
+function liveOf(ride: Ride): RideLive {
+  const stops = ride.route.locations.map((stop) => {
+    const { at } = end(ride, stop.placeId)!;
+    const passed = at < Date.now();
+    return {
+      seq: stop.seq, placeId: stop.placeId, nameEn: stop.place.nameEn, nameAm: stop.place.nameAm, location: stop.place.location,
+      plannedAt: iso(at), approximate: false, passed, ...(passed ? { arrivedAt: iso(at), departedAt: iso(at) } : { eta: iso(at) }),
+    };
+  });
+  const next = Math.max(1, stops.findIndex((stop) => !stop.passed));
+  const [a, b] = [stops[next - 1].location, stops[next].location];
+  return {
+    rideId: ride.id, status: 'IN_PROGRESS', serverTime: iso(Date.now()), stops,
+    position: { lat: (a.lat + b.lat) / 2, lng: (a.lng + b.lng) / 2, recordedAt: iso(Date.now() - 4_000), stale: false },
   };
 }
 
@@ -239,7 +324,14 @@ function reset(name: Scenario): void {
     ...extra,
   });
   const tomorrow = (day: number, time: string) => addisInstant(addDays(today, day), time).getTime();
+  if (name === 'elsewhere') {
+    rides = [ride('bole', other, tomorrow(1, '08:00')), ride('bole-late', other, tomorrow(1, '17:30'))];
+    return;
+  }
+  startRoad();
   rides = [
+    ride('joinable', out, Date.now() - 4 * MINUTE, { underway: 2, van: true, free: 3 }),
+    ride('joinlate', out, Date.now() - 12 * MINUTE, { underway: 0, free: 1 }),
     ride('soon', out, soon + 35 * MINUTE, { van: true, free: 5 }),
     ride('conditional', out, soon + 100 * MINUTE, { van: true, free: 9, isNew: true, conditional: { minimumPassengers: 6 } }),
     ride('revenue', out, soon + 125 * MINUTE, { van: true, free: 8, conditional: { minimumRevenue: 30000 } }),
@@ -257,6 +349,21 @@ function reset(name: Scenario): void {
     ride('gone', out, soon + 200 * MINUTE, { notBookable: 'NOT_AVAILABLE' }),
   ];
   if (name === 'fresh') return;
+  if (name === 'road') {
+    bookings = Object.entries(ROAD).map(([rideId, spec], i) => {
+      const running = ride(rideId, out, roadDeparture(out, rideId), { van: i % 2 === 0 });
+      const booking = bookingFor(running, 'p-ayat-sq', 'p-megenagna', 1, { id: rideId, cancellable: false, ...spec.booking });
+      const [on, off] = [booking.pickup.at, booking.dropoff.at];
+      return {
+        ...booking,
+        ride: { ...booking.ride, status: spec.ride },
+        ...(['BOARDED', 'COMPLETED'].includes(booking.status) ? { boardedAt: on } : {}),
+        ...(booking.status === 'COMPLETED' ? { droppedOffAt: off } : {}),
+      };
+    });
+    bookings.push(askFor(rides[0], 'p-cmc', 'p-meskel', 1, { id: 'request' }));
+    return;
+  }
 
   const past = (days: number, extra: Partial<Booking>) =>
     bookingFor(ride(id(), out, tomorrow(-days, '07:30')), 'p-ayat', 'p-megenagna', 1, { boarding: undefined, cancellable: false, ...extra });
@@ -279,7 +386,8 @@ function search({ criteria, tab, cursor }: SearchRequest): Response {
   const window = criteria.window;
   const fits = rides.flatMap((ride) => {
     const [pickup, dropoff] = [end(ride, from), end(ride, to)];
-    if (!pickup || !dropoff || pickup.stop.seq >= dropoff.stop.seq || ride.notBookable || ride.free < criteria.seats) return [];
+    if (!pickup || !dropoff || pickup.stop.seq >= dropoff.stop.seq || ride.notBookable || ride.free < criteria.seats || !reachable(ride, from)) return [];
+    if (ride.underway !== undefined && bookings.some((one) => one.ride.id === ride.id)) return [];
     const at = window?.semantics === 'ARRIVE_BY' ? dropoff.at : pickup.at;
     if (window && (at < Date.parse(window.start) || at > Date.parse(window.end))) return [];
     const found = result(ride, from, to, criteria.seats, ride.van ? 350 : undefined);
@@ -307,6 +415,8 @@ function quote(request: QuoteRequest): Response {
   if (!ride || !pickup || !dropoff) return problem(404, 'NOT_FOUND');
   // The server refuses these already here; `cutoff` and `seats` stand for what changes after the quote.
   if (scenario === 'duplicate' || scenario === 'overlap') return problem(409, REFUSALS[scenario]!);
+  if (ride.underway !== undefined && scenario === 'asked') return problem(409, 'JOIN_REQUEST_CLOSED');
+  if (!reachable(ride, request.pickupPlaceId)) return problem(409, 'PICKUP_NOT_REACHABLE');
   if (ride.notBookable) return problem(409, ride.notBookable === 'CUTOFF_PASSED' ? 'BOOKING_CUTOFF_PASSED' : 'RIDE_NOT_BOOKABLE');
   const nth = [...quotes.values()].filter((held) => held.request.rideId === ride.id).length;
   const change = scenario === 'dearer' ? 500 : scenario === 'cheaper' ? -500 : scenario === 'runout' ? nth * 500 : 0;
@@ -335,6 +445,7 @@ const REFUSALS: Partial<Record<Scenario, string>> = {
   overlap: 'OVERLAPPING_BOOKING',
   seats: 'SEATS_UNAVAILABLE',
   cutoff: 'BOOKING_CUTOFF_PASSED',
+  toolate: 'PICKUP_NOT_REACHABLE',
 };
 
 /** Honours the key like the server: the same one gives the same answer and changes nothing. */
@@ -367,7 +478,8 @@ function book({ fareQuoteId }: NewBooking): Response | object {
   if (ride.free < seats) return problem(409, 'SEATS_UNAVAILABLE');
   ride.free -= seats;
   const { farePerSeat, total, platformDiscount, tax, payable } = held.quote;
-  const booking = bookingFor(ride, pickupPlaceId, dropoffPlaceId, seats, { fare: { farePerSeat, total, platformDiscount, tax, payable } });
+  const make = ride.underway === undefined ? bookingFor : askFor;
+  const booking = make(ride, pickupPlaceId, dropoffPlaceId, seats, { fare: { farePerSeat, total, platformDiscount, tax, payable } });
   bookings.push(booking);
   return booking;
 }
@@ -395,13 +507,20 @@ export async function answerRiding(request: Request): Promise<Response | null> {
   const { pathname, searchParams } = new URL(request.url);
   const body = <T>() => request.clone().json() as Promise<T>;
   const timeline = /^\/v1\/routes\/([^/]+)\/timeline$/.exec(pathname);
-  const [, bookingId, action] = /^\/v1\/bookings\/([^/]+)(?:\/(cancel|cancellation-preview))?$/.exec(pathname) ?? [];
+  const [, bookingId, action] = /^\/v1\/bookings\/([^/]+)(?:\/(cancel|cancellation-preview|rating))?$/.exec(pathname) ?? [];
+  const liveId = /^\/v1\/rides\/([^/]+)\/live$/.exec(pathname)?.[1];
   const rideId = /^\/v1\/rides\/([^/]+)$/.exec(pathname)?.[1];
-  if (!timeline && !bookingId && !rideId && !['/v1/places', '/v1/routes', '/v1/fare-quotes', '/v1/bookings'].includes(pathname)) return null;
+  if (!timeline && !bookingId && !rideId && !liveId && !['/v1/places', '/v1/routes', '/v1/fare-quotes', '/v1/bookings'].includes(pathname)) return null;
   // Long enough to see the waiting states.
   await new Promise((resolve) => setTimeout(resolve, 400));
   if (scenario === 'down') throw new TypeError('Network request failed');
 
+  bookings.forEach(settle);
+  if (liveId) {
+    const joined = rides.find((one) => one.id === liveId && one.underway !== undefined);
+    const live = joined ? liveOf(joined) : roadLive(ROUTES[0], liveId);
+    return live ? json(live) : problem(404, 'NOT_FOUND');
+  }
   if (pathname === '/v1/routes') return json(ROUTES);
   if (pathname === '/v1/places') {
     const wanted = (searchParams.get('query') ?? '').trim().toLowerCase();
@@ -418,6 +537,7 @@ export async function answerRiding(request: Request): Promise<Response | null> {
         seatsAvailable: ride.free,
         farePerSeatFullRoute: etb(fare(1, ride.route.locations.length)),
         departureCommitment: ride.conditional ? 'CONDITIONAL' : 'GUARANTEED',
+        onTheWay: ride.underway !== undefined,
       })),
     );
   }
@@ -425,7 +545,8 @@ export async function answerRiding(request: Request): Promise<Response | null> {
     const ride = rides.find((one) => one.id === rideId);
     if (!ride) return problem(404, 'NOT_FOUND');
     const stops = ride.route.locations;
-    const from = searchParams.get('pickupPlaceId') ?? stops[0].placeId;
+    // As the server: without a stop asked for, the first one where the ride can still be joined.
+    const from = searchParams.get('pickupPlaceId') ?? (stops.slice(0, -1).find((stop) => reachable(ride, stop.placeId)) ?? stops[0]).placeId;
     const to = searchParams.get('dropoffPlaceId') ?? stops[stops.length - 1].placeId;
     const [pickup, dropoff] = [end(ride, from), end(ride, to)];
     if (!pickup || !dropoff || pickup.stop.seq >= dropoff.stop.seq) return problem(400, 'VALIDATION_FAILED');
@@ -437,7 +558,7 @@ export async function answerRiding(request: Request): Promise<Response | null> {
   if (pathname === '/v1/bookings' && request.method === 'GET') {
     const ahead = searchParams.get('scope') === 'upcoming';
     const items = bookings
-      .filter((booking) => (booking.status === 'CONFIRMED') === ahead)
+      .filter((booking) => ACTIVE_STATUSES.includes(booking.status) === ahead)
       .sort((a, b) => (Date.parse(a.pickup.at) - Date.parse(b.pickup.at)) * (ahead ? 1 : -1));
     return json({ items });
   }
@@ -448,6 +569,14 @@ export async function answerRiding(request: Request): Promise<Response | null> {
   const booking = bookings.find((one) => one.id === bookingId);
   if (!booking) return problem(404, 'NOT_FOUND');
   if (action === 'cancellation-preview') return json(preview(booking));
+  if (action === 'rating') {
+    const { stars, tags = [], comment } = await body<NewRating>();
+    return once(request, 201, () => {
+      if (!booking.canRate) return problem(409, 'INVALID_STATE');
+      Object.assign(booking, { canRate: false, rating: { stars } });
+      return { stars, tags, comment, createdAt: iso(Date.now()) };
+    });
+  }
   if (action === 'cancel') {
     const { previewToken } = await body<{ previewToken: string }>();
     return once(request, 200, () => {

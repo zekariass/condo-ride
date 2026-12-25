@@ -16,6 +16,8 @@ export interface BookingAttempt {
   request: QuoteRequest;
   quote: HeldQuote;
   searchId?: string;
+  /** To join a ride on its way: said as a request, not as a booking, while its answer is unknown. */
+  asking?: boolean;
 }
 
 export type BookingOutcome =

@@ -8,6 +8,7 @@ import com.condoride.jooq.booking.tables.BookingSegmentAllocations;
 import com.condoride.jooq.booking.tables.BookingStatusHistory;
 import com.condoride.jooq.booking.tables.BookingTravellers;
 import com.condoride.jooq.booking.tables.Bookings;
+import com.condoride.jooq.booking.tables.DriverRideEvents;
 
 
 /**
@@ -35,4 +36,9 @@ public class Tables {
      * The table <code>booking.bookings</code>.
      */
     public static final Bookings BOOKINGS = Bookings.BOOKINGS;
+
+    /**
+     * The table <code>booking.driver_ride_events</code>.
+     */
+    public static final DriverRideEvents DRIVER_RIDE_EVENTS = DriverRideEvents.DRIVER_RIDE_EVENTS;
 }

@@ -1689,6 +1689,92 @@
         "tags" : [ "Admin: geography" ]
       }
     },
+    "/admin/v1/rides" : {
+      "get" : {
+        "operationId" : "adminListRides",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "DRAFT", "PUBLISHED", "READY_TO_DEPART", "IN_PROGRESS", "COMPLETED", "CANCELLED", "NOT_OPERATED" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "routeId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }, {
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CursorPageAdminRide"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Rides departing from (included) until to (excluded), latest departure first",
+        "tags" : [ "Admin: rides" ]
+      }
+    },
+    "/admin/v1/rides/live" : {
+      "get" : {
+        "operationId" : "adminListLiveRides",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminLiveRides"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "READY_TO_DEPART and IN_PROGRESS rides with position, next stop, delay and what needs attention",
+        "tags" : [ "Admin: rides" ]
+      }
+    },
     "/admin/v1/routes" : {
       "get" : {
         "operationId" : "adminListRoutes",
@@ -2879,6 +2965,55 @@
         "tags" : [ "Bookings" ]
       }
     },
+    "/v1/bookings/{id}/rating" : {
+      "post" : {
+        "operationId" : "rateMyTrip",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "One key per intended action; send the same key when repeating a request.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 16,
+            "pattern" : "^[A-Za-z0-9-]+$"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewRating"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Rating"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Rate the driver of a completed trip, once and within 7 days; the driver does not see who did",
+        "tags" : [ "Bookings" ]
+      }
+    },
     "/v1/communities" : {
       "get" : {
         "operationId" : "listCommunities",
@@ -2955,6 +3090,93 @@
         },
         "summary" : "Send the application for review; INVALID_STATE (409) while something is missing",
         "tags" : [ "Driver onboarding" ]
+      }
+    },
+    "/v1/driver/bookings/{id}/accept" : {
+      "post" : {
+        "operationId" : "acceptJoinRequest",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "One key per intended action; send the same key when repeating a request.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 16,
+            "pattern" : "^[A-Za-z0-9-]+$"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JoinDecision"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Take the passenger along; PICKUP_NOT_REACHABLE (409) ends a request that came too late",
+        "tags" : [ "Driver bookings" ]
+      }
+    },
+    "/v1/driver/bookings/{id}/reject" : {
+      "post" : {
+        "operationId" : "rejectJoinRequest",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "One key per intended action; send the same key when repeating a request.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 16,
+            "pattern" : "^[A-Za-z0-9-]+$"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/JoinRequestRejection"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JoinDecision"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Decline; the passenger is not told the reason",
+        "tags" : [ "Driver bookings" ]
       }
     },
     "/v1/driver/documents" : {
@@ -3040,6 +3262,28 @@
           }
         },
         "summary" : "Planned times, fares and full-occupancy earnings of a journey; an estimate, nothing is stored",
+        "tags" : [ "Driver rides" ]
+      }
+    },
+    "/v1/driver/locations" : {
+      "post" : {
+        "operationId" : "reportLocations",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LocationBatch"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "Positions while one of my rides is READY_TO_DEPART or IN_PROGRESS; unusable points are ignored",
         "tags" : [ "Driver rides" ]
       }
     },
@@ -3396,6 +3640,274 @@
         "tags" : [ "Driver rides" ]
       }
     },
+    "/v1/driver/rides/{id}/complete" : {
+      "post" : {
+        "operationId" : "completeMyRide",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "One key per intended action; send the same key when repeating a request.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 16,
+            "pattern" : "^[A-Za-z0-9-]+$"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RideCompletionRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RideCompletion"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "End the ride; BOOKINGS_UNRESOLVED (409) with bookingIds while a passenger or their cash is open",
+        "tags" : [ "Driver bookings" ]
+      }
+    },
+    "/v1/driver/rides/{id}/events" : {
+      "post" : {
+        "operationId" : "recordRideEvents",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RideEventBatch"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RideEventResults"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Stops, boarding, no-shows, cash and drop-offs, now or from the offline queue; one result per event",
+        "tags" : [ "Driver bookings" ]
+      }
+    },
+    "/v1/driver/rides/{id}/manifest" : {
+      "get" : {
+        "operationId" : "getRideManifest",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RideManifest"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Passengers and stops of my ride, with what is needed to check boarding codes offline",
+        "tags" : [ "Driver bookings" ]
+      }
+    },
+    "/v1/driver/rides/{id}/operate-anyway" : {
+      "post" : {
+        "operationId" : "operateMyRideAnyway",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "One key per intended action; send the same key when repeating a request.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 16,
+            "pattern" : "^[A-Za-z0-9-]+$"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DriverRide"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "CONDITIONAL departure, before its decision deadline: the minimum no longer counts",
+        "tags" : [ "Driver rides" ]
+      }
+    },
+    "/v1/driver/rides/{id}/ready" : {
+      "post" : {
+        "operationId" : "makeMyRideReady",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "One key per intended action; send the same key when repeating a request.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 16,
+            "pattern" : "^[A-Za-z0-9-]+$"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DriverRide"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Open boarding, at most 60 minutes before departure; a ride that is already READY_TO_DEPART is returned",
+        "tags" : [ "Driver rides" ]
+      }
+    },
+    "/v1/driver/rides/{id}/requests" : {
+      "get" : {
+        "operationId" : "listJoinRequests",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JoinRequests"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Passengers who ask to join my ride on its way",
+        "tags" : [ "Driver bookings" ]
+      }
+    },
+    "/v1/driver/rides/{id}/start" : {
+      "post" : {
+        "operationId" : "startMyRide",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "One key per intended action; send the same key when repeating a request.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 16,
+            "pattern" : "^[A-Za-z0-9-]+$"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RideStart"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DriverRide"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Leave the first pickup stop, at most 10 minutes before departure; BOOKINGS_UNRESOLVED (409) with bookingIds",
+        "tags" : [ "Driver rides" ]
+      }
+    },
     "/v1/driver/vehicles" : {
       "get" : {
         "operationId" : "listMyVehicles",
@@ -3746,6 +4258,34 @@
         "tags" : [ "Ride discovery" ]
       }
     },
+    "/v1/rides/{id}/live" : {
+      "get" : {
+        "operationId" : "getRideLive",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RideLive"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Position, passed stops and ETAs, for the ride's driver and passengers with a booking on it",
+        "tags" : [ "Live rides" ]
+      }
+    },
     "/v1/rides/{rideId}" : {
       "get" : {
         "operationId" : "getRide",
@@ -3980,6 +4520,120 @@
   },
   "components" : {
     "schemas" : {
+      "AdminLiveRide" : {
+        "type" : "object",
+        "properties" : {
+          "attention" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "OVERDUE", "LATE_START", "STALE_POSITION" ]
+          },
+          "delayMinutes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "nextStop" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/LiveStop"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "position" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/LivePosition"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "ride" : {
+            "$ref" : "#/components/schemas/AdminRide"
+          }
+        },
+        "required" : [ "delayMinutes", "ride" ]
+      },
+      "AdminLiveRides" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminLiveRide"
+            }
+          },
+          "serverTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "items", "serverTime" ]
+      },
+      "AdminRide" : {
+        "type" : "object",
+        "properties" : {
+          "arrivalAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "completedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "departureAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "departureCommitment" : {
+            "type" : "string",
+            "enum" : [ "GUARANTEED", "CONDITIONAL" ]
+          },
+          "driver" : {
+            "$ref" : "#/components/schemas/AdminRideDriver"
+          },
+          "enRouteBookingEnabled" : {
+            "type" : "boolean"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "route" : {
+            "$ref" : "#/components/schemas/RideRoute"
+          },
+          "seatsBooked" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "seatsTotal" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "startedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "DRAFT", "PUBLISHED", "READY_TO_DEPART", "IN_PROGRESS", "COMPLETED", "CANCELLED", "NOT_OPERATED" ]
+          },
+          "vehicle" : {
+            "$ref" : "#/components/schemas/RideVehicle"
+          }
+        },
+        "required" : [ "arrivalAt", "departureAt", "departureCommitment", "driver", "enRouteBookingEnabled", "id", "route", "seatsBooked", "seatsTotal", "status", "vehicle" ]
+      },
+      "AdminRideDriver" : {
+        "type" : "object",
+        "properties" : {
+          "firstName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "firstName", "id" ]
+      },
       "AdminVehicle" : {
         "type" : "object",
         "properties" : {
@@ -4094,12 +4748,19 @@
       "Booking" : {
         "type" : "object",
         "properties" : {
+          "boardedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
           "boarding" : {
             "anyOf" : [ {
               "$ref" : "#/components/schemas/BoardingCode"
             }, {
               "type" : "null"
             } ]
+          },
+          "canRate" : {
+            "type" : "boolean"
           },
           "cancelReason" : {
             "type" : [ "string", "null" ]
@@ -4126,8 +4787,23 @@
             "type" : "string",
             "format" : "date-time"
           },
+          "driverResponseExpiresAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
           "dropoff" : {
             "$ref" : "#/components/schemas/BookingStop"
+          },
+          "droppedOffAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "enRoute" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/BookingEnRoute"
+            }, {
+              "type" : "null"
+            } ]
           },
           "fare" : {
             "$ref" : "#/components/schemas/BookingFare"
@@ -4151,6 +4827,13 @@
           "pickup" : {
             "$ref" : "#/components/schemas/BookingStop"
           },
+          "rating" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/GivenRating"
+            }, {
+              "type" : "null"
+            } ]
+          },
           "ride" : {
             "$ref" : "#/components/schemas/BookingRide"
           },
@@ -4163,7 +4846,7 @@
             "enum" : [ "HELD", "PENDING_DRIVER_APPROVAL", "CONFIRMED", "BOARDED", "COMPLETED", "NO_SHOW", "CANCELLED", "EXPIRED", "REJECTED" ]
           }
         },
-        "required" : [ "cancellable", "cashCollectionStatus", "code", "createdAt", "dropoff", "fare", "id", "participationType", "paymentMethod", "paymentStatus", "pickup", "ride", "seats", "status" ]
+        "required" : [ "canRate", "cancellable", "cashCollectionStatus", "code", "createdAt", "dropoff", "fare", "id", "participationType", "paymentMethod", "paymentStatus", "pickup", "ride", "seats", "status" ]
       },
       "BookingCancellation" : {
         "type" : "object",
@@ -4189,6 +4872,24 @@
           }
         },
         "required" : [ "firstName" ]
+      },
+      "BookingEnRoute" : {
+        "type" : "object",
+        "properties" : {
+          "estimatedPickupAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "stopsAway" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "waitingTimeMinutes" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "estimatedPickupAt", "stopsAway", "waitingTimeMinutes" ]
       },
       "BookingFare" : {
         "type" : "object",
@@ -4290,10 +4991,10 @@
             "type" : "string"
           },
           "plate" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           }
         },
-        "required" : [ "categoryCode", "colourEn", "make", "model", "plate" ]
+        "required" : [ "categoryCode", "colourEn", "make", "model" ]
       },
       "CancellationPreview" : {
         "type" : "object",
@@ -4586,6 +5287,21 @@
           }
         },
         "required" : [ "staff", "temporaryPassword" ]
+      },
+      "CursorPageAdminRide" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminRide"
+            }
+          },
+          "nextCursor" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "items", "nextCursor" ]
       },
       "CursorPageAdminVehicle" : {
         "type" : "object",
@@ -5163,8 +5879,18 @@
             "type" : "string",
             "format" : "date-time"
           },
+          "canReady" : {
+            "type" : "boolean"
+          },
+          "canStart" : {
+            "type" : "boolean"
+          },
           "cancelReason" : {
             "type" : [ "string", "null" ]
+          },
+          "completedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
           },
           "conditionalDeadlineAt" : {
             "type" : [ "string", "null" ],
@@ -5203,6 +5929,9 @@
             "type" : [ "string", "null" ],
             "format" : "date"
           },
+          "operateAnyway" : {
+            "type" : [ "boolean", "null" ]
+          },
           "paymentMethods" : {
             "type" : "array",
             "items" : {
@@ -5239,6 +5968,10 @@
               "$ref" : "#/components/schemas/RideSegment"
             }
           },
+          "startedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
           "status" : {
             "type" : "string",
             "enum" : [ "DRAFT", "PUBLISHED", "READY_TO_DEPART", "IN_PROGRESS", "COMPLETED", "CANCELLED", "NOT_OPERATED" ]
@@ -5253,7 +5986,7 @@
             "$ref" : "#/components/schemas/RideVehicle"
           }
         },
-        "required" : [ "arrivalAt", "bookingCutoffAt", "departureAt", "departureCommitment", "enRouteBookingEnabled", "farePerSeatFullRoute", "id", "paymentMethods", "publishedAt", "route", "routeVersionId", "seatsBooked", "seatsTotal", "segments", "status", "stops", "vehicle" ]
+        "required" : [ "arrivalAt", "bookingCutoffAt", "canReady", "canStart", "departureAt", "departureCommitment", "enRouteBookingEnabled", "farePerSeatFullRoute", "id", "paymentMethods", "publishedAt", "route", "routeVersionId", "seatsBooked", "seatsTotal", "segments", "status", "stops", "vehicle" ]
       },
       "DriverStatusChange" : {
         "type" : "object",
@@ -5607,6 +6340,120 @@
         },
         "required" : [ "categoryCode", "entries", "routeId" ]
       },
+      "GivenRating" : {
+        "type" : "object",
+        "properties" : {
+          "stars" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 5,
+            "minimum" : 1
+          }
+        },
+        "required" : [ "stars" ]
+      },
+      "JoinDecision" : {
+        "type" : "object",
+        "properties" : {
+          "bookingId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "HELD", "PENDING_DRIVER_APPROVAL", "CONFIRMED", "BOARDED", "COMPLETED", "NO_SHOW", "CANCELLED", "EXPIRED", "REJECTED" ]
+          }
+        },
+        "required" : [ "bookingId", "status" ]
+      },
+      "JoinRequest" : {
+        "type" : "object",
+        "properties" : {
+          "bookingId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "dropoff" : {
+            "$ref" : "#/components/schemas/JoinRequestStop"
+          },
+          "estimatedPickupAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "firstName" : {
+            "type" : [ "string", "null" ]
+          },
+          "payable" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "paymentMethod" : {
+            "type" : "string",
+            "enum" : [ "CASH", "GATEWAY", "WALLET" ]
+          },
+          "pickup" : {
+            "$ref" : "#/components/schemas/JoinRequestStop"
+          },
+          "seats" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "stopsAway" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "bookingId", "dropoff", "estimatedPickupAt", "expiresAt", "payable", "paymentMethod", "pickup", "seats", "stopsAway" ]
+      },
+      "JoinRequestRejection" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 300,
+            "minLength" : 0
+          }
+        }
+      },
+      "JoinRequestStop" : {
+        "type" : "object",
+        "properties" : {
+          "nameAm" : {
+            "type" : "string"
+          },
+          "nameEn" : {
+            "type" : "string"
+          },
+          "placeId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "seq" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "nameAm", "nameEn", "placeId", "seq" ]
+      },
+      "JoinRequests" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/JoinRequest"
+            }
+          },
+          "serverTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "items", "serverTime" ]
+      },
       "LatLng" : {
         "type" : "object",
         "description" : "WGS 84 point",
@@ -5646,6 +6493,138 @@
           }
         },
         "required" : [ "coordinates", "type" ]
+      },
+      "LivePosition" : {
+        "type" : "object",
+        "properties" : {
+          "headingDeg" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "lat" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "lng" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "recordedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "stale" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "lat", "lng", "recordedAt", "stale" ]
+      },
+      "LiveStop" : {
+        "type" : "object",
+        "properties" : {
+          "approximate" : {
+            "type" : "boolean"
+          },
+          "arrivedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "departedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "eta" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "location" : {
+            "$ref" : "#/components/schemas/LatLng"
+          },
+          "nameAm" : {
+            "type" : "string"
+          },
+          "nameEn" : {
+            "type" : "string"
+          },
+          "passed" : {
+            "type" : "boolean"
+          },
+          "placeId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "plannedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "seq" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "waitsUntil" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "approximate", "location", "nameAm", "nameEn", "passed", "placeId", "plannedAt", "seq" ]
+      },
+      "LocationBatch" : {
+        "type" : "object",
+        "properties" : {
+          "points" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LocationPoint"
+            },
+            "maxItems" : 50,
+            "minItems" : 1
+          },
+          "rideId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "points", "rideId" ]
+      },
+      "LocationPoint" : {
+        "type" : "object",
+        "properties" : {
+          "accuracyM" : {
+            "type" : [ "number", "null" ],
+            "format" : "double",
+            "description" : "Radius of the likely error in metres",
+            "minimum" : 0
+          },
+          "headingDeg" : {
+            "type" : [ "number", "null" ],
+            "format" : "double",
+            "maximum" : 360,
+            "minimum" : 0
+          },
+          "lat" : {
+            "type" : "number",
+            "format" : "double",
+            "maximum" : 90,
+            "minimum" : -90
+          },
+          "lng" : {
+            "type" : "number",
+            "format" : "double",
+            "maximum" : 180,
+            "minimum" : -180
+          },
+          "recordedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "speedMps" : {
+            "type" : [ "number", "null" ],
+            "format" : "double",
+            "maximum" : 1000,
+            "minimum" : 0
+          }
+        },
+        "required" : [ "lat", "lng", "recordedAt" ]
       },
       "LogoutRequest" : {
         "type" : "object",
@@ -5931,6 +6910,32 @@
           }
         },
         "required" : [ "location", "nameAm", "nameEn", "pickupAllowed", "type" ]
+      },
+      "NewRating" : {
+        "type" : "object",
+        "properties" : {
+          "comment" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "stars" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 5,
+            "minimum" : 1
+          },
+          "tags" : {
+            "type" : [ "array", "null" ],
+            "items" : {
+              "type" : "string",
+              "enum" : [ "ON_TIME", "SAFE_DRIVING", "CLEAN_CAR", "FRIENDLY", "LATE", "UNSAFE_DRIVING", "DIRTY_CAR", "RUDE" ]
+            },
+            "maxItems" : 4,
+            "minItems" : 0
+          }
+        },
+        "required" : [ "stars" ]
       },
       "NewRecurringSchedule" : {
         "type" : "object",
@@ -6625,6 +7630,30 @@
         },
         "required" : [ "reason" ]
       },
+      "Rating" : {
+        "type" : "object",
+        "properties" : {
+          "comment" : {
+            "type" : [ "string", "null" ]
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "stars" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "tags" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "ON_TIME", "SAFE_DRIVING", "CLEAN_CAR", "FRIENDLY", "LATE", "UNSAFE_DRIVING", "DIRTY_CAR", "RUDE" ]
+            }
+          }
+        },
+        "required" : [ "createdAt", "stars", "tags" ]
+      },
       "RecurringReturnTrip" : {
         "type" : "object",
         "properties" : {
@@ -6918,6 +7947,48 @@
         },
         "required" : [ "cashFree", "feePercent", "freeUntilMinutes" ]
       },
+      "RideCandidateType" : {
+        "type" : "string",
+        "enum" : [ "PUBLISHED_RIDE", "EN_ROUTE_RIDE" ]
+      },
+      "RideCompletion" : {
+        "type" : "object",
+        "properties" : {
+          "completedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "earnings" : {
+            "$ref" : "#/components/schemas/RideEarnings"
+          },
+          "noShows" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "passengers" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "rideId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "DRAFT", "PUBLISHED", "READY_TO_DEPART", "IN_PROGRESS", "COMPLETED", "CANCELLED", "NOT_OPERATED" ]
+          }
+        },
+        "required" : [ "completedAt", "earnings", "noShows", "passengers", "rideId", "status" ]
+      },
+      "RideCompletionRequest" : {
+        "type" : "object",
+        "properties" : {
+          "deviceRecordedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          }
+        }
+      },
       "RideConditionalDeparture" : {
         "type" : "object",
         "properties" : {
@@ -6960,8 +8031,7 @@
             "$ref" : "#/components/schemas/RideCancellationPolicy"
           },
           "candidateType" : {
-            "type" : "string",
-            "enum" : [ "PUBLISHED_RIDE" ]
+            "$ref" : "#/components/schemas/RideCandidateType"
           },
           "conditionalDeparture" : {
             "anyOf" : [ {
@@ -6980,15 +8050,25 @@
           "dropoff" : {
             "$ref" : "#/components/schemas/RideResultStop"
           },
+          "enRoute" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/BookingEnRoute"
+            }, {
+              "type" : "null"
+            } ]
+          },
           "farePerSeat" : {
             "$ref" : "#/components/schemas/Money"
           },
           "geometry" : {
             "$ref" : "#/components/schemas/LineGeometry"
           },
+          "needsDriverApproval" : {
+            "type" : "boolean"
+          },
           "notBookableReason" : {
             "type" : [ "string", "null" ],
-            "enum" : [ "CUTOFF_PASSED", "FULL", "NOT_AVAILABLE", "OWN_RIDE" ]
+            "enum" : [ "CUTOFF_PASSED", "FULL", "NOT_AVAILABLE", "OWN_RIDE", "NOT_REACHABLE", "ALREADY_ASKED" ]
           },
           "paymentMethods" : {
             "type" : "array",
@@ -6999,6 +8079,13 @@
           },
           "pickup" : {
             "$ref" : "#/components/schemas/RideResultStop"
+          },
+          "position" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/LatLng"
+            }, {
+              "type" : "null"
+            } ]
           },
           "reasons" : {
             "type" : "array",
@@ -7040,7 +8127,7 @@
             "$ref" : "#/components/schemas/RideResultVehicle"
           }
         },
-        "required" : [ "bookable", "bookingCutoffAt", "cancellationPolicy", "candidateType", "departureCommitment", "driver", "dropoff", "farePerSeat", "geometry", "paymentMethods", "pickup", "reasons", "rideId", "route", "seatsAvailable", "status", "stops", "tabs", "total", "vehicle" ]
+        "required" : [ "bookable", "bookingCutoffAt", "cancellationPolicy", "candidateType", "departureCommitment", "driver", "dropoff", "farePerSeat", "geometry", "needsDriverApproval", "paymentMethods", "pickup", "reasons", "rideId", "route", "seatsAvailable", "status", "stops", "tabs", "total", "vehicle" ]
       },
       "RideDraft" : {
         "type" : "object",
@@ -7074,6 +8161,24 @@
         },
         "required" : [ "departureAt", "routeVersionId", "seatsOffered", "vehicleId" ]
       },
+      "RideEarnings" : {
+        "type" : "object",
+        "properties" : {
+          "cashFares" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "commission" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "digitalFares" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "net" : {
+            "$ref" : "#/components/schemas/Money"
+          }
+        },
+        "required" : [ "cashFares", "commission", "digitalFares", "net" ]
+      },
       "RideEstimate" : {
         "type" : "object",
         "properties" : {
@@ -7102,6 +8207,102 @@
         },
         "required" : [ "arrivalAt", "farePerSeatFullRoute", "fullOccupancy", "sections", "stops" ]
       },
+      "RideEvent" : {
+        "type" : "object",
+        "properties" : {
+          "amountMinor" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "bookingId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "code" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 600,
+            "minLength" : 0
+          },
+          "deviceRecordedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "eventId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "location" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/LatLng"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "method" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "PIN", "QR", "MANUAL" ]
+          },
+          "offline" : {
+            "type" : [ "boolean", "null" ]
+          },
+          "stopSeq" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "ARRIVED_AT_STOP", "DEPARTED_STOP", "BOARDED", "NO_SHOW", "CASH_COLLECTED", "CASH_NOT_COLLECTED", "DROPPED_OFF" ]
+          }
+        },
+        "required" : [ "deviceRecordedAt", "eventId", "type" ]
+      },
+      "RideEventBatch" : {
+        "type" : "object",
+        "properties" : {
+          "events" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RideEvent"
+            },
+            "maxItems" : 50,
+            "minItems" : 1
+          }
+        },
+        "required" : [ "events" ]
+      },
+      "RideEventResult" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "VALIDATION_FAILED", "NOT_FOUND", "INVALID_STATE", "TIMESTAMP_IMPLAUSIBLE", "EVENT_ID_REUSED", "CODE_INVALID", "GRACE_NOT_OVER", "CASH_AMOUNT_MISMATCH", "CASH_NOT_RECORDED" ]
+          },
+          "eventId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "flagged" : {
+            "type" : [ "boolean", "null" ]
+          },
+          "result" : {
+            "type" : "string",
+            "enum" : [ "APPLIED", "DUPLICATE", "REJECTED" ]
+          }
+        },
+        "required" : [ "eventId", "result" ]
+      },
+      "RideEventResults" : {
+        "type" : "object",
+        "properties" : {
+          "results" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RideEventResult"
+            }
+          }
+        },
+        "required" : [ "results" ]
+      },
       "RideFullOccupancy" : {
         "type" : "object",
         "properties" : {
@@ -7117,12 +8318,167 @@
         },
         "required" : [ "commission", "driverNet", "passengerFares" ]
       },
+      "RideLive" : {
+        "type" : "object",
+        "properties" : {
+          "position" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/LivePosition"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "rideId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "serverTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "startedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "DRAFT", "PUBLISHED", "READY_TO_DEPART", "IN_PROGRESS", "COMPLETED", "CANCELLED", "NOT_OPERATED" ]
+          },
+          "stops" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LiveStop"
+            }
+          }
+        },
+        "required" : [ "rideId", "serverTime", "status", "stops" ]
+      },
+      "RideManifest" : {
+        "type" : "object",
+        "properties" : {
+          "generatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "passengers" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RideManifestPassenger"
+            }
+          },
+          "publicKey" : {
+            "type" : "string"
+          },
+          "rideId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "DRAFT", "PUBLISHED", "READY_TO_DEPART", "IN_PROGRESS", "COMPLETED", "CANCELLED", "NOT_OPERATED" ]
+          },
+          "stops" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RideManifestStop"
+            }
+          }
+        },
+        "required" : [ "generatedAt", "passengers", "publicKey", "rideId", "status", "stops" ]
+      },
+      "RideManifestPassenger" : {
+        "type" : "object",
+        "properties" : {
+          "boardedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "bookingId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "cashCollectionStatus" : {
+            "type" : "string",
+            "enum" : [ "NOT_APPLICABLE", "PENDING", "COLLECTED", "NOT_COLLECTED", "DISPUTED" ]
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "dropoffSeq" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "droppedOffAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "firstName" : {
+            "type" : [ "string", "null" ]
+          },
+          "participationType" : {
+            "type" : "string",
+            "enum" : [ "ADVANCE", "EN_ROUTE" ]
+          },
+          "payable" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "paymentMethod" : {
+            "type" : "string",
+            "enum" : [ "CASH", "GATEWAY", "WALLET" ]
+          },
+          "pickupSeq" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pinCheck" : {
+            "type" : "string"
+          },
+          "seats" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "HELD", "PENDING_DRIVER_APPROVAL", "CONFIRMED", "BOARDED", "COMPLETED", "NO_SHOW", "CANCELLED", "EXPIRED", "REJECTED" ]
+          }
+        },
+        "required" : [ "bookingId", "cashCollectionStatus", "code", "dropoffSeq", "participationType", "payable", "paymentMethod", "pickupSeq", "pinCheck", "seats", "status" ]
+      },
+      "RideManifestStop" : {
+        "type" : "object",
+        "properties" : {
+          "dropoff" : {
+            "type" : "boolean"
+          },
+          "nameAm" : {
+            "type" : "string"
+          },
+          "nameEn" : {
+            "type" : "string"
+          },
+          "pickup" : {
+            "type" : "boolean"
+          },
+          "placeId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "plannedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "seq" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "dropoff", "nameAm", "nameEn", "pickup", "placeId", "plannedAt", "seq" ]
+      },
       "RideResult" : {
         "type" : "object",
         "properties" : {
           "candidateType" : {
-            "type" : "string",
-            "enum" : [ "PUBLISHED_RIDE" ]
+            "$ref" : "#/components/schemas/RideCandidateType"
           },
           "conditionalDeparture" : {
             "anyOf" : [ {
@@ -7140,6 +8496,13 @@
           },
           "dropoff" : {
             "$ref" : "#/components/schemas/RideResultStop"
+          },
+          "enRoute" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/BookingEnRoute"
+            }, {
+              "type" : "null"
+            } ]
           },
           "farePerSeat" : {
             "$ref" : "#/components/schemas/Money"
@@ -7527,9 +8890,26 @@
         },
         "required" : [ "placeId" ]
       },
+      "RideStart" : {
+        "type" : "object",
+        "properties" : {
+          "deviceRecordedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          }
+        }
+      },
       "RideStop" : {
         "type" : "object",
         "properties" : {
+          "arrivedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "departedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
           "dropoff" : {
             "type" : "boolean"
           },
@@ -7597,6 +8977,9 @@
           "farePerSeatFullRoute" : {
             "$ref" : "#/components/schemas/Money"
           },
+          "onTheWay" : {
+            "type" : "boolean"
+          },
           "rideId" : {
             "type" : "string",
             "format" : "uuid"
@@ -7609,7 +8992,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "departureAt", "departureCommitment", "farePerSeatFullRoute", "rideId", "seatsAvailable", "vehicleCategoryCode" ]
+        "required" : [ "departureAt", "departureCommitment", "farePerSeatFullRoute", "onTheWay", "rideId", "seatsAvailable", "vehicleCategoryCode" ]
       },
       "RouteDetail" : {
         "type" : "object",

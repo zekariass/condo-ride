@@ -159,6 +159,8 @@ function rideFrom(body: NewRide, reserved: number[] = [], extra: Partial<DriverR
     departureCommitment: 'GUARANTEED',
     farePerSeatFullRoute,
     publishedAt: new Date().toISOString(),
+    canReady: false,
+    canStart: false,
     ...extra,
   };
 }

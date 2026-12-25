@@ -20,11 +20,13 @@ import org.springframework.validation.annotation.Validated;
  * @param boardingSigningKey base64 of the 32-byte Ed25519 private key that signs boarding QR codes, or blank
  * ({@link BoardingCodes})
  * @param boardingCodeGrace boarding QR codes stay valid this long after the ride's planned arrival
+ * @param ratingWindow how long after getting off a passenger may rate the driver
  */
 @Validated
 @ConfigurationProperties("condoride.booking")
 public record BookingProperties(@NotNull @Valid CancellationPolicy cancellationPolicy, @NotNull Duration cancellationPreviewTtl,
-		@NotNull Limit quotesPerPassenger, String boardingSigningKey, @NotNull Duration boardingCodeGrace) {
+		@NotNull Limit quotesPerPassenger, String boardingSigningKey, @NotNull Duration boardingCodeGrace,
+		@NotNull Duration ratingWindow) {
 
 	/** Never prints the key. */
 	@Override

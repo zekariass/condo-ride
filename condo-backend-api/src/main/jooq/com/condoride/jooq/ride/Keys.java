@@ -16,6 +16,8 @@ import com.condoride.jooq.geo.tables.records.PlacesRecord;
 import com.condoride.jooq.geo.tables.records.RouteVersionsRecord;
 import com.condoride.jooq.ride.tables.RecurringScheduleLocations;
 import com.condoride.jooq.ride.tables.RecurringSchedules;
+import com.condoride.jooq.ride.tables.RideLocationPoints;
+import com.condoride.jooq.ride.tables.RidePositions;
 import com.condoride.jooq.ride.tables.RideSegments;
 import com.condoride.jooq.ride.tables.RideServiceLocations;
 import com.condoride.jooq.ride.tables.RideStatusHistory;
@@ -23,6 +25,8 @@ import com.condoride.jooq.ride.tables.RideStops;
 import com.condoride.jooq.ride.tables.Rides;
 import com.condoride.jooq.ride.tables.records.RecurringScheduleLocationsRecord;
 import com.condoride.jooq.ride.tables.records.RecurringSchedulesRecord;
+import com.condoride.jooq.ride.tables.records.RideLocationPointsRecord;
+import com.condoride.jooq.ride.tables.records.RidePositionsRecord;
 import com.condoride.jooq.ride.tables.records.RideSegmentsRecord;
 import com.condoride.jooq.ride.tables.records.RideServiceLocationsRecord;
 import com.condoride.jooq.ride.tables.records.RideStatusHistoryRecord;
@@ -50,6 +54,8 @@ public class Keys {
 
     public static final UniqueKey<RecurringScheduleLocationsRecord> RECURRING_SCHEDULE_LOCATIONS_PKEY = Internal.createUniqueKey(RecurringScheduleLocations.RECURRING_SCHEDULE_LOCATIONS, DSL.name("recurring_schedule_locations_pkey"), new TableField[] { RecurringScheduleLocations.RECURRING_SCHEDULE_LOCATIONS.SCHEDULE_ID, RecurringScheduleLocations.RECURRING_SCHEDULE_LOCATIONS.PLACE_ID }, true);
     public static final UniqueKey<RecurringSchedulesRecord> RECURRING_SCHEDULES_PKEY = Internal.createUniqueKey(RecurringSchedules.RECURRING_SCHEDULES, DSL.name("recurring_schedules_pkey"), new TableField[] { RecurringSchedules.RECURRING_SCHEDULES.ID }, true);
+    public static final UniqueKey<RideLocationPointsRecord> RIDE_LOCATION_POINTS_PKEY = Internal.createUniqueKey(RideLocationPoints.RIDE_LOCATION_POINTS, DSL.name("ride_location_points_pkey"), new TableField[] { RideLocationPoints.RIDE_LOCATION_POINTS.RIDE_ID, RideLocationPoints.RIDE_LOCATION_POINTS.RECORDED_AT }, true);
+    public static final UniqueKey<RidePositionsRecord> RIDE_POSITIONS_PKEY = Internal.createUniqueKey(RidePositions.RIDE_POSITIONS, DSL.name("ride_positions_pkey"), new TableField[] { RidePositions.RIDE_POSITIONS.RIDE_ID }, true);
     public static final UniqueKey<RideSegmentsRecord> RIDE_SEGMENTS_PKEY = Internal.createUniqueKey(RideSegments.RIDE_SEGMENTS, DSL.name("ride_segments_pkey"), new TableField[] { RideSegments.RIDE_SEGMENTS.RIDE_ID, RideSegments.RIDE_SEGMENTS.SEQ }, true);
     public static final UniqueKey<RideServiceLocationsRecord> RIDE_SERVICE_LOCATIONS_PKEY = Internal.createUniqueKey(RideServiceLocations.RIDE_SERVICE_LOCATIONS, DSL.name("ride_service_locations_pkey"), new TableField[] { RideServiceLocations.RIDE_SERVICE_LOCATIONS.RIDE_ID, RideServiceLocations.RIDE_SERVICE_LOCATIONS.PLACE_ID }, true);
     public static final UniqueKey<RideStatusHistoryRecord> RIDE_STATUS_HISTORY_PKEY = Internal.createUniqueKey(RideStatusHistory.RIDE_STATUS_HISTORY, DSL.name("ride_status_history_pkey"), new TableField[] { RideStatusHistory.RIDE_STATUS_HISTORY.ID }, true);

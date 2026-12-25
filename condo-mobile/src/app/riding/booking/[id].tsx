@@ -9,38 +9,60 @@ import type { Booking, BookingEnd } from '@/api/booking-types';
 import { useBooking, useUserId } from '@/api/bookings';
 import { Loading, Notice } from '@/components/driver/parts';
 import { StepScreen } from '@/components/driver/step-screen';
+import { Arrived } from '@/components/riding/arrived';
+import { DriverCard, OtherRides } from '@/components/riding/booking-parts';
 import { CancelSheet } from '@/components/riding/cancel-sheet';
+import { FollowRide } from '@/components/riding/follow-ride';
+import { JoinEnded, JoinWaiting } from '@/components/riding/join-answer';
 import { QrCode } from '@/components/riding/qr-code';
 import { Divider, KeyValue, LoadFailed } from '@/components/trips/parts';
-import { AppText, Button, Card, EmptyState, Icon, Plate, StatusPill } from '@/components/ui';
+import { AppText, Button, Card, EmptyState, Icon, StatusPill } from '@/components/ui';
 import { interpolate, useI18n } from '@/i18n/i18n';
 import { formatMoney, formatTime, isoDateInAddis } from '@/lib/format';
-import { bookingStatus, cancelledText, colourOf, seatsText } from '@/riding/texts';
+import { bookingPollMs, followable } from '@/riding/follow';
+import { joinState } from '@/riding/join';
+import { bookingStatus, cancelledText, seatsText } from '@/riding/texts';
+import { serverNow } from '@/running/clock';
 import { colors, spacing } from '@/theme/tokens';
 import { useDevParams } from '@/trips/dev-params';
-import { useFresh, useNow, usePull } from '@/trips/hooks';
+import { useFresh, useInFront, useNow, usePull } from '@/trips/hooks';
 import { dayText, nameOf } from '@/trips/texts';
 
 /**
- * One booking (Figma 78:301), and P08 right after it was made (`booked`, Figma 18:2, 78:251). Works from the copy on
- * this phone when there is no network, because that is where people stand at the stop.
+ * One booking (Figma 78:301), P08 right after it was made (`booked`, Figma 18:2, 78:251), and everything it becomes on
+ * the day: waiting for the driver (P12a), not accepted (P12b), the vehicle on its way (P09), on board (P10) and over
+ * (P11). Always one address and always what the server says now, so it does not matter whether the app was open when
+ * something changed. Works from the copy on this phone when there is no network, because that is where people stand at
+ * the stop.
  */
 export default function BookingScreen() {
   const { m } = useI18n();
   const router = useRouter();
   const { id, booked } = useLocalSearchParams<{ id: string; booked?: 'now' | 'earlier' }>();
   const dev = useDevParams();
-  const { query, booking } = useBooking(id);
+  const inFront = useInFront();
+  // Moves on by itself when the time to follow the ride has come.
+  useNow();
+  const { query, booking } = useBooking(id, (read) => inFront && bookingPollMs(read, serverNow()));
   useFresh(query.refetch);
   const pull = usePull(query.refetch);
   const refreshControl = <RefreshControl {...pull} />;
   const missing = query.error instanceof ApiError && query.error.problem.status === 404;
 
   if (booking && !missing) {
+    const shared = { booking, stale: query.isError, refreshControl };
+    const asked = joinState(booking);
+    if (asked === 'waiting') return <JoinWaiting key={dev.link} {...shared} />;
+    if (asked) return <JoinEnded booking={booking} state={asked} refreshControl={refreshControl} />;
+    if (booking.status === 'COMPLETED') return <Arrived {...shared} />;
+    const follows = followable(booking, serverNow());
+    // Asked for and accepted: the vehicle is on its way already.
+    const celebrates = !!booked && booking.status === 'CONFIRMED' && booking.participationType === 'ADVANCE';
+    if (follows && !celebrates) return <FollowRide key={dev.link} {...shared} />;
     const details = <Details key={dev.link} booking={booking} stale={query.isError} />;
-    if (booked && booking.status === 'CONFIRMED') {
+    if (celebrates) {
       return (
-        <Booked booking={booking} earlier={booked === 'earlier'} refreshControl={refreshControl}>
+        <Booked booking={booking} earlier={booked === 'earlier'} onFollow={follows ? () => router.setParams({ booked: undefined }) : undefined} refreshControl={refreshControl}>
           {details}
         </Booked>
       );
@@ -72,7 +94,7 @@ function Status({ booking }: { booking: Booking }) {
   const i18n = useI18n();
   const { m } = i18n;
   const now = useNow();
-  const status = bookingStatus(booking.status, m);
+  const status = bookingStatus(booking, m);
   return (
     <View style={styles.row}>
       <StatusPill tone={status.tone} label={status.label} />
@@ -83,9 +105,11 @@ function Status({ booking }: { booking: Booking }) {
   );
 }
 
-function Booked({ booking, earlier, refreshControl, children }: {
+function Booked({ booking, earlier, onFollow, refreshControl, children }: {
   booking: Booking;
   earlier: boolean;
+  /** The ride leaves soon enough to be followed. */
+  onFollow?: () => void;
   refreshControl: React.ComponentProps<typeof ScrollView>['refreshControl'];
   children: React.ReactNode;
 }) {
@@ -117,6 +141,7 @@ function Booked({ booking, earlier, refreshControl, children }: {
           </AppText>
         </View>
         <View style={styles.sheet}>
+          {onFollow ? <Button icon="live" label={m.follow.followLive} onPress={onFollow} /> : null}
           {children}
           <Button variant="secondary" label={m.riding.seeBookings} onPress={close} />
         </View>
@@ -131,11 +156,11 @@ function Details({ booking, stale }: { booking: Booking; stale: boolean }) {
   const userId = useUserId();
   const dev = useDevParams();
   const [cancelling, setCancelling] = useState(dev.open === 'cancel');
-  const { vehicle, driver, route } = booking.ride;
+  const { route } = booking.ride;
   return (
     <>
       {stale ? <Notice tone="warning" icon="wifiOff" body={booking.boarding ? m.riding.offlineSaved : m.common.offline} /> : null}
-      {booking.status === 'CANCELLED' ? <Notice tone="danger" icon="info" {...(booking.paymentMethod === 'CASH' ? { title: cancelledText(booking, m), body: m.riding.cancelledBody } : { body: cancelledText(booking, m) })} /> : null}
+      <Ended booking={booking} />
 
       <Card style={styles.card}>
         <View style={styles.codes}>
@@ -172,17 +197,9 @@ function Details({ booking, stale }: { booking: Booking; stale: boolean }) {
       <Card style={styles.card}>
         <End label={m.riding.getOn} end={booking.pickup} />
         <End label={m.riding.getOff} end={booking.dropoff} last />
-        <Divider />
-        <View style={styles.row}>
-          <View style={styles.flex}>
-            <AppText variant="bodyStrong">{driver.firstName}</AppText>
-            <AppText variant="caption" color={colors.gray}>
-              {`${vehicle.make} ${vehicle.model} · ${colourOf(vehicle, language)}`}
-            </AppText>
-          </View>
-          <Plate text={vehicle.plate} />
-        </View>
       </Card>
+
+      <DriverCard booking={booking} />
 
       <Card style={styles.card}>
         <KeyValue label={m.trips.route} value={`${route.code} · ${nameOf(route, language)}`} />
@@ -193,9 +210,31 @@ function Details({ booking, stale }: { booking: Booking; stale: boolean }) {
       </Card>
 
       {booking.cancellable ? <Button variant="dangerOutline" label={m.riding.cancel} onPress={() => setCancelling(true)} /> : null}
+      {lostToday(booking) ? <OtherRides booking={booking} /> : null}
       {cancelling && booking.cancellable && userId ? <CancelSheet booking={booking} userId={userId} onClose={() => setCancelling(false)} /> : null}
     </>
   );
+}
+
+/** Why there is no ride, and what that means for the passenger. */
+function Ended({ booking }: { booking: Booking }) {
+  const { m } = useI18n();
+  const cash = booking.paymentMethod === 'CASH';
+  if (booking.status === 'NO_SHOW') {
+    return <Notice tone="warning" title={m.follow.noShowTitle} body={interpolate(cash ? m.follow.noShowBody : m.follow.noShowBodyPaid, { name: booking.ride.driver.firstName })} />;
+  }
+  if (booking.status !== 'CANCELLED') return null;
+  const why = cancelledText(booking, m);
+  if (!cash) return <Notice tone="danger" icon="info" body={why} />;
+  return <Notice tone="danger" icon="info" title={why} body={booking.cancelReason === 'RIDE_NOT_OPERATED' ? m.follow.notRunBody : m.riding.cancelledBody} />;
+}
+
+const LOST_MS = 12 * 3_600_000;
+
+/** The ride was taken from them not long ago: they still have to get there. */
+function lostToday(booking: Booking): boolean {
+  const lost = booking.status === 'NO_SHOW' || (booking.status === 'CANCELLED' && booking.cancelledBy !== 'PASSENGER');
+  return lost && Math.abs(Date.parse(booking.pickup.at) - serverNow()) < LOST_MS;
 }
 
 function End({ label, end, last }: { label: string; end: BookingEnd; last?: boolean }) {

@@ -284,7 +284,9 @@ class BookingTests {
 	/** Everything that can change after the quote is checked again when booking. */
 	@Test
 	void rideDriverVehicleDocumentsAndRouteAreCheckedAgain() throws Exception {
-		notBookableAfter("RIDE_NOT_BOOKABLE", "UPDATE ride.rides SET status = 'IN_PROGRESS' WHERE id = ?", Published::id);
+		notBookableAfter("RIDE_NOT_BOOKABLE",
+				"UPDATE ride.rides SET status = 'IN_PROGRESS', en_route_booking_enabled = false WHERE id = ?",
+				Published::id);
 		notBookableAfter("BOOKING_CUTOFF_PASSED", "UPDATE ride.rides SET booking_cutoff_at = now() WHERE id = ?",
 				Published::id);
 		notBookableAfter("RIDE_NOT_BOOKABLE",
@@ -378,10 +380,11 @@ class BookingTests {
 		}
 		UUID cancelled = api.booked(passenger, api.rides.publish(morning(7), 2), 0, 4, 1);
 		api.cancel(passenger, cancelled, api.token(passenger, cancelled)).andExpect(status().isOk());
-		// Travelled yesterday, but nobody recorded it
-		UUID stale = api.booked(passenger, api.rides.publish(morning(6), 2), 0, 4, 1);
+		// Should have arrived two days ago, but it has not ended: the passenger must still find it
+		UUID late = api.booked(passenger, api.rides.publish(morning(6), 2), 0, 4, 1);
 		db.execute("UPDATE booking.bookings SET pickup_at = pickup_at - interval '8 days', "
-				+ "dropoff_at = dropoff_at - interval '8 days' WHERE id = ?", stale);
+				+ "dropoff_at = dropoff_at - interval '8 days' WHERE id = ?", late);
+		upcoming.addFirst(late.toString());
 
 		List<String> seen = new ArrayList<>();
 		String cursor = "";
@@ -393,8 +396,7 @@ class BookingTests {
 		while (cursor != null);
 		assertThat(seen).isEqualTo(upcoming);
 		String past = body(api.send(passenger, get("/v1/bookings?scope=past"), "").andExpect(status().isOk()));
-		assertThat(JsonPath.<List<String>>read(past, "$.items[*].id")).containsExactly(cancelled.toString(),
-				stale.toString());
+		assertThat(JsonPath.<List<String>>read(past, "$.items[*].id")).containsExactly(cancelled.toString());
 		api.send(api.passenger(), get("/v1/bookings"), "").andExpect(jsonPath("$.items.length()").value(0));
 		refused(api.send(passenger, get("/v1/bookings?scope=all"), ""), 400, "VALIDATION_FAILED");
 		refused(api.send(passenger, get("/v1/bookings?cursor=abc"), ""), 400, "VALIDATION_FAILED");
@@ -537,8 +539,10 @@ class BookingTests {
 		api.hold(waiting, Duration.ofMinutes(5));
 		UUID confirmed = api.booked(api.passenger(), ride, 3, 4, 1);
 
-		expiry.run();
-		expiry.run();
+		for (int round = 0; round < 2; round++) {
+			expiry.run(BookingStatus.HELD);
+			expiry.run(BookingStatus.PENDING_DRIVER_APPROVAL);
+		}
 		assertThat(api.storedStatus(unpaid)).isEqualTo("EXPIRED");
 		assertThat(api.storedStatus(unanswered)).isEqualTo("EXPIRED");
 		assertThat(api.storedStatus(waiting)).isEqualTo("HELD");
@@ -550,6 +554,7 @@ class BookingTests {
 			.isEqualTo("PENDING_DRIVER_APPROVAL>EXPIRED SYSTEM DRIVER_RESPONSE_EXPIRED");
 		await(() -> events.expired(unpaid).size() == 1 && events.expired(unanswered).size() == 1);
 		assertThat(scheduler.checkExists(JobKey.jobKey("hold-expiry", "booking"))).isTrue();
+		assertThat(scheduler.checkExists(JobKey.jobKey("driver-response-expiry", "booking"))).isTrue();
 	}
 
 }

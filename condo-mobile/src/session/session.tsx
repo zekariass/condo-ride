@@ -13,6 +13,7 @@ import type { components } from '@/api/schema';
 import { useI18n } from '@/i18n/i18n';
 import type { DisplayPrefs } from '@/lib/format';
 import { savedBookings } from '@/riding/saved-bookings';
+import { runSession } from '@/running/runs';
 import { rideSearchStore } from '@/storage/ride-search';
 
 import { authTokens } from './auth-tokens';
@@ -91,6 +92,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     // PINs, QR codes and where this person travels do not stay on the phone.
     void savedBookings.clear();
     rideSearchStore.clear();
+    // Stops sharing the position. Unsent actions of a trip outlive a session that ended by itself, not a sign-out.
+    runSession.close();
     setSession({ status: 'signedOut' });
   }, []);
 
@@ -132,10 +135,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const onRestored = useEffectEvent((restored: Restored) => {
     if (!restored) {
       void savedBookings.clear();
+      runSession.close();
       setSession({ status: 'signedOut' });
       return;
     }
     savedBookings.open(restored.user.id);
+    runSession.open(restored.user.id);
     // Offline (last profile seen): keep this phone's choices; requests refresh again when the network is back.
     showSignedIn(restored.user);
     if (restored.fromServer) adoptPreferences(prefsOf(restored.user));
@@ -173,6 +178,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           adoptPreferences(server);
         }
         savedBookings.open(result.user.id);
+        runSession.open(result.user.id);
         setSession({ status: 'signedIn', user: result.user, mode: 'passenger' });
       },
       switchMode(mode) {
@@ -188,6 +194,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             api.POST('/v1/auth/logout', { body: { refreshToken } }).catch(() => {});
           }
         }
+        // Before anything that takes time: nothing of a running trip is sent or shared after this.
+        runSession.clear();
         await authTokens.clear();
         endLocally();
         await savedBookings.clear();

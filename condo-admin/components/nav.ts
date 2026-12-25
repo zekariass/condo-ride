@@ -29,7 +29,7 @@ export type NavItem = {
 
 export type NavSection = { title: string; items: NavItem[] };
 
-/** Sidebar of A01 (Figma node 26:6). Order and labels follow the design. */
+/** Sidebar of A01 (Figma node 26:6). Order and labels follow the design, except "Trips" ("Schedules & trips" there). */
 export const NAV: NavSection[] = [
   {
     title: "Operations",
@@ -38,7 +38,7 @@ export const NAV: NavSection[] = [
       { href: "/live-map", label: "Live map", icon: MapIcon, milestone: "M3", summary: "Trips in progress on their routes, with delay warnings." },
       { href: "/routes", label: "Routes & stops", icon: Route, frame: "A03", milestone: "M1", summary: "Directional routes, ordered stops, pickup zones and service hours." },
       { href: "/places", label: "Places", icon: MapPin, frame: "A04", milestone: "M1", summary: "Hubs, landmarks, destinations and stops, with aliases and the pickup compliance check." },
-      { href: "/trips", label: "Schedules & trips", icon: CalendarDays, milestone: "M3", summary: "Published trips, departures and seat inventory per segment." },
+      { href: "/trips", label: "Trips", icon: CalendarDays, milestone: "M3", summary: "Published, running and past rides by status, route and day." },
       { href: "/bookings", label: "Bookings", icon: Ticket, milestone: "M3", summary: "Seat bookings, cancellations and no-shows." },
     ],
   },

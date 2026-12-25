@@ -110,6 +110,8 @@ export function RouteMap({ stops, line, straight, className = "" }: Props) {
       markers.current = [];
       map.current?.remove();
       map.current = null;
+      // Next keeps a left page and shows it again with a new map: that map must report ready to get its pins.
+      setStatus("loading");
     };
   }, []);
 

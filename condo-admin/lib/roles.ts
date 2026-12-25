@@ -17,6 +17,8 @@ export type Ability =
   | "staff.manage"
   /** Change routes, stops, service hours. Finance roles only read routes. */
   | "routes.manage"
+  /** The live map and the trips table. */
+  | "rides.read"
   /** Fare tables, distance rules, commission rules and previews. */
   | "pricing.read"
   /** Create, change and submit pricing drafts. */
@@ -30,6 +32,7 @@ const NEEDS: Record<Ability, StaffRoleName[]> = {
   "verification.suspend": ["VERIFICATION_OFFICER", "OPERATIONS_MANAGER"],
   "staff.manage": ["PLATFORM_ADMIN"],
   "routes.manage": ["PLATFORM_ADMIN", "OPERATIONS_MANAGER"],
+  "rides.read": ["PLATFORM_ADMIN", "OPERATIONS_MANAGER"],
   "pricing.read": ["FINANCE_OFFICER", "FINANCE_APPROVER", "OPERATIONS_MANAGER"],
   "pricing.edit": ["FINANCE_OFFICER"],
   "pricing.approve": ["FINANCE_APPROVER"],

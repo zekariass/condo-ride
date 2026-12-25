@@ -9,6 +9,7 @@ import { formatDate, formatMoney, formatTime, isoDateInAddis, type DisplayPrefs,
 import { outcomeUnknown } from '@/trips/submit';
 import { dayText, timeText } from '@/trips/texts';
 
+import { joinState } from './join';
 import type { RideSearch } from './search';
 
 /** 80 metres a minute; the metres are approximate already. */
@@ -90,13 +91,24 @@ export function notBookableText(reason: NotBookableReason | null | undefined, m:
       return { title: m.riding.fullTitle, body: m.riding.fullBody };
     case 'OWN_RIDE':
       return { title: m.riding.ownTitle, body: m.riding.ownBody };
+    case 'NOT_REACHABLE':
+      return { title: m.join.tooLateTitle, body: m.join.tooLateBody };
+    case 'ALREADY_ASKED':
+      // Also when they have booked it ahead.
+      return { title: m.join.yoursTitle, body: m.join.yoursBody };
     default:
       return { title: m.riding.unavailableTitle, body: m.riding.unavailableBody };
   }
 }
 
-export function bookingStatus(status: Booking['status'], m: Messages): { label: string; tone: 'teal' | 'success' | 'gray' | 'danger' | 'amber' } {
-  switch (status) {
+export function bookingStatus(
+  booking: Pick<Booking, 'status' | 'participationType' | 'cancelledBy'>,
+  m: Messages,
+): { label: string; tone: 'teal' | 'success' | 'gray' | 'danger' | 'amber' } {
+  const asked = joinState(booking);
+  if (asked === 'withdrawn') return { label: m.join.withdrawnPill, tone: 'gray' };
+  if (asked === 'expired') return { label: m.join.expiredPill, tone: 'gray' };
+  switch (booking.status) {
     case 'CONFIRMED':
       return { label: m.riding.statusConfirmed, tone: 'success' };
     case 'HELD':
@@ -122,8 +134,18 @@ export function bookingStatus(status: Booking['status'], m: Messages): { label: 
 export function cancelledText({ cancelledBy, cancelReason }: Pick<Booking, 'cancelledBy' | 'cancelReason'>, m: Messages): string {
   if (cancelledBy === 'PASSENGER') return m.riding.cancelledByYou;
   if (cancelledBy === 'DRIVER' || cancelReason === 'DRIVER_CANCELLED') return m.riding.cancelledByDriver;
+  if (cancelReason === 'RIDE_NOT_OPERATED') return m.follow.notRunTitle;
   if (cancelReason === 'RIDE_CANCELLED') return m.riding.cancelledRide;
   return m.riding.cancelledByUs;
+}
+
+/** The pill of a ride that has left, by when it reaches the passenger's stop. */
+export function awayText(minutes: number, m: Messages): string {
+  return minutes < 1 ? m.join.awayNow : interpolate(m.join.away, { minutes });
+}
+
+export function stopsAwayText(count: number, m: Messages): string {
+  return count === 0 ? m.join.nextStop : count === 1 ? m.join.stopAway : interpolate(m.join.stopsAway, { count });
 }
 
 /** Whether the free time is over: it ends `freeUntilMinutes` before the pickup. */
@@ -143,19 +165,28 @@ export interface BookingRefusal {
   help: 'rides' | 'booking' | 'retry';
 }
 
-/** Why there is no booking. `sent`: the booking itself failed, so without an answer it may exist. */
-export function bookingRefusal(error: unknown, sent: boolean, m: Messages): BookingRefusal {
+/**
+ * Why there is no booking. `sent`: the booking itself failed, so without an answer it may exist. `asking`: the ride is
+ * on its way, so it would only have been a request; the words never speak of a booking then.
+ */
+export function bookingRefusal(error: unknown, sent: boolean, m: Messages, asking = false): BookingRefusal {
   if (sent && outcomeUnknown(error)) {
-    return { tone: 'warning', icon: 'wifiOff', title: m.riding.unknownTitle, body: m.riding.unknownBody, help: 'retry' };
+    const [title, body] = asking ? [m.join.unknownTitle, m.join.unknownBody] : [m.riding.unknownTitle, m.riding.unknownBody];
+    return { tone: 'warning', icon: 'wifiOff', title, body, help: 'retry' };
   }
   const code = error instanceof ApiError ? error.code : null;
   const detail = error instanceof ApiError ? error.problem.detail : undefined;
   const refusal = (title: string, body: string, help: BookingRefusal['help']): BookingRefusal => ({ tone: 'danger', icon: 'alert', title, body, help });
   switch (code) {
     case NETWORK_ERROR:
-      return { tone: 'warning', icon: 'wifiOff', title: m.trips.offlineTitle, body: m.riding.offlineBody, help: 'retry' };
+      return { tone: 'warning', icon: 'wifiOff', title: m.trips.offlineTitle, body: asking ? m.join.offlineBody : m.riding.offlineBody, help: 'retry' };
     case 'SEATS_UNAVAILABLE':
       return refusal(m.riding.fullTitle, detail ?? m.riding.fullBody, 'rides');
+    // Also for a ride that left while its fare was on the screen.
+    case 'PICKUP_NOT_REACHABLE':
+      return refusal(m.join.tooLateTitle, m.join.tooLateBody, 'rides');
+    case 'JOIN_REQUEST_CLOSED':
+      return refusal(m.join.askedTitle, m.join.askedBody, 'booking');
     case 'BOOKING_CUTOFF_PASSED':
       return refusal(m.riding.cutoffTitle, m.riding.cutoffBody, 'rides');
     case 'RIDE_NOT_BOOKABLE':
@@ -175,6 +206,6 @@ export function bookingRefusal(error: unknown, sent: boolean, m: Messages): Book
     case 'QUOTE_EXPIRED':
       return { tone: 'warning', icon: 'clock', title: m.riding.expiredTitle, body: m.riding.expiredBody, help: 'retry' };
     default:
-      return refusal(m.riding.refusedTitle, detail ?? driverErrorMessage(error, m), 'retry');
+      return refusal(asking ? m.join.refusedTitle : m.riding.refusedTitle, detail ?? driverErrorMessage(error, m), 'retry');
   }
 }

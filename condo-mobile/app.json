@@ -19,7 +19,10 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "et.condoride.app"
+      "package": "et.condoride.app",
+      "permissions": [
+        "android.permission.VIBRATE"
+      ]
     },
     "web": {
       "output": "server",
@@ -51,8 +54,26 @@
         "expo-image-picker",
         {
           "photosPermission": "Condo Ride uses the photos you choose as your driver application documents.",
-          "cameraPermission": "Condo Ride uses the camera to photograph your driver application documents.",
+          "cameraPermission": "Condo Ride uses the camera to photograph your driver application documents and to scan riders' boarding codes.",
           "microphonePermission": false
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Condo Ride uses the camera to photograph your driver application documents and to scan riders' boarding codes.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "While you drive a trip, Condo Ride shares your location with the riders booked on it.",
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false,
+          "motionUsagePermission": false,
+          "locationFullAccuracyPermission": false
         }
       ]
     ],

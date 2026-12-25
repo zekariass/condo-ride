@@ -52,14 +52,17 @@ public final class SearchCommands {
 			@Schema(types = { "string", "null" }, description = "Default LEAVE_AFTER") Semantics semantics) {
 	}
 
-	/** The window is about the pickup time, except for ARRIVE_BY: the time at the drop-off. */
+	/**
+	 * The window is about the pickup time, except for ARRIVE_BY: the time at the drop-off. For rides on their way these
+	 * are the estimates.
+	 */
 	public enum Semantics {
 
 		LEAVE_AFTER, ARRIVE_BY, AROUND
 
 	}
 
-	/** Views of the results (product requirements §10.4). ON_THE_WAY stays empty until started rides can be joined. */
+	/** Views of the results (product requirements §10.4). ON_THE_WAY: started rides that can still be joined. */
 	@Schema(name = "RideSearchTab", enumAsRef = true)
 	public enum Tab {
 

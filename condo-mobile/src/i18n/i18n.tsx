@@ -10,14 +10,14 @@ import { en, type Messages } from './en';
 
 const CATALOGUES: Record<Language, Messages> = { am, en };
 
-interface I18nValue extends DisplayPrefs {
+export interface I18n extends DisplayPrefs {
   m: Messages;
   setLanguage(language: Language): void;
   setClock(clock: ClockStyle): void;
   setCalendar(calendar: CalendarStyle): void;
 }
 
-const I18nContext = createContext<I18nValue | null>(null);
+const I18nContext = createContext<I18n | null>(null);
 
 /** Stored choice → device language if supported → Amharic (the pilot's primary language). */
 export function initialPrefs(): DisplayPrefs {
@@ -55,7 +55,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const setClock = useCallback((clock: DisplayPrefs['clock']) => update('clock', clock), [update]);
   const setCalendar = useCallback((calendar: DisplayPrefs['calendar']) => update('calendar', calendar), [update]);
 
-  const value = useMemo<I18nValue>(
+  const value = useMemo<I18n>(
     () => ({ ...prefs, m: CATALOGUES[prefs.language], setLanguage, setClock, setCalendar }),
     [prefs, setLanguage, setClock, setCalendar],
   );
@@ -63,7 +63,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
 
-export function useI18n(): I18nValue {
+export function useI18n(): I18n {
   const value = useContext(I18nContext);
   if (!value) throw new Error('useI18n must be used inside <I18nProvider>');
   return value;

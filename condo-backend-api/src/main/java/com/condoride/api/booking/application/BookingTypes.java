@@ -25,7 +25,7 @@ public final class BookingTypes {
 
 	}
 
-	/** ADVANCE: booked before the ride started. */
+	/** ADVANCE: booked before the ride started. EN_ROUTE: asked to join afterwards, and accepted by the driver. */
 	public enum ParticipationType {
 
 		ADVANCE, EN_ROUTE
@@ -42,6 +42,13 @@ public final class BookingTypes {
 	public enum CancelledBy {
 
 		PASSENGER, DRIVER, SYSTEM, STAFF
+
+	}
+
+	/** How the driver checked who gets on. MANUAL: by name, without a code. */
+	public enum BoardingMethod {
+
+		PIN, QR, MANUAL
 
 	}
 

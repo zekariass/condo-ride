@@ -3,11 +3,14 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 
 import type { Booking, PassengerRideStop, RideResult, TimelineRide } from '@/api/booking-types';
+import { Notice } from '@/components/driver/parts';
 import { Divider, Overline } from '@/components/trips/parts';
 import { AppText, Card, Icon, StatusPill } from '@/components/ui';
-import { useI18n } from '@/i18n/i18n';
+import { interpolate, useI18n } from '@/i18n/i18n';
 import { formatMoney, formatTime, isoDateInAddis } from '@/lib/format';
-import { bookingStatus, colourOf, conditionTitle, freeText, seatsText, walkText } from '@/riding/texts';
+import { serverNow } from '@/running/clock';
+import { followable } from '@/riding/follow';
+import { awayText, bookingStatus, colourOf, conditionTitle, freeText, seatsText, walkText } from '@/riding/texts';
 import { colors, radius, spacing, touchTarget } from '@/theme/tokens';
 import { dayText, nameOf } from '@/trips/texts';
 
@@ -60,17 +63,21 @@ export function RideCard({ ride, now, onPress }: { ride: RideResult; now: Date; 
   const i18n = useI18n();
   const { m, language } = i18n;
   const day = dayText(isoDateInAddis(ride.pickup.at), now, m, i18n);
+  // Already on its way: its times are estimates, and a seat can only be asked for.
+  const away = ride.enRoute ? awayText(ride.enRoute.waitingTimeMinutes, m) : null;
+  const time = away ? interpolate(m.run.around, { time: formatTime(ride.pickup.at, i18n) }) : formatTime(ride.pickup.at, i18n);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${day}, ${formatTime(ride.pickup.at, i18n)}. ${nameOf(ride.pickup, language)} – ${nameOf(ride.dropoff, language)}. ${formatMoney(ride.farePerSeat, language)} ${m.trips.perSeat}. ${freeText(ride.seatsAvailable, m)}`}
+      accessibilityLabel={`${away ? `${away}. ${m.join.ask}. ` : ''}${day}, ${time}. ${nameOf(ride.pickup, language)} – ${nameOf(ride.dropoff, language)}. ${formatMoney(ride.farePerSeat, language)} ${m.trips.perSeat}. ${freeText(ride.seatsAvailable, m)}`}
       onPress={onPress}>
       <Card style={styles.card}>
+        {away ? <StatusPill icon="live" label={away} /> : null}
         <View style={styles.spreadTop}>
           <View style={styles.flex}>
-            <AppText variant="title">{formatTime(ride.pickup.at, i18n)}</AppText>
+            <AppText variant="title">{time}</AppText>
             <AppText variant="caption" color={colors.gray}>
-              {`${day} · ${ride.route.code}`}
+              {away ? `${m.join.ask} · ${ride.route.code}` : `${day} · ${ride.route.code}`}
             </AppText>
           </View>
           <View style={styles.end}>
@@ -88,6 +95,7 @@ export function RideCard({ ride, now, onPress }: { ride: RideResult; now: Date; 
         <View style={styles.spread}>
           <View style={styles.flex}>
             <AppText variant="captionStrong">{ride.driver.verified ? `${ride.driver.firstName} · ${m.riding.verified}` : ride.driver.firstName}</AppText>
+            <Score rating={ride.driver.rating} />
             <AppText variant="caption" color={colors.gray}>
               {`${ride.vehicle.make} ${ride.vehicle.model} · ${colourOf(ride.vehicle, language)}`}
             </AppText>
@@ -106,16 +114,17 @@ export function DepartureRow({ ride, now, onPress }: { ride: TimelineRide; now: 
   const i18n = useI18n();
   const { m, language } = i18n;
   const day = isoDateInAddis(ride.departureAt);
-  const time = formatTime(ride.departureAt, i18n);
+  const time = ride.onTheWay ? m.join.onTheWay : formatTime(ride.departureAt, i18n);
   const detail = [
-    day === isoDateInAddis(now) ? null : dayText(day, now, m, i18n),
+    ride.onTheWay ? interpolate(m.join.left, { time: formatTime(ride.departureAt, i18n) }) : day === isoDateInAddis(now) ? null : dayText(day, now, m, i18n),
+    ride.onTheWay ? m.join.ask : null,
     freeText(ride.seatsAvailable, m),
     ride.departureCommitment === 'CONDITIONAL' ? m.riding.conditional : null,
   ].filter(Boolean).join(' · ');
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`${time}. ${detail}. ${formatMoney(ride.farePerSeatFullRoute, language)}`} onPress={onPress} style={styles.departure}>
       <View style={styles.flex}>
-        <AppText variant="bodyStrong">{time}</AppText>
+        {ride.onTheWay ? <StatusPill icon="live" label={time} /> : <AppText variant="bodyStrong">{time}</AppText>}
         <AppText variant="caption" color={colors.gray}>
           {detail}
         </AppText>
@@ -137,13 +146,23 @@ export function BookingCard({ booking, now, next }: { booking: Booking; now: Dat
   const i18n = useI18n();
   const { m, language } = i18n;
   const open = useOpenBooking();
-  const status = bookingStatus(booking.status, m);
+  const status = bookingStatus(booking, m);
   const day = dayText(isoDateInAddis(booking.pickup.at), now, m, i18n);
   const time = formatTime(booking.pickup.at, i18n);
+  const more =
+    booking.status === 'PENDING_DRIVER_APPROVAL'
+      ? m.follow.cardWaiting
+      : booking.status === 'BOARDED'
+        ? m.follow.cardAboard
+        : followable(booking, serverNow())
+          ? m.follow.card
+          : booking.canRate
+            ? m.rate.prompt
+            : null;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${day}, ${time}. ${nameOf(booking.pickup, language)} – ${nameOf(booking.dropoff, language)}. ${status.label}`}
+      accessibilityLabel={`${day}, ${time}. ${nameOf(booking.pickup, language)} – ${nameOf(booking.dropoff, language)}. ${status.label}${more ? `. ${more}` : ''}`}
       onPress={() => open(booking)}>
       <Card style={next ? styles.next : styles.card}>
         <View style={styles.spreadTop}>
@@ -167,9 +186,37 @@ export function BookingCard({ booking, now, next }: { booking: Booking; now: Dat
             {formatMoney(booking.fare.payable, language)}
           </AppText>
         </View>
+        {more ? (
+          <View style={styles.more}>
+            <Icon name={booking.canRate ? 'star' : booking.status === 'PENDING_DRIVER_APPROVAL' ? 'hourglass' : 'live'} size={18} color={colors.teal} />
+            <AppText variant="captionStrong" color={colors.teal} style={styles.flex}>
+              {more}
+            </AppText>
+            <Icon name="chevronRight" size={16} color={colors.teal} />
+          </View>
+        ) : null}
       </Card>
     </Pressable>
   );
+}
+
+/** The driver's average; absent until there are enough ratings. */
+export function Score({ rating }: { rating?: number | null }) {
+  const { m } = useI18n();
+  if (rating == null) return null;
+  const score = rating.toFixed(1);
+  return (
+    <View style={styles.score} accessible accessibilityLabel={interpolate(m.rate.score, { score })}>
+      <Icon name="starFull" size={13} color={colors.amberDark} />
+      <AppText variant="captionStrong">{score}</AppText>
+    </View>
+  );
+}
+
+/** Said wherever a passenger can ask: who decides, how long it takes and that it costs nothing until then. */
+export function JoinNote({ name }: { name?: string }) {
+  const { m } = useI18n();
+  return <Notice tone="warning" icon="hourglass" body={`${interpolate(m.join.note, { name: name ?? m.join.theDriver })} ${m.join.once}`} />;
 }
 
 /** Every stop of the ride as a line; the passenger's section stands out. */
@@ -242,6 +289,8 @@ const styles = StyleSheet.create({
   end: { alignItems: 'flex-end' },
   card: { gap: spacing.md },
   next: { gap: spacing.md, borderWidth: 1.5, borderColor: colors.teal },
+  score: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  more: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.tealBg, borderRadius: radius.sm, padding: spacing.sm },
   spread: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   spreadTop: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
   section: { gap: spacing.sm },
@@ -249,7 +298,7 @@ const styles = StyleSheet.create({
   markSlot: { height: 21, justifyContent: 'center' },
   mark: { width: 12, height: 12, borderRadius: 6, borderWidth: 3, borderColor: colors.teal, backgroundColor: colors.white },
   markEnd: { borderRadius: 2, borderColor: colors.amber, backgroundColor: colors.amber },
-  departure: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: touchTarget + spacing.md },
+  departure: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: touchTarget + spacing.md, paddingVertical: spacing.sm },
   stop: { flexDirection: 'row', gap: spacing.md, minHeight: 40 },
   stopTime: { width: 42, alignSelf: 'center' },
   /** "10:45 afternoon" goes on two lines. */

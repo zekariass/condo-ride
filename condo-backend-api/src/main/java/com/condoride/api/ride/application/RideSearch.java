@@ -41,6 +41,20 @@ public class RideSearch {
 	}
 
 	/**
+	 * Like {@link #find}, among rides that are under way and take requests. Where the vehicle is and whether it can
+	 * still be joined is for the booking module to say; the times are the planned ones.
+	 */
+	public List<Section> findOnTheWay(OnTheWayQuery query) {
+		return query.originPlaceIds().isEmpty() || query.destinationPlaceIds().isEmpty() ? List.of()
+				: store.sectionsOnTheWay(query);
+	}
+
+	/** Like {@link #departures}, among rides that are under way and take requests. */
+	public List<Section> departuresOnTheWay(UUID passengerId, Collection<UUID> routeVersionIds, int limit) {
+		return routeVersionIds.isEmpty() ? List.of() : store.departuresOnTheWay(passengerId, routeVersionIds, limit);
+	}
+
+	/**
 	 * Rides of these route versions that depart from {@code from} until before {@code to} and still have a seat between
 	 * some pickup and drop-off, soonest first. The section is the whole route, which may have no seat left itself.
 	 */
@@ -66,6 +80,12 @@ public class RideSearch {
 			Instant from, Instant to, boolean byArrival, Instant target, int seats, String vehicleCategoryCode,
 			boolean cashOnly, Instant publishedAfter, Instant departingAfter, Instant departingUntil,
 			Collection<UUID> rideIds, int limit) {
+	}
+
+	/** The members mean the same as in {@link Query}. */
+	public record OnTheWayQuery(UUID passengerId, Collection<UUID> originPlaceIds,
+			Collection<UUID> destinationPlaceIds, int seats, String vehicleCategoryCode, boolean cashOnly,
+			Instant publishedAfter, Collection<UUID> rideIds, int limit) {
 	}
 
 	/** @param seatsFree on every segment between the two stops */

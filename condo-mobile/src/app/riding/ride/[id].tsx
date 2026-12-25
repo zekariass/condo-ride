@@ -3,23 +3,28 @@ import { RefreshControl, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import { ApiError } from '@/api/client';
-import type { RideDetails } from '@/api/booking-types';
 import { useRideDetails, type Section } from '@/api/bookings';
 import { Loading, Notice } from '@/components/driver/parts';
 import { StepScreen } from '@/components/driver/step-screen';
-import { CardHead, SeatsLine, StopsLine } from '@/components/riding/parts';
-import { Divider, KeyValue, LoadFailed, OptionRow, Overline, RoundButton, Sheet } from '@/components/trips/parts';
-import { AppText, Avatar, Button, Card, EmptyState, StatusPill } from '@/components/ui';
+import { JoinRide } from '@/components/riding/join-ride';
+import { CardHead, StopsLine } from '@/components/riding/parts';
+import { RideDriverCard, StopsSheet, type RideViewProps } from '@/components/riding/ride-parts';
+import { LoadFailed, Overline } from '@/components/trips/parts';
+import { AppText, Button, Card, EmptyState, StatusPill } from '@/components/ui';
 import { interpolate, useI18n } from '@/i18n/i18n';
 import { formatDate, formatMoney, formatTime } from '@/lib/format';
+import { isOnTheWay } from '@/riding/join';
 import { MAX_SEATS } from '@/riding/search';
-import { colourOf, conditionText, freeText, freeUntilText, notBookableText, seatsText } from '@/riding/texts';
+import { conditionText, freeUntilText, notBookableText, seatsText } from '@/riding/texts';
 import { colors, spacing } from '@/theme/tokens';
 import { useDevParams } from '@/trips/dev-params';
-import { useFresh, useNow, usePull } from '@/trips/hooks';
+import { useFresh, useInFront, useNow, usePull } from '@/trips/hooks';
 import { nameOf } from '@/trips/texts';
 
-/** P06 One ride: when, where to get on and off, its condition, the car, seats and what cancelling costs (Figma 17:2, 77:362). */
+/** As often as the server works out the arrival again. */
+const JOIN_POLL_MS = 15_000;
+
+/** P06 One ride: when, where to get on and off, its condition, the car, seats and what cancelling costs (Figma 17:2, 77:362). P12 when it has already left. */
 export default function RideScreen() {
   const params = useLocalSearchParams<{ id: string; pickup?: string; dropoff?: string; seats?: string }>();
   const dev = useDevParams();
@@ -33,11 +38,13 @@ function Loaded({ id, pickup, dropoff, seats }: { id: string; pickup?: string; d
     ...(pickup && dropoff ? { pickupPlaceId: pickup, dropoffPlaceId: dropoff } : {}),
     seats: Math.min(MAX_SEATS, Math.max(1, Number(seats) || 1)),
   });
-  const query = useRideDetails(id, section);
+  const inFront = useInFront();
+  const query = useRideDetails(id, section, (ride) => (inFront && ride && isOnTheWay(ride) ? JOIN_POLL_MS : false));
   useFresh(query.refetch);
   const pull = usePull(query.refetch);
   if (query.data && !(query.isError && query.isPlaceholderData)) {
-    return <Ride ride={query.data} section={section} busy={query.isPlaceholderData} stale={query.isError} onSection={setSection} refreshControl={<RefreshControl {...pull} />} />;
+    const Shown = isOnTheWay(query.data) ? JoinRide : Ride;
+    return <Shown ride={query.data} section={section} busy={query.isPlaceholderData} stale={query.isError} onSection={setSection} refreshControl={<RefreshControl {...pull} />} />;
   }
   const code = query.error instanceof ApiError ? query.error.code : null;
   return (
@@ -68,15 +75,7 @@ function Loaded({ id, pickup, dropoff, seats }: { id: string; pickup?: string; d
   );
 }
 
-function Ride({ ride, section, busy, stale, onSection, refreshControl }: {
-  ride: RideDetails;
-  section: Section;
-  /** The numbers shown are still those of the choice before. */
-  busy: boolean;
-  stale: boolean;
-  onSection: (section: Section) => void;
-  refreshControl: React.ComponentProps<typeof StepScreen>['refreshControl'];
-}) {
+function Ride({ ride, section, busy, stale, onSection, refreshControl }: RideViewProps) {
   const i18n = useI18n();
   const { m, language } = i18n;
   const router = useRouter();
@@ -163,34 +162,7 @@ function Ride({ ride, section, busy, stale, onSection, refreshControl }: {
         <StopsLine stops={ride.stops} from={ride.pickup.seq} to={ride.dropoff.seq} />
       </Card>
 
-      <Card style={styles.card}>
-        <View style={styles.row}>
-          <Avatar name={ride.driver.firstName} />
-          <View style={styles.flex}>
-            <AppText variant="bodyStrong">{ride.driver.firstName}</AppText>
-            <AppText variant="caption" color={colors.gray}>
-              {`${ride.vehicle.make} ${ride.vehicle.model} · ${colourOf(ride.vehicle, language)}`}
-            </AppText>
-            <AppText variant="caption" color={colors.gray}>
-              {ride.vehicle.plateMasked}
-            </AppText>
-          </View>
-          {ride.driver.verified ? <StatusPill icon="shield" label={m.riding.verified} /> : null}
-        </View>
-        <Divider />
-        <View style={styles.row}>
-          <View style={styles.flex}>
-            <AppText variant="bodyStrong">{m.riding.seats}</AppText>
-            <AppText variant="caption" color={colors.gray}>
-              {interpolate(m.riding.onYourSection, { free: freeText(ride.seatsAvailable, m) })}
-            </AppText>
-          </View>
-          <RoundButton icon="minus" label={m.trips.fewer} disabled={seats <= 1} onPress={() => setSeats(seats - 1)} />
-          <SeatsLine seats={seats} />
-          <RoundButton icon="plus" label={m.trips.moreSeats} disabled={seats >= Math.min(ride.seatsAvailable, MAX_SEATS)} onPress={() => setSeats(seats + 1)} />
-        </View>
-        {seats > 1 ? <KeyValue strong label={`${seats} × ${formatMoney(ride.farePerSeat, language)}`} value={busy ? '…' : formatMoney(ride.total, language)} /> : null}
-      </Card>
+      <RideDriverCard ride={ride} seats={seats} busy={busy} onSeats={setSeats} />
 
       <Card style={styles.card}>
         <Overline>{m.riding.cancelling}</Overline>
@@ -204,28 +176,6 @@ function Ride({ ride, section, busy, stale, onSection, refreshControl }: {
 
       {choosing ? <StopsSheet ride={ride} onSelect={select} onClose={() => setChoosing(false)} /> : null}
     </StepScreen>
-  );
-}
-
-function StopsSheet({ ride, onSelect, onClose }: { ride: RideDetails; onSelect: (pickup: string, dropoff: string) => void; onClose: () => void }) {
-  const i18n = useI18n();
-  const { m, language } = i18n;
-  const { stops, pickup, dropoff } = ride;
-  const after = (seq: number) => stops.filter((stop) => stop.dropoff && stop.seq > seq);
-  const getOn = stops.filter((stop) => stop.pickup && after(stop.seq).length > 0);
-  // Getting on later than where they get off moves the drop-off to the next stop that has one.
-  const pickUpAt = (seq: number, placeId: string) => onSelect(placeId, dropoff.seq > seq ? dropoff.placeId : after(seq)[0].placeId);
-  return (
-    <Sheet title={m.riding.yourStops} onClose={onClose} footer={<Button variant="secondary" label={m.trips.done} onPress={onClose} />}>
-      <Overline>{m.riding.getOn}</Overline>
-      {getOn.map((stop) => (
-        <OptionRow key={stop.seq} title={nameOf(stop, language)} detail={formatTime(stop.plannedDepartureAt, i18n)} selected={stop.seq === pickup.seq} onPress={() => pickUpAt(stop.seq, stop.placeId)} />
-      ))}
-      <Overline>{m.riding.getOff}</Overline>
-      {after(pickup.seq).map((stop) => (
-        <OptionRow key={stop.seq} title={nameOf(stop, language)} detail={formatTime(stop.plannedArrivalAt, i18n)} selected={stop.seq === dropoff.seq} onPress={() => onSelect(pickup.placeId, stop.placeId)} />
-      ))}
-    </Sheet>
   );
 }
 

@@ -38,7 +38,8 @@ record JourneyPlan(VehicleView vehicle, RouteVersion route, Instant departureAt,
 		return route.stops().stream().map(stop -> {
 			Location location = byPlace.get(stop.placeId());
 			return new RideStop(stop.seq(), stop.placeId(), stop.nameEn(), stop.nameAm(), timeAt(stop), timeAt(stop),
-					location != null && location.pickup(), location != null && location.dropoff());
+					location != null && location.pickup(), location != null && location.dropoff(), null,
+					null);
 		}).toList();
 	}
 

@@ -184,7 +184,7 @@ class BookingRaceTests {
 	}
 
 	private String expire() {
-		expiry.run();
+		expiry.run(BookingStatus.HELD);
 		return "ran";
 	}
 

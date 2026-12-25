@@ -2,7 +2,6 @@ package com.condoride.api.ride.application;
 
 import java.time.Clock;
 import java.time.Instant;
-import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
@@ -103,7 +102,7 @@ public class DriverRides {
 
 	public CursorPage<DriverRide> list(UUID driverId, Scope scope, String cursor, Integer limit) {
 		int size = Cursors.limit(limit);
-		List<RidesRecord> rows = rides.page(driverId, scope == Scope.UPCOMING, clock.instant(), position(cursor),
+		List<RidesRecord> rows = rides.page(driverId, scope == Scope.UPCOMING, clock.instant(), Position.of(cursor),
 				size + 1);
 		if (rows.size() <= size) {
 			return CursorPage.last(views.rides(rows));
@@ -111,7 +110,7 @@ public class DriverRides {
 		List<RidesRecord> items = rows.subList(0, size);
 		RidesRecord last = items.getLast();
 		return new CursorPage<>(views.rides(items),
-				Cursors.encode(last.getDepartureAt().toString(), last.getId().toString()));
+				new Position(last.getDepartureAt(), last.getId()).cursor());
 	}
 
 	public DriverRide get(UUID driverId, UUID rideId) {
@@ -136,19 +135,6 @@ public class DriverRides {
 	/** Microseconds, as stored, so the answer equals what is read later. */
 	private static Instant stored(Instant instant) {
 		return instant.truncatedTo(ChronoUnit.MICROS);
-	}
-
-	private static Position position(String cursor) {
-		if (cursor == null || cursor.isBlank()) {
-			return null;
-		}
-		List<String> parts = Cursors.decode(cursor, 2);
-		try {
-			return new Position(Instant.parse(parts.get(0)), UUID.fromString(parts.get(1)));
-		}
-		catch (DateTimeParseException | IllegalArgumentException ex) {
-			throw new ApiException(ErrorCode.VALIDATION_FAILED, "problem.cursor.invalid");
-		}
 	}
 
 }

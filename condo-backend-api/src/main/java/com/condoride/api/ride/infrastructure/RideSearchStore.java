@@ -7,6 +7,7 @@ import java.util.UUID;
 
 import com.condoride.api.platform.money.Money;
 import com.condoride.api.ride.application.RideSearch.Offer;
+import com.condoride.api.ride.application.RideSearch.OnTheWayQuery;
 import com.condoride.api.ride.application.RideSearch.Point;
 import com.condoride.api.ride.application.RideSearch.Query;
 import com.condoride.api.ride.application.RideSearch.Section;
@@ -18,6 +19,7 @@ import com.condoride.jooq.ride.tables.RideStops;
 import org.jooq.Condition;
 import org.jooq.DSLContext;
 import org.jooq.Field;
+import org.jooq.OrderField;
 import org.jooq.QuantifiedSelect;
 import org.jooq.Record;
 import org.jooq.Record1;
@@ -57,33 +59,55 @@ public class RideSearchStore {
 	public List<Section> sections(Query query, Instant now) {
 		TableField<?, Instant> time = query.byArrival() ? DROPOFF.PLANNED_ARRIVAL_AT : PICKUP.PLANNED_DEPARTURE_AT;
 		Condition condition = open(query.passengerId(), now)
-			.and(PICKUP.PLACE_ID.eq(any(query.originPlaceIds())))
-			.and(DROPOFF.PLACE_ID.eq(any(query.destinationPlaceIds())))
+			.and(wanted(query.originPlaceIds(), query.destinationPlaceIds(), query.seats(), query.vehicleCategoryCode(),
+					query.cashOnly(), query.publishedAfter(), query.rideIds()))
 			.and(time.between(query.from(), query.to()))
 			// Implied by the cutoff and the window, and what lets ride_stops_search_idx skip past and later rides.
 			.and(PICKUP.PLANNED_DEPARTURE_AT.gt(now))
-			.and(PICKUP.PLANNED_DEPARTURE_AT.le(query.to()))
-			.and(FREE.ge(query.seats()));
-		if (query.vehicleCategoryCode() != null) {
-			condition = condition.and(RIDES.VEHICLE_CATEGORY_CODE.eq(query.vehicleCategoryCode()));
-		}
-		if (query.cashOnly()) {
-			condition = condition.and(RIDES.CASH_ALLOWED.isTrue());
-		}
-		if (query.publishedAfter() != null) {
-			condition = condition.and(RIDES.PUBLISHED_AT.gt(query.publishedAfter()));
-		}
+			.and(PICKUP.PLANNED_DEPARTURE_AT.le(query.to()));
 		if (query.departingAfter() != null) {
 			condition = condition.and(RIDES.DEPARTURE_AT.gt(query.departingAfter()));
 		}
 		if (query.departingUntil() != null) {
 			condition = condition.and(RIDES.DEPARTURE_AT.le(query.departingUntil()));
 		}
-		if (query.rideIds() != null) {
-			condition = condition.and(RIDES.ID.eq(any(query.rideIds())));
-		}
 		Field<Double> distance = DSL.field("abs(extract(epoch from ({0} - {1})))", Double.class, time,
 				DSL.val(query.target(), time.getDataType()));
+		return pairs(condition, List.of(distance, RIDES.ID, PICKUP.SEQ, DROPOFF.SEQ), query.limit());
+	}
+
+	/** Rides under way, wherever the vehicle is; the latest departures first, which are the least likely to be past. */
+	public List<Section> sectionsOnTheWay(OnTheWayQuery query) {
+		return pairs(
+				onTheWay(query.passengerId())
+					.and(wanted(query.originPlaceIds(), query.destinationPlaceIds(), query.seats(),
+							query.vehicleCategoryCode(), query.cashOnly(), query.publishedAfter(), query.rideIds()))
+					.and(PICKUP.DEPARTED_AT.isNull()),
+				List.of(RIDES.DEPARTURE_AT.desc(), RIDES.ID, PICKUP.SEQ, DROPOFF.SEQ), query.limit());
+	}
+
+	private static Condition wanted(Collection<UUID> origins, Collection<UUID> destinations, int seats,
+			String vehicleCategoryCode, boolean cashOnly, Instant publishedAfter, Collection<UUID> rideIds) {
+		Condition condition = PICKUP.PLACE_ID.eq(any(origins))
+			.and(DROPOFF.PLACE_ID.eq(any(destinations)))
+			.and(FREE.ge(seats));
+		if (vehicleCategoryCode != null) {
+			condition = condition.and(RIDES.VEHICLE_CATEGORY_CODE.eq(vehicleCategoryCode));
+		}
+		if (cashOnly) {
+			condition = condition.and(RIDES.CASH_ALLOWED.isTrue());
+		}
+		if (publishedAfter != null) {
+			condition = condition.and(RIDES.PUBLISHED_AT.gt(publishedAfter));
+		}
+		if (rideIds != null) {
+			condition = condition.and(RIDES.ID.eq(any(rideIds)));
+		}
+		return condition;
+	}
+
+	/** Every pickup with every later drop-off, as {@link #PICKUP} and {@link #DROPOFF}. */
+	private List<Section> pairs(Condition condition, List<? extends OrderField<?>> order, int limit) {
 		return db.select(RIDES.fields())
 			.select(PICKUP.SEQ, PICKUP.PLACE_ID, PICKUP.OFFSET_M, PICKUP.PLANNED_DEPARTURE_AT, DROPOFF.SEQ,
 					DROPOFF.PLACE_ID, DROPOFF.OFFSET_M, DROPOFF.PLANNED_ARRIVAL_AT, FREE)
@@ -104,13 +128,23 @@ public class RideSearchStore {
 			.on(RIDES.ID.eq(PICKUP.RIDE_ID))
 			.crossJoin(freeSeats(PICKUP.SEQ, DROPOFF.SEQ))
 			.where(condition)
-			.orderBy(distance, RIDES.ID, PICKUP.SEQ, DROPOFF.SEQ)
-			.limit(query.limit())
+			.orderBy(order)
+			.limit(limit)
 			.fetch(RideSearchStore::section);
 	}
 
 	public List<Section> departures(UUID passengerId, Collection<UUID> routeVersionIds, Instant from, Instant to,
 			Instant now, int limit) {
+		return wholeRoutes(open(passengerId, now).and(RIDES.DEPARTURE_AT.ge(from)).and(RIDES.DEPARTURE_AT.lt(to)),
+				routeVersionIds, limit);
+	}
+
+	/** Under way, wherever the vehicle is. */
+	public List<Section> departuresOnTheWay(UUID passengerId, Collection<UUID> routeVersionIds, int limit) {
+		return wholeRoutes(onTheWay(passengerId), routeVersionIds, limit);
+	}
+
+	private List<Section> wholeRoutes(Condition condition, Collection<UUID> routeVersionIds, int limit) {
 		RideStops start = RIDE_STOPS.as("start");
 		RideStops end = RIDE_STOPS.as("end");
 		// Between some pickup and drop-off of the ride, no segment is full.
@@ -145,10 +179,8 @@ public class RideSearchStore {
 			.on(DROPOFF.RIDE_ID.eq(RIDES.ID))
 			.and(DROPOFF.SEQ.eq(DSL.select(DSL.max(RIDE_STOPS.SEQ)).from(RIDE_STOPS).where(RIDE_STOPS.RIDE_ID.eq(RIDES.ID))))
 			.crossJoin(freeSeats(PICKUP.SEQ, DROPOFF.SEQ))
-			.where(open(passengerId, now))
+			.where(condition)
 			.and(RIDES.ROUTE_VERSION_ID.eq(any(routeVersionIds)))
-			.and(RIDES.DEPARTURE_AT.ge(from))
-			.and(RIDES.DEPARTURE_AT.lt(to))
 			.and(somewhereFree)
 			.orderBy(RIDES.DEPARTURE_AT, RIDES.ID)
 			.limit(limit)
@@ -161,6 +193,14 @@ public class RideSearchStore {
 		return RIDES.STATUS.in(DSL.inline(RideStatus.PUBLISHED.name()), DSL.inline(RideStatus.READY_TO_DEPART.name()))
 			.and(RIDES.BOOKING_CUTOFF_AT.gt(now))
 			.and(RIDES.DEPARTURE_AT.gt(now))
+			.and(RIDES.DRIVER_ID.ne(passengerId));
+	}
+
+	/** Started, taking requests, and driven by somebody else. */
+	private static Condition onTheWay(UUID passengerId) {
+		// As in the partial index rides_en_route_idx.
+		return RIDES.STATUS.eq(DSL.inline(RideStatus.IN_PROGRESS.name()))
+			.and(DSL.condition(RIDES.EN_ROUTE_BOOKING_ENABLED))
 			.and(RIDES.DRIVER_ID.ne(passengerId));
 	}
 

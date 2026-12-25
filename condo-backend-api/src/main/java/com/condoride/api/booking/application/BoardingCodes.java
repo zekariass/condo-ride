@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
+import java.security.MessageDigest;
 import java.security.PublicKey;
 import java.security.SecureRandom;
 import java.security.Signature;
@@ -11,11 +12,13 @@ import java.security.spec.NamedParameterSpec;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.HexFormat;
 import java.util.UUID;
 
 import com.condoride.api.platform.crypto.FieldCipher;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
 import org.springframework.core.env.Environment;
@@ -77,6 +80,60 @@ class BoardingCodes {
 		catch (GeneralSecurityException ex) {
 			throw new IllegalStateException("signing a boarding code failed", ex);
 		}
+	}
+
+	/** Whether this is the booking's PIN. Constant time. */
+	boolean isPin(String candidate, UUID bookingId, byte[] sealed) {
+		return MessageDigest.isEqual(candidate.getBytes(StandardCharsets.UTF_8),
+				pin(bookingId, sealed).getBytes(StandardCharsets.UTF_8));
+	}
+
+	/**
+	 * Whether we signed this payload for this booking and it had not expired at {@code at}. Anything unreadable is just
+	 * wrong: the reason must not end up in an error or a log.
+	 */
+	boolean isQrPayload(String candidate, UUID bookingId, UUID rideId, int seats, Instant at) {
+		String[] parts = candidate.split("\\.", -1);
+		if (parts.length != 3 || !"v1".equals(parts[0])) {
+			return false;
+		}
+		try {
+			Signature signature = Signature.getInstance("Ed25519");
+			signature.initVerify(key.getPublic());
+			signature.update((parts[0] + "." + parts[1]).getBytes(StandardCharsets.UTF_8));
+			if (!signature.verify(Base64.getUrlDecoder().decode(parts[2]))) {
+				return false;
+			}
+			Payload payload = json.readValue(Base64.getUrlDecoder().decode(parts[1]), Payload.class);
+			return bookingId.equals(payload.b()) && rideId.equals(payload.r()) && seats == payload.s()
+					&& at.getEpochSecond() <= payload.exp();
+		}
+		catch (GeneralSecurityException | IllegalArgumentException | JacksonException ex) {
+			return false;
+		}
+	}
+
+	/**
+	 * Lets the driver's phone check a typed PIN without a connection and without showing the PINs. Not a secret: with
+	 * four digits everybody who has it can try them all.
+	 */
+	String pinCheck(UUID bookingId, byte[] sealed) {
+		try {
+			return HexFormat.of()
+				.formatHex(MessageDigest.getInstance("SHA-256")
+					.digest((bookingId + ":" + pin(bookingId, sealed)).getBytes(StandardCharsets.US_ASCII)));
+		}
+		catch (GeneralSecurityException ex) {
+			throw new IllegalStateException(ex);
+		}
+	}
+
+	/** The 32 bytes of the public key (RFC 8032), base64url without padding. They end its X.509 encoding. */
+	String rawPublicKey() {
+		byte[] encoded = key.getPublic().getEncoded();
+		return Base64.getUrlEncoder()
+			.withoutPadding()
+			.encodeToString(Arrays.copyOfRange(encoded, encoded.length - SEED_BYTES, encoded.length));
 	}
 
 	/** For whoever verifies QR payloads. */

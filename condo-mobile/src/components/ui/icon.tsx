@@ -40,6 +40,13 @@ const ICONS = {
   swap: { ios: 'arrow.up.arrow.down', android: 'swap_vert', web: 'swap_vert' },
   walk: { ios: 'figure.walk', android: 'directions_walk', web: 'directions_walk' },
   close: { ios: 'xmark', android: 'close', web: 'close' },
+  qr: { ios: 'qrcode.viewfinder', android: 'qr_code_scanner', web: 'qr_code_scanner' },
+  people: { ios: 'person.2', android: 'group', web: 'group' },
+  directions: { ios: 'arrow.triangle.turn.up.right.diamond', android: 'directions', web: 'directions' },
+  star: { ios: 'star', android: 'star', web: 'star' },
+  starFull: { ios: 'star.fill', android: 'star', web: 'star' },
+  live: { ios: 'dot.radiowaves.left.and.right', android: 'sensors', web: 'sensors' },
+  hourglass: { ios: 'hourglass', android: 'hourglass_top', web: 'hourglass_top' },
   logout: { ios: 'rectangle.portrait.and.arrow.right', android: 'logout', web: 'logout' },
 } as const satisfies Record<string, SymbolViewProps['name']>;
 

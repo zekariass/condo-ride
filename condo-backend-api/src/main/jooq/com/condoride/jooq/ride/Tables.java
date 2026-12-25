@@ -6,6 +6,8 @@ package com.condoride.jooq.ride;
 
 import com.condoride.jooq.ride.tables.RecurringScheduleLocations;
 import com.condoride.jooq.ride.tables.RecurringSchedules;
+import com.condoride.jooq.ride.tables.RideLocationPoints;
+import com.condoride.jooq.ride.tables.RidePositions;
 import com.condoride.jooq.ride.tables.RideSegments;
 import com.condoride.jooq.ride.tables.RideServiceLocations;
 import com.condoride.jooq.ride.tables.RideStatusHistory;
@@ -28,6 +30,16 @@ public class Tables {
      * The table <code>ride.recurring_schedules</code>.
      */
     public static final RecurringSchedules RECURRING_SCHEDULES = RecurringSchedules.RECURRING_SCHEDULES;
+
+    /**
+     * The table <code>ride.ride_location_points</code>.
+     */
+    public static final RideLocationPoints RIDE_LOCATION_POINTS = RideLocationPoints.RIDE_LOCATION_POINTS;
+
+    /**
+     * The table <code>ride.ride_positions</code>.
+     */
+    public static final RidePositions RIDE_POSITIONS = RidePositions.RIDE_POSITIONS;
 
     /**
      * The table <code>ride.ride_segments</code>.

@@ -4,7 +4,8 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { Route } from '@/api/ride-types';
-import { useTimeline, useUpcomingBookings, useUserId } from '@/api/bookings';
+import { bookingKeys, useTimelines, useUpcomingBookings, useUserId } from '@/api/bookings';
+import { queryClient } from '@/api/queries';
 import { useRoutes } from '@/api/rides';
 import { Loading } from '@/components/driver/parts';
 import { BookingCard, DepartureRow } from '@/components/riding/parts';
@@ -12,6 +13,7 @@ import { Divider, LinkCard, LoadFailed } from '@/components/trips/parts';
 import { AppText, Card, Chip, EmptyState, Icon } from '@/components/ui';
 import { useI18n } from '@/i18n/i18n';
 import { greetingPeriod } from '@/lib/format';
+import { departuresAhead, routeToOpen } from '@/riding/home-route';
 import { toParam } from '@/riding/params';
 import { newSearch } from '@/riding/search';
 import { useSession } from '@/session/session';
@@ -21,10 +23,13 @@ import { useFresh, useNow, usePull } from '@/trips/hooks';
 import { nameOf } from '@/trips/texts';
 
 const DEPARTURES = 6;
+const LATE_MS = 3 * 3_600_000;
+const rereadTimelines = () => queryClient.invalidateQueries({ queryKey: bookingKeys.timelines });
 
 /**
  * P03 Home (Figma 15:4, 77:50): where to, the next ride booked and what leaves soon on the passenger's usual route.
- * The live map and rides on their way come with M3c, once a map library is chosen (W-9).
+ * Rides already on their way are in
+ * the same list, marked. The live map waits for a map library (W-9).
  */
 export default function Home() {
   const { m, language } = useI18n();
@@ -39,13 +44,24 @@ export default function Home() {
   const [kept, setKept] = useState(() => remembered(userId));
   useFocusEffect(useCallback(() => setKept(remembered(userId)), [userId]));
 
-  const next = upcoming.bookings?.find((booking) => Date.parse(booking.dropoff.at) > now.getTime());
+  // A late ride stays here until it has ended; the phone's own copy cannot know that for ever.
+  const next = upcoming.bookings?.find((booking) => Date.parse(booking.dropoff.at) + LATE_MS > now.getTime());
   const active = (routes.data ?? []).filter((route) => route.status === 'ACTIVE' && route.locations.length > 1);
-  const usual = [chosen, kept.routeId, next?.ride.route.id].find((id) => active.some((route) => route.id === id)) ?? active[0]?.id;
-  const timeline = useTimeline(usual);
+  const order = [...new Set([kept.routeId, next?.ride.route.id, ...active.map((route) => route.id)])].filter((id): id is string => active.some((route) => route.id === id));
+  const timelines = useTimelines(order);
+  const ahead = timelines.map((timeline) => departuresAhead(timeline.data ?? [], now.getTime()));
+  // A route that cannot be read does not keep another one with departures from being shown.
+  const counts = timelines.map((timeline, i) => (timeline.isPending ? null : ahead[i].length));
+  const { routeId: usual, waiting } = routeToOpen(order, counts, chosen);
+  // Comes first in the row, where it can be seen; choosing another one does not move them.
+  const lead = routeToOpen(order, counts).routeId;
+  const shown = usual ? order.indexOf(usual) : -1;
+  const timeline = timelines[shown];
+  const departures = (ahead[shown] ?? []).slice(0, DEPARTURES);
   useFresh(upcoming.query.refetch);
-  const pull = usePull(() => Promise.all([upcoming.query.refetch(), routes.refetch(), ...(usual ? [timeline.refetch()] : [])]));
-  const departures = (timeline.data ?? []).filter((ride) => Date.parse(ride.departureAt) > now.getTime()).slice(0, DEPARTURES);
+  // Positions and seats change: read again when the screen comes back to the front.
+  useFresh(rereadTimelines);
+  const pull = usePull(() => Promise.all([upcoming.query.refetch(), routes.refetch(), rereadTimelines()]));
 
   const greeting = { morning: m.home.greetingMorning, afternoon: m.home.greetingAfternoon, evening: m.home.greetingEvening }[greetingPeriod(now)];
   const name = session.status === 'signedIn' ? (session.user.firstName ?? '') : '';
@@ -54,7 +70,7 @@ export default function Home() {
     setChosen(route.id);
     if (userId) rideSearchStore.setRouteId(userId, route.id);
   };
-  const failed = routes.isError && !routes.data ? routes : timeline.isError && !timeline.data ? timeline : null;
+  const failed = routes.isError && !routes.data ? routes : timeline?.isError && !timeline.data ? timeline : null;
 
   return (
     <SafeAreaView edges={['top']} style={styles.safe}>
@@ -68,7 +84,7 @@ export default function Home() {
           </AppText>
         </View>
 
-        {kept.unanswered ? <LinkCard icon="alert" title={m.riding.unansweredTitle} detail={m.riding.unansweredBody} onPress={() => router.push('/riding/confirm')} /> : null}
+        {kept.unanswered ? <LinkCard icon="alert" title={kept.asking ? m.join.unknownTitle : m.riding.unansweredTitle} detail={m.riding.unansweredBody} onPress={() => router.push('/riding/confirm')} /> : null}
 
         <View>
           <Pressable accessibilityRole="search" accessibilityLabel={m.home.whereTo} onPress={() => router.push('/riding/search')} style={({ pressed }) => [styles.search, pressed && styles.pressed]}>
@@ -104,7 +120,7 @@ export default function Home() {
           <AppText variant="heading">{m.riding.departures}</AppText>
           {active.length > 1 ? (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.chips} accessibilityRole="radiogroup">
-              {[...active].sort((a, b) => Number(b.id === kept.routeId) - Number(a.id === kept.routeId)).map((route) => (
+              {[...active].sort((a, b) => Number(b.id === lead) - Number(a.id === lead)).map((route) => (
                 <Chip key={route.id} label={nameOf(route, language)} selected={route.id === usual} onPress={() => choose(route)} />
               ))}
             </ScrollView>
@@ -115,7 +131,7 @@ export default function Home() {
           ) : null}
           {failed ? (
             <LoadFailed title={m.riding.resultsFailed} error={failed.error} busy={failed.isFetching} onRetry={() => void failed.refetch()} />
-          ) : routes.isPending || (usual && timeline.isPending) ? (
+          ) : routes.isPending || waiting || timeline?.isPending ? (
             <Loading />
           ) : departures.length === 0 ? (
             <Card>
@@ -139,7 +155,8 @@ export default function Home() {
 
 function remembered(userId: string | null) {
   if (!userId) return { recents: [], unanswered: false };
-  return { recents: rideSearchStore.recents(userId), routeId: rideSearchStore.routeId(userId), unanswered: rideSearchStore.attempt(userId) !== null };
+  const attempt = rideSearchStore.attempt(userId);
+  return { recents: rideSearchStore.recents(userId), routeId: rideSearchStore.routeId(userId), unanswered: attempt !== null, asking: attempt?.asking };
 }
 
 const styles = StyleSheet.create({

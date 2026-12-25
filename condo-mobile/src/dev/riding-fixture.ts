@@ -6,8 +6,14 @@
  * - `lang=am|en`, `clock=ethiopian|international`, `calendar=ethiopian|gregorian`: on this phone only.
  * - `tab=home|rides` goes to a tab. `keep=clear` forgets recent searches and an unanswered booking.
  * - `open`, `press`, `scroll` are read by the screens (src/trips/dev-params.ts): search `open=from|to|date|time&q=ayat`,
- *   results `open=DEPARTING_SOON|SCHEDULED|NEW`, ride `open=stops`, confirm `press=book|twice`, booking
+ *   results `open=ON_THE_WAY|DEPARTING_SOON|SCHEDULED|NEW`, ride `open=stops`, confirm `press=book|twice`, booking
  *   `open=cancel&press=cancel`, My rides `open=past`. `n=<anything>` starts again.
+ *
+ * Riding (M3c): the rides `joinable` and `joinlate` are on their way; ask from `ride/joinable?pickup=p-cmc&dropoff=p-meskel`
+ * with `press=book`, in the scenarios `accept`, `decline`, `silent`, `lost`, `offline`, `asked` and `toolate`. `rides=road`
+ * has a booking for every state of a running ride, named in follow-answers.ts, and `request` for an open request:
+ * `booking/<name>?rides=road`, with `open=pass|cancel`, and for `arrived` `open=<stars>&press=rate`. `rides=elsewhere`:
+ * the first route has no departures.
  *
  * Rides: soon, conditional, revenue, car, tomorrow, back, full, closed, own, gone, nofare. Bookings: next, late, terms, fee,
  * past, cancelled, noshow, mine, rideoff. For example `…/--/riding/ride/conditional?rides=busy&lang=en`.

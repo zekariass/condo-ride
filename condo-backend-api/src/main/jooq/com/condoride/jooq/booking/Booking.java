@@ -9,6 +9,7 @@ import com.condoride.jooq.booking.tables.BookingSegmentAllocations;
 import com.condoride.jooq.booking.tables.BookingStatusHistory;
 import com.condoride.jooq.booking.tables.BookingTravellers;
 import com.condoride.jooq.booking.tables.Bookings;
+import com.condoride.jooq.booking.tables.DriverRideEvents;
 
 import java.util.Arrays;
 import java.util.List;
@@ -53,6 +54,11 @@ public class Booking extends SchemaImpl {
     public final Bookings BOOKINGS = Bookings.BOOKINGS;
 
     /**
+     * The table <code>booking.driver_ride_events</code>.
+     */
+    public final DriverRideEvents DRIVER_RIDE_EVENTS = DriverRideEvents.DRIVER_RIDE_EVENTS;
+
+    /**
      * No further instances allowed
      */
     private Booking() {
@@ -71,7 +77,8 @@ public class Booking extends SchemaImpl {
             BookingSegmentAllocations.BOOKING_SEGMENT_ALLOCATIONS,
             BookingStatusHistory.BOOKING_STATUS_HISTORY,
             BookingTravellers.BOOKING_TRAVELLERS,
-            Bookings.BOOKINGS
+            Bookings.BOOKINGS,
+            DriverRideEvents.DRIVER_RIDE_EVENTS
         );
     }
 }

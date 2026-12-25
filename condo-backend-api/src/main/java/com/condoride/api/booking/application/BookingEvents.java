@@ -3,7 +3,9 @@ package com.condoride.api.booking.application;
 import java.time.Instant;
 import java.util.UUID;
 
+import com.condoride.api.booking.application.BookingTypes.BoardingMethod;
 import com.condoride.api.booking.application.BookingTypes.CancelledBy;
+import com.condoride.api.booking.application.BookingTypes.CashCollectionStatus;
 
 /**
  * Events of the booking module, published in the transaction of the change (outbox, technical design §11.1). They
@@ -25,9 +27,42 @@ public final class BookingEvents {
 			CancelledBy cancelledBy, String reasonCode, Instant at) {
 	}
 
-	/** @param from HELD (not paid in time) or PENDING_DRIVER_APPROVAL (the driver did not answer) */
+	/** @param from HELD (not paid in time) or PENDING_DRIVER_APPROVAL (not accepted in time) */
 	public record BookingExpired(UUID eventId, UUID bookingId, UUID rideId, UUID passengerId, BookingStatus from,
 			Instant at) {
+	}
+
+	/** Somebody asks to join a ride on its way; the seats are held until {@code expiresAt}. */
+	public record BookingPendingDriverApproval(UUID eventId, UUID bookingId, UUID rideId, UUID passengerId,
+			UUID driverId, int seats, Instant expiresAt, Instant at) {
+	}
+
+	/** Followed by {@link BookingConfirmed} for a cash booking. */
+	public record BookingDriverAccepted(UUID eventId, UUID bookingId, UUID rideId, UUID passengerId, UUID driverId,
+			Instant at) {
+	}
+
+	public record BookingDriverRejected(UUID eventId, UUID bookingId, UUID rideId, UUID passengerId, UUID driverId,
+			Instant at) {
+	}
+
+	/** @param recordedAt when it happened, by the driver's phone; {@code at} is when the server heard of it */
+	public record PassengerBoarded(UUID eventId, UUID bookingId, UUID rideId, UUID passengerId, int seats,
+			BoardingMethod method, boolean offline, Instant recordedAt, Instant at) {
+	}
+
+	/** @param flagged somebody should look at it: far from the stop, no location, or the arrival was never recorded */
+	public record PassengerNoShow(UUID eventId, UUID bookingId, UUID rideId, UUID passengerId, int seats,
+			boolean flagged, Instant recordedAt, Instant at) {
+	}
+
+	public record PassengerDroppedOff(UUID eventId, UUID bookingId, UUID rideId, UUID passengerId, int seats,
+			Instant recordedAt, Instant at) {
+	}
+
+	/** @param status COLLECTED or NOT_COLLECTED; a later event for the same booking corrects an earlier one */
+	public record CashCollectionRecorded(UUID eventId, UUID bookingId, UUID rideId, UUID passengerId, UUID driverId,
+			CashCollectionStatus status, long amountMinor, String currency, Instant recordedAt, Instant at) {
 	}
 
 }

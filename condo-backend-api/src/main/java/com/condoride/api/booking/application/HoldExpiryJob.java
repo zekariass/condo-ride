@@ -4,7 +4,7 @@ import org.quartz.DisallowConcurrentExecution;
 import org.quartz.Job;
 import org.quartz.JobExecutionContext;
 
-/** Every 30 seconds: seats of bookings that were not paid or answered in time ({@link HoldExpiry}). */
+/** Every 30 seconds: seats of bookings that were not paid in time ({@link HoldExpiry}). */
 @DisallowConcurrentExecution
 public class HoldExpiryJob implements Job {
 
@@ -16,7 +16,7 @@ public class HoldExpiryJob implements Job {
 
 	@Override
 	public void execute(JobExecutionContext context) {
-		expiry.run();
+		expiry.run(BookingStatus.HELD);
 	}
 
 }

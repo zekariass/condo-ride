@@ -9,6 +9,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { queryClient } from '@/api/queries';
 import { I18nProvider } from '@/i18n/i18n';
+import { RunKeeper } from '@/running/hooks';
 import { driveIntent } from '@/session/drive-intent';
 import { SessionProvider, useSession } from '@/session/session';
 import { APP_FONTS } from '@/theme/fonts';
@@ -62,6 +63,8 @@ function RootNavigator() {
   return (
     <>
       <StatusBar style="auto" />
+      {/* In both modes: a trip that is running stays shared while its driver looks at something else in the app. */}
+      {signedIn && canDrive ? <RunKeeper /> : null}
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="(auth)" />

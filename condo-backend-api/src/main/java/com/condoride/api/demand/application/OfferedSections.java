@@ -10,6 +10,8 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import com.condoride.api.booking.application.JoinableRides;
+import com.condoride.api.booking.application.JoinableRides.Joining;
 import com.condoride.api.booking.application.RideBookings.Confirmed;
 import com.condoride.api.demand.application.DiscoveryViews.ConditionalDeparture;
 import com.condoride.api.demand.application.DiscoveryViews.ResultStop;
@@ -91,12 +93,16 @@ class OfferedSections {
 			Route route = versions.get(section.ride().routeVersionId()).route();
 			prices.get(i)
 				.ifPresentOrElse(price -> offered.add(new Offered(section, route, standing.eligibility().vehicle(),
-						standing.driverFirstName(), price)), () -> log.warn(
+						standing.driverFirstName(), price, null)), () -> log.warn(
 								"Ride {} on route {} left out: no {} fare from stop {} to stop {}", section.ride().id(),
 								route.code(), section.ride().vehicleCategoryCode(), section.pickup().seq(),
 								section.dropoff().seq()));
 		}
 		return offered;
+	}
+
+	static JoinableRides.Section asked(Section section) {
+		return new JoinableRides.Section(section.ride().id(), section.pickup().seq(), section.dropoff().seq());
 	}
 
 	/** The departure day counts, in Addis Ababa. */
@@ -113,13 +119,19 @@ class OfferedSections {
 				section.pickup().at());
 	}
 
-	List<Tab> tabs(Offer ride, boolean enoughSeats) {
+	List<Tab> tabs(Offer ride, boolean onTheWay, boolean enoughSeats) {
 		Instant now = clock.instant();
 		List<Tab> tabs = new ArrayList<>();
 		if (ride.publishedAt().isAfter(now.minus(properties.newlyPublished()))) {
 			tabs.add(Tab.NEW);
 		}
-		tabs.add(ride.departureAt().isAfter(now.plus(properties.departingSoon())) ? Tab.SCHEDULED : Tab.DEPARTING_SOON);
+		if (onTheWay) {
+			tabs.add(Tab.ON_THE_WAY);
+		}
+		else {
+			tabs.add(ride.departureAt().isAfter(now.plus(properties.departingSoon())) ? Tab.SCHEDULED
+					: Tab.DEPARTING_SOON);
+		}
 		if (enoughSeats) {
 			tabs.add(Tab.AVAILABLE_SEATS);
 		}
@@ -137,9 +149,13 @@ class OfferedSections {
 		return List.copyOf(methods);
 	}
 
-	/** @param confirmed {@code null} without bookings; the result is {@code null} for a guaranteed departure */
-	static ConditionalDeparture conditional(Offer ride, Confirmed confirmed) {
-		if (ride.departureCommitment() != DepartureCommitment.CONDITIONAL) {
+	/**
+	 * @param started a ride that is under way departs: its condition says nothing any more
+	 * @param confirmed {@code null} without bookings
+	 * @return {@code null} for a guaranteed departure
+	 */
+	static ConditionalDeparture conditional(Offer ride, boolean started, Confirmed confirmed) {
+		if (started || ride.departureCommitment() != DepartureCommitment.CONDITIONAL) {
 			return null;
 		}
 		return new ConditionalDeparture(ride.minimumPassengers(), ride.minimumJourneyRevenue(),
@@ -147,10 +163,13 @@ class OfferedSections {
 				Money.etb(confirmed == null ? 0 : confirmed.revenueMinor()));
 	}
 
-	/** @param walkMeters {@code null} when nobody asked from where */
-	static ResultStop stop(Point point, StopPlace place, Integer walkMeters) {
+	/**
+	 * @param walkMeters {@code null} when nobody asked from where
+	 * @param at planned, or the estimate for a ride on its way
+	 */
+	static ResultStop stop(Point point, StopPlace place, Integer walkMeters, Instant at) {
 		return new ResultStop(point.seq(), point.placeId(), place.nameEn(), place.nameAm(), place.location(), walkMeters,
-				point.at());
+				at);
 	}
 
 	static ResultVehicle vehicle(VehicleView vehicle) {
@@ -164,7 +183,25 @@ class OfferedSections {
 		return vehicle.plateCode() + "-" + vehicle.plateRegion() + "••••" + number.charAt(number.length() - 1);
 	}
 
-	record Offered(Section section, Route route, VehicleView vehicle, String driverFirstName, Price price) {
+	/** @param joining only for a ride on its way; the times of {@code section} are planned ones, also then */
+	record Offered(Section section, Route route, VehicleView vehicle, String driverFirstName, Price price,
+			Joining joining) {
+
+		Offered joinedAs(Joining joining) {
+			return new Offered(section, route, vehicle, driverFirstName, price, joining);
+		}
+
+		boolean onTheWay() {
+			return joining != null;
+		}
+
+		Instant pickupAt() {
+			return onTheWay() ? joining.pickupAt() : section.pickup().at();
+		}
+
+		Instant dropoffAt() {
+			return onTheWay() ? joining.dropoffAt() : section.dropoff().at();
+		}
 
 		UUID rideId() {
 			return section.ride().id();

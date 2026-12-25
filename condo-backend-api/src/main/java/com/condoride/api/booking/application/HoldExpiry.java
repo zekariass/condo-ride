@@ -45,12 +45,16 @@ class HoldExpiry {
 		this.clock = clock;
 	}
 
-	/** At most {@link #BATCH} rides per round; what is left waits 30 seconds. */
-	void run() {
+	/**
+	 * At most {@link #BATCH} rides per round; what is left waits for the next one.
+	 *
+	 * @param status HELD (payment) or PENDING_DRIVER_APPROVAL (driver's answer): each has its own deadline and job
+	 */
+	void run(BookingStatus status) {
 		int expired = 0;
-		for (UUID rideId : bookings.ridesWithLapsedHolds(clock.instant(), BATCH)) {
+		for (UUID rideId : bookings.ridesWithLapsed(status, clock.instant(), BATCH)) {
 			try {
-				expired += expire(rideId);
+				expired += expire(rideId, status);
 			}
 			catch (RuntimeException ex) {
 				log.error("Could not expire holds of ride {}", rideId, ex);
@@ -61,12 +65,13 @@ class HoldExpiry {
 		}
 	}
 
-	private int expire(UUID rideId) {
+	private int expire(UUID rideId, BookingStatus from) {
+		String reason = from == BookingStatus.HELD ? "HOLD_EXPIRED" : "DRIVER_RESPONSE_EXPIRED";
 		return tx.execute(status -> {
 			rides.lock(rideId);
 			Instant now = clock.instant();
-			List<BookingsRecord> lapsed = bookings.lockLapsed(rideId, now);
-			return (int) lapsed.stream().filter(booking -> transitions.expire(booking, now)).count();
+			List<BookingsRecord> lapsed = bookings.lockLapsed(rideId, from, now);
+			return (int) lapsed.stream().filter(booking -> transitions.expire(booking, reason, now)).count();
 		});
 	}
 

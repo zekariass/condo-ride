@@ -1,7 +1,7 @@
 package com.condoride.api.booking.application;
 
 import java.time.Clock;
-import java.time.Instant;
+import java.util.Set;
 import java.util.UUID;
 
 import com.condoride.api.booking.application.Bookability.Trip;
@@ -14,6 +14,8 @@ import com.condoride.api.platform.web.problem.ErrorCode;
 import com.condoride.api.pricing.application.Fares;
 import com.condoride.api.pricing.application.Fares.Price;
 import com.condoride.api.pricing.application.Fares.Quote;
+import com.condoride.api.ride.application.RideRuns;
+import com.condoride.api.ride.application.RideRuns.Progress;
 import com.condoride.api.ride.application.RideStatus;
 import com.condoride.api.ride.application.Rides;
 import com.condoride.api.ride.application.Rides.Ride;
@@ -26,6 +28,8 @@ public class FareQuotes {
 
 	private final Rides rides;
 
+	private final RideRuns runs;
+
 	private final Bookability bookability;
 
 	private final Fares fares;
@@ -36,9 +40,10 @@ public class FareQuotes {
 
 	private final Clock clock;
 
-	FareQuotes(Rides rides, Bookability bookability, Fares fares, RateLimiter rateLimiter,
+	FareQuotes(Rides rides, RideRuns runs, Bookability bookability, Fares fares, RateLimiter rateLimiter,
 			BookingProperties properties, Clock clock) {
 		this.rides = rides;
+		this.runs = runs;
 		this.bookability = bookability;
 		this.fares = fares;
 		this.rateLimiter = rateLimiter;
@@ -53,9 +58,10 @@ public class FareQuotes {
 		Ride ride = rides.find(request.rideId())
 			.filter(found -> found.status() != RideStatus.DRAFT)
 			.orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
-		Instant now = clock.instant();
-		Trip trip = bookability.check(ride, passengerId, request.pickupPlaceId(), request.dropoffPlaceId(), now);
-		bookability.requireNoActiveBooking(ride.id(), passengerId);
+		Progress progress = runs.progress(Set.of(ride.id())).get(ride.id());
+		bookability.requireNoOtherBooking(ride, passengerId);
+		Trip trip = bookability.check(ride, passengerId, request.pickupPlaceId(), request.dropoffPlaceId(), progress,
+				clock.instant());
 		bookability.requireFreeTime(trip, passengerId);
 		bookability.requireSeats(trip, request.seats());
 		Quote quote = fares.quote(passengerId, ride.id(), trip.section(), request.seats());

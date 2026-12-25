@@ -31,6 +31,23 @@ export function useFresh(refetch: () => unknown): void {
   );
 }
 
+/** The screen is the one looked at and the app is in front: only then is it worth asking the server again and again. */
+export function useInFront(): boolean {
+  const [focused, setFocused] = useState(false);
+  const [active, setActive] = useState(AppState.currentState !== 'background');
+  useFocusEffect(
+    useCallback(() => {
+      setFocused(true);
+      return () => setFocused(false);
+    }, []),
+  );
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => setActive(state === 'active'));
+    return () => subscription.remove();
+  }, []);
+  return focused && active;
+}
+
 /** `value` once it has stopped changing, so tapping + five times asks for one estimate. */
 export function useSettled<T>(value: T, ms: number): T {
   const [settled, setSettled] = useState(value);

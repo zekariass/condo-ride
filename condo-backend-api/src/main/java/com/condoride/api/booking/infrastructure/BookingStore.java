@@ -5,16 +5,21 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import com.condoride.api.booking.application.BookingStatus;
+import com.condoride.api.booking.application.BookingTypes.BoardingMethod;
 import com.condoride.api.booking.application.BookingTypes.CancelledBy;
+import com.condoride.api.booking.application.BookingTypes.CashCollectionStatus;
+import com.condoride.api.booking.application.BookingTypes.ParticipationType;
 import com.condoride.api.booking.application.RideBookings.Confirmed;
 import com.condoride.jooq.booking.tables.records.BookingSegmentAllocationsRecord;
 import com.condoride.jooq.booking.tables.records.BookingStatusHistoryRecord;
 import com.condoride.jooq.booking.tables.records.BookingsRecord;
 import org.jooq.Condition;
 import org.jooq.DSLContext;
+import org.jooq.Field;
 import org.jooq.impl.DSL;
 
 import org.springframework.stereotype.Repository;
@@ -28,6 +33,8 @@ import static com.condoride.jooq.booking.Tables.BOOKING_STATUS_HISTORY;
 public class BookingStore {
 
 	private static final Condition ACTIVE = BOOKINGS.STATUS.in(names(BookingStatus.ACTIVE));
+
+	private static final Condition ASKED_TO_JOIN = BOOKINGS.PARTICIPATION_TYPE.eq(ParticipationType.EN_ROUTE.name());
 
 	private final DSLContext db;
 
@@ -77,6 +84,24 @@ public class BookingStore {
 				BOOKINGS.RIDE_ID.eq(rideId).and(BOOKINGS.BOOKER_USER_ID.eq(passengerId)).and(ACTIVE));
 	}
 
+	/** Whether the passenger ever asked to join the ride on its way. */
+	public boolean hasAskedToJoin(UUID rideId, UUID passengerId) {
+		return db.fetchExists(BOOKINGS,
+				BOOKINGS.RIDE_ID.eq(rideId)
+					.and(BOOKINGS.BOOKER_USER_ID.eq(passengerId))
+					.and(ASKED_TO_JOIN));
+	}
+
+	/** Of these rides, the ones the passenger has an active booking on or ever asked to join. */
+	public Set<UUID> ridesTaken(Collection<UUID> rideIds, UUID passengerId) {
+		return db.selectDistinct(BOOKINGS.RIDE_ID)
+			.from(BOOKINGS)
+			.where(BOOKINGS.RIDE_ID.in(rideIds))
+			.and(BOOKINGS.BOOKER_USER_ID.eq(passengerId))
+			.and(ACTIVE.or(ASKED_TO_JOIN))
+			.fetchSet(BOOKINGS.RIDE_ID);
+	}
+
 	/** Whether the passenger is on a ride at any moment between the two. */
 	public boolean hasActiveBetween(UUID passengerId, Instant from, Instant to) {
 		return db.fetchExists(BOOKINGS, BOOKINGS.BOOKER_USER_ID.eq(passengerId)
@@ -89,15 +114,33 @@ public class BookingStore {
 		return db.selectFrom(BOOKINGS).where(BOOKINGS.RIDE_ID.eq(rideId)).and(ACTIVE).orderBy(BOOKINGS.ID).fetch();
 	}
 
+	/** In the order of getting on. */
+	public List<BookingsRecord> onRide(UUID rideId, Collection<BookingStatus> statuses) {
+		return db.selectFrom(BOOKINGS)
+			.where(BOOKINGS.RIDE_ID.eq(rideId))
+			.and(BOOKINGS.STATUS.in(names(statuses)))
+			.orderBy(BOOKINGS.PICKUP_SEQ, BOOKINGS.DROPOFF_SEQ, BOOKINGS.ID)
+			.fetch();
+	}
+
+	/** Bookings that get on at {@code stopSeq} or before and are still CONFIRMED. */
+	public List<UUID> confirmedUpTo(UUID rideId, int stopSeq) {
+		return db.select(BOOKINGS.ID)
+			.from(BOOKINGS)
+			.where(BOOKINGS.RIDE_ID.eq(rideId))
+			.and(BOOKINGS.STATUS.eq(BookingStatus.CONFIRMED.name()))
+			.and(BOOKINGS.PICKUP_SEQ.le((short) stopSeq))
+			.orderBy(BOOKINGS.PICKUP_SEQ, BOOKINGS.ID)
+			.fetch(BOOKINGS.ID);
+	}
+
 	/**
-	 * Upcoming: active and not past the planned drop-off, or on board; soonest first. Past: everything else, newest
-	 * first.
+	 * Upcoming: active, also when the ride runs late; soonest first. Past: everything else, newest first.
 	 *
 	 * @param after the last row of the previous page, or {@code null}
 	 */
-	public List<BookingsRecord> page(UUID passengerId, boolean upcoming, Instant now, Position after, int limit) {
-		Condition open = BOOKINGS.STATUS.eq(BookingStatus.BOARDED.name()).or(ACTIVE.and(BOOKINGS.DROPOFF_AT.ge(now)));
-		Condition condition = BOOKINGS.BOOKER_USER_ID.eq(passengerId).and(upcoming ? open : DSL.not(open));
+	public List<BookingsRecord> page(UUID passengerId, boolean upcoming, Position after, int limit) {
+		Condition condition = BOOKINGS.BOOKER_USER_ID.eq(passengerId).and(upcoming ? ACTIVE : DSL.not(ACTIVE));
 		if (after != null) {
 			var position = DSL.row(BOOKINGS.PICKUP_AT, BOOKINGS.ID);
 			condition = condition
@@ -124,13 +167,44 @@ public class BookingStore {
 			.execute() == 1;
 	}
 
-	/** @return {@code false} when the booking is not in {@code from} any more; nothing changed then */
-	public boolean expire(UUID id, BookingStatus from) {
+	/** @return {@code false} when the booking is not in {@code from} any more; nothing changed then. So do the others. */
+	public boolean move(UUID id, BookingStatus from, BookingStatus to) {
+		return move(id, from, to, Map.of());
+	}
+
+	public boolean accept(UUID id, Instant now) {
+		return move(id, BookingStatus.PENDING_DRIVER_APPROVAL, BookingStatus.CONFIRMED,
+				Map.of(BOOKINGS.CONFIRMED_AT, now));
+	}
+
+	public boolean board(UUID id, BoardingMethod method, boolean offline, Instant at) {
+		return move(id, BookingStatus.CONFIRMED, BookingStatus.BOARDED, Map.of(BOOKINGS.BOARDED_AT, at,
+				BOOKINGS.BOARDING_METHOD, method.name(), BOOKINGS.BOARDING_OFFLINE, offline));
+	}
+
+	public boolean dropOff(UUID id, Instant at) {
+		return move(id, BookingStatus.BOARDED, BookingStatus.COMPLETED, Map.of(BOOKINGS.DROPPED_OFF_AT, at));
+	}
+
+	private boolean move(UUID id, BookingStatus from, BookingStatus to, Map<? extends Field<?>, ?> more) {
 		return db.update(BOOKINGS)
-			.set(BOOKINGS.STATUS, BookingStatus.EXPIRED.name())
+			.set(BOOKINGS.STATUS, to.name())
 			.set(BOOKINGS.VERSION, BOOKINGS.VERSION.plus(1))
+			.set(more)
 			.where(BOOKINGS.ID.eq(id))
 			.and(BOOKINGS.STATUS.eq(from.name()))
+			.execute() == 1;
+	}
+
+	/** Records or corrects whether the cash was paid. @return {@code false} when it is not {@code from} any more */
+	public boolean recordCash(UUID id, CashCollectionStatus from, CashCollectionStatus to, Instant at) {
+		return db.update(BOOKINGS)
+			.set(BOOKINGS.CASH_COLLECTION_STATUS, to.name())
+			.set(BOOKINGS.CASH_RECORDED_AT, at)
+			.set(BOOKINGS.VERSION, BOOKINGS.VERSION.plus(1))
+			.where(BOOKINGS.ID.eq(id))
+			.and(BOOKINGS.CASH_COLLECTION_STATUS.eq(from.name()))
+			.and(BOOKINGS.STATUS.in(BookingStatus.BOARDED.name(), BookingStatus.COMPLETED.name()))
 			.execute() == 1;
 	}
 
@@ -145,15 +219,20 @@ public class BookingStore {
 			.fetch();
 	}
 
-	public List<UUID> ridesWithLapsedHolds(Instant now, int limit) {
-		return db.selectDistinct(BOOKINGS.RIDE_ID).from(BOOKINGS).where(lapsed(now)).limit(limit).fetch(BOOKINGS.RIDE_ID);
+	/** @param status HELD or PENDING_DRIVER_APPROVAL */
+	public List<UUID> ridesWithLapsed(BookingStatus status, Instant now, int limit) {
+		return db.selectDistinct(BOOKINGS.RIDE_ID)
+			.from(BOOKINGS)
+			.where(lapsed(status, now))
+			.limit(limit)
+			.fetch(BOOKINGS.RIDE_ID);
 	}
 
 	/** Skips rows another transaction holds: the next round finds them if they are still there. */
-	public List<BookingsRecord> lockLapsed(UUID rideId, Instant now) {
+	public List<BookingsRecord> lockLapsed(UUID rideId, BookingStatus status, Instant now) {
 		return db.selectFrom(BOOKINGS)
 			.where(BOOKINGS.RIDE_ID.eq(rideId))
-			.and(lapsed(now))
+			.and(lapsed(status, now))
 			.orderBy(BOOKINGS.ID)
 			.forUpdate()
 			.skipLocked()
@@ -174,11 +253,13 @@ public class BookingStore {
 					row -> new Confirmed(row.value2().intValueExact(), row.value3().longValueExact()));
 	}
 
-	private static Condition lapsed(Instant now) {
-		return BOOKINGS.STATUS.eq(BookingStatus.HELD.name())
-			.and(BOOKINGS.HOLD_EXPIRES_AT.le(now))
-			.or(BOOKINGS.STATUS.eq(BookingStatus.PENDING_DRIVER_APPROVAL.name())
-				.and(BOOKINGS.DRIVER_RESPONSE_EXPIRES_AT.le(now)));
+	private static Condition lapsed(BookingStatus status, Instant now) {
+		return BOOKINGS.STATUS.eq(DSL.inline(status.name()))
+			.and(switch (status) {
+				case HELD -> BOOKINGS.HOLD_EXPIRES_AT.le(now);
+				case PENDING_DRIVER_APPROVAL -> BOOKINGS.DRIVER_RESPONSE_EXPIRES_AT.le(now);
+				default -> throw new IllegalArgumentException(status + " has no deadline");
+			});
 	}
 
 	private static List<String> names(Collection<BookingStatus> statuses) {

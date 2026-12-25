@@ -360,7 +360,7 @@ CREATE TABLE driver.availability_windows (
   CHECK ((kind='RECURRING' AND days_of_week IS NOT NULL) OR (kind='ONE_OFF' AND on_date IS NOT NULL))
 );
 
-CREATE TABLE driver.driver_presence (                 -- authoritative-enough snapshot for search; Redis holds the hot copy
+CREATE TABLE driver.driver_presence (                 -- not created yet; the position of a running ride is in ride.ride_positions (§7)
   driver_id          uuid PRIMARY KEY REFERENCES driver.driver_profiles(user_id),
   state              text NOT NULL CHECK (state IN ('OFFLINE','AVAILABLE','ON_RIDE')),
   vehicle_id         uuid REFERENCES fleet.vehicles(id),
@@ -531,7 +531,7 @@ CREATE TABLE geo.route_service_windows (
 
 ## 7. Rides
 
-Created by `V13__ride.sql` (M3a), except `ride_location_points` (M3c).
+Created by `V13__ride.sql` (M3a). `V16__ride_operations.sql` (M3c) adds the last block of columns of `rides`, two indexes, `ride_positions` and `ride_location_points`.
 
 ```sql
 CREATE TABLE ride.recurring_schedules (
@@ -589,8 +589,13 @@ CREATE TABLE ride.rides (
   conditional_deadline_at timestamptz,
   en_route_booking_enabled boolean NOT NULL DEFAULT true,                   -- passengers can ask to join while the ride is IN_PROGRESS; the driver must accept
   published_at timestamptz, started_at timestamptz, completed_at timestamptz,
-  cancelled_at timestamptz, cancel_reason text,                            -- the driver's words, or DRIVER_SUSPENDED / DRIVER_DEACTIVATED
+  cancelled_at timestamptz, cancel_reason text,                            -- the driver's words, or DRIVER_SUSPENDED / DRIVER_DEACTIVATED; NOT_OPERATED: MINIMUM_NOT_REACHED / NOT_STARTED, without cancelled_at
   created_at timestamptz NOT NULL DEFAULT now(), version int NOT NULL DEFAULT 0,
+  ready_at timestamptz,                                                    -- V16: boarding opened; locations recorded earlier are ignored
+  operate_anyway_at timestamptz,                                           -- CONDITIONAL: the driver operates whatever the minimum says
+  condition_met_at timestamptz,                                            -- CONDITIONAL: decided once, at the deadline
+  late_warned_at timestamptz,                                              -- operations are warned once before and once after the start
+  CHECK (departure_commitment = 'CONDITIONAL' OR (operate_anyway_at IS NULL AND condition_met_at IS NULL)),
   CHECK (cash_allowed OR digital_allowed),
   CHECK (arrival_at >= departure_at AND booking_cutoff_at <= departure_at),
   -- CONDITIONAL: a minimum and a deadline (≤ departure); GUARANTEED: neither
@@ -605,10 +610,13 @@ CREATE INDEX rides_en_route_idx ON ride.rides (route_version_id) WHERE status = 
 CREATE INDEX ON ride.rides (driver_id, departure_at, id);
 CREATE INDEX ON ride.rides (route_version_id, status);
 CREATE INDEX ON ride.rides (vehicle_id, departure_at) WHERE status IN ('PUBLISHED','READY_TO_DEPART','IN_PROGRESS');
+CREATE INDEX rides_departure_idx ON ride.rides (departure_at, id);         -- lists for operations
+CREATE INDEX rides_running_idx ON ride.rides (arrival_at) WHERE status = 'IN_PROGRESS';
 -- seats_total <= vehicle approved capacity, and no overlap of a driver's or a vehicle's rides, are enforced by the
 -- application service with the driver and vehicle rows locked (technical design §8.1).
--- Added by the milestone that first uses them (M3c): max_pickup_distance_m, max_pickup_travel_time_s,
--- requires_driver_approval, actual_route_geometry (GPS trail) and estimated_arrival (per-stop ETAs).
+-- ETAs are computed when they are read, from ride_positions; they are not stored on the ride.
+-- Not created: max_pickup_distance_m, max_pickup_travel_time_s, requires_driver_approval (approval is always needed)
+-- and actual_route_geometry (the trail is in ride_location_points).
 
 CREATE TABLE ride.ride_service_locations (                 -- where this ride collects and drops off
   ride_id uuid NOT NULL REFERENCES ride.rides(id),
@@ -662,17 +670,32 @@ CREATE TABLE ride.ride_status_history (
 );
 CREATE INDEX ON ride.ride_status_history (ride_id, at);
 
+CREATE TABLE ride.ride_positions (                         -- the latest position, one row per running ride
+  ride_id uuid PRIMARY KEY,                                -- ★ no foreign key: checking it would wait for bookings that hold the ride
+  recorded_at timestamptz NOT NULL, location geography(Point,4326) NOT NULL,
+  heading_deg smallint CHECK (heading_deg BETWEEN 0 AND 360),
+  offset_m int NOT NULL CHECK (offset_m >= 0),             -- along the route, never less than before; 0 until the ride starts
+  offset_at timestamptz,                                   -- when the vehicle was last seen on the route line
+  legs_requested_at timestamptz,                           -- at most one request for driving times per 30 s
+  legs_from timestamptz, legs_stop_seqs int[], legs_drive_s int[],   -- driving seconds from the position at legs_from to each stop ahead
+  legs_approximate boolean,                                -- from straight lines, not the road network
+  CHECK (cardinality(legs_stop_seqs) = cardinality(legs_drive_s))
+);
+
 CREATE TABLE ride.ride_location_points (
   ride_id uuid NOT NULL, driver_id uuid NOT NULL,
   recorded_at timestamptz NOT NULL, location geography(Point,4326) NOT NULL,
-  speed_mps real, accuracy_m real
-) PARTITION BY RANGE (recorded_at);                -- monthly partitions; retention job drops old partitions
-CREATE INDEX ON ride.ride_location_points (ride_id, recorded_at);
+  speed_mps real, accuracy_m real,
+  PRIMARY KEY (ride_id, recorded_at)
+) PARTITION BY RANGE (recorded_at);                -- ride_location_points_YYYY_MM, UTC months
 ```
+
+- **`ride_positions`** (technical design §15): batches of one ride take turns through an advisory lock (`ride-position:<ride id>`). The transaction that moves a ride to `COMPLETED`, `CANCELLED` or `NOT_OPERATED` takes the same lock and deletes the row, and a batch reads the status again under it, so a late batch cannot create the row again. The daily `location-partitions` job removes anything left over.
+- **`ride_location_points`**: the application creates the partitions of the coming months, at every start and daily, and drops them after 90 days. The migration creates none, so the schema does not depend on the day it was migrated. The application's database user therefore needs `CREATE` on schema `ride` and must own the table.
 
 ## 8. Bookings
 
-`V14__booking.sql` creates the first four tables. The boarding PIN is encrypted, not hashed: the passenger must be able to read it again, and four digits can be guessed from any hash.
+`V14__booking.sql` creates the first four tables, `V17__booking_boarding.sql` adds boarding, cash and drop-off times and `driver_ride_events`. The boarding PIN is encrypted, not hashed: the passenger must be able to read it again, and four digits can be guessed from any hash.
 
 ```sql
 CREATE TABLE booking.bookings (
@@ -687,7 +710,7 @@ CREATE TABLE booking.bookings (
   pickup_seq smallint NOT NULL, dropoff_seq smallint NOT NULL,  -- each with ride_id: FK to ride.ride_stops(ride_id, seq)
   pickup_place_id uuid NOT NULL REFERENCES geo.places(id), dropoff_place_id uuid NOT NULL REFERENCES geo.places(id),
   pickup_route_offset_m int NOT NULL, dropoff_route_offset_m int NOT NULL,
-  pickup_at timestamptz NOT NULL, dropoff_at timestamptz NOT NULL,   -- planned times of the two stops; used by the overlap check
+  pickup_at timestamptz NOT NULL, dropoff_at timestamptz NOT NULL,   -- planned times of the two stops, for EN_ROUTE the estimates; used by the overlap check
 
   source text NOT NULL CHECK (source IN ('BROWSE','SMART_SEARCH','ROUTE_ALERT','RECURRING','WAITLIST','ADMIN')),
   search_id uuid,                                               -- demand.match_searches, without a key: searches are purged after 90 days
@@ -707,6 +730,9 @@ CREATE TABLE booking.bookings (
   policy_versions jsonb NOT NULL,                               -- cancellation policy used at booking time, version and values
   cancelled_at timestamptz, cancelled_by_type text CHECK (cancelled_by_type IN ('PASSENGER','DRIVER','SYSTEM','STAFF')), cancel_reason text,
   created_at timestamptz NOT NULL DEFAULT now(), confirmed_at timestamptz, version int NOT NULL DEFAULT 0,
+  boarded_at timestamptz, boarding_method text CHECK (boarding_method IN ('PIN','QR','MANUAL')), boarding_offline boolean,
+  dropped_off_at timestamptz,                                   -- boarded_at and dropped_off_at: by the driver's phone
+  cash_recorded_at timestamptz,
   UNIQUE (id, ride_id),                                         -- target of the allocations' key
   CHECK (pickup_seq < dropoff_seq),                             -- ★ forward direction only
   CHECK (pickup_route_offset_m <= dropoff_route_offset_m),      -- equal when two stops share an offset
@@ -718,15 +744,21 @@ CREATE TABLE booking.bookings (
   CHECK (status <> 'HELD' OR hold_expires_at IS NOT NULL),
   CHECK (status <> 'PENDING_DRIVER_APPROVAL' OR driver_response_expires_at IS NOT NULL),
   CHECK (status NOT IN ('CONFIRMED','BOARDED','COMPLETED','NO_SHOW') OR confirmed_at IS NOT NULL),
-  CHECK ((status = 'CANCELLED') = (cancelled_at IS NOT NULL) AND (cancelled_at IS NULL) = (cancelled_by_type IS NULL))
+  CHECK ((status = 'CANCELLED') = (cancelled_at IS NOT NULL) AND (cancelled_at IS NULL) = (cancelled_by_type IS NULL)),
+  CHECK ((boarded_at IS NULL) = (boarding_method IS NULL) AND (status NOT IN ('BOARDED','COMPLETED') OR boarded_at IS NOT NULL)),
+  CHECK ((status = 'COMPLETED') = (dropped_off_at IS NOT NULL)),
+  CHECK (status <> 'COMPLETED' OR cash_collection_status <> 'PENDING')          -- ★ no trip ends with the cash question open
 );
 CREATE UNIQUE INDEX bookings_one_active_per_ride ON booking.bookings (ride_id, booker_user_id)
   WHERE status IN ('HELD','PENDING_DRIVER_APPROVAL','CONFIRMED','BOARDED');                    -- ★ no duplicate active booking
+CREATE UNIQUE INDEX bookings_one_en_route_per_ride ON booking.bookings (ride_id, booker_user_id)
+  WHERE participation_type = 'EN_ROUTE';                        -- ★ one request to join per passenger and ride, whatever became of it
+CREATE INDEX ON booking.bookings (ride_id, status);
 CREATE INDEX ON booking.bookings (hold_expires_at) WHERE status = 'HELD';
 CREATE INDEX ON booking.bookings (driver_response_expires_at) WHERE status = 'PENDING_DRIVER_APPROVAL';
 CREATE INDEX ON booking.bookings (booker_user_id, pickup_at, id);
 
-CREATE TABLE booking.booking_segment_allocations (           -- exact seat occupation by route section
+CREATE TABLE booking.booking_segment_allocations (           -- exact seat occupation by route section; COMPLETED bookings keep theirs ACTIVE
   booking_id uuid NOT NULL,
   ride_id uuid NOT NULL,
   segment_seq smallint NOT NULL,
@@ -753,10 +785,24 @@ CREATE TABLE booking.booking_status_history (
   CHECK ((actor_type = 'SYSTEM') = (actor_id IS NULL))
 );
 CREATE INDEX ON booking.booking_status_history (booking_id, at);
+CREATE TABLE booking.driver_ride_events (                    -- what the driver's phone reported, each decided once
+  event_id uuid PRIMARY KEY,                                    -- ★ from the phone; the idempotency key
+  ride_id uuid NOT NULL REFERENCES ride.rides(id), driver_id uuid NOT NULL REFERENCES identity.users(id),
+  booking_id uuid,                                              -- NULL for stops, and when the ride has no such booking
+  type text NOT NULL CHECK (type IN ('ARRIVED_AT_STOP','DEPARTED_STOP','BOARDED','NO_SHOW','CASH_COLLECTED','CASH_NOT_COLLECTED','DROPPED_OFF')),
+  content_hash text NOT NULL,                                   -- keyed (FieldCipher), without the PIN or QR code
+  device_recorded_at timestamptz,                               -- NULL when implausible
+  offline boolean NOT NULL,
+  result text NOT NULL CHECK (result IN ('APPLIED','REJECTED')), code text,     -- code exactly when REJECTED
+  flag text CHECK (flag IN ('FAR_FROM_STOP','NO_LOCATION','ARRIVAL_NOT_RECORDED')),   -- a no-show somebody should look at
+  received_at timestamptz NOT NULL DEFAULT now(),
+  FOREIGN KEY (booking_id, ride_id) REFERENCES booking.bookings(id, ride_id),
+  CHECK ((result = 'REJECTED') = (code IS NOT NULL))
+);
+CREATE INDEX ON booking.driver_ride_events (ride_id, received_at);
+CREATE INDEX ON booking.driver_ride_events (booking_id, code);  -- wrong codes per booking
 
--- Not in V14, each comes with the feature that uses it:
---   boarded_at, boarding_method (PIN, QR, MANUAL), boarding_offline, dropped_off_at,
---   estimated_pickup_at, estimated_dropoff_at                                          (M3c)
+-- Not built yet, each comes with the feature that uses it:
 --   requested pickup/drop-off place and point, exact points, pickup_relocation_consent_at  (exact pins;
 --   pickup_seq and dropoff_seq then become optional)
 --   recurring_seat_booking_id and the two tables below                                 (recurring seat bookings)
@@ -1207,13 +1253,20 @@ CREATE TABLE notification.preferences (
   PRIMARY KEY (user_id, category, channel)
 );
 
-CREATE TABLE safety.ratings (
+CREATE TABLE safety.ratings (                       -- migration V18; passengers rate drivers, the other way later
   id uuid PRIMARY KEY, booking_id uuid NOT NULL REFERENCES booking.bookings(id),
-  rater_user_id uuid NOT NULL, ratee_user_id uuid NOT NULL,
-  stars smallint NOT NULL CHECK (stars BETWEEN 1 AND 5), tags text[], comment text,
-  moderation_status text NOT NULL DEFAULT 'VISIBLE', created_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (booking_id, rater_user_id)
+  rater_user_id uuid NOT NULL REFERENCES identity.users(id),
+  ratee_user_id uuid NOT NULL REFERENCES identity.users(id),
+  stars smallint NOT NULL CHECK (stars BETWEEN 1 AND 5),
+  tags text[] NOT NULL DEFAULT '{}',                -- up to 4 of ON_TIME, SAFE_DRIVING, CLEAN_CAR, FRIENDLY, LATE, UNSAFE_DRIVING, DIRTY_CAR, RUDE
+  comment text CHECK (char_length(comment) BETWEEN 1 AND 500),                 -- for operations only
+  moderation_status text NOT NULL DEFAULT 'VISIBLE' CHECK (moderation_status IN ('VISIBLE','HIDDEN')),  -- HIDDEN does not count
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (booking_id, rater_user_id),                                          -- ★ once per trip
+  CHECK (rater_user_id <> ratee_user_id)
 );
+CREATE INDEX ON safety.ratings (ratee_user_id) INCLUDE (stars) WHERE moderation_status = 'VISIBLE';  -- averages
+CREATE INDEX ON safety.ratings (rater_user_id);
 CREATE TABLE safety.support_cases (
   id uuid PRIMARY KEY, case_type text NOT NULL,     -- CASH_DISPUTE, REFUND, LOST_PROPERTY, COMPLAINT, ACCOUNT, OTHER
   opened_by_user_id uuid, ride_id uuid, booking_id uuid,
@@ -1313,6 +1366,7 @@ CREATE INDEX ON platform.idempotency_records (expires_at);
 | Data | Retention |
 |---|---|
 | `ride_location_points` | 90 days (partition drop) |
+| `ride_positions` | Until the ride ends |
 | `match_searches` | 90 days |
 | `route_alert_matches` | 12 months |
 | OTP challenges | 30 days |

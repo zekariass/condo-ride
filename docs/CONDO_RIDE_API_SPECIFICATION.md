@@ -109,7 +109,7 @@ Shapes: bilingual names are `nameEn` / `nameAm`; points are `{lat, lng}`; route 
 | GET | `/v1/pickup-zones?communityId=` | ACTIVE pickup-zone groupings `[{id, communityId, nameEn, nameAm, centroid, status, placeIds}]`; exact places remain authoritative |
 | GET | `/v1/routes?communityId=` | ACTIVE routes that have a version in effect, as `RouteDetail` (see §2.9): direction, reverse-route link, current version, geometry, ordered locations and service windows |
 | GET | `/v1/routes/{id}/locations` | Ordered locations of the current version of an ACTIVE route: `[{seq, placeId, place:{nameEn, nameAm, type, location}, offsetM, typicalOffsetS, pickupAllowed, dropoffAllowed}]`; `NOT_FOUND` for other routes |
-| GET | `/v1/routes/{id}/timeline` | **Route timeline view**: departures of an ACTIVE route that can be booked, with seats and full-route fare (§3.2.1) |
+| GET | `/v1/routes/{id}/timeline` | **Route timeline view**: departures of an ACTIVE route that can be booked, and rides on their way that can be joined, with seats and full-route fare (§3.2.1) |
 | GET | `/v1/vehicle-categories` | Active categories `[{code, nameEn, nameAm, defaultMaxSeats}]`, smallest first (ETag). `defaultMaxSeats` is a default only; each vehicle's capacity comes from verification |
 | POST | `/v1/communities/{id}/membership` | Join a community |
 
@@ -120,8 +120,16 @@ Shapes: bilingual names are `nameEn` / `nameAm`; points are `{lat, lng}`; route 
 | POST | `/v1/rides/search` | **Browse rides**: filters `tab=NEW\|SCHEDULED\|DEPARTING_SOON\|ON_THE_WAY\|AVAILABLE_SEATS` (§3.2) |
 | POST | `/v1/rides/smart-search` | **Smart search**: ranked published and active rides with trade-off explanations |
 | GET | `/v1/rides/smart-search/{searchId}` | Refresh Smart search results (rides may have changed since the original search) |
-| GET | `/v1/rides/{rideId}` | Ride details for a passenger: route, section, fare, seats, whether and why not it can be booked (§3.2.1). **Waiting time and ETA** of active rides come with M3c |
-| GET | `/v1/rides/{rideId}/stops` | Planned stops with this ride's pickups and drop-offs and free seats (§3.2.1). ETAs and **estimated waiting times** come with M3c |
+| GET | `/v1/rides/{rideId}` | Ride details for a passenger: route, section, fare, seats, whether and why not it can be booked; for rides on their way also waiting time and ETA (§3.2.1) |
+| GET | `/v1/rides/{rideId}/stops` | Planned stops with this ride's pickups and drop-offs and free seats (§3.2.1). Planned times only; estimates are in `live` |
+| GET | `/v1/rides/{rideId}/live` | **Follow a ride** → RideLive. For its driver and for passengers with an active booking on it; `NOT_FOUND` for everybody else. 60 per user and minute |
+
+**RideLive** = `{rideId, status, startedAt?, position?: {lat, lng, headingDeg?, recordedAt, stale}, stops:[{seq, placeId, nameEn, nameAm, location, plannedAt, eta?, approximate, arrivedAt?, departedAt?, passed, waitsUntil?}], serverTime}`.
+
+- `position` is there from `READY_TO_DEPART` until the ride ends. `stale`: older than 60 seconds.
+- `eta` is absent once the vehicle has arrived or passed. `approximate`: the planned time (shifted by the known delay) or straight lines instead of roads.
+- `waitsUntil`: until when the driver waits at the stop for missing passengers; absent until the vehicle arrives.
+- An ended ride has its status, no position and no stops. Poll every 10–15 s when the WebSocket (§3.12) is not connected.
 
 Route alerts are managed through `/v1/me/saved-routes` (§2.1). When a matching ride is published, the system sends a push notification (and SMS fallback) to the passenger.
 
@@ -131,14 +139,14 @@ Route alerts are managed through `/v1/me/saved-routes` (§2.1). When a matching 
 |---|---|---|
 | POST | `/v1/fare-quotes` | Quote for `{rideId, pickupPlaceId, dropoffPlaceId, seats}`; reserves nothing (§3.5). 30 per minute |
 | POST | `/v1/bookings` **(I)** | Create a booking from a quote and payment method |
-| GET | `/v1/bookings?scope=upcoming\|past` | My bookings, `{items, nextCursor?}` (`limit` 20, max 100). Upcoming (default): active and not yet arrived, soonest first. Past: all others, newest first |
+| GET | `/v1/bookings?scope=upcoming\|past` | My bookings, `{items, nextCursor?}` (`limit` 20, max 100). Upcoming (default): active, also when the ride runs late, soonest first. Past: all others, newest first |
 | GET | `/v1/bookings/{id}` | Booking (§3.5) with payment, boarding and cash state; somebody else's is `NOT_FOUND` |
 | GET | `/v1/bookings/{id}/cancellation-preview` | `{previewToken, expiresAt, fee, refund, freeUntil?, countsAgainstPassenger}` if cancelled now (§3.5) |
 | POST | `/v1/bookings/{id}/cancel` **(I)** | Cancel with `{previewToken, reason?}`, so the fee shown is the fee charged → Booking |
 | POST | `/v1/bookings/{id}/payments` **(I)** | Start or resume payment for a `HELD` booking |
 | GET | `/v1/payments/{intentId}` | Payment status (the app polls this after checkout or a push prompt) |
 | POST | `/v1/bookings/{id}/cash-dispute` **(I)** | Dispute cash collection (within 24 h) |
-| POST | `/v1/bookings/{id}/rating` **(I)** | Rate the driver |
+| POST | `/v1/bookings/{id}/rating` **(I)** | Rate the driver: `{stars, tags?, comment?}` → 201 Rating (below) |
 | GET | `/v1/bookings/{id}/receipt` | Receipt (AM/EN) |
 | POST | `/v1/bookings/{id}/share-links` **(I)** | Create a trip-share link |
 | POST | `/v1/recurring-seat-bookings` **(I)** | Subscribe to a recurring schedule |
@@ -148,6 +156,12 @@ Route alerts are managed through `/v1/me/saved-routes` (§2.1). When a matching 
 | GET | `/v1/wallet/transactions` | History |
 | POST | `/v1/wallet/top-ups` **(I)** | *Flag-gated* (`D-05`) |
 | GET | `/v1/referrals/me` | Referral code and status |
+
+**Rating** = `{stars, tags, comment?, createdAt}`. `stars` 1–5; up to 4 `tags` of `ON_TIME`, `SAFE_DRIVING`, `CLEAN_CAR`, `FRIENDLY`, `LATE`, `UNSAFE_DRIVING`, `DIRTY_CAR`, `RUDE` (repeated ones count once); `comment` up to 500 characters.
+
+- Once per booking and final: only a `COMPLETED` booking, until 7 days after the drop-off. Otherwise `INVALID_STATE`, and `detail` says whether the trip is not completed, already rated or too long ago. Somebody else's booking is `NOT_FOUND`.
+- The booking shows it as `rating: {stars}`; `canRate` says whether to offer it (§3.5).
+- Passengers see the driver's average, from 5 ratings on (§3.2). The driver is never shown who rated, or a comment.
 
 ### 2.5 Driver
 
@@ -164,21 +178,23 @@ Route alerts are managed through `/v1/me/saved-routes` (§2.1). When a matching 
 | POST | `/v1/driver/vehicles` | `{categoryCode, plateCode, plateRegion, plateNumber, make, model, colourEn, colourAm?, modelYear, relation}` → 201 Vehicle (PENDING). The plate is stored in one spelling: upper case, no spaces or punctuation, Latin digits (also from Ethiopic numerals), `አአ` → `AA`. `modelYear` from 1980 to next year; `categoryCode` must be active. A plate that is already registered is `VALIDATION_FAILED` on `plateNumber`, with the same message for every caller, claimed relation and vehicle status; nothing is stored. A second driver of that vehicle is added by staff (§2.9.4). `RATE_LIMITED`: 20 registrations and edits per driver per hour |
 | PATCH | `/v1/driver/vehicles/{id}` | Any member of the POST body → Vehicle, while PENDING or REJECTED (REJECTED returns to PENDING); otherwise `INVALID_STATE`. Absent members stay; `colourAm: ""` clears it. Only the driver who registered the vehicle: another driver of it gets `NOT_OWNER`, anyone else `NOT_FOUND` |
 | PATCH | `/v1/driver/preferences` | Notification preferences, default vehicle, pickup/detour limits |
-| POST | `/v1/driver/locations` | Batched location points (rate-limited) |
+| POST | `/v1/driver/locations` | `{rideId, points:[{lat, lng, recordedAt, headingDeg?, speedMps?, accuracyM?}]}`, 1–50 points in any order → 204. For the driver's own ride in `READY_TO_DEPART` or `IN_PROGRESS`, otherwise `NOT_FOUND` / `INVALID_STATE`: stop sending then. Repeating a batch is harmless. Points that cannot count (older than 24 h or than boarding, more than 2 minutes in the future) are ignored without an error. `RATE_LIMITED`: 60 per driver and minute |
 | POST | `/v1/driver/rides` **(I)** | **Publish a ride** on a registered route → 201 DriverRide (§3.10) |
 | POST | `/v1/driver/recurring-schedules` **(I)** | Create a schedule, optionally with a linked but independent return → 201 `{schedule: Schedule, returnSchedule?: Schedule}` |
 | GET | `/v1/driver/recurring-schedules` | → `[Schedule]`, oldest first |
 | GET/PATCH | `/v1/driver/recurring-schedules/{id}` | → Schedule. PATCH: change, pause, resume or end |
 | GET | `/v1/driver/rides?scope=upcoming\|past&cursor=&limit=` | → `{items:[DriverRide], nextCursor?}`. `upcoming` (default), soonest first: under way, or published and not past the planned arrival. `past`, newest first: everything else, cancelled future rides included |
 | GET | `/v1/driver/rides/{id}` | → DriverRide |
-| GET | `/v1/driver/rides/{id}/manifest` | Passenger manifest with signed boarding payloads (cache offline) |
-| POST | `/v1/driver/rides/{id}/ready` **(I)** | → `READY_TO_DEPART` |
-| POST | `/v1/driver/rides/{id}/start` **(I)** | → `IN_PROGRESS` / start pickup operation |
-| POST | `/v1/driver/rides/{id}/events` **(I per event)** | Batched boarding, drop-off, no-show and cash-collection events (online or offline replay) |
-| POST | `/v1/driver/rides/{id}/complete` **(I)** | → `COMPLETED`; returns the earnings and liability summary |
+| GET | `/v1/driver/rides/{id}/manifest` | Stops and passengers, with what is needed to check codes offline (§3.7) |
+| POST | `/v1/driver/rides/{id}/ready` **(I)** | Opens boarding → DriverRide (`READY_TO_DEPART`). From 60 minutes before the departure, otherwise `INVALID_STATE`; repeating it returns the ride. Happens by itself 15 minutes before |
+| POST | `/v1/driver/rides/{id}/start` **(I)** | `{deviceRecordedAt?}` → DriverRide (`IN_PROGRESS`): the vehicle leaves the first pickup stop. From 10 minutes before the departure, otherwise `INVALID_STATE`. `BOOKINGS_UNRESOLVED` with `bookingIds` while a passenger of the first stop is neither boarded, no-show nor cancelled; `DRIVER_NOT_ELIGIBLE` |
+| POST | `/v1/driver/rides/{id}/operate-anyway` **(I)** | A `CONDITIONAL` ride operates whatever its minimum says → DriverRide. Before `conditionalDeadlineAt`, otherwise `INVALID_STATE`; repeating it is harmless |
+| POST | `/v1/driver/rides/{id}/events` **(I per event)** | Batched stop, boarding, no-show, cash and drop-off events, online or offline replay (§3.7) |
+| POST | `/v1/driver/rides/{id}/complete` **(I)** | → `COMPLETED`; returns the passengers and estimated earnings (§3.8) |
+| GET | `/v1/driver/rides/{id}/requests` | Passengers who ask to join the ride on its way (§3.11) |
 | POST | `/v1/driver/rides/{id}/cancel` **(I)** | `{reason}` (1–500 characters) → DriverRide. Only before the ride starts, otherwise `INVALID_STATE` |
-| POST | `/v1/driver/bookings/{bookingId}/accept` **(I)** | Accept an **en-route booking** requiring driver approval |
-| POST | `/v1/driver/bookings/{bookingId}/reject` **(I)** | Reject with a reason |
+| POST | `/v1/driver/bookings/{bookingId}/accept` **(I)** | Accept a request to join the ride on its way (§3.11) |
+| POST | `/v1/driver/bookings/{bookingId}/reject` **(I)** | Decline it, with an optional reason |
 | POST | `/v1/driver/earnings/estimate` | RideDraft → Estimate: planned times, fares, full-occupancy earnings (§3.10). Stores nothing |
 | GET | `/v1/driver/wallet` | Earnings, prepaid, commission owed, cash eligibility |
 | GET | `/v1/driver/wallet/transactions` | History with ride drill-down |
@@ -249,7 +265,7 @@ Route alerts are managed through `/v1/me/saved-routes` (§2.1). When a matching 
 
 - **Operations:** `communities`, `places` (including the hub compliance check), `pickup-zones`, `routes` and versions/locations, reverse-route links, `directional-pricing-rules`, `policies`, `feature-flags`, `notification-templates`.
 - **Passengers:** `passengers` (restrict, unrestrict). Drivers: §2.9.2. Staff: §2.9.3. Vehicles: §2.9.4. Fares and commission: §2.9.5.
-- **Rides:** `rides` (monitor by status/route/direction, cancel, complete-on-behalf with evidence), `bookings` (including segment allocations and en-route participation tracking).
+- **Rides:** reading: §2.9.6. `rides` (cancel, complete-on-behalf with evidence), `bookings` (including segment allocations and en-route participation tracking).
 - **Finance:** `payments`, `refunds` (create, approve, record manual), `payouts` (batches, approve), `liabilities` (adjust, reverse, write-off via approvals), `cash-positions` (override via approval), `ledger/journals` (read; manual journal via approval), `reconciliation` (runs, exceptions, resolve).
 - **Rewards:** `reward-programmes`, `campaigns`, `awards`, `waivers`, promotion/reward spend versus commission and contribution margin.
 - **Support and safety:** `support-cases`, `incidents`, `sos-events`.
@@ -380,6 +396,20 @@ Reading and previewing need `FINANCE_OFFICER`, `FINANCE_APPROVER` or `OPERATIONS
 - **Amounts** are whole santim in ETB, at most 10,000,000 (a decimal such as `120.75` is `MALFORMED_REQUEST`). Entry fares and `minFare`/`maxFare` are above zero and multiples of the rounding step.
 - A move from another status is `409 INVALID_STATE`. Audit actions: `PRICING_{FARE_TABLE|DISTANCE_RULE|COMMISSION_RULE}_{CREATED|UPDATED|SUBMITTED|RETURNED|APPROVED}`, and `…_REPLACED` on the version that an approval ends.
 
+#### 2.9.6 Rides (M3c)
+
+Roles: `PLATFORM_ADMIN` or `OPERATIONS_MANAGER`. Read only. Nothing about passengers but how many seats they take.
+
+| Method | Path | Response |
+|---|---|---|
+| GET | `/admin/v1/rides?status=&routeId=&from=&to=&cursor=&limit=` | → `{items:[AdminRide], nextCursor?}`, latest departure first. `from` (included) and `to` (excluded) are departure times |
+| GET | `/admin/v1/rides/live` | → `{items:[AdminLiveRide], serverTime}`: every ride in `READY_TO_DEPART` or `IN_PROGRESS` |
+
+- The console shows them as *Trips* (filters and pages) and *Live map* (list and map, asked again every 15 s while the tab is visible).
+- **AdminRide** = `{id, status, route:{id, code, nameEn, nameAm, directionType}, driver:{id, firstName}, vehicle:{id, categoryCode, make, model, plate}, departureAt, arrivalAt, startedAt?, completedAt?, seatsTotal, seatsBooked, departureCommitment, enRouteBookingEnabled}`.
+- **AdminLiveRide** = `{ride: AdminRide, position?, nextStop?, delayMinutes, attention?}` with `position` and `nextStop` as in RideLive (§2.3). `delayMinutes` is measured at the next stop, 0 when on time or early.
+- **attention**, the most urgent one: `OVERDUE` (3 hours after the planned arrival), `LATE_START` (not started 10 minutes after the departure), `STALE_POSITION` (under way, no position for 5 minutes).
+
 ## 3. Critical contracts
 
 ### 3.1 Shared search criteria
@@ -445,15 +475,24 @@ Request: `{ "criteria": {…}, "tab": "DEPARTING_SOON", "limit": 20, "cursor": "
 ```
 
 - **One result per ride**, on its best pair of stops: the least walking, then the earliest. `pickup.at` is the planned departure there, `dropoff.at` the planned arrival. `seatsAvailable` counts on that section only.
-- **Only rides that can be booked now**: `PUBLISHED` or `READY_TO_DEPART`, before the cutoff, enough seats on every requested section, stops this ride serves, and driver, vehicle, documents and route still valid on the departure day. Drivers do not see their own rides. A ride whose section has no fare is left out.
-- **Tabs**: `NEW` published in the last 12 hours; `DEPARTING_SOON` departs within 30 minutes; `SCHEDULED` departs later than that; `AVAILABLE_SEATS` every result; `ON_THE_WAY` is empty until started rides can be joined (M3c). Without `tab`: every ride that fits. Each item lists its own `tabs`.
-- **`conditionalDeparture`** is present exactly for `CONDITIONAL` departures, with one or both of `minimumPassengers` and `minimumJourneyRevenue`. Show it before booking: passengers must never discover the condition later.
-- **`driver.rating`** stays absent until ratings exist.
+- **Two kinds**: `candidateType` is `PUBLISHED_RIDE` before the ride starts and `EN_ROUTE_RIDE` once it is on its way (below).
+- **Only rides that can be booked now**: `PUBLISHED` or `READY_TO_DEPART` before the cutoff, or on their way and joinable; enough seats on every requested section, stops this ride serves, and driver, vehicle, documents and route still valid on the departure day. Drivers do not see their own rides. A ride whose section has no fare is left out.
+- **Tabs**: `NEW` published in the last 12 hours; `DEPARTING_SOON` departs within 30 minutes; `SCHEDULED` departs later than that; `ON_THE_WAY` started and joinable; `AVAILABLE_SEATS` every result. A ride on its way is never in `DEPARTING_SOON` or `SCHEDULED`. Without `tab`: every ride that fits. Each item lists its own `tabs`.
+- **`conditionalDeparture`** is present exactly for `CONDITIONAL` departures that have not started, with one or both of `minimumPassengers` and `minimumJourneyRevenue`. Show it before booking: passengers must never discover the condition later.
+- **`driver.rating`** is the average of the stars with one decimal, absent while the driver has fewer than 5 ratings.
 - **`reasons`**: `PICKUP_IN_WINDOW` or `ARRIVES_IN_WINDOW`, `WALK_<metres>M` (to the pickup), `CHEAPEST` (when fares differ), `FILLS_MINIMUM` (these seats complete the minimum of a conditional ride). Ignore unknown ones.
-- **No results**: `items` is empty and `emptyState` is `{ "code": "NO_MATCH", "actions": ["WIDEN_WINDOW", "INCREASE_WALK"] }`, with only the actions that can still help. `SMART_SEARCH` and `CREATE_ROUTE_ALERT` join them in M5.
-- **Paging**: send the same `criteria` and `tab` with `cursor`; a cursor for other criteria, or of another user, is `VALIDATION_FAILED`. All pages follow the order of the first one and share its `searchId`, so nothing is repeated or skipped. Seats, fares and validity are read again, and a ride that can no longer be booked is dropped, so a page may end the list early. One search pages through at most 100 rides.
+- **No results**: `items` is empty and `emptyState` is `{ "code": "NO_MATCH", "actions": ["WIDEN_WINDOW", "INCREASE_WALK"] }`, with only the actions that can still help: in `ON_THE_WAY`, `WIDEN_WINDOW` only when the window starts later than now. `SMART_SEARCH` and `CREATE_ROUTE_ALERT` join them in M5.
+- **Paging**: send the same `criteria` and `tab` with `cursor`; a cursor for other criteria, or of another user, is `VALIDATION_FAILED`. All pages follow the order of the first one and share its `searchId`, so nothing is repeated or skipped. Seats, fares and validity are read again, and a ride that can no longer be booked is dropped, so a page may end the list early. A ride that has started since then comes as `EN_ROUTE_RIDE` if it can be joined, except in `DEPARTING_SOON` and `SCHEDULED`. One search pages through at most 100 rides.
 
-From M3c, default results also contain rides on the way (`candidateType: EN_ROUTE_RIDE` with an `enRoute` block: waiting time, ETA at the pickup, stops away); booking them needs the driver's acceptance.
+**Rides on their way** (`EN_ROUTE_RIDE`). Booking one asks the driver, who has to accept (§3.5, §3.11). The item has the same members, plus
+
+```json
+"enRoute": { "estimatedPickupAt": "2026-12-08T04:33:00Z", "waitingTimeMinutes": 8, "stopsAway": 2 }
+```
+
+- `pickup.at` and `dropoff.at` are the current estimates, and the search window is compared with them.
+- Listed only when a request could be made now: the ride takes passengers on its way, the vehicle's position is known and recent, it reaches the pickup in 180 s or more, and enough seats are free on the section. Not for its driver, nor for a passenger who has a booking on it or has already asked, whatever became of the request.
+- Search does not check whether the passenger travels elsewhere at that time or whether the driver may take cash; the quote and the booking do, as for other rides.
 
 #### 3.2.1 Ride details, stops and timeline
 
@@ -461,18 +500,22 @@ From M3c, default results also contain rides on the way (`candidateType: EN_ROUT
 
 | Member | Meaning |
 |---|---|
-| `status` | Ride status |
-| `bookable`, `notBookableReason` | The reason is present exactly when `bookable` is false: `OWN_RIDE`, `NOT_AVAILABLE` (started, or driver, vehicle, documents or route no longer valid), `CUTOFF_PASSED` or `FULL` (not enough seats for this section), checked in this order |
+| `status` | Ride status. `candidateType` is `EN_ROUTE_RIDE` exactly while it is `IN_PROGRESS` |
+| `bookable`, `notBookableReason` | The reason is present exactly when `bookable` is false: `OWN_RIDE`, `ALREADY_ASKED` (started, and the caller has a booking on it or asked to join it before), `NOT_AVAILABLE` (started and takes nobody on its way, or driver, vehicle, documents or route no longer valid), `CUTOFF_PASSED` (not started), `NOT_REACHABLE` (started: the pickup is passed or less than 180 s away, or the vehicle's position is not known) or `FULL` (not enough seats for this section), checked in this order |
+| `needsDriverApproval` | Booking now asks the driver instead of confirming at once: the ride is on its way and `bookable` |
+| `enRoute`, `position` | Only when `needsDriverApproval`. `enRoute` as in §3.2; `position` `{lat, lng}` is where the vehicle is to three decimals (about 100 m). The exact one is only for people on the ride (`live`, §2.3) |
 | `bookingCutoffAt` | |
 | `stops` | As below |
 | `geometry` | GeoJSON line of the ride's route version |
 | `cancellationPolicy` | `{freeUntilMinutes, feePercent, cashFree: true}` |
 
+Without `pickupPlaceId`, a ride on its way answers for the next stop where the caller can join it, or for its first pickup when there is none. `tabs` is empty for a started ride that cannot be joined; its times are then the planned ones.
+
 A place where this ride does not collect, or does not drop off after the pickup, is `VALIDATION_FAILED` on that parameter. A section without a fare is `FARE_NOT_AVAILABLE`. Drafts and rides that ended or were cancelled are `NOT_FOUND`, unless the caller has a booking on them.
 
 `GET /v1/rides/{rideId}/stops` → `[{seq, placeId, nameEn, nameAm, location, instructionsEn?, instructionsAm?, plannedArrivalAt, plannedDepartureAt, pickup, dropoff, seatsFreeFromHere?}]` in order, with the same visibility. `seatsFreeFromHere` counts on the way to the next stop and is absent at the last one.
 
-`GET /v1/routes/{id}/timeline?from=&days=` → `[{rideId, departureAt, vehicleCategoryCode, seatsAvailable, farePerSeatFullRoute, departureCommitment}]`, soonest first. `from` is a calendar day in Addis Ababa (`2026-12-08`, default today) and `days` 1–7 (default 2) counts from it. Only rides that can be booked (as in search), on any version of the route. `seatsAvailable` is over the whole route: 0 when only shorter sections still have seats. `NOT_FOUND` for a route that is not ACTIVE.
+`GET /v1/routes/{id}/timeline?from=&days=` → `[{rideId, departureAt, vehicleCategoryCode, seatsAvailable, farePerSeatFullRoute, departureCommitment, onTheWay}]`, soonest first. `from` is a calendar day in Addis Ababa (`2026-12-08`, default today) and `days` 1–7 (default 2) counts from it. Only rides that can be booked (as in search), on any version of the route. `seatsAvailable` is over the whole route: 0 when only shorter sections still have seats. `onTheWay: true` marks rides that have started and that the caller can ask to join at a later stop; they come with today, and their `seatsAvailable` counts from the first such stop to the end. `NOT_FOUND` for a route that is not ACTIVE.
 
 ### 3.3 Smart search — `POST /v1/rides/smart-search`
 
@@ -605,20 +648,24 @@ Response `201` (absent members are left out):
   "participationType": "ADVANCE",
   "boarding": { "pin": "4821", "qrPayload": "v1.….…" },
   "cancellable": true,
+  "canRate": false,
   "createdAt": "2026-12-07T15:00:00Z"
 }
 ```
 
-- A cancelled booking also has `cancelledAt`, `cancelledBy` (`PASSENGER`, `DRIVER`, `SYSTEM`, `STAFF`) and `cancelReason`: the passenger's own words, `DRIVER_CANCELLED`, or `RIDE_CANCELLED` for every other reason (that a driver was suspended is not disclosed).
+- A cancelled booking also has `cancelledAt`, `cancelledBy` (`PASSENGER`, `DRIVER`, `SYSTEM`, `STAFF`) and `cancelReason`: the passenger's own words, `DRIVER_CANCELLED`, `RIDE_NOT_OPERATED` (too few passengers by the deadline, or the ride was never started), or `RIDE_CANCELLED` for every other reason (that a driver was suspended is not disclosed).
+- `boardedAt` and `droppedOffAt` appear once the driver has recorded them.
+- `canRate` is always present: true while the driver of this completed trip can be rated (§2.4). `rating: {stars}` is the caller's own rating, once given.
 - Cash only until digital payment is built (M6): `GATEWAY` and `WALLET` are refused with `PAYMENT_METHOD_NOT_ALLOWED`. A digital booking will be `HELD` with a payment to start (§3.6).
 - The fare charged is always the quote's. A quote belongs to one passenger (otherwise `NOT_FOUND`), expires, and is used once; both later cases are `QUOTE_EXPIRED`.
-- The full plate is shown because the passenger must find the car. The driver's first name is the one verified with the documents; the last name and phone number are not shown.
+- The full plate is shown because the passenger must find the car. `plate` is left out until the booking has been confirmed: a request to join that waits, was refused, expired or was withdrawn never shows it. The driver's first name is the one verified with the documents; the last name and phone number are not shown.
 - `boarding` is present only while the booking is `CONFIRMED`. `qrPayload` is `v1.<payload>.<signature>`: payload = base64url JSON `{b: bookingId, r: rideId, s: seats, exp: epoch seconds}` with `exp` 3 hours after the planned arrival; signature = base64url Ed25519 over the ASCII text `v1.<payload>`.
 - Errors: `QUOTE_EXPIRED`, `SEATS_UNAVAILABLE`, `RIDE_NOT_BOOKABLE` (ride, driver, vehicle, documents or route no longer valid, or the caller's own ride), `BOOKING_CUTOFF_PASSED`, `INVALID_STOPS`, `CASH_NOT_AVAILABLE`, `PAYMENT_METHOD_NOT_ALLOWED`, `DUPLICATE_ACTIVE_BOOKING`, `OVERLAPPING_BOOKING`. A quote also returns `FARE_NOT_AVAILABLE` and `RATE_LIMITED`.
 - Later: exact pins (`pickupAlternativeAcceptedAt`, `ROUTE_INCOMPATIBLE`, `PICKUP_DISTANCE_EXCEEDED`), promotional credit, and passenger restrictions (`PASSENGER_RESTRICTED`, `DIGITAL_PAYMENT_REQUIRED`).
-- Later (M3c), en-route bookings: `participationType: EN_ROUTE` and `status: PENDING_DRIVER_APPROVAL` with `driverResponseExpiresAt`; seats stay allocated while pending. `POST /v1/driver/bookings/{id}/accept` moves a cash booking to `CONFIRMED` and a digital one to `HELD`. The response adds `enRoute: { "waitingTimeMinutes": 8, "estimatedPickupAt": "2026-12-08T04:33:00Z", "stopsAway": 2 }`; errors `PICKUP_NOT_REACHABLE`, `DETOUR_LIMIT_EXCEEDED`.
+- **Joining a ride on its way.** The same two calls accept a ride that is `IN_PROGRESS` with `enRouteBookingEnabled`; the cutoff does not apply then. The booking is `participationType: EN_ROUTE` and `status: PENDING_DRIVER_APPROVAL` with `driverResponseExpiresAt`; its seats are held while the driver decides (§3.11). `pickup.at` and `dropoff.at` are the estimates at that moment. `enRoute: { "estimatedPickupAt": "2026-12-08T04:33:00Z", "waitingTimeMinutes": 8, "stopsAway": 2 }` is current and present until the passenger is on board; `stopsAway` includes the pickup. A quote made before the start stays valid, and the booking then becomes a request.
+  Errors: `PICKUP_NOT_REACHABLE` (the stop is passed or less than 180 s away, or the vehicle's position is not known), `JOIN_REQUEST_CLOSED` (one request per passenger and ride, whatever became of it).
 
-**Cancelling.** The preview's token is valid for 5 minutes. `cancel` answers `QUOTE_CHANGED` when the token is wrong, expired or of another booking, or when the fee, the refund or `countsAgainstPassenger` has changed since: show a new preview. Both answer `INVALID_STATE` once the ride has started or the booking has ended.
+**Cancelling.** The preview's token is valid for 5 minutes. `cancel` answers `QUOTE_CHANGED` when the token is wrong, expired or of another booking, or when the fee, the refund or `countsAgainstPassenger` has changed since: show a new preview. Both answer `INVALID_STATE` once the ride has started or the booking has ended. Exception: a request to join can be withdrawn while it is pending, without a fee and without counting against the passenger.
 
 - Free until 60 minutes before the ride's departure (`freeUntil`, absent once it has passed). After that a paid booking loses the late fee (percentage to be decided, `D-10`). Cash has no fee and no refund, but a late cancellation has `countsAgainstPassenger: true`.
 - The policy the passenger booked under applies, even if it changes later.
@@ -644,43 +691,71 @@ Response `201` for hosted checkout: `{ "intentId": "…", "status": "PENDING", "
 ```json
 {
   "events": [
-    { "eventId": "6f1c…", "type": "BOARDED", "bookingId": "…", "method": "QR", "offline": true, "deviceRecordedAt": "2026-12-08T04:26:10Z", "location": { "lat": 9.02, "lng": 38.88 } },
-    { "eventId": "6f1d…", "type": "NO_SHOW", "bookingId": "…", "deviceRecordedAt": "2026-12-08T04:31:00Z", "location": {…} },
+    { "eventId": "6f1b…", "type": "ARRIVED_AT_STOP", "stopSeq": 1, "deviceRecordedAt": "2026-12-08T04:25:50Z" },
+    { "eventId": "6f1c…", "type": "BOARDED", "bookingId": "…", "method": "PIN", "code": "4821", "offline": true, "deviceRecordedAt": "2026-12-08T04:26:10Z" },
+    { "eventId": "6f1d…", "type": "NO_SHOW", "bookingId": "…", "deviceRecordedAt": "2026-12-08T04:31:00Z", "location": { "lat": 9.02, "lng": 38.88 } },
     { "eventId": "6f1e…", "type": "CASH_COLLECTED", "bookingId": "…", "amountMinor": 9000, "deviceRecordedAt": "2026-12-08T05:08:00Z" }
   ]
 }
 ```
 
-- The response is per event: `{ "eventId": "6f1c…", "result": "APPLIED" | "DUPLICATE" | "REJECTED", "code": "…" }`.
-- `eventId` is the idempotency key for each event.
-- Rejection codes: `INVALID_STATE`, `TIMESTAMP_IMPLAUSIBLE`, `NOT_AT_PICKUP` (no-show far from the stop; flagged for review rather than rejected), `CASH_AMOUNT_MISMATCH`.
+1–50 events, in the order in which they happened. The response has one result per event, in the same order: `{"results": [{ "eventId": "6f1c…", "result": "APPLIED" | "DUPLICATE" | "REJECTED", "code"?, "flagged"? }]}`. Each event has its own transaction: a rejected one does not affect the others.
+
+- There is no `Idempotency-Key` header: `eventId` (UUID, chosen by the phone) is the key and is stored with its result. Sending an event again gives `DUPLICATE` when it was applied, and the same `REJECTED` with the same code when it was not. A rejection is final, so a corrected event (for example the right PIN) needs a new id. The same id with other content is `EVENT_ID_REUSED`; `code` and `offline` do not count as content.
+- `offline`: recorded without a connection. `location` matters for `NO_SHOW`.
+
+| Type | Needs | Effect |
+|---|---|---|
+| `ARRIVED_AT_STOP` | `stopSeq` | The vehicle is at the stop; the waiting time starts |
+| `DEPARTED_STOP` | `stopSeq` | This stop and those before it are passed. Only once the ride has started |
+| `BOARDED` | `bookingId`, `method`: `PIN`, `QR` or `MANUAL`; `code` for the first two | `CONFIRMED` → `BOARDED`. The server checks the PIN or QR payload, and never stores it. After 5 wrong codes for a booking every code is refused; `MANUAL` (by name) still works and is recorded as such |
+| `NO_SHOW` | `bookingId` | `CONFIRMED` → `NO_SHOW`, from the stop's `waitsUntil` on (by device time); the seats are free again. `flagged` when more than 300 m from the stop, without `location`, or when the vehicle has passed the stop and no arrival was recorded |
+| `CASH_COLLECTED` | `bookingId`, `amountMinor` = the booking's payable amount | From `BOARDED` or `COMPLETED`, while the cash is `PENDING` or to correct `NOT_COLLECTED` |
+| `CASH_NOT_COLLECTED` | `bookingId` | The same, to correct `COLLECTED` |
+| `DROPPED_OFF` | `bookingId` | `BOARDED` → `COMPLETED`, after the cash was recorded. Only once the ride has started |
+
+Everything is refused with `INVALID_STATE` unless the ride is `READY_TO_DEPART` or `IN_PROGRESS`.
+
+Rejection codes: `VALIDATION_FAILED` (a member the type needs is missing), `NOT_FOUND` (no such booking or stop on this ride), `INVALID_STATE`, `TIMESTAMP_IMPLAUSIBLE` (more than 2 minutes ahead of the server, or more than 2 hours before the departure), `EVENT_ID_REUSED`, `CODE_INVALID`, `GRACE_NOT_OVER`, `CASH_AMOUNT_MISMATCH`, `CASH_NOT_RECORDED`. They are not problem codes: the call itself answers `200`. It is `400` only when the batch cannot be read (no `eventId`, `type` or `deviceRecordedAt`, unknown type, too many events), and `404` for somebody else's ride.
+
+**Manifest — `GET /v1/driver/rides/{id}/manifest`**
+
+```json
+{
+  "rideId": "…", "status": "READY_TO_DEPART", "generatedAt": "2026-12-08T03:50:00Z",
+  "publicKey": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+  "stops": [ { "seq": 0, "placeId": "…", "nameEn": "…", "nameAm": "…", "plannedAt": "2026-12-08T04:00:00Z", "pickup": true, "dropoff": false } ],
+  "passengers": [ { "bookingId": "…", "code": "CR-7KQ2M", "firstName": "Hana", "seats": 2, "status": "CONFIRMED", "participationType": "ADVANCE", "pickupSeq": 0, "dropoffSeq": 3, "payable": {…}, "paymentMethod": "CASH", "cashCollectionStatus": "PENDING", "pinCheck": "9f2c…" } ]
+}
+```
+
+- Bookings in `CONFIRMED`, `BOARDED`, `COMPLETED` and `NO_SHOW`, in the order of getting on; `boardedAt` and `droppedOffAt` once known.
+- `publicKey`: the raw 32-byte Ed25519 key, base64url, which verifies QR payloads (§3.5). `pinCheck`: lower-case hex SHA-256 of `<bookingId>:<pin>`. It keeps PINs off the driver's screen and is not a secret.
+- Never a PIN, a QR payload, a last name or a phone number.
 
 ### 3.8 Complete a ride — `POST /v1/driver/rides/{id}/complete` **(I)**
 
-Response `200`:
+Request: `{ "deviceRecordedAt"? }`. An implausible time (§3.7) is replaced by the server's. Response `200`:
 
 ```json
 {
   "rideId": "…",
   "status": "COMPLETED",
+  "completedAt": "2026-12-08T05:12:00Z",
+  "passengers": 4,
+  "noShows": 1,
   "earnings": {
-    "digitalFares":       { "amountMinor": 20000, "currency": "ETB" },
-    "cashFares":          { "amountMinor": 18000, "currency": "ETB" },
-    "commission":         { "amountMinor": 4560,  "currency": "ETB" },
-    "commissionWaived":   { "amountMinor": 0,     "currency": "ETB" },
-    "creditedToEarnings": { "amountMinor": 17600, "currency": "ETB" },
-    "deductedForCommissionOwed": { "amountMinor": 12000, "currency": "ETB" }
-  },
-  "wallet": {
-    "earningsBalance": {…},
-    "prepaidBalance": {…},
-    "commissionOwed": {…},
-    "cashEligibility": { "eligible": true, "unsettledRides": 3, "maxRides": 10, "outstanding": {…}, "maxOutstanding": {…}, "warning": null }
+    "cashFares":    { "amountMinor": 18000, "currency": "ETB" },
+    "digitalFares": { "amountMinor": 0,     "currency": "ETB" },
+    "commission":   { "amountMinor": 1800,  "currency": "ETB" },
+    "net":          { "amountMinor": 16200, "currency": "ETB" }
   }
 }
 ```
 
-Errors: `BOOKINGS_UNRESOLVED` (lists the bookings without boarded, no-show or cash status), `INVALID_STATE`.
+- Only from `IN_PROGRESS`, otherwise `INVALID_STATE`. `BOARDED` bookings with recorded cash become `COMPLETED`; requests to join that nobody answered expire.
+- `BOOKINGS_UNRESOLVED` with `bookingIds` while a booking is `CONFIRMED`, or on board without a word about the cash. Nothing has changed then.
+- `passengers` and `noShows` count travellers, one per seat. `earnings` are estimates from the bookings; nothing is posted before M4, which adds waivers and the wallet. Cash that was not collected counts neither as a fare nor for the commission.
 
 ### 3.9 Driver wallet — `GET /v1/driver/wallet`
 
@@ -728,9 +803,9 @@ All endpoints of this section need the `DRIVER` role. Another driver's ride or s
 
 **Estimate** (`POST /v1/driver/earnings/estimate`, RideDraft) = `{stops:[RideStop], arrivalAt, farePerSeatFullRoute, sections:[{fromPlaceId, toPlaceId, farePerSeat}], fullOccupancy:{passengerFares, commission, driverNet}}`. `sections` lists every pair of a pickup and a later drop-off of this ride. Full occupancy = all seats over the full route. Clients label it an estimate. It applies the publish rules below except `JOURNEY_CONFLICT`.
 
-**RideStop** = `{seq, placeId, nameEn, nameAm, plannedArrivalAt, plannedDepartureAt, pickup, dropoff}`: every route location, `seq` from 0. `pickup` and `dropoff` say what this ride does there; both are `false` where it only passes.
+**RideStop** = `{seq, placeId, nameEn, nameAm, plannedArrivalAt, plannedDepartureAt, pickup, dropoff, arrivedAt?, departedAt?}`: every route location, `seq` from 0. `pickup` and `dropoff` say what this ride does there; both are `false` where it only passes.
 
-**DriverRide** (201, `PUBLISHED`) = `{id, status, route:{id, code, nameEn, nameAm, directionType}, routeVersionId, vehicle:{id, categoryCode, make, model, plate}, departureAt, arrivalAt, bookingCutoffAt, seatsTotal, seatsBooked, stops:[RideStop], segments:[{seq, startSeq, endSeq, capacitySeats, seatsReserved}], paymentMethods, enRouteBookingEnabled, departureCommitment, minimumPassengers?, minimumJourneyRevenue?, conditionalDeadlineAt?, farePerSeatFullRoute, scheduleId?, occurrenceDate?, publishedAt, cancelReason?}`. `seatsBooked` is the highest `seatsReserved` of the segments. `farePerSeatFullRoute` is the fare when the ride was published; bookings use their own quote. `cancelReason` is the driver's text, or `DRIVER_SUSPENDED` / `DRIVER_DEACTIVATED`.
+**DriverRide** (201, `PUBLISHED`) = `{id, status, route:{id, code, nameEn, nameAm, directionType}, routeVersionId, vehicle:{id, categoryCode, make, model, plate}, departureAt, arrivalAt, bookingCutoffAt, seatsTotal, seatsBooked, stops:[RideStop], segments:[{seq, startSeq, endSeq, capacitySeats, seatsReserved}], paymentMethods, enRouteBookingEnabled, departureCommitment, minimumPassengers?, minimumJourneyRevenue?, conditionalDeadlineAt?, farePerSeatFullRoute, scheduleId?, occurrenceDate?, publishedAt, startedAt?, completedAt?, operateAnyway?, canReady, canStart, cancelReason?}`. `canReady` and `canStart` say whether time and status allow the step now; starting can still fail with `BOOKINGS_UNRESOLVED`. `operateAnyway` is there for `CONDITIONAL` rides. `seatsBooked` is the highest `seatsReserved` of the segments. `farePerSeatFullRoute` is the fare when the ride was published; bookings use their own quote. `cancelReason` is the driver's text, or `DRIVER_SUSPENDED` / `DRIVER_DEACTIVATED`, or for `NOT_OPERATED` `MINIMUM_NOT_REACHED` / `NOT_STARTED`.
 
 Errors, each with a `detail` that names the exact cause:
 
@@ -764,27 +839,43 @@ Errors, each with a `detail` that names the exact cause:
 
 ### 3.11 En-route booking driver decision
 
-`POST /v1/driver/bookings/{bookingId}/accept` and `/reject` apply to en-route bookings in `PENDING_DRIVER_APPROVAL`.
+Joining a ride on its way always needs the driver's acceptance; nothing is added automatically. `enRouteBookingEnabled` on publish defaults to `true`. `driverResponseExpiresAt` and, after acceptance of a digital booking, `holdExpiresAt` both end at least 60 s before the pickup ETA (TDR §8.3).
+
+`GET /v1/driver/rides/{id}/requests` → requests that can still be answered, soonest pickup first:
 
 ```json
-{ "decisionNote": "Can collect at Summit without delaying confirmed passengers" }
+{
+  "serverTime": "2026-12-08T04:25:00Z",
+  "items": [ {
+    "bookingId": "…", "firstName": "Hana", "seats": 2,
+    "pickup": { "seq": 2, "placeId": "…", "nameEn": "…", "nameAm": "…" }, "dropoff": { "seq": 4, … },
+    "payable": {…}, "paymentMethod": "CASH", "stopsAway": 2,
+    "estimatedPickupAt": "2026-12-08T04:33:00Z", "expiresAt": "2026-12-08T04:27:00Z"
+  } ]
+}
 ```
 
-The driver's acceptance is always required; nothing is added automatically. `enRouteBookingEnabled` on publish defaults to `true`. `driverResponseExpiresAt` and, after acceptance, `holdExpiresAt` both end at least 60 s before the pickup ETA (TDR §8.3).
-
-Acceptance response returns the booking in `HELD` for digital payment or `CONFIRMED` for cash. Rejection/expiry releases all segment allocations exactly once. Errors: `INVALID_STATE`, `PICKUP_NOT_REACHABLE`, `ROUTE_INCOMPATIBLE`, `DETOUR_LIMIT_EXCEEDED`, `SEATS_UNAVAILABLE`.
+- `POST /v1/driver/bookings/{bookingId}/accept` **(I)** `{}` → `{bookingId, status: "CONFIRMED"}` (`HELD` for a digital booking, M6). Everything is checked again. `PICKUP_NOT_REACHABLE`: the vehicle is less than 60 s away, has passed the stop, or its position is not known; the request has then ended as `EXPIRED` and its seats are free. `INVALID_STATE`: answered, withdrawn or expired before. `CASH_NOT_AVAILABLE`.
+- `POST /v1/driver/bookings/{bookingId}/reject` **(I)** `{ "reason"? }` (at most 300 characters) → `{bookingId, status: "REJECTED"}`. No penalty; the passenger is not shown the reason.
+- Rejection and expiry release all seats exactly once. `DETOUR_LIMIT_EXCEEDED` is reserved for exact pins: passengers get on and off at the route's own stops, so there is no detour.
 
 ### 3.12 WebSocket topics
 
+STOMP 1.2 over WebSocket at `/ws`, text frames. The `CONNECT` frame carries `Authorization: Bearer <access token>`; a token in the address is ignored. Without a valid `CONNECT` within 15 seconds the connection is closed. Heartbeats every 20 seconds.
+
 | Destination | Subscriber | Payload |
 |---|---|---|
-| `/topic/rides/{rideId}/location` | Booked passengers, trip-share viewers | `{lat, lng, heading, at}` (throttled) |
-| `/topic/rides/{rideId}/status` | Booked passengers, driver | Ride state changes |
-| `/user/queue/bookings` | Passenger | Booking and payment state changes |
-| `/user/queue/route-alerts` | Passenger | A matching ride was published for one of the passenger's route alerts |
-| `/user/queue/en-route-requests` | Driver | New en-route booking request requiring driver approval |
+| `/topic/rides/{rideId}/location` | The ride's driver, passengers with an active booking | `{lat, lng, headingDeg?, recordedAt}` |
+| `/topic/rides/{rideId}/status` | The same | `{rideId, status, stopSeq?, at}`: the status changed or, with `stopSeq`, the vehicle reached or left that stop |
+| `/user/queue/bookings` | Passenger | `{bookingId, rideId, status, at}` after each change of a booking's status |
+| `/user/queue/en-route-requests` | Driver | `{bookingId, rideId, at}`: a request to join came in, or went away. Read §3.11 again |
+| `/user/queue/route-alerts` | Passenger | *Later:* a matching ride was published for one of the passenger's route alerts |
 
-The server authorises every `SUBSCRIBE`. WebSocket messages are hints: clients refetch the REST resource for the authoritative state.
+- WebSocket messages are hints and can be lost: refetch the REST resource (`GET /v1/rides/{id}/live`) for the authoritative state, also after connecting again.
+- The server authorises every `SUBSCRIBE`. Wildcards, other destinations and every frame other than `CONNECT`, `SUBSCRIBE`, `UNSUBSCRIBE` and `DISCONNECT` are refused. Clients cannot send.
+- A refusal is an `ERROR` frame whose `message` header and body are a code (`UNAUTHENTICATED`, `FORBIDDEN`, `MALFORMED_REQUEST`, `INTERNAL_ERROR`), and the connection is closed. Close code `4401`: the access token has expired; refresh it and connect again.
+- A passenger who may no longer follow the ride stops receiving positions within 30 seconds, without a message.
+- Trip-share viewers follow with the share links (later).
 
 ## 4. Error code catalogue (core)
 
@@ -802,7 +893,7 @@ The server authorises every `SUBSCRIBE`. WebSocket messages are hints: clients r
 | `IDEMPOTENCY_KEY_REUSED` | 409 | |
 | `REQUEST_IN_PROGRESS` | 409 | The first request with this idempotency key has not finished |
 | `METHOD_NOT_ALLOWED` / `NOT_ACCEPTABLE` / `UNSUPPORTED_MEDIA_TYPE` / `PAYLOAD_TOO_LARGE` / `PRECONDITION_FAILED` | 405 / 406 / 415 / 413 / 412 | HTTP-level errors |
-| `SEATS_UNAVAILABLE`, `RIDE_NOT_BOOKABLE`, `BOOKING_CUTOFF_PASSED`, `INVALID_STOPS`, `DUPLICATE_ACTIVE_BOOKING`, `OVERLAPPING_BOOKING` | 409 | Booking conflicts. `INVALID_STOPS`: the ride does not collect and drop off at these places in this order |
+| `SEATS_UNAVAILABLE`, `RIDE_NOT_BOOKABLE`, `BOOKING_CUTOFF_PASSED`, `INVALID_STOPS`, `DUPLICATE_ACTIVE_BOOKING`, `OVERLAPPING_BOOKING`, `JOIN_REQUEST_CLOSED` | 409 | Booking conflicts. `JOIN_REQUEST_CLOSED`: the passenger has already asked to join this ride. `INVALID_STOPS`: the ride does not collect and drop off at these places in this order |
 | `QUOTE_EXPIRED`, `QUOTE_CHANGED` | 409 | Re-quote required. `QUOTE_EXPIRED` also for a quote that was already used; `QUOTE_CHANGED` for a cancellation preview that no longer holds |
 | `FARE_NOT_AVAILABLE` | 409 | No fare table entry or distance rule, or no commission rule, is in effect for the section at the pickup time |
 | `CASH_NOT_AVAILABLE` | 409 | The driver may not take cash at the moment |
@@ -810,12 +901,12 @@ The server authorises every `SUBSCRIBE`. WebSocket messages are hints: clients r
 | `DIGITAL_PAYMENT_REQUIRED`, `PASSENGER_RESTRICTED` | 403 | Passenger restrictions |
 | `DRIVER_NOT_ELIGIBLE`, `VEHICLE_NOT_APPROVED`, `DOCUMENT_EXPIRED` | 403 | Driver capability failures |
 | `SEATS_EXCEED_CAPACITY` | 422 | More seats offered than the vehicle is approved for |
-| `ROUTE_INCOMPATIBLE`, `PICKUP_NOT_REACHABLE`, `DETOUR_LIMIT_EXCEEDED`, `PICKUP_DISTANCE_EXCEEDED` | 409 | Route/distance hard-filter failures |
+| `ROUTE_INCOMPATIBLE`, `PICKUP_NOT_REACHABLE`, `DETOUR_LIMIT_EXCEEDED`, `PICKUP_DISTANCE_EXCEEDED` | 409 | Route/distance hard-filter failures. `PICKUP_NOT_REACHABLE`: joining a ride on its way comes too late for this stop, or the vehicle cannot be located |
 | `JOURNEY_CONFLICT` | 409 | Conflicting driver journey commitment |
 | `COLLECTION_LOCATION_INVALID`, `INVALID_DEPARTURE_POLICY` | 422 | Journey publication validation |
 | `HOLD_EXPIRED`, `BOOKING_NOT_HELD`, `METHOD_UNAVAILABLE`, `PROVIDER_UNAVAILABLE` | 409 / 503 | Payment |
 | `PREPAID_LIMIT_EXCEEDED`, `PAYOUT_BELOW_MINIMUM`, `PAYOUT_DESTINATION_COOLING_OFF` | 422 | Driver finance |
-| `BOOKINGS_UNRESOLVED`, `INVALID_STATE` | 409 | Ride operations. `INVALID_STATE` is also a state-machine move that is not allowed (for example a route status change) and a unique natural key already in use (route `code`, community `slug`; with `errors[{field}]`). Any other unique, foreign-key or exclusion conflict with stored data is `INVALID_STATE` without `errors` |
+| `BOOKINGS_UNRESOLVED`, `INVALID_STATE` | 409 | Ride operations. `BOOKINGS_UNRESOLVED` lists `bookingIds`. `INVALID_STATE` is also a state-machine move that is not allowed (for example a route status change) and a unique natural key already in use (route `code`, community `slug`; with `errors[{field}]`). Any other unique, foreign-key or exclusion conflict with stored data is `INVALID_STATE` without `errors` |
 | `FEATURE_DISABLED` | 403 | Flag-gated capability (for example wallet top-ups) |
 | `RATE_LIMITED` | 429 | `Retry-After` header and `retryAfterSeconds` member |
 | `PENDING_APPROVAL` | 202 | Admin dual control |

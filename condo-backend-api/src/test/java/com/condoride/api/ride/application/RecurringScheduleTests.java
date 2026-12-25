@@ -97,6 +97,9 @@ class RecurringScheduleTests {
 	RideProperties properties;
 
 	@Autowired
+	RideRunProperties run;
+
+	@Autowired
 	TransactionTemplate tx;
 
 	@Autowired
@@ -467,7 +470,7 @@ class RecurringScheduleTests {
 			this.generator = new ScheduleGenerator(test.schedules, test.rides, test.eligibility, test.routes, rules,
 					publisher, test.properties, test.tx, clock);
 			this.schedules = new RecurringSchedules(test.eligibility, test.routes, test.vehicles, rules, generator,
-					test.schedules, new DriverRideViews(test.rides, test.routes, test.vehicles, clock), test.tx, clock);
+					test.schedules, new DriverRideViews(test.rides, test.routes, test.vehicles, test.run, clock), test.tx, clock);
 		}
 
 		Schedule create(List<Integer> days, String time) {

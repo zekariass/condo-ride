@@ -12,6 +12,12 @@ export function canCancel(ride: Pick<DriverRide, 'status'>): boolean {
   return NOT_STARTED.includes(ride.status);
 }
 
+/** From an hour before departure the trip is run, not planned (the server lets a driver set off from then). */
+export function isTimeToRun(ride: Pick<DriverRide, 'status' | 'departureAt'>, now: Date): boolean {
+  if (ride.status === 'READY_TO_DEPART' || ride.status === 'IN_PROGRESS') return true;
+  return ride.status === 'PUBLISHED' && minutesUntil(ride.departureAt, now) <= 60;
+}
+
 /** Trips still to drive, soonest first. */
 export function tripsAhead(rides: DriverRide[]): DriverRide[] {
   return rides

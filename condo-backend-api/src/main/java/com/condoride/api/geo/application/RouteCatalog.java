@@ -59,6 +59,17 @@ public class RouteCatalog {
 			.orElse(List.of());
 	}
 
+	/** Every version of a route, whatever its status; empty for an unknown route. */
+	public List<UUID> versions(UUID routeId) {
+		return routes.versionIds(routeId);
+	}
+
+	/** The line of an existing version, to locate vehicles on it. */
+	public RouteLine line(UUID versionId) {
+		RouteVersionsRecord version = routes.versionsByIds(List.of(versionId)).getFirst();
+		return new RouteLine(version.getGeometry(), version.getDistanceM());
+	}
+
 	/** The line of an existing version. */
 	public LineGeometry geometry(UUID versionId) {
 		return LineGeometry.of(routes.versionsByIds(List.of(versionId)).getFirst().getGeometry());
