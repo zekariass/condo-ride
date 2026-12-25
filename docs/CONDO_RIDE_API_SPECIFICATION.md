@@ -36,6 +36,7 @@
 ### 1.3 Authentication
 
 - `Authorization: Bearer <accessToken>` (JWT, 15 min). Refresh via `POST /v1/auth/token/refresh`.
+- Staff (`/admin/v1`): `Authorization: Bearer <accessToken>` from the MFA step, valid for the 8-hour session and checked against the server-side session on every request (§2.9).
 - **Capabilities.** `GET /v1/me` returns `roles` and `capabilities` (for example `CAN_PUBLISH_RIDES`, `CASH_ELIGIBLE`). The server enforces them on every call; the app uses them only to shape the UI.
 
 ### 1.4 Idempotency
@@ -72,8 +73,8 @@ Every state-changing endpoint marked **(I)** requires the `Idempotency-Key: <uui
 
 ### 1.6 Concurrency and rate limits
 
-- Mutable resources return an `ETag` (version). Updates that edit an aggregate send `If-Match`; a stale version returns `412`.
-- Rate limits return `429` with `Retry-After`. Limits are per user, device and IP; the values are in configuration.
+- Mutable resources return an `ETag` (version). Updates that edit an aggregate send `If-Match`; a stale version returns `412`. `If-Match` follows RFC 9110: `*` matches any version, a comma-separated list matches if any entry matches, and the comparison is strong, so a weak tag (`W/"3"`) never matches. A malformed header is `412` too.
+- Rate limits return `429` with `Retry-After` (seconds left in the window, rounded up). Limits are per user, device and IP; the values are in configuration. IP limits count per IPv4 address or per IPv6 /64. Behind a load balancer the client address comes from `X-Forwarded-For` only when the connection comes from a proxy listed in `condoride.network.trusted-proxies` (`CONDO_TRUSTED_PROXIES`); otherwise the header is ignored.
 
 ## 2. Endpoint catalogue (MVP unless marked)
 
@@ -81,30 +82,35 @@ Every state-changing endpoint marked **(I)** requires the `Idempotency-Key: <uui
 
 | Method | Path | Purpose |
 |---|---|---|
-| POST | `/v1/auth/otp` | Request an OTP `{phone, purpose}` (always returns 202; rate-limited) |
-| POST | `/v1/auth/otp/verify` | Verify `{challengeId, code, deviceId}` → tokens; creates the user on first login |
-| POST | `/v1/auth/token/refresh` | Rotate the refresh token |
-| POST | `/v1/auth/logout` | Revoke the refresh-token family for the device |
-| GET/PATCH | `/v1/me` | Profile, language, time and calendar display |
+| POST | `/v1/auth/otp` | Request a sign-in code `{phone, deviceId}` → 202 `{challengeId, expiresAt, resendAvailableAt, codeLength}`. The response is the same for new and existing numbers. `phone` as typed (`0911 234 567`, `+251…`); only Ethiopian mobile ranges (9x, 7x), else `VALIDATION_FAILED`. Rate-limited per phone (one per 60 s, 5/h), device (10/h) and IP (30/h), and by a platform-wide ceiling on sign-in SMS (500 per 10 min, against SMS pumping), all `RATE_LIMITED`. A new code replaces the open one once it has been sent. `SERVICE_UNAVAILABLE` when no SMS can be sent; the open code then keeps working and the 60-second cooldown does not apply |
+| POST | `/v1/auth/otp/verify` | `{challengeId, code, deviceId, platform, appVersion?, language?, termsVersion, privacyVersion}` → `{accessToken, accessTokenExpiresAt, refreshToken, refreshTokenExpiresAt, newUser, user}`. The code is valid only from the device that requested it. Creates the passenger on first sign-in and records the TERMS and PRIVACY consents; ends earlier sessions on the same device. `termsVersion` and `privacyVersion` must be the current ones from `/v1/app-config` `policies`, else `VALIDATION_FAILED` with `errors[{field}]` (checked before the code, so no attempt is used). Errors `OTP_INVALID` (with `attemptsRemaining`), `OTP_EXPIRED`, `OTP_ATTEMPTS_EXCEEDED`, `ACCOUNT_DISABLED` |
+| POST | `/v1/auth/token/refresh` | `{refreshToken, deviceId}` → new token pair. Each refresh token works once: reuse, use from another device, or presenting a revoked token revokes the whole family (`UNAUTHENTICATED`). **Retry grace:** the same device may present the old token again within 60 s of the rotation (`condoride.identity.refresh-retry-grace`) while the token it was exchanged for is unused, for example after a lost response; it gets a new pair and the unused token is revoked, so one live token remains. An expired token is `UNAUTHENTICATED`; a suspended or closed account is `ACCOUNT_DISABLED` and its family is revoked |
+| POST | `/v1/auth/logout` | `{refreshToken}` → 204; revokes the token's family. Always 204, also for an unknown token |
+| GET/PATCH | `/v1/me` | Profile, language, time and calendar display, `roles`, `capabilities`. `ETag: "<version>"`; send `If-Match` on PATCH to reject a concurrent edit (`PRECONDITION_FAILED`, matching as in §1.6). `firstName` and `lastName` lose surrounding space (Unicode: also no-break spaces and invisible format characters), then must be 1–60 characters with no control or invisible formatting characters, `<` or `>`; else `VALIDATION_FAILED` with `errors[{field}]` |
 | PUT | `/v1/me/devices/{deviceId}` | Register a push token |
 | GET/POST/DELETE | `/v1/me/trusted-contacts` | Trusted contacts |
 | GET/POST/DELETE | `/v1/me/saved-places` | Saved places |
 | GET/POST/PATCH/DELETE | `/v1/me/saved-routes` | Saved routes and **route alerts** (each saved route has an `alertsEnabled` flag) |
-| POST | `/v1/me/consents` | Record consent grants and withdrawals |
+| POST | `/v1/me/consents` | Record consent grants and withdrawals. A `TERMS` or `PRIVACY` grant must name the current document version (`/v1/app-config` `policies`), else `VALIDATION_FAILED` with `errors[{field: "grants[i].documentVersion"}]` |
 | POST | `/v1/me/data-export`, `/v1/me/deletion-request` | Data subject rights |
+| GET | `/dev/v1/sms-inbox?phone=` | **Local and test only** (`condoride.sms.provider=dev-inbox`; the application refuses to start with it unless the `local` or `test` profile is active, and the path is public only while the inbox exists). The last SMS sent to a number, so sign-in can be exercised without an SMS aggregator. Not in the OpenAPI document |
 | GET | `/v1/app-config` | Public, cacheable for 5 minutes. `minSupportedVersion`, `latestVersion`, `languages` (`am`, `en`), `defaultLanguage` (`am`), `features` (client-visible flags only, `{key: boolean}`), `policies` (`termsVersion`, `privacyVersion`), `emergencyNumbers` (`[{key, number}]`) |
 
 ### 2.2 Reference data
 
+Reference reads need a user token like the rest of `/v1` (the app loads them after sign-in and caches them; nothing here is personal data, so they may move to public later). They return `Cache-Control: private, max-age=300`; `/v1/communities` and `/v1/vehicle-categories` also return a content `ETag` and answer `If-None-Match` with 304.
+
+Shapes: bilingual names are `nameEn` / `nameAm`; points are `{lat, lng}`; route geometry is GeoJSON `{"type": "LineString", "coordinates": [[lng, lat], …]}`. Null members are omitted.
+
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/v1/communities` | Communities (cacheable, ETag) |
-| GET | `/v1/places?query=&near=&type=` | Place search: Amharic, English and aliases (trigram) |
-| GET | `/v1/pickup-zones?communityId=` | Optional pickup-zone groupings; exact places remain authoritative |
-| GET | `/v1/routes?communityId=` | Active registered routes with direction, reverse-route link, versions and ordered route locations |
-| GET | `/v1/routes/{id}/locations` | Ordered route locations with pickup/drop-off permissions and offsets |
+| GET | `/v1/communities` | PILOT and ACTIVE communities: `[{id, slug, nameEn, nameAm, subcity, woreda, centroid, status, membershipMode}]` (ETag) |
+| GET | `/v1/places?query=&near=lat,lng&type=&communityId=&limit=` | Place search over ACTIVE places: English and Amharic names and aliases (`en`, `am`, `am-Latn` transliterations such as "Megenagna"), ranked by trigram `word_similarity` with a boost for substring matches; `near` biases towards closer places and adds `distanceM` (straight line). Without `query`: nearest first with `near`, else by name. `limit` 1–100 (default 20). Items: `{id, type, communityId, nameEn, nameAm, instructionsEn, instructionsAm, location, pickupAllowed, dropoffAllowed, aliases:[{alias, lang}], distanceM}`. A malformed `near` is `VALIDATION_FAILED` |
+| GET | `/v1/pickup-zones?communityId=` | ACTIVE pickup-zone groupings `[{id, communityId, nameEn, nameAm, centroid, status, placeIds}]`; exact places remain authoritative |
+| GET | `/v1/routes?communityId=` | ACTIVE routes that have a version in effect, as `RouteDetail` (see §2.9): direction, reverse-route link, current version, geometry, ordered locations and service windows |
+| GET | `/v1/routes/{id}/locations` | Ordered locations of the current version of an ACTIVE route: `[{seq, placeId, place:{nameEn, nameAm, type, location}, offsetM, typicalOffsetS, pickupAllowed, dropoffAllowed}]`; `NOT_FOUND` for other routes |
 | GET | `/v1/routes/{id}/timeline` | **Route timeline view**: upcoming departures on this route with seat availability, fares and ETAs |
-| GET | `/v1/vehicle-categories` | Categories |
+| GET | `/v1/vehicle-categories` | Active categories `[{code, nameEn, nameAm, defaultMaxSeats}]`, smallest first (ETag). `defaultMaxSeats` is a default only; each vehicle's capacity comes from verification |
 | POST | `/v1/communities/{id}/membership` | Join a community |
 
 ### 2.3 Discovery (passenger)
@@ -204,6 +210,24 @@ Route alerts are managed through `/v1/me/saved-routes` (§2.1). When a matching 
 
 ### 2.9 Admin (`/admin/v1`, summary)
 
+**Staff sign-in.** Email and password, then a TOTP code (technical design §20.1). The four sign-in endpoints are public; the others need a staff token. Responses carry `Cache-Control: no-store`. Staff tokens (`aud=condo-ride-admin`) never work on `/v1`, and user tokens never work on `/admin/v1`.
+
+| Method | Path | Request → response | Errors |
+|---|---|---|---|
+| POST | `/admin/v1/auth/login` | `{email, password}` → 200 `{mfaToken, mfaTokenExpiresAt, mfaEnrolled}`. `mfaToken` is an opaque 43-character string, valid for 5 minutes and only for the MFA endpoints below; it is not an access token. `mfaEnrolled: false` → continue with `mfa/enrol`; `true` → `mfa/verify` | `INVALID_CREDENTIALS` (401) for an unknown email and a wrong password alike; `ACCOUNT_DISABLED` (403), only after a correct password; `RATE_LIMITED` (10 per email and 30 per IP per 15 min); `VALIDATION_FAILED` |
+| POST | `/admin/v1/auth/mfa/enrol` | `{mfaToken}` → 200 `{secret, otpauthUri}`. `secret` is base32 (32 characters); `otpauthUri` is `otpauth://totp/Condo%20Ride:<email>?secret=…&issuer=Condo%20Ride&algorithm=SHA1&digits=6&period=30`, for a QR code. Only for accounts without MFA; calling it again with the same `mfaToken` replaces the secret | `INVALID_STATE` (409) when MFA is already enrolled; `UNAUTHENTICATED` for an unknown, used, expired or exhausted `mfaToken`; `ACCOUNT_DISABLED` |
+| POST | `/admin/v1/auth/mfa/enrol/confirm` | `{mfaToken, code}` → 200 `StaffSession`. Saves the encrypted secret and marks the account enrolled | `MFA_INVALID` (401) with `attemptsRemaining`; `INVALID_STATE` when `mfa/enrol` was not called with this token, or MFA is already enrolled; `UNAUTHENTICATED`; `ACCOUNT_DISABLED` |
+| POST | `/admin/v1/auth/mfa/verify` | `{mfaToken, code}` → 200 `StaffSession` | `MFA_INVALID` (401) with `attemptsRemaining`; `MFA_REQUIRED` (401) when the account has not enrolled MFA yet (use `mfa/enrol`); `UNAUTHENTICATED`; `ACCOUNT_DISABLED` |
+| GET | `/admin/v1/me` | → 200 `StaffProfile` | `UNAUTHENTICATED` |
+| POST | `/admin/v1/auth/logout` | no body → 204. Revokes the session: the same token gets `401 UNAUTHENTICATED` afterwards | `UNAUTHENTICATED` |
+
+- `code` is 6 digits. Each `mfaToken` allows 5 wrong codes: the fifth returns `MFA_INVALID` with `attemptsRemaining: 0`, and the token is then dead (`UNAUTHENTICATED`); sign in again. A correct code consumes the token. A code that was already accepted once is refused (`MFA_INVALID`), even inside its 30 seconds.
+- `StaffSession` = `{accessToken, accessTokenExpiresAt, staff: StaffProfile}`. The access token lives as long as the session (8 hours); there is no refresh token. Every `/admin/v1` request checks the session, so logout, expiry or a disabled account end it at once (`401 UNAUTHENTICATED`).
+- `StaffProfile` = `{id, email, fullName, roles: [{role, scopeType, scopeId}]}`; `role` is a staff role (`PLATFORM_ADMIN`, `OPERATIONS_MANAGER`, `VERIFICATION_OFFICER`, `FINANCE_OFFICER`, `FINANCE_APPROVER`, `SUPPORT_AGENT`, `SAFETY_OFFICER`, `ANALYST`), `scopeType` is `GLOBAL` or `COMMUNITY`, and `scopeId` is the community id (absent for `GLOBAL`).
+- **Local development:** the `local` profile seeds `admin@condoride.local` / `condo-ride-local-admin` (PLATFORM_ADMIN) into an empty database; the first sign-in enrols MFA.
+
+**Resources** (later milestones):
+
 - **Operations:** `communities`, `places` (including the hub compliance check), `pickup-zones`, `routes` and versions/locations, reverse-route links, `fare-tables` (draft → approval → activate), `directional-pricing-rules`, `commission-rules`, `policies`, `feature-flags`, `notification-templates`.
 - **Drivers and passengers:** `drivers` (queue, review, approve, suspend), `vehicles` (approve capacity), `passengers` (restrict, unrestrict).
 - **Rides:** `rides` (monitor by status/route/direction, cancel, complete-on-behalf with evidence), `bookings` (including segment allocations and en-route participation tracking).
@@ -213,6 +237,43 @@ Route alerts are managed through `/v1/me/saved-routes` (§2.1). When a matching 
 - **Reporting and audit:** `reports/*` including directional demand/supply, peak-hour demand heatmaps, unfulfilled route alerts, `regulatory-exports/*`, `audit-logs`, `approvals` (list, approve, reject).
 
 Every admin mutation writes to `admin.audit_logs`. Endpoints that move money create an `approval_request` when dual control applies, and return `202 PENDING_APPROVAL`.
+
+#### 2.9.1 Geography and routes (M1)
+
+Roles: `PLATFORM_ADMIN` or `OPERATIONS_MANAGER` (others get `403 FORBIDDEN`); community-scoped assignments are not yet enforced. Each mutation runs in one transaction with one audit row (`GEO_COMMUNITY_CREATED|UPDATED`, `GEO_PLACE_CREATED|UPDATED|ALIASES_REPLACED|COMPLIANCE_CHECKED`, `GEO_PICKUP_ZONE_CREATED|UPDATED|PLACES_REPLACED`, `GEO_ROUTE_CREATED|UPDATED|VERSION_CREATED|REVERSE_LINKED|SERVICE_WINDOWS_REPLACED`) holding before/after views. POSTs that create return `201`. In PATCH bodies an absent or `null` member leaves the value unchanged. Rule failures are `VALIDATION_FAILED` with `errors[{field, message}]`; a taken route `code` or community `slug` is `409 INVALID_STATE` with `errors[{field}]`.
+
+Shapes:
+
+- **Community** `{id, slug, nameEn, nameAm, subcity, woreda, centroid:{lat,lng}, status: PLANNED|PILOT|ACTIVE|PAUSED, membershipMode: OPEN|INVITE_CODE|ADMIN_APPROVAL|RESIDENCY_EVIDENCE}`.
+- **Place** `{id, type: HUB|LANDMARK|DESTINATION|STOP, communityId, nameEn, nameAm, instructionsEn, instructionsAm, subcity, woreda, location:{lat,lng}, pickupAllowed, dropoffAllowed, complianceCheckedAt, status: DRAFT|ACTIVE|SUSPENDED|RETIRED, aliases:[{alias, lang: en|am|am-Latn}]}`.
+- **PickupZone** `{id, communityId, nameEn, nameAm, centroid, status, placeIds}`.
+- **RouteSummary** `{id, code, nameEn, nameAm, originCommunityId, directionType: OUTBOUND|RETURN|OTHER, reverseRouteId, status: DRAFT|ACTIVE|PAUSED|RETIRED, stopCount, currentVersion: {id, version, distanceM, typicalDurationS, effectiveFrom, routingSource: OSRM|STRAIGHT_LINE} | null}`. The current version is the newest one already in effect; `STRAIGHT_LINE` means the routing fallback answered, so distances and times are approximate.
+- **RouteDetail** = RouteSummary + `{geometry, locations:[{seq, placeId, place:{nameEn, nameAm, type, location}, offsetM, typicalOffsetS, pickupAllowed, dropoffAllowed}], serviceWindows:[{weekday, start:"HH:mm", end:"HH:mm"}]}` (geometry `null` and locations empty without a current version). Weekday is ISO (Monday = 1); times are Addis Ababa wall-clock.
+
+| Method | Path | Body → response |
+|---|---|---|
+| GET | `/admin/v1/communities` | → `[Community]`, every status |
+| POST | `/admin/v1/communities` | `{slug, nameEn, nameAm, subcity?, woreda?, centroid, status? (PLANNED), membershipMode? (OPEN)}` → Community |
+| PATCH | `/admin/v1/communities/{id}` | any Community member except `id` → Community |
+| GET | `/admin/v1/places?query=&type=&communityId=&status=&cursor=&limit=` | → `{items:[Place], nextCursor}`, by English name |
+| GET | `/admin/v1/places/{id}` | → Place |
+| POST | `/admin/v1/places` | `{type, communityId?, nameEn, nameAm, instructionsEn?, instructionsAm?, subcity?, woreda?, location, pickupAllowed, dropoffAllowed? (true), status? (ACTIVE), aliases?}` → Place. `pickupAllowed: true` is refused until the compliance check has passed |
+| PATCH | `/admin/v1/places/{id}` | any Place member except `id`, `aliases`, `complianceCheckedAt` → Place. `pickupAllowed: true` needs the compliance check; pickup or drop-off must stay allowed |
+| PUT | `/admin/v1/places/{id}/aliases` | `[{alias, lang}]` (replaces the set; a repeated alias is a validation error) → Place |
+| POST | `/admin/v1/places/{id}/compliance-check` | `{note?}` (the note becomes the audit reason) → Place with `complianceCheckedAt` |
+| GET | `/admin/v1/pickup-zones?communityId=&status=` | → `[PickupZone]` |
+| POST | `/admin/v1/pickup-zones` | `{communityId?, nameEn, nameAm, centroid, status? (ACTIVE)}` → PickupZone |
+| PATCH | `/admin/v1/pickup-zones/{id}` | any member except `id`, `placeIds` → PickupZone |
+| PUT | `/admin/v1/pickup-zones/{id}/places` | `{placeIds:[]}` → PickupZone |
+| GET | `/admin/v1/routes?communityId=&status=` | → `[RouteSummary]`, by code |
+| POST | `/admin/v1/routes` | `{code (A-Z 0-9 -, 2–20), nameEn, nameAm, originCommunityId?, directionType}` → RouteSummary (DRAFT) |
+| GET | `/admin/v1/routes/{id}` | → RouteDetail |
+| PATCH | `/admin/v1/routes/{id}` | `{nameEn?, nameAm?, directionType?, status?}` → RouteSummary. DRAFT→ACTIVE needs a version; ACTIVE↔PAUSED; any→RETIRED (final). Other moves are `INVALID_STATE` |
+| POST | `/admin/v1/routes/{id}/versions` | `{locations:[{placeId, pickupAllowed, dropoffAllowed}], effectiveFrom? (now; not in the past)}` → RouteDetail. Rules: 2–50 locations, no repeated or unknown place, all places ACTIVE, each location allows pickup or drop-off, the first allows pickup and the last drop-off, and no location allows what its place does not (pickup only at compliance-checked pickup places). The line is routed through the places; `offsetM = ST_LineLocatePoint × distanceM` and never decreases; `typicalOffsetS` from routed leg durations (proportional on fallback). `INVALID_STATE` on a RETIRED route |
+| GET | `/admin/v1/routes/{id}/versions` | → `[{id, version, distanceM, typicalDurationS, effectiveFrom, routingSource, approvedBy, createdAt, stopCount, current}]`, newest first |
+| POST | `/admin/v1/routes/preview` | `{locations:[…]}` → `{geometry, distanceM, typicalDurationS, routingSource, locations:[{seq, placeId, offsetM, typicalOffsetS}]}`. Nothing is saved; only the structural rules apply (≥ 2 known places, none repeated) so a draft can be drawn while its permissions are being fixed |
+| PUT | `/admin/v1/routes/{id}/reverse` | `{reverseRouteId: uuid \| null}` → RouteSummary. Sets the link on both routes and clears earlier links of either; never to itself or to a RETIRED route; `null` removes the link on both sides |
+| PUT | `/admin/v1/routes/{id}/service-windows` | `[{weekday 1–7, start "HH:mm", end "HH:mm"}]` (replaces the set; `end` after `start`, no overlap on one day) → `[{weekday, start, end}]` |
 
 ## 3. Critical contracts
 
@@ -282,7 +343,7 @@ When there are no results, `emptyState` is `{ "code": "NO_MATCH", "actions": ["S
 
 For a conditional departure, `conditionalDeparture.status` is `CONDITIONAL` and the numeric/revenue fields and decision deadline are populated before booking. Passengers must never discover the condition only after paying.
 
-For rides in `ON_THE_WAY` tab, the `enRoute` block is populated with real-time waiting time and ETA at the passenger's pickup stop.
+Default results mix rides that have not started with rides on the way. For a ride on the way, `enRoute.isEnRoute` is `true` and booking it needs the driver's acceptance. For these rides, the `enRoute` block is populated with real-time waiting time and ETA at the passenger's pickup stop.
 
 ### 3.3 Smart search — `POST /v1/rides/smart-search`
 
@@ -509,7 +570,7 @@ Errors: `BOOKINGS_UNRESOLVED` (lists the bookings without boarded, no-show or ca
   "conditionalDeadlineAt": "2026-12-09T04:00:00Z",
   "maxPickupDistanceMeters": 2500,
   "maxRouteDetourMeters": 3000,
-  "allowJoinInProgress": true,
+  "enRouteBookingEnabled": true,
   "publish": true
 }
 ```
@@ -526,7 +587,9 @@ Errors: `COLLECTION_LOCATION_INVALID`, `ROUTE_INCOMPATIBLE`, `JOURNEY_CONFLICT`,
 { "decisionNote": "Can collect at Summit without delaying confirmed passengers" }
 ```
 
-Acceptance response returns the booking in `HELD` for digital payment or `CONFIRMED` for cash. Rejection/expiry releases all segment allocations exactly once. Errors: `INVALID_STATE`, `PICKUP_NO_LONGER_REACHABLE`, `ROUTE_INCOMPATIBLE`, `DETOUR_LIMIT_EXCEEDED`, `SEATS_UNAVAILABLE`.
+The driver's acceptance is always required; nothing is added automatically. `enRouteBookingEnabled` on publish defaults to `true`. `driverResponseExpiresAt` and, after acceptance, `holdExpiresAt` both end at least 60 s before the pickup ETA (TDR §8.3).
+
+Acceptance response returns the booking in `HELD` for digital payment or `CONFIRMED` for cash. Rejection/expiry releases all segment allocations exactly once. Errors: `INVALID_STATE`, `PICKUP_NOT_REACHABLE`, `ROUTE_INCOMPATIBLE`, `DETOUR_LIMIT_EXCEEDED`, `SEATS_UNAVAILABLE`.
 
 ### 3.12 WebSocket topics
 
@@ -544,10 +607,13 @@ The server authorises every `SUBSCRIBE`. WebSocket messages are hints: clients r
 
 | Code | HTTP | Meaning |
 |---|---|---|
-| `VALIDATION_FAILED` | 400 | Field errors in `errors[]` |
+| `VALIDATION_FAILED` | 400 | Field errors in `errors[]`. Also a database check or not-null rule that validation missed (`errors` empty) |
 | `MALFORMED_REQUEST` | 400 | Unreadable body, wrong parameter type or missing parameter |
 | `IDEMPOTENCY_KEY_REQUIRED` | 400 | Missing or malformed `Idempotency-Key` on an (I) endpoint |
 | `UNAUTHENTICATED` / `TOKEN_EXPIRED` | 401 | |
+| `OTP_INVALID` / `OTP_EXPIRED` / `OTP_ATTEMPTS_EXCEEDED` | 400 | Sign-in code wrong (`attemptsRemaining`), past its 5 minutes, or locked after 5 wrong tries |
+| `ACCOUNT_DISABLED` | 403 | The account is suspended or closed (sign-in and token refresh) |
+| `INVALID_CREDENTIALS` / `MFA_REQUIRED` / `MFA_INVALID` | 401 | Staff sign-in: wrong email or password; MFA not enrolled yet; wrong or reused code (`attemptsRemaining`). An unusable `mfaToken` is `UNAUTHENTICATED` |
 | `FORBIDDEN` / `NOT_OWNER` | 403 | Role or ownership check failed |
 | `NOT_FOUND` | 404 | Also returned for resources the caller may not see (avoids enumeration) |
 | `IDEMPOTENCY_KEY_REUSED` | 409 | |
@@ -564,9 +630,9 @@ The server authorises every `SUBSCRIBE`. WebSocket messages are hints: clients r
 | `COLLECTION_LOCATION_INVALID`, `INVALID_DEPARTURE_POLICY` | 422 | Journey publication validation |
 | `HOLD_EXPIRED`, `BOOKING_NOT_HELD`, `METHOD_UNAVAILABLE`, `PROVIDER_UNAVAILABLE` | 409 / 503 | Payment |
 | `PREPAID_LIMIT_EXCEEDED`, `PAYOUT_BELOW_MINIMUM`, `PAYOUT_DESTINATION_COOLING_OFF` | 422 | Driver finance |
-| `BOOKINGS_UNRESOLVED`, `INVALID_STATE` | 409 | Ride operations |
+| `BOOKINGS_UNRESOLVED`, `INVALID_STATE` | 409 | Ride operations. `INVALID_STATE` is also a state-machine move that is not allowed (for example a route status change) and a unique natural key already in use (route `code`, community `slug`; with `errors[{field}]`). Any other unique, foreign-key or exclusion conflict with stored data is `INVALID_STATE` without `errors` |
 | `FEATURE_DISABLED` | 403 | Flag-gated capability (for example wallet top-ups) |
-| `RATE_LIMITED` | 429 | |
+| `RATE_LIMITED` | 429 | `Retry-After` header and `retryAfterSeconds` member |
 | `PENDING_APPROVAL` | 202 | Admin dual control |
 | `INTERNAL_ERROR` / `SERVICE_UNAVAILABLE` | 500 / 503 | Unexpected failure; quote the `correlationId` to support |
 

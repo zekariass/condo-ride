@@ -6,7 +6,7 @@
 # together with the migration. CI runs this script and fails if the checked-in code differs.
 #
 # Environment (defaults match infra/docker-compose.yml):
-#   CODEGEN_PG_HOST, CODEGEN_PG_PORT, CODEGEN_PG_USER, CODEGEN_PG_PASSWORD
+#   CODEGEN_PG_HOST, CODEGEN_PG_PORT, CODEGEN_PG_USER, CODEGEN_PG_PASSWORD, CODEGEN_DB
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -15,7 +15,7 @@ HOST="${CODEGEN_PG_HOST:-127.0.0.1}"
 PORT="${CODEGEN_PG_PORT:-55432}"
 USER_NAME="${CODEGEN_PG_USER:-condoride}"
 PASSWORD="${CODEGEN_PG_PASSWORD:-condoride}"
-DB="condoride_codegen"
+DB="${CODEGEN_DB:-condoride_codegen}"   # override when two checkouts regenerate at the same time
 
 export PGPASSWORD="$PASSWORD"
 psql -h "$HOST" -p "$PORT" -U "$USER_NAME" -d postgres -v ON_ERROR_STOP=1 -q \

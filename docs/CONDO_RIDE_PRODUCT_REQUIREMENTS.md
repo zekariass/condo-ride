@@ -233,7 +233,7 @@ Use these terms consistently in code, UI copy and documentation.
 | Recurring schedule | A driver's template that generates separate ride instances for selected days on a specific route. A schedule is never bookable itself. **[AGREED]** |
 | Recurring seat booking | A passenger's standing reservation on a recurring schedule that generates a separate booking for each ride instance. |
 | Booking | A passenger's reservation of one or more seats on one ride instance between two stops on its route. |
-| En-route booking | A booking made on a ride that is already active (published, departing soon, or in progress), at an upcoming stop where seats are still available. The driver must confirm en-route bookings. |
+| En-route booking | A booking made on a ride that has **already started** (`IN_PROGRESS`), at an upcoming stop where seats are still available. The driver must accept it. |
 | Search criteria | The shared ride criteria (route or origin/destination stops, time window, seats, vehicle preference, maximum fare, payment preference) used by all discovery paths. |
 | Route alert | A passenger's saved search that triggers a notification when a matching ride is published. |
 | Candidate | Any ride shown in search results. A candidate is never a booking. |
@@ -395,15 +395,17 @@ A driver who is unverified, offline, cash-ineligible for a cash passenger, lacki
 
 ### 10.7 En-route booking
 
-A core feature from the MVP. When a ride is **published, departing soon, or in progress**, passengers may book seats at **upcoming stops** on that ride, provided:
+A core feature from the MVP: Condo Ride is **not only for rides booked in advance**. A passenger can join a ride that has **already started** at an **upcoming stop**, if seats are free going their way and the driver accepts. Rides on the way are shown on Home and in results beside scheduled rides, not only in a separate tab. A passenger may ask when:
 
-1. The pickup stop is still ahead of the vehicle (not yet passed) or the ride hasn't departed yet.
+1. The pickup stop is still ahead of the vehicle, with enough time for the driver to answer (default: at least 3 minutes away).
 2. The passenger's destination stop comes after the pickup stop on the route.
 3. Enough seats are available on every route section between the pickup and drop-off stops.
 4. Pickup and drop-off are permitted at those stops.
 5. The driver has no conflicting state.
 
-**Driver confirmation is required** for en-route bookings on rides that are already `IN_PROGRESS`, because the driver must confirm the pickup is still reachable. For rides that are `PUBLISHED` or `READY_TO_DEPART`, en-route bookings are instant-confirm by default (the driver accepted bookings by publishing the ride).
+**The driver must accept every en-route booking.** It is never added automatically. Before a ride starts (`PUBLISHED` or `READY_TO_DEPART`), a booking is an `ADVANCE` booking and confirms instantly, because the driver accepted bookings by publishing the ride.
+
+This is not on-demand matching: the ride keeps its platform route, stops and fares, and the passenger chooses the ride. Joining is on by default for every ride; the driver can turn it off for a ride, and operations can turn it off for a route.
 
 **What passengers see for en-route rides:**
 
@@ -510,9 +512,9 @@ The system distinguishes two participation types:
 - Standard digital/wallet booking: choosing the payment method creates a **seat hold** (default 10 minutes) while the passenger completes payment. The booking is confirmed only after backend payment verification.
 - Standard cash booking: confirms immediately (no payment hold), subject to driver cash eligibility under lock.
 - En-route booking on an active ride:
-  1. The booking enters `PENDING_DRIVER_APPROVAL` with seats temporarily reserved and a driver response deadline (default 2 minutes).
+  1. The booking enters `PENDING_DRIVER_APPROVAL` with seats temporarily reserved and a driver response deadline (default 2 minutes, always ending at least 1 minute before the vehicle reaches the pickup).
   2. No payment is taken before driver acceptance.
-  3. If the driver accepts, cash confirms immediately; digital/wallet moves to `HELD` for the normal payment window.
+  3. If the driver accepts, cash confirms immediately; digital/wallet moves to `HELD` for a **shorter payment window** that ends before the vehicle reaches the pickup. The driver is told to stop only once the booking is confirmed.
   4. If the driver rejects or the deadline expires, seats are released exactly once and the passenger is notified with alternatives.
 - Gateway mobile-money payments are treated as **immediate capture**, not authorise-then-capture, unless a provider confirms support for holds (`D-08`). Fares are collected at booking and refunded according to policy.
 - **Late payment confirmation:** if payment succeeds after the hold expired, the system confirms the booking if seats remain on all sections; otherwise it refunds automatically (to the original method, or as wallet credit where enabled and accepted) and notifies the passenger.
@@ -641,7 +643,7 @@ Application → document upload (camera capture, compressed) → review by a ver
 
 Manifest (offline-capable) → "Ready to depart" → boarding verification per booking → mark no-shows after the grace period → start ride → live location shared with booked passengers and trusted-contact links → ordered drop-offs → confirm cash collected per cash booking → complete ride. The completion screen shows the commission, any commission-free reward applied, and the updated liability and cash eligibility.
 
-**En-route booking requests** arrive as push notifications during the ride. The driver sees: passenger pickup stop, number of stops away, estimated time to reach that stop, seats requested, and fare. The driver accepts or rejects. Rejecting has no penalty.
+**En-route booking requests** arrive during the ride as a full-width card with a sound and large Accept and Decline buttons, usable at a glance while driving (D05a), and as a push notification when the app is in the background. Requests are shown one at a time, soonest pickup first. The driver sees: passenger pickup stop, number of stops away, estimated time to reach that stop, seats requested, and fare. The driver accepts or rejects. Rejecting has no penalty.
 
 ### 15.4 Earnings forecast
 
@@ -858,7 +860,7 @@ The full plan, dependencies and exit criteria are in the roadmap document.
 | AC-21 | Admins configure fares, commission, directional pricing rules, policies, cash limits, matching weights and reward rules without deployment; sensitive actions are permissioned and audited. | MVP |
 | AC-22 | An expired mandatory document blocks new publishing. | MVP |
 | AC-23 | Screens never present a candidate as confirmed; booking, payment and refund states are clearly distinguished. | MVP |
-| AC-24 | En-route booking is offered only when the pickup stop is still ahead of the vehicle and segment seats are available; the driver can accept or reject for active rides. | MVP |
+| AC-24 | A passenger can join a ride that has already started, only when the pickup stop is still ahead of the vehicle and seats are free on every section of their trip. The booking confirms only after the driver accepts; declining, no answer, or passing the stop releases the seats and charges nothing. | MVP |
 | AC-25 | Outbound and return journeys have independent bookings, inventory, pricing, cancellation and completion even when linked. | MVP |
 | AC-26 | Directional analytics report demand, completed journeys, seats, occupancy, unmatched alerts, availability, fares, earnings, cancellations and outbound/return imbalance. | MVP |
 | AC-27 | Fares are set by the platform and shown to passengers including all taxes; drivers see net earnings before publishing. | MVP |

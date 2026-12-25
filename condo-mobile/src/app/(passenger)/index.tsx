@@ -24,7 +24,7 @@ export default function Home() {
     afternoon: m.home.greetingAfternoon,
     evening: m.home.greetingEvening,
   }[greetingPeriod(now)];
-  const name = session.status === 'signedIn' ? session.firstName : '';
+  const name = session.status === 'signedIn' ? (session.user.firstName ?? '') : '';
 
   return (
     <View style={styles.root}>
@@ -69,7 +69,7 @@ export default function Home() {
           {config.data?.features.en_route_booking ? ` · ${m.home.enRouteOn}` : ''}
         </AppText>
 
-        <AppText variant="heading">{m.home.departingSoon}</AppText>
+        <AppText variant="heading">{m.home.ridesNearYou}</AppText>
         <Card>
           <EmptyState icon="car" title={m.common.comingSoon} body={m.home.noRidesYet} />
         </Card>

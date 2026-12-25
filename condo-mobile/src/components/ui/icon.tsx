@@ -5,6 +5,7 @@ import { colors } from '@/theme/tokens';
 
 /** The app's icon set: SF Symbols on iOS, Material Symbols on Android and web. */
 const ICONS = {
+  back: { ios: 'arrow.left', android: 'arrow_back', web: 'arrow_back' },
   home: { ios: 'house', android: 'home', web: 'home' },
   ticket: { ios: 'ticket', android: 'confirmation_number', web: 'confirmation_number' },
   bell: { ios: 'bell', android: 'notifications', web: 'notifications' },

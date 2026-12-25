@@ -6,20 +6,31 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
+import org.junit.jupiter.api.extension.ExtendWith;
+
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.ActiveProfiles;
 
 /**
  * Full application context on Testcontainers PostGIS + Redis, with MockMvc. Every integration test uses exactly
- * this annotation so they all share one cached context (and one pair of containers).
+ * this annotation so they all share one cached context (and one pair of containers). The {@code test} profile is
+ * active (development-only beans such as the dev SMS inbox require {@code local} or {@code test}), and rate-limit
+ * counters are cleared before each test ({@link RateLimitIsolation}).
  */
 @Documented
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
-@SpringBootTest(properties = { "springdoc.api-docs.enabled=true", "spring.quartz.auto-startup=false" })
+@SpringBootTest(properties = { "springdoc.api-docs.enabled=true", "spring.quartz.auto-startup=false",
+		"condoride.auth.allow-ephemeral-signing-key=true", "condoride.identity.otp.pepper=test-pepper",
+		"condoride.sms.provider=dev-inbox", "condoride.routing.provider=straight-line",
+		// Test-only: the publicly known development key (FieldCipher.DEV_KEY_BASE64).
+		"condoride.crypto.data-encryption-key=TE9DQUwtREVWLU9OTFktZGF0YS1lbmNyeXB0aW9uISE=" })
+@ActiveProfiles("test")
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
+@ExtendWith(RateLimitIsolation.class)
 public @interface IntegrationTest {
 
 }

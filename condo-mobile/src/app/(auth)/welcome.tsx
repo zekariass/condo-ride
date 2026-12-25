@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText, Button, Icon } from '@/components/ui';
@@ -8,20 +8,23 @@ import { useI18n } from '@/i18n/i18n';
 import { useSession } from '@/session/session';
 import { colors, radius, spacing } from '@/theme/tokens';
 
-/** P01 Welcome (Figma node 21:2): brand, language switch, value proposition, get started / drive. */
+/**
+ * P01 Welcome (Figma node 21:2): brand, language switch, value proposition, get started / drive.
+ * Both actions start phone sign-in; driver onboarding follows sign-in (M2).
+ */
 export default function Welcome() {
   const { m, language, setLanguage } = useI18n();
-  const { devSignIn } = useSession();
-  const [notice, setNotice] = useState(false);
+  const router = useRouter();
+  const { devPreviewDriver } = useSession();
   const { dev, lang } = useLocalSearchParams<{ dev?: string; lang?: string }>();
 
-  // Development builds only: `…/--/welcome?dev=passenger|driver&lang=am|en` signs in as the preview user
-  // (used for simulator checks without tapping).
+  // Development builds only: `…/--/welcome?lang=am|en` sets the language and `dev=driver` opens the driver
+  // preview (simulator checks without tapping). Passenger checks use real sign-in: `…/--/phone?phone=…`.
   useEffect(() => {
     if (!__DEV__) return;
     if (lang === 'am' || lang === 'en') setLanguage(lang);
-    if (dev === 'passenger' || dev === 'driver') devSignIn(dev);
-  }, [dev, lang, devSignIn, setLanguage]);
+    if (dev === 'driver') devPreviewDriver();
+  }, [dev, lang, devPreviewDriver, setLanguage]);
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -64,17 +67,11 @@ export default function Welcome() {
       </View>
 
       <View style={styles.actions}>
-        <Button label={m.welcome.getStarted} onPress={() => setNotice(true)} />
-        <Button label={m.welcome.drive} variant="outlineOnTeal" icon="car" onPress={() => setNotice(true)} />
-        {notice ? (
-          <AppText variant="caption" color={colors.onTealMuted} align="center">
-            {m.welcome.signInSoon}
-          </AppText>
-        ) : null}
+        <Button label={m.welcome.getStarted} onPress={() => router.push('/phone')} />
+        <Button label={m.welcome.drive} variant="outlineOnTeal" icon="car" onPress={() => router.push('/phone')} />
         {__DEV__ ? (
           <View style={styles.dev}>
-            <Button label={m.welcome.devPreviewPassenger} variant="ghostOnTeal" onPress={() => devSignIn('passenger')} />
-            <Button label={m.welcome.devPreviewDriver} variant="ghostOnTeal" onPress={() => devSignIn('driver')} />
+            <Button label={m.welcome.devPreviewDriver} variant="ghostOnTeal" onPress={devPreviewDriver} />
           </View>
         ) : null}
       </View>

@@ -2,8 +2,9 @@ import { Suspense } from "react";
 
 import { NAV } from "./nav";
 import { NavLink, NavLinkFallback } from "./nav-link";
+import { StaffCard, StaffCardSkeleton } from "./staff-card";
 
-/** A01 sidebar (Figma node 26:6): brand, grouped navigation. */
+/** A01 sidebar (Figma node 26:6): brand, grouped navigation, signed-in staff member with sign-out. */
 export function Sidebar() {
   return (
     <aside className="sticky top-0 flex h-screen w-62 shrink-0 flex-col gap-1 overflow-y-auto bg-sidebar px-4 py-5">
@@ -39,6 +40,12 @@ export function Sidebar() {
           </div>
         ))}
       </nav>
+      <div className="mt-auto pt-4">
+        {/* Reads the session cookie, so it streams in behind its own boundary. */}
+        <Suspense fallback={<StaffCardSkeleton />}>
+          <StaffCard />
+        </Suspense>
+      </div>
     </aside>
   );
 }

@@ -1,9 +1,12 @@
 /**
  * Typed API client generated from api/openapi.json (`npm run api:types`).
  * Base URL: EXPO_PUBLIC_API_URL, or in development the machine running Metro on port 8095.
+ *
+ * Every request carries Accept-Language. Once the session registers an AuthHandler, requests outside /v1/auth/
+ * also carry the access token; a 401 triggers one refresh and one retry (technical design §20.1).
  */
 import Constants from 'expo-constants';
-import createClient, { type Middleware } from 'openapi-fetch';
+import createClient from 'openapi-fetch';
 
 import type { Language } from '@/lib/format';
 
@@ -28,12 +31,14 @@ export interface Problem {
   detail?: string;
   correlationId?: string;
   errors?: { field: string; message: string }[];
+  /** OTP_INVALID. */
+  attemptsRemaining?: number;
+  /** RATE_LIMITED. */
+  retryAfterSeconds?: number;
 }
 
 export class ApiError extends Error {
-  constructor(
-    readonly problem: Problem,
-  ) {
+  constructor(readonly problem: Problem) {
     super(problem.code);
     this.name = 'ApiError';
   }
@@ -43,43 +48,82 @@ export class ApiError extends Error {
   }
 }
 
+/** The request never reached the server (offline, DNS, timeout). */
+export const NETWORK_ERROR = 'NETWORK_ERROR';
+
 export function isProblem(value: unknown): value is Problem {
   return typeof value === 'object' && value !== null && typeof (value as Problem).code === 'string';
 }
 
+/** Provided by the session; keeps this module free of session imports. */
+export interface AuthHandler {
+  /** A usable access token, refreshing first when it is about to expire; null when signed out. */
+  accessToken(): Promise<string | null>;
+  /** The server rejected `rejected`: refresh once (shared by concurrent callers) and return the new token. */
+  refreshAfterRejection(rejected: string): Promise<string | null>;
+}
+
 let currentLanguage: Language = 'am';
-let accessTokenProvider: () => string | null = () => null;
+let auth: AuthHandler | null = null;
 
 /** Called by the i18n provider so every request carries Accept-Language. */
 export function setApiLanguage(language: Language): void {
   currentLanguage = language;
 }
 
-/** Called by the session once authentication exists (M1). */
-export function setAccessTokenProvider(provider: () => string | null): void {
-  accessTokenProvider = provider;
+export function setAuthHandler(handler: AuthHandler | null): void {
+  auth = handler;
 }
 
-const headers: Middleware = {
-  onRequest({ request }) {
-    request.headers.set('Accept-Language', currentLanguage);
-    const token = accessTokenProvider();
-    if (token) request.headers.set('Authorization', `Bearer ${token}`);
-    return request;
-  },
-};
+/** Sign-in endpoints authenticate by their body, never by a bearer token. */
+const AUTH_ENDPOINTS = '/v1/auth/';
 
-export const api = createClient<paths>({ baseUrl: resolveBaseUrl() });
-api.use(headers);
+async function send(request: Request): Promise<Response> {
+  request.headers.set('Accept-Language', currentLanguage);
+  if (!auth || request.url.includes(AUTH_ENDPOINTS)) return fetch(request);
 
-/** Unwraps an openapi-fetch result: returns data or throws ApiError. */
+  const token = await auth.accessToken();
+  if (!token) return fetch(request);
+
+  const retry = request.clone();
+  request.headers.set('Authorization', `Bearer ${token}`);
+  const response = await fetch(request);
+  if (response.status !== 401) return response;
+
+  const fresh = await auth.refreshAfterRejection(token);
+  if (!fresh) return response;
+  retry.headers.set('Authorization', `Bearer ${fresh}`);
+  return fetch(retry);
+}
+
+export const api = createClient<paths>({ baseUrl: resolveBaseUrl(), fetch: send });
+
+/**
+ * Server clock minus device clock, from a response's Date header, so expiries and countdowns ignore a wrong
+ * phone clock. 0 (trust the phone) when the header is missing or unparseable. Read it as soon as the response
+ * arrives.
+ */
+export function clockOffset(response: Response): number {
+  const serverNow = Date.parse(response.headers.get('Date') ?? '');
+  return Number.isNaN(serverNow) ? 0 : serverNow - Date.now();
+}
+
+/** Unwraps an openapi-fetch result: returns data or throws ApiError (code NETWORK_ERROR when offline). */
 export async function unwrap<T>(
   result: Promise<{ data?: T; error?: unknown; response: Response }>,
 ): Promise<T> {
-  const { data, error, response } = await result;
+  let outcome: { data?: T; error?: unknown; response: Response };
+  try {
+    outcome = await result;
+  } catch {
+    throw new ApiError({ status: 0, code: NETWORK_ERROR });
+  }
+  const { data, error, response } = outcome;
   if (error !== undefined || !response.ok) {
     throw new ApiError(
-      isProblem(error) ? error : { status: response.status, code: response.status >= 500 ? 'INTERNAL_ERROR' : 'MALFORMED_REQUEST' },
+      isProblem(error)
+        ? error
+        : { status: response.status, code: response.status >= 500 ? 'INTERNAL_ERROR' : 'MALFORMED_REQUEST' },
     );
   }
   return data as T;

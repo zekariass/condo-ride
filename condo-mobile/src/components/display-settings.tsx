@@ -2,12 +2,30 @@ import { StyleSheet, View } from 'react-native';
 
 import { Card, Chip, AppText } from '@/components/ui';
 import { useI18n } from '@/i18n/i18n';
+import { useSession } from '@/session/session';
 import { formatDate, formatTime } from '@/lib/format';
 import { colors, spacing } from '@/theme/tokens';
 
-/** Language, clock and calendar choices with a live preview (shared by the passenger and driver account tabs). */
+/**
+ * Language, clock and calendar choices with a live preview (shared by the passenger and driver account tabs).
+ * A choice applies at once on this phone and is saved to the account.
+ */
 export function DisplaySettings() {
-  const { m, language, clock, calendar, setLanguage, setClock, setCalendar } = useI18n();
+  const i18n = useI18n();
+  const { m, language, clock, calendar } = i18n;
+  const { savePreferences } = useSession();
+  const setLanguage = (value: typeof language) => {
+    i18n.setLanguage(value);
+    if (value !== language) savePreferences({ language: value });
+  };
+  const setClock = (value: typeof clock) => {
+    i18n.setClock(value);
+    if (value !== clock) savePreferences({ clock: value });
+  };
+  const setCalendar = (value: typeof calendar) => {
+    i18n.setCalendar(value);
+    if (value !== calendar) savePreferences({ calendar: value });
+  };
   const now = new Date();
 
   return (

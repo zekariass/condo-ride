@@ -12,6 +12,29 @@ spring:
     redis:
       url: redis://127.0.0.1:56379
 
+condoride:
+  auth:
+    allow-ephemeral-signing-key: true
+  identity:
+    otp:
+      pepper: local-only-otp-pepper
+  crypto:
+    # LOCAL DEVELOPMENT ONLY: a fixed, publicly known key (FieldCipher.DEV_KEY_BASE64). Refused under staging/prod.
+    data-encryption-key: TE9DQUwtREVWLU9OTFktZGF0YS1lbmNyeXB0aW9uISE=
+  staff:
+    # Seeded into an empty database: sign in to condo-admin with admin@condoride.local / condo-ride-local-admin,
+    # then enrol an authenticator app (MFA is required from the first sign-in). Refused under staging/prod.
+    bootstrap:
+      email: ${CONDO_BOOTSTRAP_ADMIN_EMAIL:admin@condoride.local}
+      password: ${CONDO_BOOTSTRAP_ADMIN_PASSWORD:condo-ride-local-admin}
+      full-name: ${CONDO_BOOTSTRAP_ADMIN_FULL_NAME:Local Admin}
+  # Sign-in codes are kept in memory: curl "http://localhost:8095/dev/v1/sms-inbox?phone=%2B251911234567"
+  sms:
+    provider: dev-inbox
+  # OSRM from infra/docker-compose.yml (--profile routing); when it is not running the straight-line fallback answers.
+  routing:
+    base-url: http://127.0.0.1:55000
+
 springdoc:
   api-docs:
     enabled: true

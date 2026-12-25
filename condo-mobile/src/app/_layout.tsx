@@ -17,10 +17,6 @@ SplashScreen.preventAutoHideAsync();
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts(APP_FONTS);
 
-  useEffect(() => {
-    if (fontsLoaded || fontError) SplashScreen.hideAsync();
-  }, [fontsLoaded, fontError]);
-
   // Without fonts the system font is used; never block the app on a font failure.
   if (!fontsLoaded && !fontError) return null;
 
@@ -45,8 +41,16 @@ export default function RootLayout() {
  */
 function RootNavigator() {
   const { session, canDrive } = useSession();
+  const restoring = session.status === 'restoring';
   const signedIn = session.status === 'signedIn';
   const driving = signedIn && session.mode === 'driver' && canDrive;
+
+  // The splash stays up while the stored session is restored, so a signed-in person never sees the welcome screen flash.
+  useEffect(() => {
+    if (!restoring) SplashScreen.hideAsync();
+  }, [restoring]);
+
+  if (restoring) return null;
 
   return (
     <>

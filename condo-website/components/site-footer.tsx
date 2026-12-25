@@ -8,7 +8,7 @@ export function SiteFooter() {
         <div className="flex flex-col gap-3">
           <Logo />
           <p className="max-w-sm text-sm text-night-text">
-            Scheduled shared rides for condominium communities in Addis Ababa.
+            Shared rides on fixed routes for condominium communities in Addis Ababa.
           </p>
         </div>
         <p className="text-xs text-night-muted">© 2026 Condo Ride</p>

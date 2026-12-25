@@ -19,7 +19,7 @@ disagree, fix one of them in the same change — never leave them drifting.
 
 ## 1. Non-negotiable rules (from the docs and the founder)
 
-- **Route-based, schedule-first.** No instant/on-demand matching, no flexible destinations, no driver dispatch. Every ride has a platform route and a departure time. En-route booking is first-class but needs driver acceptance. (TDR §1.7, PRD)
+- **Route-based, schedule-first.** No instant/on-demand matching, no flexible destinations, no driver dispatch. Every ride has a platform route and a departure time. **Not only scheduled:** passengers can join a ride that has already started when seats are free going their way and the driver accepts. (Founder, 2026-12-25; TDR §1.7, §8.3; PRD §10.7)
 - **Pricing is platform-controlled.** Minimum + distance, or fixed fare per route/section. No driver fare adjustment. (TDR §12, D-34)
 - **Modular monolith**, one Spring Boot artifact, one PostgreSQL schema per module, cross-module access only through application services or events. (TDR §6)
 - **jOOQ, not JPA.** Flyway forward-only migrations. jOOQ classes generated from the migrated schema.
@@ -30,16 +30,16 @@ disagree, fix one of them in the same change — never leave them drifting.
 - **UI follows the Figma designs** (Option A: teal `#0D7377`, amber `#F5A623`, Inter, 12–16 px radius, Uber-like map + bottom sheet). Any screen not yet in Figma gets designed there first, then built.
 - **Expo SDK 58 / Next.js 16.5 / Spring Boot 4.2 are newer than my training data.** Read the versioned docs (see each app's `AGENTS.md`) before using an API; pin every library and check compatibility before adding it.
 
-## 2. Current state (2026-12-24, end of M0 session)
+## 2. Current state (2026-12-25, M1 done, M2 next)
 
 | Area | State |
 |---|---|
-| `condo-backend-api` | M0 foundations: shared kernel, 17 module skeletons + Modulith verification, Flyway V1–V4, jOOQ codegen (checked in), outbox, idempotency, problem details, OpenAPI export, `GET /v1/app-config`. 46 tests green. Runs on port **8095**. |
-| `condo-mobile` | Brand theme, base components, i18n AM/EN, Ethiopian time/calendar utility, API client, `(auth)`/`(passenger)`/`(driver)` shells. Checked on the iOS simulator in both languages. |
+| `condo-backend-api` | M0 foundations plus M1: phone OTP sign-in, ES256 JWT, rotating refresh tokens with reuse detection, `/v1/me`, devices, consents, dev SMS inbox (V5); `admin.audit_logs` + `AuditTrail` (V6); geo (communities, places with trigram search, pickup zones, routes → versions → ordered locations with offsets, service windows), `fleet.vehicle_categories`, OSRM `RoutingProvider` with a labelled straight-line fallback, public reads + admin CRUD, local dev seed (V7); staff realm: email + Argon2id password + TOTP MFA, 8-hour revocable sessions, `FieldCipher` (AES-GCM), bootstrap admin (V8); security review fixes (V9). 177 tests green. Runs on port **8095**. |
+| `condo-mobile` | Brand theme, base components, i18n AM/EN, Ethiopian time/calendar utility, `(auth)`/`(passenger)`/`(driver)` shells, real phone sign-in (P01 → P02a → P02) with session restore (8 s timeout, offline profile) and token refresh (single-flight, sign-out epoch, server-clock expiry). 63 unit tests. Checked on the iOS simulator. |
 | `condo-website` | Tokens + header/hero/footer shell (W01 hero). |
-| `condo-admin` | Scaffolded: A01 sidebar shell + placeholder pages for every section. Port 3100. |
-| Infra / CI | `infra/docker-compose.yml` (PostGIS, Redis, SeaweedFS S3, OSRM); GitHub Actions written for backend, jOOQ drift, OpenAPI drift, mobile and web — **not yet run on GitHub** (nothing pushed). |
-| Design | 26 screens in Figma: passenger P01–P15, driver D01–D07, admin A01–A03, website W01. |
+| `condo-admin` | A01 sidebar shell; staff sign-in with MFA; A03 routes & stops editor; A04 places; types generated from the API (`npm run api:types`). Other sections are placeholders. Port 3100. |
+| Infra / CI | `infra/docker-compose.yml` (PostGIS, Redis, SeaweedFS S3, OSRM); GitHub Actions for backend, jOOQ drift, OpenAPI drift, mobile and web — green on the first push (`5aba0c6`). |
+| Design | Figma: passenger P01–P15 + P02a, P12a, P12b; driver D01–D07 + D05a; admin A00a–A00c, A01–A04; website W01. |
 
 **Local machine prerequisites found:**
 - [x] JDK **25** — Homebrew `openjdk@25` (keg-only): `export JAVA_HOME=/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home`.
@@ -58,7 +58,7 @@ disagree, fix one of them in the same change — never leave them drifting.
 | W-3 | jOOQ codegen | **Changed:** `scripts/jooq-codegen.sh` migrates a throwaway DB and regenerates `src/main/jooq`; generated code **is committed**; CI regenerates and fails on drift | Normal builds need no database; reviewers see schema changes in the diff |
 | W-4 | PostGIS in jOOQ | Custom `Binding` to JTS geometries; spatial predicates as typed SQL helpers | TDR §19 assumption: no built-in PostGIS in jOOQ OSS |
 | W-5 | API contract | springdoc (or the Boot-4-compatible equivalent) → `api/openapi.json`, checked in; TS types via `openapi-typescript` + `openapi-fetch` for mobile and admin | TDR §4 |
-| W-6 | Auth tokens | EdDSA-signed JWT (15 min) issued by the backend, validated by the resource-server starter; rotating hashed refresh tokens with family reuse detection | TDR §20.1 |
+| W-6 | Auth tokens | **ES256**-signed JWT (15 min) issued by the backend, validated by the resource-server starter; rotating hashed refresh tokens bound to the device, with family reuse detection. Changed from EdDSA in M1: Nimbus needs Google Tink for Ed25519. Key: P-256 JWK in `CONDO_JWT_SIGNING_JWK` (`scripts/generate-signing-key.sh`) | TDR §20.1 |
 | W-7 | SMS / OTP | `SmsProvider` interface; `LoggingSmsProvider` locally (OTP printed to the log in `local` only) | D-24 still open |
 | W-8 | Routing | `RoutingProvider` interface; OSRM container with an Ethiopia/Addis OSM extract locally; straight-line fallback clearly labelled | D-23 |
 | W-9 | Mobile maps | Spike both **MapLibre React Native** (OSM tiles) and **react-native-maps** in M0 on an Android dev build; pick one and record it | D-23; maps need a dev build, not Expo Go |
@@ -68,8 +68,12 @@ disagree, fix one of them in the same change — never leave them drifting.
 | W-13 | Mobile data layer | TanStack Query, `expo-secure-store` for tokens, i18n with AM/EN catalogues, `jest-expo` for unit tests | TDR §17 |
 | W-14 | One mobile app, two roles | Route groups `(auth)`, `(passenger)`, `(driver)`; driver tabs appear only when `/v1/me` capabilities allow. Figma's driver screens become the `(driver)` group | TDR §17 |
 | W-16 | Database version | PostgreSQL **18** + PostGIS 3.6 | Open-source jOOQ supports only the latest PostgreSQL; hosting (D-25) must offer 18 |
-| W-17 | Dev preview sign-in | `__DEV__`-only "Developer preview" buttons and `…/--/welcome?dev=passenger\|driver&lang=am\|en` deep link until OTP sign-in (M1) | Removed when M1 lands |
+| W-17 | Dev preview sign-in | Passenger preview removed in M1 (real sign-in; simulator checks use `…/--/phone?phone=0911234567`, which reads the code from the dev SMS inbox). `__DEV__`-only **driver** preview (`…/--/welcome?dev=driver`) stays until driver onboarding | Removed in M2 |
 | W-15 | Seed data | Dev-only seed (Ayat, CMC, Megenagna, Meskel Sq., Bole, Summit, Piassa; routes R-12/R-07/R-15/R-03) with **sample** coordinates, loaded by a `local` profile, never in production | Real gazetteer comes from Phase 0 (D-02) |
+| W-18 | Staff roles | `PLATFORM_ADMIN` does **not** include other roles; finance and similar roles are granted explicitly | Confirmed by the founder, 2026-12-25 |
+| W-19 | Browsing before sign-in | Not in the MVP: routes and places need a signed-in user | The app starts with sign-in; revisit if the website should show routes |
+| W-20 | Pickup radius | Fixed 150 m circle in the admin editor, display only | Add a field per place if operations needs it |
+| W-21 | Production map tiles | Hosted provider or self-hosted OSM tiles, chosen with hosting (D-23/D-25); public OSM tiles in development only | Must be settled before the pilot |
 
 ## 4. Target repository layout
 
@@ -136,28 +140,31 @@ Figma screen IDs are in brackets.
 - [x] `condo-website`: tokens + layout shell.
 
 **CI**
-- [ ] GitHub Actions: backend verify (Testcontainers), jOOQ drift, OpenAPI diff, mobile typecheck/lint/test + API types drift, admin + website lint/typecheck/build. **Written; green only after the first push.**
+- [x] GitHub Actions: backend verify (Testcontainers), jOOQ drift, OpenAPI diff, mobile typecheck/lint/test + API types drift, admin + website lint/typecheck/build. Green on the first push.
 
 **Done when:** `docker compose up` + `./mvnw verify` pass; the app boots with the brand theme and an AM/EN toggle; time-utility tests pass; CI is green.
 
 ### M1 — Identity and reference data
 
 **Backend**
-- [ ] `identity`: OTP challenges (hashed code, 5 min expiry, 5 attempts), Redis rate limits per phone/device/IP, user creation on first verify, JWT issue (W-6), refresh rotation + reuse detection, logout, `/v1/me` with roles + capabilities, devices, consents, `/v1/app-config`.
-- [ ] Staff realm: email + password + TOTP MFA, staff roles/scopes, `admin.audit_logs` on every admin mutation.
-- [ ] `geo`: communities, places (`HUB|LANDMARK|DESTINATION|STOP`), aliases with trigram search (AM/EN/transliteration), pickup zones, routes → versions → ordered locations with pickup/drop-off permissions and offsets (`ST_LineLocatePoint`), reverse-route link, hub-compliance flag.
-- [ ] `RoutingProvider` + OSRM adapter (route geometry, duration, matrix) with timeouts and the labelled fallback.
-- [ ] Public read APIs: `/v1/communities`, `/v1/places`, `/v1/pickup-zones`, `/v1/routes`, `/v1/routes/{id}/locations`, `/v1/vehicle-categories`.
-- [ ] Admin CRUD for communities, places, zones, routes/versions/locations.
-- [ ] Dev seed (W-15).
+- [x] `identity`: OTP challenges (hashed code, 5 min expiry, 5 attempts), Redis rate limits per phone/device/IP, user creation on first verify, JWT issue (W-6), refresh rotation + reuse detection, logout, `/v1/me` with roles + capabilities, devices, consents, `/v1/app-config`. SMS behind a `SmsSender` port: `none` (default, 503) or `dev-inbox` (local/test). Capabilities stay empty until M2.
+- [x] Staff realm: email + password (Argon2id) + TOTP MFA with replay guard, 8-hour sessions checked per request (`sid`), staff roles/scopes (`StaffAccess`), `admin.audit_logs` on every admin mutation, first-admin bootstrap from env. Local dev login `admin@condoride.local` / `condo-ride-local-admin`. No staff-management endpoints yet.
+- [x] `geo`: communities, places (`HUB|LANDMARK|DESTINATION|STOP`), aliases with trigram search (AM/EN/transliteration), pickup zones, routes → versions → ordered locations with pickup/drop-off permissions and offsets (`ST_LineLocatePoint`), reverse-route link, hub-compliance flag.
+- [x] `RoutingProvider` + OSRM adapter (route geometry, duration, matrix) with timeouts and the labelled fallback.
+- [x] Public read APIs (signed-in users; public access needs a security decision): `/v1/communities`, `/v1/places`, `/v1/pickup-zones`, `/v1/routes`, `/v1/routes/{id}/locations`, `/v1/vehicle-categories`.
+- [x] Admin CRUD for communities, places, zones, routes/versions/locations (`PLATFORM_ADMIN`/`OPERATIONS_MANAGER`; community-scoped roles TODO in `geo/api/StaffActor.java`).
+- [x] Dev seed (W-15): 3 communities, 7 places, R-12↔R-07 and R-15↔R-03 with service windows; `local` profile only, sample coordinates.
 
 **Mobile**
-- [ ] [P01] Welcome (language picker), [P02] phone + OTP with resend timer, token refresh interceptor, sign-out.
-- [ ] Profile settings: language, time display (Ethiopian/international), calendar.
+- [x] [P01] Welcome (language picker), [P02a] phone + [P02] OTP with resend timer and iOS/Android SMS autofill, token refresh with single-flight rotation, session restore (offline: last profile), sign-out.
+- [x] Profile settings: language, time display (Ethiopian/international), calendar — applied at once and saved to `/v1/me`. Sign-out and the settings PATCH not yet exercised on the simulator (no tap automation); covered by backend tests.
 
 **Admin**
-- [ ] Staff login + MFA enrolment.
-- [ ] [A03] Routes & stops editor: route list, MapLibre map with stops and pickup radius, ordered stop table (drag to reorder), service hours. (Pricing panel is wired in M3.)
+- [x] Staff login + MFA enrolment (Figma A00a–A00c; the staff token stays on the Next.js server).
+- [x] Places screen [A04, A04a]: create and edit a place, aliases, compliance check, allow pickup.
+- [ ] (moved to M2) Staff management: create, disable, reset password/MFA, revoke sessions, assign roles (backend + screen, **design in Figma first**).
+- [ ] (moved to M2) Block suspending a place, or removing its pickup permission, while an active route version uses it.
+- [x] [A03] Routes & stops editor: route list, MapLibre map with stops and pickup radius, ordered stop table (drag to reorder), service hours. (Pricing panel is wired in M3.)
 
 **Tests:** OTP expiry/attempts/rate limit; refresh-token reuse revokes the family; place search finds Amharic and transliterated names; route offsets increase along the route.
 **Done when:** a user signs in by OTP in Amharic or English; an admin creates a directional route with ordered stops (AC per roadmap M1).
@@ -205,9 +212,10 @@ Split into three slices; each is demoable.
 - [ ] Manifest with Ed25519-signed QR payload + PIN; offline queue on the driver app with replay via idempotency keys.
 - [ ] Driver location batches → Redis latest + sampled trail; WebSocket `/topic/rides/{id}/location` with authorised subscriptions; polling fallback `/v1/rides/{id}/live`.
 - [ ] ETA recompute while `IN_PROGRESS`; waiting time per stop.
-- [ ] En-route booking (TDR §8.3): reachability + detour checks, `PENDING_DRIVER_APPROVAL`, accept/reject, 15 s response-deadline job.
-- [ ] Mobile driver: [D04] Manifest, [D05] Navigation (in-app map + next stop + en-route toast; hand-off to external turn-by-turn), [D06] Stop check-in (grace timer, PIN/QR verify, no-show after grace).
-- [ ] Mobile passenger: [P09] Live tracking (ETA, leave-now, driver waits until), [P10] On trip, [P11] Rate & receipt, [P12] En-route booking.
+- [ ] En-route booking (TDR §8.3): reachability + detour checks, `PENDING_DRIVER_APPROVAL`, accept/reject, 15 s response-deadline job, deadlines capped by pickup ETA, expiry when the vehicle passes the stop, stale-location guard. Turn on the `ON_THE_WAY` tab and mixed results from M3b.
+- [ ] **Tests:** accept, decline, no answer, stop passed while pending, two passengers racing for the last seat on a started ride.
+- [ ] Mobile driver: [D04] Manifest, [D05] Navigation, [D05a] join request with large Accept/Decline (in-app map + next stop; hand-off to external turn-by-turn), [D06] Stop check-in (grace timer, PIN/QR verify, no-show after grace).
+- [ ] Mobile passenger: [P09] Live tracking (ETA, leave-now, driver waits until), [P10] On trip, [P11] Rate & receipt, [P12] Ask to join a ride on its way, [P12a] waiting for the driver, [P12b] driver could not accept. [P03] shows rides on the way beside scheduled ones.
 - [ ] Admin [A01] first cut: live map + rides by status (KPIs and charts filled in M7).
 
 **Done when:** AC-01–04, AC-10, AC-21, AC-24, AC-28, AC-29 pass; a full cash trip runs locally: publish → book → board offline → en-route join → complete.
@@ -269,7 +277,7 @@ Split into three slices; each is demoable.
 |---|---|
 | M0 | OK to install JDK 25; OK for a separate `condo-admin` app (W-1); a GitHub remote for CI |
 | M0 (map spike) | An Android phone or emulator for a dev build; later Google Maps API key **only if** react-native-maps wins |
-| M1 | SMS aggregator choice + test account (D-24) — until then OTP is logged locally |
+| M1 | SMS aggregator choice + test account (D-24) — until then codes go to the local dev SMS inbox (`GET /dev/v1/sms-inbox`), never to logs |
 | M1/M3 | Pilot gazetteer: real hub/stop coordinates and route list (D-02) — until then sample seed data |
 | M3 | Fare values, cancellation/no-show/wait values (D-09, D-10) — until then the PRD defaults |
 | M4 | Commission rate and cash-limit thresholds (D-09, D-28) |
@@ -301,3 +309,8 @@ Split into three slices; each is demoable.
 
 - **2026-12-24** — Plan created from docs v3.0 and the Figma designs. Nothing implemented yet. Next: M0 prerequisites (JDK 25), then `infra/docker-compose.yml`.
 - **2026-12-24 (M0)** — Foundations built (see §2). Decisions: W-2 Modulith adopted, W-3 generated code committed, W-11 SeaweedFS, W-16 PostgreSQL 18, W-17 dev preview sign-in. Contracts updated: DB design §15 (event_publication, idempotency_records, feature_flags), TDR §4 + §11.1, API §1.4/§1.5/§2.1/§4. Found and fixed during the simulator run: an i18n setter loop (setters now stable and no-op on unchanged values). **Open in M0:** W-9 map spike and Android Ethiopic check (need an Android emulator), first CI run (needs a push), Amharic catalogue review by a native speaker (mobile `src/i18n/am.ts`; backend `messages_am` not written yet, so problem texts fall back to English). Next: M1 identity (OTP, JWT, `/v1/me`) once the open M0 items are cleared or explicitly deferred.
+- **2026-12-25 (M1, slices 1–2)** — Identity backend and mobile sign-in. Backend: Flyway V5 `identity` (users, roles, OTP challenges, refresh tokens, devices, consents, staff tables); jOOQ bindings for `inet` and `citext`; ES256 JWT (W-6 changed); Redis fixed-window rate limits with `Retry-After`; `SmsSender` port with dev inbox; OTP purge job (30 days). Mobile: device id in the secure store, fetch wrapper with refresh-and-retry, session restore behind the splash, P02a phone and P02 code screens, display settings synced to the account. Figma: P02a phone entry added (node 40:2). Contracts updated: API §2.1 and §4 (auth shapes, new error codes, dev inbox), TDR §20.1 (ES256, OTP pepper, device binding), DB design §3 (staff role assignments: unique index instead of a primary key, because `scope_id` is NULL for GLOBAL). Checked on the iOS simulator: Amharic sign-in creates the account, a cold restart restores the session with one refresh rotation. Found and fixed: a stale closure in the dev autofill. **Open:** native review of the new Amharic strings (`am.ts` signIn, `messages_am.properties`); simulator check of sign-out and settings PATCH. Next: geo backend (V6, places with trigram search, routes and offsets, OSRM adapter), then the staff realm and A03.
+- **2026-12-25 (M1, slices 3–4, parallel agents)** — V6 `admin.audit_logs` + `AuditTrail` (one row per admin mutation, same transaction). V7 geo + `fleet.vehicle_categories`: trigram place search (EN/AM/`am-Latn` aliases), offsets via `ST_LineLocatePoint` on the remaining line (never decreasing), `route_versions.routing_source`, `geo.route_service_windows`, OSRM adapter (1 s/3 s timeouts, ×1.3 / 22 km/h fallback), admin geo API (API §2.9.1), local seed checked against the real OSRM. V8 staff realm (API §2.9 staff auth, TDR §20.1): Argon2id, TOTP with replay guard, AES-GCM `FieldCipher` (`CONDO_DATA_ENCRYPTION_KEY`, reused in M2), sessions revoked at once, bootstrap admin from `CONDO_BOOTSTRAP_ADMIN_*`. `scripts/jooq-codegen.sh` takes `CODEGEN_DB`. A read-only security review of slices 1–2 found 13 issues; mobile ones fixed (sign-out vs refresh race, device-clock expiry, restore timeout, cached device-id failure, restore overwriting account preferences); backend ones fixed too, V9 (proxy IP + IPv6 /64, refresh grace window, atomic rate limiter, blank-name 500 leaking a phone into logs, dev inbox allow-list, refresh-token purge, code-request ordering + global SMS cap, consent versions, If-Match). **Open:** staff-management endpoints; suspending a place used by an active route version is not checked; Amharic review of new `messages_am` texts; restarting the 8095 API applies V7/V8 and seeds the local database.
+- **2026-12-25 (joining started rides)** — The founder confirmed that passengers must be able to join a ride that has already started, with the driver's acceptance. The docs had it, but the designs contradicted it: D05 showed "Auto-added" and P12 never mentioned acceptance. Fixed in Figma: P03, P12, D05; new P12a waiting (46:7), P12b not accepted (46:203), D05a driver request (46:399). Rules tightened in PRD §10.7/§13.2, TDR §8.3/§9.6, API §3.10/§3.11. No backend code yet: it belongs to M3c. Mobile and website text no longer says rides are only scheduled. W-18 to W-21 recorded.
+- **2026-12-25 (M1 wrap-up)** — Backend review fixes: trusted-proxy client IP (`CONDO_TRUSTED_PROXIES` must be set in staging/prod), 60 s refresh retry window, atomic rate limiter, hashed rate-limit keys, constraint errors no longer log row data, dev inbox only under `local`/`test`, token and session purge, global SMS cap. Checked against the running API: staff login, MFA enrolment, seeded routes over OSRM, creating a route with ordered stops, logout revoking the session.
+- **2026-12-25 (M1 done)** — Admin console driven in a headless browser (production build) against the real API: MFA enrolment, route map, new route version, Amharic place search, place → compliance check → pickup, sign-out. M1's "done when" is met. **Open:** staff management and the in-use place block (moved to M2), a place's community cannot be cleared once set, no simulator check of mobile sign-out, native review of Amharic, W-9 map spike and Android font check.

@@ -4,7 +4,11 @@
 package com.condoride.jooq.admin;
 
 
+import com.condoride.jooq.admin.tables.AuditLogs;
+import com.condoride.jooq.admin.tables.AuditLogsDefault;
 import com.condoride.jooq.admin.tables.FeatureFlags;
+import com.condoride.jooq.admin.tables.records.AuditLogsDefaultRecord;
+import com.condoride.jooq.admin.tables.records.AuditLogsRecord;
 import com.condoride.jooq.admin.tables.records.FeatureFlagsRecord;
 
 import org.jooq.TableField;
@@ -24,5 +28,7 @@ public class Keys {
     // UNIQUE and PRIMARY KEY definitions
     // -------------------------------------------------------------------------
 
+    public static final UniqueKey<AuditLogsRecord> AUDIT_LOGS_PKEY = Internal.createUniqueKey(AuditLogs.AUDIT_LOGS, DSL.name("audit_logs_pkey"), new TableField[] { AuditLogs.AUDIT_LOGS.ID, AuditLogs.AUDIT_LOGS.AT }, true);
+    public static final UniqueKey<AuditLogsDefaultRecord> AUDIT_LOGS_DEFAULT_PKEY = Internal.createUniqueKey(AuditLogsDefault.AUDIT_LOGS_DEFAULT, DSL.name("audit_logs_default_pkey"), new TableField[] { AuditLogsDefault.AUDIT_LOGS_DEFAULT.ID, AuditLogsDefault.AUDIT_LOGS_DEFAULT.AT }, true);
     public static final UniqueKey<FeatureFlagsRecord> FEATURE_FLAGS_PKEY = Internal.createUniqueKey(FeatureFlags.FEATURE_FLAGS, DSL.name("feature_flags_pkey"), new TableField[] { FeatureFlags.FEATURE_FLAGS.KEY }, true);
 }

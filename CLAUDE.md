@@ -1,12 +1,12 @@
 # Condo Ride — notes for agent sessions
 
-Route-based, schedule-first ride sharing for condominium communities in Addis Ababa. Not a taxi-hailing app.
+Route-based, schedule-first ride sharing for condominium communities in Addis Ababa. Passengers book ahead, or join a ride that has already started if seats are free going their way and the driver accepts. Not a taxi-hailing app.
 
 ## Start here
 
 1. Read `IMPLEMENTATION_PLAN.md` and continue from the first unchecked task of the current milestone.
 2. The contracts are in `docs/` (PRD, technical design, database, API, payments). Keep code and docs in step in the same change.
-3. UI comes from Figma file `JF5ua71Lp0QpCaSaQte2sj` (pages: Passenger P01–P15, Driver D01–D07, Admin Console A01–A03 + W01). Design missing screens there before building them.
+3. UI comes from Figma file `JF5ua71Lp0QpCaSaQte2sj` (pages: Passenger P01–P15, Driver D01–D07, Admin Console A00a–A03 + W01; a/b suffixes are states). Design missing screens there before building them.
 
 ## Apps
 
@@ -14,7 +14,7 @@ Route-based, schedule-first ride sharing for condominium communities in Addis Ab
 |---|---|---|
 | `condo-backend-api` | Spring Boot 4.2, Java 25, jOOQ, Flyway, PostGIS 18, Quartz, Redis, Spring Modulith | `./mvnw verify` (needs Docker); run: `./mvnw spring-boot:run -Dspring-boot.run.profiles=local` → http://localhost:8095 (Swagger at `/swagger-ui.html`); after a migration: `scripts/jooq-codegen.sh` and commit `src/main/jooq` |
 | `condo-mobile` | Expo SDK 58, Expo Router, RN 0.88 — read its `AGENTS.md` first | `npx expo start --port 8084`, `npm run typecheck`, `npm run lint`, `npm test`; after an API change: `npm run api:types` |
-| `condo-admin` | Next.js 16.5 staff console — read `condo-website/AGENTS.md` (same Next version) | `npm run dev` (port 3100), `npm run lint`, `npm run typecheck`, `npm run build` |
+| `condo-admin` | Next.js 16.5 staff console — read `condo-website/AGENTS.md` (same Next version) | `npm run dev` (port 3100), `npm run lint`, `npm run typecheck`, `npm run build`; after an API change: `npm run api:types` |
 | `condo-website` | Next.js 16.5 public site — read its `AGENTS.md` first | same as admin (`npm run dev -- --port 3101`) |
 | `infra` | docker-compose: PostGIS 18 (55432), Redis (56379), SeaweedFS S3 (58333), OSRM (55000, profile `routing`) | `docker compose -f infra/docker-compose.yml up -d`; OSRM: `infra/osrm/prepare.sh` once, then `--profile routing up -d` |
 
@@ -22,11 +22,11 @@ Route-based, schedule-first ride sharing for condominium communities in Addis Ab
 
 - JDK 25 is keg-only: `export JAVA_HOME=/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home` before `./mvnw`.
 - Other projects on this machine use ports 8080, 8090, 3000, 8081–8083, 5432, 6379, 8333; keep to the ports above. Stop only processes you started.
-- Simulator checks without tapping (dev builds only): `xcrun simctl openurl booted "exp://<lan-ip>:8084/--/welcome?dev=passenger&lang=am"`.
+- Simulator checks without tapping (dev builds only; with the API running under the `local` profile): sign in with `xcrun simctl openurl <udid> "exp://<lan-ip>:8084/--/phone?phone=0911234567"` (the code is read from the dev SMS inbox; open it once the app is running, since a cold start drops the query); driver preview: `…/--/welcome?dev=driver&lang=am`. Several simulators may be booted for other projects: target the UDID, not `booted`.
 
 ## Rules
 
-- No instant matching, flexible destinations, driver fare adjustment or driver dispatch.
+- No instant matching, flexible destinations, driver fare adjustment or driver dispatch. Joining a started ride is not instant matching: it is core MVP, always needs the driver's acceptance, and is never auto-added (TDR §8.3).
 - Modular monolith; jOOQ only (no JPA); one schema per module; cross-module calls via application services or events.
 - Money in santim (`bigint`) + currency; UTC timestamps; Ethiopian time only for display.
 - Seat inventory is per segment with the locking algorithm in technical design §10.

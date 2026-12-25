@@ -97,9 +97,12 @@ CREATE TABLE identity.refresh_tokens (
   device_id   text NOT NULL,
   expires_at  timestamptz NOT NULL,
   rotated_at  timestamptz,
+  replaced_by uuid REFERENCES identity.refresh_tokens(id) ON DELETE SET NULL,  -- the token it was exchanged for (V9): refresh retry grace
   revoked_at  timestamptz,
   created_at  timestamptz NOT NULL DEFAULT now()
 );
+CREATE INDEX ON identity.refresh_tokens (family_id);
+CREATE INDEX ON identity.refresh_tokens (expires_at);   -- daily purge of families expired more than 30 days ago
 
 CREATE TABLE identity.user_devices (
   id           uuid PRIMARY KEY,
@@ -121,23 +124,61 @@ CREATE TABLE identity.consents (
   withdrawn_at  timestamptz
 );
 
--- Staff are separate from riders/drivers
+-- Staff are separate from riders/drivers (technical design §20.1)
 CREATE TABLE identity.staff_users (
   id            uuid PRIMARY KEY,
   email         citext NOT NULL UNIQUE,
   full_name     text NOT NULL,
-  password_hash text NOT NULL,
-  totp_secret_enc bytea,
+  password_hash text NOT NULL,                       -- DelegatingPasswordEncoder: {argon2}$argon2id$…
+  totp_secret_enc bytea,                             -- AES-256-GCM (FieldCipher); NULL until MFA enrolment is confirmed
   status        text NOT NULL CHECK (status IN ('ACTIVE','DISABLED')),
-  created_at    timestamptz NOT NULL DEFAULT now()
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  mfa_enrolled_at   timestamptz,
+  totp_last_step    bigint,                          -- last accepted RFC 6238 time step: a code works only once
+  last_signed_in_at timestamptz,
+  updated_at        timestamptz NOT NULL DEFAULT now(),
+  CHECK ((totp_secret_enc IS NULL) = (mfa_enrolled_at IS NULL))
 );
 CREATE TABLE identity.staff_role_assignments (
   staff_id   uuid NOT NULL REFERENCES identity.staff_users(id),
   role       text NOT NULL CHECK (role IN ('PLATFORM_ADMIN','OPERATIONS_MANAGER','VERIFICATION_OFFICER','FINANCE_OFFICER','FINANCE_APPROVER','SUPPORT_AGENT','SAFETY_OFFICER','ANALYST')),
   scope_type text NOT NULL DEFAULT 'GLOBAL' CHECK (scope_type IN ('GLOBAL','COMMUNITY')),
   scope_id   uuid,
-  PRIMARY KEY (staff_id, role, scope_type, scope_id)
+  CHECK ((scope_type = 'GLOBAL') = (scope_id IS NULL))
 );
+-- No primary key: scope_id is NULL for GLOBAL roles, and primary-key columns cannot be NULL.
+CREATE UNIQUE INDEX ON identity.staff_role_assignments (staff_id, role, scope_type, scope_id) NULLS NOT DISTINCT;
+CREATE INDEX ON identity.staff_role_assignments (staff_id);
+
+-- The mfaToken returned by a correct password (5 min, 5 wrong codes, single use). Only its SHA-256 is stored.
+-- During enrolment it holds the not-yet-confirmed TOTP secret, encrypted like the final one. Purged after 30 days.
+CREATE TABLE identity.staff_mfa_challenges (
+  id                      uuid PRIMARY KEY,
+  staff_id                uuid NOT NULL REFERENCES identity.staff_users(id),
+  token_hash              text NOT NULL UNIQUE,
+  attempts                smallint NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+  pending_totp_secret_enc bytea,
+  expires_at              timestamptz NOT NULL,
+  consumed_at             timestamptz,             -- on success or when attempts run out
+  ip                      inet,
+  created_at              timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX ON identity.staff_mfa_challenges (staff_id);
+CREATE INDEX ON identity.staff_mfa_challenges (created_at);
+
+-- 8-hour staff sessions; the staff JWT carries the id as "sid" and every /admin/v1 request checks the row.
+CREATE TABLE identity.staff_sessions (
+  id         uuid PRIMARY KEY,
+  staff_id   uuid NOT NULL REFERENCES identity.staff_users(id),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz NOT NULL,
+  revoked_at timestamptz,                            -- logout
+  ip         inet,
+  user_agent text CHECK (char_length(user_agent) <= 256),
+  CHECK (expires_at > created_at)
+);
+CREATE INDEX ON identity.staff_sessions (staff_id) WHERE revoked_at IS NULL;
+CREATE INDEX ON identity.staff_sessions (expires_at);   -- purged 30 days after expiry
 ```
 
 ## 4. Passenger
@@ -245,9 +286,9 @@ CREATE TABLE driver.driver_presence (                 -- authoritative-enough sn
 );
 CREATE INDEX ON driver.driver_presence USING gist (location) WHERE state = 'AVAILABLE';
 
-CREATE TABLE fleet.vehicle_categories (
-  code text PRIMARY KEY, name_en text NOT NULL, name_am text NOT NULL,
-  default_max_seats smallint NOT NULL, active boolean NOT NULL DEFAULT true
+CREATE TABLE fleet.vehicle_categories (            -- reference data seeded by migration (V7): CAR 4, MINIVAN 7, MINIBUS 12 (PRD §9.1, D-03)
+  code text PRIMARY KEY CHECK (code ~ '^[A-Z][A-Z0-9_]{1,31}$'), name_en text NOT NULL, name_am text NOT NULL,
+  default_max_seats smallint NOT NULL CHECK (default_max_seats > 0), active boolean NOT NULL DEFAULT true
 );
 CREATE TABLE fleet.vehicles (
   id uuid PRIMARY KEY,
@@ -273,7 +314,7 @@ CREATE TABLE fleet.driver_vehicle_authorisations (
 
 ```sql
 CREATE TABLE geo.communities (
-  id uuid PRIMARY KEY, slug text NOT NULL UNIQUE,
+  id uuid PRIMARY KEY, slug text NOT NULL UNIQUE CHECK (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
   name_en text NOT NULL, name_am text NOT NULL, subcity text, woreda text,
   centroid geography(Point,4326) NOT NULL, boundary geography(Polygon,4326),
   status text NOT NULL CHECK (status IN ('PLANNED','PILOT','ACTIVE','PAUSED')),
@@ -299,11 +340,18 @@ CREATE TABLE geo.places (
   CHECK (NOT pickup_allowed OR stop_compliance_checked_at IS NOT NULL)          -- ★ no pickup at unchecked places
 );
 CREATE INDEX ON geo.places USING gist (location);
+CREATE INDEX ON geo.places (community_id);
+-- Trigram indexes for place search over English and Amharic (Ethiopic) names as well as aliases.
+CREATE INDEX places_name_en_trgm_idx ON geo.places USING gin (name_en gin_trgm_ops);
+CREATE INDEX places_name_am_trgm_idx ON geo.places USING gin (name_am gin_trgm_ops);
 CREATE TABLE geo.place_aliases (
-  place_id uuid NOT NULL REFERENCES geo.places(id), alias text NOT NULL, lang text NOT NULL,
+  place_id uuid NOT NULL REFERENCES geo.places(id) ON DELETE CASCADE, alias text NOT NULL CHECK (char_length(alias) BETWEEN 1 AND 120),
+  lang text NOT NULL CHECK (lang IN ('en','am','am-Latn')),       -- am-Latn = Amharic in Latin letters ("Megenagna")
   PRIMARY KEY (place_id, alias)
 );
-CREATE INDEX ON geo.place_aliases USING gin (alias gin_trgm_ops);
+CREATE INDEX place_aliases_alias_trgm_idx ON geo.place_aliases USING gin (alias gin_trgm_ops);
+-- Search ranks greatest(word_similarity(query, name_en | name_am | alias)) + 0.3 when one contains the query;
+-- a row matches when it contains the query or scores >= 0.3. Optional `near` adds 0.2 / (1 + km).
 
 CREATE TABLE geo.pickup_zones (                    -- operational grouping only; never replaces exact boarding place
   id uuid PRIMARY KEY,
@@ -313,7 +361,7 @@ CREATE TABLE geo.pickup_zones (                    -- operational grouping only;
   status text NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('DRAFT','ACTIVE','SUSPENDED','RETIRED'))
 );
 CREATE TABLE geo.pickup_zone_places (
-  zone_id uuid NOT NULL REFERENCES geo.pickup_zones(id),
+  zone_id uuid NOT NULL REFERENCES geo.pickup_zones(id) ON DELETE CASCADE,
   place_id uuid NOT NULL REFERENCES geo.places(id),
   PRIMARY KEY (zone_id, place_id)
 );
@@ -328,18 +376,24 @@ CREATE TABLE geo.routes (                          -- platform-defined registere
   origin_community_id uuid REFERENCES geo.communities(id),
   direction_type text NOT NULL DEFAULT 'OTHER' CHECK (direction_type IN ('OUTBOUND','RETURN','OTHER')),
   reverse_route_id uuid REFERENCES geo.routes(id),
-  status text NOT NULL CHECK (status IN ('DRAFT','ACTIVE','PAUSED','RETIRED')),
-  CHECK (reverse_route_id IS NULL OR reverse_route_id <> id)
+  status text NOT NULL CHECK (status IN ('DRAFT','ACTIVE','PAUSED','RETIRED')),   -- DRAFT→ACTIVE needs a version; ACTIVE↔PAUSED; any→RETIRED
+  CHECK (code ~ '^[A-Z0-9][A-Z0-9-]{1,19}$'),
+  created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
+  CHECK (reverse_route_id IS NULL OR reverse_route_id <> id)   -- the application sets the link on both routes
 );
 CREATE UNIQUE INDEX routes_one_reverse_link ON geo.routes (reverse_route_id) WHERE reverse_route_id IS NOT NULL;
 
 CREATE TABLE geo.route_versions (
   id uuid PRIMARY KEY, route_id uuid NOT NULL REFERENCES geo.routes(id), version int NOT NULL,
   geometry geometry(LineString,4326) NOT NULL, distance_m int NOT NULL, typical_duration_s int NOT NULL,
-  effective_from timestamptz NOT NULL, approved_by uuid REFERENCES identity.staff_users(id),
-  UNIQUE (route_id, version)
+  routing_source text NOT NULL CHECK (routing_source IN ('OSRM','STRAIGHT_LINE')),   -- STRAIGHT_LINE = labelled fallback, approximate
+  effective_from timestamptz NOT NULL, approved_by uuid REFERENCES identity.staff_users(id),   -- NULL when created by the dev seed
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (route_id, version),
+  CHECK (version > 0), CHECK (distance_m >= 0 AND typical_duration_s >= 0)
 );
 CREATE INDEX ON geo.route_versions USING gist (geometry);
+CREATE INDEX ON geo.route_versions (route_id, effective_from DESC, version DESC);   -- current version = newest already in effect
 
 CREATE TABLE geo.route_locations (                 -- ordered route locations, not passenger-specific bookings
   route_version_id uuid NOT NULL REFERENCES geo.route_versions(id),
@@ -347,11 +401,25 @@ CREATE TABLE geo.route_locations (                 -- ordered route locations, n
   offset_m int NOT NULL, typical_offset_s int NOT NULL,
   pickup_allowed boolean NOT NULL, dropoff_allowed boolean NOT NULL,   -- route-level capability: pickup-only, dropoff-only or both
   PRIMARY KEY (route_version_id, seq),
+  UNIQUE (route_version_id, place_id),                                  -- no repeated place in a version
   CHECK (pickup_allowed OR dropoff_allowed),                            -- ★ a route location must have at least one capability
   CHECK (offset_m >= 0 AND typical_offset_s >= 0)
 );
 CREATE INDEX ON geo.route_locations (place_id, route_version_id);
--- Application rule: route-location permissions may not widen the underlying geo.places permissions.
+-- Application rules: route-location permissions may not widen the underlying geo.places permissions; the first
+-- location allows pickup and the last drop-off; all places ACTIVE; at least 2 locations.
+-- offset_m = round(fraction × distance_m), each fraction found with ST_LineLocatePoint on the part of the line after
+-- the previous location, so offsets never decrease even when the line doubles back. typical_offset_s = cumulative
+-- routed leg durations (OSRM), or fraction × typical_duration_s on the straight-line fallback.
+
+-- Weekly service hours, Africa/Addis_Ababa wall-clock time (ISO weekday, Monday = 1). Overlaps are refused by the application.
+CREATE TABLE geo.route_service_windows (
+  route_id uuid NOT NULL REFERENCES geo.routes(id) ON DELETE CASCADE,
+  weekday smallint NOT NULL CHECK (weekday BETWEEN 1 AND 7),
+  starts_at time NOT NULL, ends_at time NOT NULL,
+  PRIMARY KEY (route_id, weekday, starts_at),
+  CHECK (ends_at > starts_at)
+);
 ```
 
 ## 7. Rides
@@ -409,7 +477,7 @@ CREATE TABLE ride.rides (
   min_passengers smallint, min_journey_revenue_minor bigint, conditional_deadline_at timestamptz,
   max_pickup_distance_m int NOT NULL CHECK (max_pickup_distance_m > 0),
   max_pickup_travel_time_s int NOT NULL CHECK (max_pickup_travel_time_s > 0),
-  en_route_booking_enabled boolean NOT NULL DEFAULT true,                   -- whether passengers can book while ride is IN_PROGRESS
+  en_route_booking_enabled boolean NOT NULL DEFAULT true,                   -- passengers can ask to join while the ride is IN_PROGRESS; the driver must accept
   requires_driver_approval boolean NOT NULL DEFAULT false,
   actual_route_geometry geometry(LineString,4326),                          -- derived from GPS trail; separate from the registered route
   estimated_arrival jsonb,                                                  -- per-stop ETA snapshots; updated during IN_PROGRESS

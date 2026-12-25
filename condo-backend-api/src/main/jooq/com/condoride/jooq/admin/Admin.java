@@ -5,6 +5,8 @@ package com.condoride.jooq.admin;
 
 
 import com.condoride.jooq.DefaultCatalog;
+import com.condoride.jooq.admin.tables.AuditLogs;
+import com.condoride.jooq.admin.tables.AuditLogsDefault;
 import com.condoride.jooq.admin.tables.FeatureFlags;
 
 import java.util.Arrays;
@@ -30,6 +32,16 @@ public class Admin extends SchemaImpl {
     public static final Admin ADMIN = new Admin();
 
     /**
+     * The table <code>admin.audit_logs</code>.
+     */
+    public final AuditLogs AUDIT_LOGS = AuditLogs.AUDIT_LOGS;
+
+    /**
+     * The table <code>admin.audit_logs_default</code>.
+     */
+    public final AuditLogsDefault AUDIT_LOGS_DEFAULT = AuditLogsDefault.AUDIT_LOGS_DEFAULT;
+
+    /**
      * The table <code>admin.feature_flags</code>.
      */
     public final FeatureFlags FEATURE_FLAGS = FeatureFlags.FEATURE_FLAGS;
@@ -50,6 +62,8 @@ public class Admin extends SchemaImpl {
     @Override
     public final List<Table<?>> getTables() {
         return Arrays.asList(
+            AuditLogs.AUDIT_LOGS,
+            AuditLogsDefault.AUDIT_LOGS_DEFAULT,
             FeatureFlags.FEATURE_FLAGS
         );
     }

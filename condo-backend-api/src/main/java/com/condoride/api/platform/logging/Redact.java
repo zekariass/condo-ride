@@ -22,6 +22,19 @@ public final class Redact {
 				+ trimmed.substring(trimmed.length() - keepEnd);
 	}
 
+	/** {@code hana.bekele@condoride.et} becomes {@code h***@condoride.et}; anything without an {@code @} is masked. */
+	public static String email(String email) {
+		if (email == null || email.isBlank()) {
+			return "";
+		}
+		String trimmed = email.strip();
+		int at = trimmed.lastIndexOf('@');
+		if (at < 1 || at == trimmed.length() - 1) {
+			return "***";
+		}
+		return trimmed.charAt(0) + "***" + trimmed.substring(at);
+	}
+
 	/** Keeps only the last four characters of an account, licence or ID number. */
 	public static String lastFour(String value) {
 		if (value == null || value.isBlank()) {

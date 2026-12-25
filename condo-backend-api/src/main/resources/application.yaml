@@ -16,6 +16,10 @@ spring:
     password: ${CONDO_DB_PASSWORD:}
     hikari:
       maximum-pool-size: ${CONDO_DB_POOL_SIZE:20}
+      data-source-properties:
+        # pgjdbc leaves the server's DETAIL ("Failing row contains (…)", with personal data) out of exception
+        # messages, so a failed statement cannot write a phone number into a log line.
+        logServerErrorDetail: false
   flyway:
     locations: classpath:db/migration
     # Migrations are forward-only and must never be cleaned.
@@ -64,6 +68,12 @@ spring:
 server:
   port: ${PORT:8095}
   shutdown: graceful
+  # The client address (rate limits, sign-in records) comes from X-Forwarded-For only when the connection comes from
+  # a proxy listed in condoride.network.trusted-proxies; with none listed the header is ignored, so it cannot be spoofed.
+  forward-headers-strategy: native
+  tomcat:
+    remoteip:
+      internal-proxies: ${condoride.network.trusted-proxies}
   error:
     include-message: never
     include-stacktrace: never
@@ -98,6 +108,66 @@ logging:
       console: ecs
 
 condoride:
+  network:
+    # Load balancers and reverse proxies in front of the API whose X-Forwarded-For / X-Forwarded-Proto are trusted:
+    # comma-separated CIDR blocks (10.0.0.0/8, fd00::/8) or a Java regex of addresses. Empty (default): none.
+    trusted-proxies: ${CONDO_TRUSTED_PROXIES:}
+  auth:
+    issuer: https://api.condoride.et
+    # Private EC P-256 JWK with a "kid" (scripts/generate-signing-key.sh). Required outside local and tests.
+    signing-jwk: ${CONDO_JWT_SIGNING_JWK:}
+    allow-ephemeral-signing-key: false
+    user-access-token-ttl: 15m
+    # Staff tokens last as long as their server-side session (TDR §20.1: 8 hours); logout revokes the session at once.
+    staff-access-token-ttl: 8h
+  crypto:
+    # AES-256-GCM key for encrypted fields (TOTP secrets; later licence, ID and payout numbers): base64 of 32 bytes,
+    # `openssl rand -base64 32`. Required: the application does not start without it.
+    data-encryption-key: ${CONDO_DATA_ENCRYPTION_KEY:}
+  staff:
+    mfa-token-ttl: 5m
+    mfa-max-attempts: 5
+    rate-limits:
+      login-per-email: { max: 10, window: 15m }
+      login-per-ip: { max: 30, window: 15m }
+      mfa-per-ip: { max: 60, window: 15m }
+    # First PLATFORM_ADMIN, created at startup only while there are no staff users. Password: at least 12 characters.
+    bootstrap:
+      email: ${CONDO_BOOTSTRAP_ADMIN_EMAIL:}
+      password: ${CONDO_BOOTSTRAP_ADMIN_PASSWORD:}
+      full-name: ${CONDO_BOOTSTRAP_ADMIN_FULL_NAME:}
+  identity:
+    refresh-token-ttl: 30d
+    # The same device may retry a refresh with the old token this long after the rotation, while the new token is
+    # unused (lost response on a mobile network). Outside it, reuse ends the session family.
+    refresh-retry-grace: 60s
+    otp:
+      length: 6
+      ttl: 5m
+      max-attempts: 5
+      resend-after: 60s
+      pepper: ${CONDO_OTP_PEPPER:}
+    rate-limits:
+      otp-per-phone: { max: 5, window: 1h }
+      otp-per-device: { max: 10, window: 1h }
+      otp-per-ip: { max: 30, window: 1h }
+      # All sign-in SMS of the platform together: a ceiling against SMS pumping. Raise it with real traffic.
+      sms-global: { max: 500, window: 10m }
+      verify-per-ip: { max: 60, window: 10m }
+      refresh-per-ip: { max: 120, window: 10m }
+  sms:
+    # none (default until D-24 picks an aggregator) | dev-inbox (local and tests only)
+    provider: ${CONDO_SMS_PROVIDER:none}
+  routing:
+    # osrm (default) | straight-line (no road network: tests, or an environment without OSRM)
+    provider: ${CONDO_ROUTING_PROVIDER:osrm}
+    base-url: ${CONDO_OSRM_URL:http://localhost:55000}
+    profile: driving
+    # Past these OSRM is treated as down and the labelled straight-line fallback answers (technical design §19).
+    connect-timeout: 1s
+    read-timeout: 3s
+    fallback-detour-factor: 1.3
+    fallback-speed-kmh: 22
   app:
     min-supported-version: 0.1.0
     latest-version: 0.1.0

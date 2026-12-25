@@ -20,6 +20,7 @@
 		<springdoc.version>3.3.1</springdoc.version>
 		<jts.version>1.20.0</jts.version>
 		<archunit.version>1.5.1</archunit.version>
+		<bouncycastle.version>1.87</bouncycastle.version>
 		<!-- jOOQ codegen profile: database that Flyway migrates and jOOQ reads (see scripts/jooq-codegen.sh) -->
 		<codegen.db.url>jdbc:postgresql://127.0.0.1:55432/condoride_codegen</codegen.db.url>
 		<codegen.db.user>condoride</codegen.db.user>
@@ -115,6 +116,13 @@
 			<groupId>org.locationtech.jts</groupId>
 			<artifactId>jts-core</artifactId>
 			<version>${jts.version}</version>
+		</dependency>
+
+		<!-- Argon2id for staff passwords: Spring Security's Argon2PasswordEncoder uses the Bouncy Castle implementation -->
+		<dependency>
+			<groupId>org.bouncycastle</groupId>
+			<artifactId>bcprov-jdk18on</artifactId>
+			<version>${bouncycastle.version}</version>
 		</dependency>
 
 		<!-- Tests -->
@@ -335,7 +343,23 @@
 										<forcedType>
 											<userType>org.locationtech.jts.geom.Geometry</userType>
 											<binding>com.condoride.api.platform.persistence.JtsGeometryBinding</binding>
-											<includeTypes>(geometry|geography).*</includeTypes>
+											<includeTypes>geography.*</includeTypes>
+										</forcedType>
+										<!-- jOOQ types geometry columns as org.jooq.Geometry, so they need their own binding -->
+										<forcedType>
+											<userType>org.locationtech.jts.geom.Geometry</userType>
+											<binding>com.condoride.api.platform.persistence.JtsGeometryColumnBinding</binding>
+											<includeTypes>geometry.*</includeTypes>
+										</forcedType>
+										<forcedType>
+											<userType>java.lang.String</userType>
+											<binding>com.condoride.api.platform.persistence.InetBinding</binding>
+											<includeTypes>inet</includeTypes>
+										</forcedType>
+										<forcedType>
+											<userType>java.lang.String</userType>
+											<binding>com.condoride.api.platform.persistence.CitextBinding</binding>
+											<includeTypes>citext</includeTypes>
 										</forcedType>
 									</forcedTypes>
 								</database>

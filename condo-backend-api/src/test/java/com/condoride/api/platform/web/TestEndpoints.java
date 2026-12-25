@@ -1,6 +1,7 @@
 package com.condoride.api.platform.web;
 
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import jakarta.validation.Valid;
@@ -12,6 +13,7 @@ import com.condoride.api.platform.web.idempotency.Idempotent;
 import com.condoride.api.platform.web.problem.ApiException;
 import com.condoride.api.platform.web.problem.ErrorCode;
 import io.swagger.v3.oas.annotations.Hidden;
+import org.jooq.DSLContext;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -26,6 +28,12 @@ import org.springframework.web.bind.annotation.RestController;
 class TestEndpoints {
 
 	static final AtomicInteger ORDERS_CREATED = new AtomicInteger();
+
+	private final DSLContext db;
+
+	TestEndpoints(DSLContext db) {
+		this.db = db;
+	}
 
 	record OrderRequest(@NotBlank String item, @Min(1) int seats) {
 	}
@@ -45,6 +53,19 @@ class TestEndpoints {
 	@PostMapping("/v1/test/orders/{id}/cancel")
 	Map<String, Object> cancel(@PathVariable String id) {
 		throw new ApiException(ErrorCode.INVALID_STATE);
+	}
+
+	/** Breaks a database constraint with a phone number in the row: {@code check} or {@code unique}. */
+	@PostMapping("/v1/test/integrity/{kind}")
+	void integrity(@PathVariable String kind, @RequestBody PhoneRow row) {
+		String sql = "INSERT INTO identity.users (id, phone_e164) VALUES (?, ?)";
+		db.execute(sql, UUID.randomUUID(), row.phone());
+		if (kind.equals("unique")) {
+			db.execute(sql, UUID.randomUUID(), row.phone());
+		}
+	}
+
+	record PhoneRow(String phone) {
 	}
 
 	@PostMapping("/v1/test/boom")

@@ -4,6 +4,8 @@
 package com.condoride.jooq.admin;
 
 
+import com.condoride.jooq.admin.tables.AuditLogs;
+import com.condoride.jooq.admin.tables.AuditLogsDefault;
 import com.condoride.jooq.admin.tables.FeatureFlags;
 
 
@@ -12,6 +14,16 @@ import com.condoride.jooq.admin.tables.FeatureFlags;
  */
 @SuppressWarnings({ "all", "unchecked", "rawtypes", "this-escape" })
 public class Tables {
+
+    /**
+     * The table <code>admin.audit_logs</code>.
+     */
+    public static final AuditLogs AUDIT_LOGS = AuditLogs.AUDIT_LOGS;
+
+    /**
+     * The table <code>admin.audit_logs_default</code>.
+     */
+    public static final AuditLogsDefault AUDIT_LOGS_DEFAULT = AuditLogsDefault.AUDIT_LOGS_DEFAULT;
 
     /**
      * The table <code>admin.feature_flags</code>.
