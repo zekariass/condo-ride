@@ -18,6 +18,7 @@ import com.condoride.api.booking.application.CancellationTerms;
 import com.condoride.api.booking.application.JoinableRides;
 import com.condoride.api.booking.application.JoinableRides.Answer;
 import com.condoride.api.booking.application.JoinableRides.Joining;
+import com.condoride.api.booking.application.RepeatableRides;
 import com.condoride.api.booking.application.RideBookings;
 import com.condoride.api.demand.application.DiscoveryViews.CancellationPolicy;
 import com.condoride.api.demand.application.DiscoveryViews.CandidateType;
@@ -89,11 +90,14 @@ public class RideReads {
 
 	private final CancellationTerms cancellation;
 
+	private final RepeatableRides repeats;
+
 	private final Clock clock;
 
 	RideReads(Rides rides, RideSearch search, RideBookings bookings, JoinableRides joinableRides, Ratings ratings,
 			OfferedSections sections, PublishEligibility eligibility, Vehicles vehicles, RouteCatalog routes,
-			PlaceCatalog places, Fares fares, CancellationTerms cancellation, Clock clock) {
+			PlaceCatalog places, Fares fares, CancellationTerms cancellation, RepeatableRides repeats,
+			Clock clock) {
 		this.rides = rides;
 		this.search = search;
 		this.bookings = bookings;
@@ -106,6 +110,7 @@ public class RideReads {
 		this.places = places;
 		this.fares = fares;
 		this.cancellation = cancellation;
+		this.repeats = repeats;
 		this.clock = clock;
 	}
 
@@ -162,7 +167,8 @@ public class RideReads {
 				open || joinable ? sections.tabs(offer, joinable, section.seatsFree() >= seats) : List.of(), List.of(),
 				ride.status(), reason == null, reason, joinable, joinable ? joined.near() : null, ride.bookingCutoffAt(),
 				stops(ride, stopPlaces), routes.geometry(ride.routeVersionId()),
-				CancellationPolicy.of(cancellation.current()));
+				CancellationPolicy.of(cancellation.current()),
+				repeats.repeatable(passengerId, Set.of(rideId)).contains(rideId));
 	}
 
 	public List<PassengerStop> stops(UUID passengerId, UUID rideId) {

@@ -119,6 +119,7 @@ public final class DiscoveryViews {
 	 * @param needsDriverApproval whether booking now asks the driver instead of confirming at once
 	 * @param position roughly where the vehicle is, only while the ride can be joined on its way
 	 * @param geometry the line of the whole route
+	 * @param repeatable the ride belongs to an active schedule of another driver that the caller does not repeat yet
 	 */
 	@Schema(name = "RideDetails")
 	public record RideDetails(CandidateType candidateType, UUID rideId,
@@ -128,7 +129,8 @@ public final class DiscoveryViews {
 			@Schema(nullable = true) EnRoute enRoute, List<Tab> tabs, List<String> reasons, RideStatus status,
 			boolean bookable, @Schema(types = { "string", "null" }) NotBookableReason notBookableReason,
 			boolean needsDriverApproval, @Schema(nullable = true) LatLng position, Instant bookingCutoffAt,
-			List<PassengerStop> stops, LineGeometry geometry, CancellationPolicy cancellationPolicy) {
+			List<PassengerStop> stops, LineGeometry geometry, CancellationPolicy cancellationPolicy,
+			boolean repeatable) {
 	}
 
 	public enum NotBookableReason {

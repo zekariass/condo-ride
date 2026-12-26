@@ -37,6 +37,8 @@ export interface Problem {
   retryAfterSeconds?: number;
   /** BOOKINGS_UNRESOLVED. */
   bookingIds?: string[];
+  /** ALREADY_REPEATED. */
+  recurringBookingId?: string;
 }
 
 export class ApiError extends Error {

@@ -10,6 +10,9 @@ export interface Destination {
     | '/riding/booking/[id]'
     | '/riding/ride/[id]'
     | '/riding/alert-rides'
+    | '/riding/repeat/[id]'
+    | '/rides'
+    | '/trips'
     | '/driving/trip/[id]'
     | '/driving/run/[id]'
     | '/driving/commission'
@@ -20,9 +23,15 @@ export interface Destination {
 
 const INBOX: Destination = { side: 'any', pathname: '/messages' };
 
+/** Reminders about several at once have no target: the list has them all. */
+const LISTS: Record<string, Destination | undefined> = {
+  RIDES_TOMORROW: { side: 'passenger', pathname: '/rides' },
+  TRIPS_TOMORROW: { side: 'driver', pathname: '/trips' },
+};
+
 /** Null for a message that leads nowhere, or somewhere this version does not know. */
 export function destinationOf(target: MessageTarget | null | undefined, type?: string): Destination | null {
-  if (!target) return null;
+  if (!target) return type === undefined ? null : (LISTS[type] ?? null);
   const { kind, id, query } = target;
   switch (kind) {
     case 'BOOKING':
@@ -33,6 +42,8 @@ export function destinationOf(target: MessageTarget | null | undefined, type?: s
     }
     case 'SAVED_ROUTE':
       return { side: 'passenger', pathname: '/riding/alert-rides', params: { id, ...(query?.day ? { day: query.day } : {}) } };
+    case 'RECURRING_BOOKING':
+      return { side: 'passenger', pathname: '/riding/repeat/[id]', params: { id } };
     case 'DRIVER_RIDE':
       // Somebody waits for an answer, which is given while running the trip.
       return { side: 'driver', pathname: type === 'JOIN_REQUESTED' ? '/driving/run/[id]' : '/driving/trip/[id]', params: { id } };
@@ -47,6 +58,9 @@ export function destinationOf(target: MessageTarget | null | undefined, type?: s
 
 export type Step = { do: 'go'; to: Destination } | { do: 'switch'; mode: 'passenger' | 'driver' };
 
+/** A tab lies under every other screen: it is gone back to, not opened once more. */
+export const isTab = ({ pathname }: Destination) => pathname === '/rides' || pathname === '/trips';
+
 /** What to do next to get there: change sides first when it is on the other one. */
 export function nextStep(to: Destination, mode: 'passenger' | 'driver', canDrive: boolean): Step {
   if (to.side === 'any' || to.side === mode) return { do: 'go', to };
@@ -60,7 +74,7 @@ export function pushedDestination(data: unknown): { to: Destination; messageId?:
   if (typeof data !== 'object' || data === null) return null;
   const { type, messageId, target } = data as Record<string, unknown>;
   if (typeof type !== 'string') return null;
-  const to = isTarget(target) ? destinationOf(target, type) : null;
+  const to = target == null ? destinationOf(null, type) : isTarget(target) ? destinationOf(target, type) : null;
   return { to: to ?? INBOX, ...(typeof messageId === 'string' ? { messageId } : {}) };
 }
 

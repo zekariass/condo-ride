@@ -1,5 +1,10 @@
 package com.condoride.api.ride.application;
 
+import java.util.TimeZone;
+
+import com.condoride.api.platform.time.TimeConfig;
+import com.condoride.api.platform.time.Tomorrow;
+import org.quartz.CronScheduleBuilder;
 import org.quartz.JobBuilder;
 import org.quartz.JobDetail;
 import org.quartz.SimpleScheduleBuilder;
@@ -63,6 +68,29 @@ class RideConfig {
 			.withIdentity("schedule-generation", "ride")
 			.withSchedule(
 					SimpleScheduleBuilder.repeatHourlyForever(1).withMisfireHandlingInstructionNextWithRemainingCount())
+			.build();
+	}
+
+	/** Runs again when the instance that ran it dies. */
+	@Bean
+	JobDetail tomorrowTripsJob() {
+		return JobBuilder.newJob(TomorrowTripsJob.class)
+			.withIdentity("tomorrow-reminders", "ride")
+			.requestRecovery()
+			.storeDurably()
+			.build();
+	}
+
+	/** An evening without the application is made up for when it is back, as long as it is evening. */
+	@Bean
+	Trigger tomorrowTripsTrigger(JobDetail tomorrowTripsJob) {
+		return TriggerBuilder.newTrigger()
+			.forJob(tomorrowTripsJob)
+			.withIdentity("tomorrow-reminders", "ride")
+			.withSchedule(CronScheduleBuilder
+				.dailyAtHourAndMinute(Tomorrow.REMINDED_AT.getHour(), Tomorrow.REMINDED_AT.getMinute())
+				.inTimeZone(TimeZone.getTimeZone(TimeConfig.ADDIS_ABABA))
+				.withMisfireHandlingInstructionFireAndProceed())
 			.build();
 	}
 

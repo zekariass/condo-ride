@@ -82,6 +82,12 @@ public class CancellationTerms {
 		}
 	}
 
+	/** Whether cancelling now costs nothing and does not count against the passenger. */
+	boolean free(BookingsRecord booking, Instant departureAt, Instant now) {
+		Outcome outcome = outcome(booking, departureAt, now);
+		return !outcome.late() && outcome.fee().amountMinor() == 0;
+	}
+
 	/** Only money that was paid can be kept or given back, so both are zero for cash. */
 	private Outcome outcome(BookingsRecord booking, Instant departureAt, Instant now) {
 		if (BookingStatus.PENDING_DRIVER_APPROVAL.name().equals(booking.getStatus())) {

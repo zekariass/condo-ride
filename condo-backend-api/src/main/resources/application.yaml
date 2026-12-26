@@ -241,6 +241,10 @@ condoride:
     boarding-code-grace: 3h
     # Counted from getting off. Afterwards a trip can no longer be rated.
     rating-window: 7d
+    # Repeating seat bookings (technical design §10.4).
+    repeat:
+      no-show-limit: 2
+      previews-per-passenger: { max: 30, window: 1m }
     # The day of the ride: what the driver records, and joining a ride on its way (technical design §8.2, §8.3).
     run:
       max-clock-ahead: 2m
@@ -251,6 +255,11 @@ condoride:
       min-pickup-lead: ${condoride.ride.en-route.min-pickup-lead:180s}
       driver-response: 120s
       answer-lead: 60s
+    # "Leave now" (technical design §16): so long before the pickup, besides the walk; later than "latest" it is not sent.
+    reminders:
+      leave-buffer: 5m
+      latest: 10m
+      look-ahead: 3h
   approvals:
     # Changes that need a second person (payments §11) are given up when nobody decides in this time.
     open-for: 14d

@@ -3,6 +3,7 @@ package com.condoride.api.booking.api;
 import java.util.UUID;
 
 import com.condoride.api.booking.application.BookingCommands.Cancellation;
+import com.condoride.api.booking.application.BookingCommands.LeaveReminder;
 import com.condoride.api.booking.application.BookingCommands.NewBooking;
 import com.condoride.api.booking.application.BookingCommands.NewQuote;
 import com.condoride.api.booking.application.BookingTypes.Scope;
@@ -26,6 +27,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -96,6 +98,13 @@ class BookingController {
 	@Idempotent
 	Booking cancel(@PathVariable UUID id, @Valid @RequestBody Cancellation request) {
 		return bookings.cancel(CurrentUser.id(), id, request);
+	}
+
+	@Operation(operationId = "setLeaveReminder",
+			summary = "How long I walk to the pickup, for the reminder to leave; null turns it off")
+	@PutMapping("/bookings/{id}/leave-reminder")
+	Booking leaveReminder(@PathVariable UUID id, @Valid @RequestBody LeaveReminder request) {
+		return bookings.setLeaveReminder(CurrentUser.id(), id, request.walkMinutes());
 	}
 
 }

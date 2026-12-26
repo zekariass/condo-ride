@@ -9,6 +9,7 @@ import { useSession } from '@/session/session';
 import type { Booking, NewBooking, NewRating, QuoteRequest, RideDetails, SearchCriteria, SearchTab } from './booking-types';
 import type { FoundPage } from './alert-types';
 import { api, clockOffset, unwrap } from './client';
+import { optimistically } from './optimistic';
 import { queryClient } from './queries';
 import { runApi } from './runs';
 
@@ -66,6 +67,8 @@ export const bookingApi = {
   cancellationPreview: (id: string) => timed(api.GET('/v1/bookings/{id}/cancellation-preview', { params: { path: { id } } })),
   cancel: (id: string, previewToken: string, key: string) =>
     unwrap(api.POST('/v1/bookings/{id}/cancel', { params: { path: { id }, header: idempotent(key) }, body: { previewToken } })),
+  /** Null turns the reminder off. */
+  leaveReminder: (id: string, walkMinutes: number | null) => unwrap(api.PUT('/v1/bookings/{id}/leave-reminder', { params: { path: { id } }, body: { walkMinutes } })),
   /** Once; INVALID_STATE after that. */
   rate: (id: string, body: NewRating, key: string) =>
     unwrap(api.POST('/v1/bookings/{id}/rating', { params: { path: { id }, header: idempotent(key) }, body })),
@@ -84,6 +87,8 @@ export const bookingKeys = {
   past: ['passenger', 'bookings', 'past'] as const,
   booking: (id: string) => ['passenger', 'bookings', 'one', id] as const,
   saved: ['passenger', 'saved'] as const,
+  /** Everything about repeating ones (repeats.ts). */
+  repeats: ['passenger', 'repeats'] as const,
   live: (rideId: string) => ['passenger', 'live', rideId] as const,
 };
 
@@ -238,7 +243,28 @@ export function bookingChanged(userId: string, booking?: Booking): void {
     queryClient.setQueryData(bookingKeys.booking(booking.id), booking);
     void keepOnPhone(userId, [booking], false);
   }
-  for (const queryKey of [bookingKeys.bookings, bookingKeys.rides, bookingKeys.timelines, ['passenger', 'search']]) {
+  seatsChanged();
+}
+
+export function seatsChanged(): void {
+  for (const queryKey of [bookingKeys.bookings, bookingKeys.repeats, bookingKeys.rides, bookingKeys.timelines, ['passenger', 'search']]) {
     void queryClient.invalidateQueries({ queryKey });
+  }
+}
+
+/** When to be told to leave; null: not at all. Shown at once, and taken back when it could not be saved. */
+export async function setLeaveReminder(userId: string, { id, walkMinutes: before = null }: Pick<Booking, 'id' | 'walkMinutes'>, walkMinutes: number | null): Promise<void> {
+  const set = (value: number | null) => (booking: Booking) => ({ ...booking, walkMinutes: value });
+  try {
+    const saved = await optimistically<Booking, Booking>(queryClient, bookingKeys.booking(id), {
+      change: set(walkMinutes),
+      undo: set(before),
+      send: () => bookingApi.leaveReminder(id, walkMinutes),
+    });
+    queryClient.setQueryData(bookingKeys.booking(id), saved);
+    void keepOnPhone(userId, [saved], false);
+  } finally {
+    // Also the later days of a repeating booking; and after a lost answer it may have been saved.
+    void queryClient.invalidateQueries({ queryKey: bookingKeys.bookings });
   }
 }

@@ -3,6 +3,7 @@ package com.condoride.api.notification.application;
 import static com.condoride.api.notification.application.NoticeCategory.ACCOUNT;
 import static com.condoride.api.notification.application.NoticeCategory.BOOKING;
 import static com.condoride.api.notification.application.NoticeCategory.DRIVING;
+import static com.condoride.api.notification.application.NoticeCategory.REMINDER;
 import static com.condoride.api.notification.application.NoticeCategory.ROUTE_ALERT;
 
 /** What a message is about (API specification §3.13). The texts are {@code notify.<name>.*} in the message bundles. */
@@ -20,6 +21,14 @@ public enum NoticeType {
 	SEAT_CANCELLED(DRIVING, false),
 	RIDE_NOT_OPERATED_DRIVER(DRIVING, false),
 
+	REPEAT_STARTED(BOOKING, false),
+	REPEAT_DAYS_MISSED(BOOKING, false),
+	REPEAT_PAUSED_NO_SHOWS(BOOKING, false),
+	REPEAT_PAUSED_CHANGED(BOOKING, false),
+	REPEAT_ENDED(BOOKING, false),
+	REPEAT_SEAT_BOOKED(DRIVING, false),
+	REPEAT_SEAT_ENDED(DRIVING, false),
+
 	DRIVER_APPROVED(ACCOUNT, false),
 	DRIVER_CHANGES_REQUESTED(ACCOUNT, false),
 	DRIVER_REJECTED(ACCOUNT, false),
@@ -30,7 +39,11 @@ public enum NoticeType {
 	CASH_PAUSED(ACCOUNT, false),
 	CASH_RESTORED(ACCOUNT, false),
 
-	ROUTE_ALERT_MATCHED(ROUTE_ALERT, true);
+	ROUTE_ALERT_MATCHED(ROUTE_ALERT, true),
+
+	RIDES_TOMORROW(REMINDER, false),
+	LEAVE_NOW(REMINDER, false),
+	TRIPS_TOMORROW(REMINDER, false);
 
 	private final NoticeCategory category;
 

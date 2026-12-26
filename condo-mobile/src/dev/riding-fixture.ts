@@ -8,6 +8,8 @@
  * - `open`, `press`, `scroll` are read by the screens (src/trips/dev-params.ts): search `open=from|to|date|time&q=ayat`,
  *   results `open=ON_THE_WAY|DEPARTING_SOON|SCHEDULED|NEW`, ride `open=stops`, confirm `press=book|twice`, booking
  *   `open=cancel&press=cancel`, My rides `open=past`. `n=<anything>` starts again.
+ * - `repeats=<scenario>` for repeating bookings: repeat-answers.ts, where its links are. It chooses `rides=busy` when nothing is
+ *   chosen.
  * - Route alerts and messages have their own: messages-fixture.ts.
  *
  * Riding (M3c): the rides `joinable` and `joinlate` are on their way; ask from `ride/joinable?pickup=p-cmc&dropoff=p-meskel`
@@ -30,7 +32,8 @@ import { useI18n } from '@/i18n/i18n';
 import { rideSearchStore } from '@/storage/ride-search';
 
 import { answer } from './driver-fixture';
-import { answerRiding, chooseRiding } from './riding-answers';
+import { answerPassenger, chooseRepeats } from './repeat-answers';
+import { chooseRiding } from './riding-answers';
 
 export function RidingFixture(): null {
   const params = useGlobalSearchParams<Record<string, string | undefined>>();
@@ -38,14 +41,18 @@ export function RidingFixture(): null {
   const router = useRouter();
 
   const apply = useEffectEvent(() => {
-    const { rides, lang, clock, calendar, tab, keep, open } = params;
+    const { rides, repeats, lang, clock, calendar, tab, keep, open } = params;
     if (lang === 'am' || lang === 'en') setLanguage(lang);
     if (clock === 'ethiopian' || clock === 'international') setClock(clock);
     if (calendar === 'ethiopian' || calendar === 'gregorian') setCalendar(calendar);
     if (keep === 'clear') rideSearchStore.clear();
-    if (rides && chooseRiding(rides)) {
-      setDevInterceptor(async (request) => (await answerRiding(request)) ?? answer(request));
-      void queryClient.resetQueries({ queryKey: bookingKeys.all });
+    const chosen = !!rides && chooseRiding(rides);
+    const repeated = !!repeats && chooseRepeats(repeats);
+    if (chosen || repeated) {
+      setDevInterceptor(async (request) => (await answerPassenger(request)) ?? answer(request));
+      // Without a network the screens keep what they have.
+      const read = repeats === 'down' ? queryClient.invalidateQueries.bind(queryClient) : queryClient.resetQueries.bind(queryClient);
+      void read({ queryKey: bookingKeys.all });
       void queryClient.resetQueries({ queryKey: ['driver', 'routes'] });
     }
     if (tab === 'home') router.dismissTo('/');

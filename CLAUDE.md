@@ -6,7 +6,7 @@ Route-based, schedule-first ride sharing for condominium communities in Addis Ab
 
 1. Read `IMPLEMENTATION_PLAN.md` and continue from the first unchecked task of the current milestone.
 2. The contracts are in `docs/` (PRD, technical design, database, API, payments). Keep code and docs in step in the same change.
-3. UI comes from Figma file `JF5ua71Lp0QpCaSaQte2sj` (pages: Passenger P01–P15, Driver D01–D07, Admin Console A00a–A03 + W01; a/b suffixes are states). Design missing screens there before building them.
+3. UI comes from Figma file `JF5ua71Lp0QpCaSaQte2sj` (pages: Passenger P01–P16, Driver D01–D07, Admin Console A00a–A03 + W01; a/b suffixes are states). Design missing screens there before building them.
 
 ## Apps
 
@@ -22,7 +22,7 @@ Route-based, schedule-first ride sharing for condominium communities in Addis Ab
 
 - JDK 25 is keg-only: `export JAVA_HOME=/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home` before `./mvnw`.
 - Other projects on this machine use ports 8080, 8090, 3000, 8081–8083, 5432, 6379, 8333; keep to the ports above. Stop only processes you started.
-- Simulator checks without tapping (dev builds only; with the API running under the `local` profile): sign in with `xcrun simctl openurl <udid> "exp://<lan-ip>:8084/--/phone?phone=0911234567"` (the code is read from the dev SMS inbox; open it once the app is running, since a cold start drops the query); driver onboarding with sample data (signed in, dev builds only): `…/--/drive?fixture=<new|started|documents|ready|review|changes|approved|expired|blocked|shared|rejected|off>&lang=am`; `then=drive` or `then=ride` switches between driver and passenger mode. Driver money with sample data: `…/--/driving/commission?money=<fine|near|paused|prepaid|none|off>` (all link parameters: `src/dev/trips-fixture.ts`). Messages and route alerts: `…/--/messages?alerts=<some|none|failed|off>` (`src/dev/messages-fixture.ts`); pushes of the `local` profile: `GET /dev/v1/push-inbox?phone=`. Several simulators may be booted for other projects: target the UDID, not `booted`.
+- Simulator checks without tapping (dev builds only; with the API running under the `local` profile): sign in with `xcrun simctl openurl <udid> "exp://<lan-ip>:8084/--/phone?phone=0911234567"` (the code is read from the dev SMS inbox; open it once the app is running, since a cold start drops the query); driver onboarding with sample data (signed in, dev builds only): `…/--/drive?fixture=<new|started|documents|ready|review|changes|approved|expired|blocked|shared|rejected|off>&lang=am`; `then=drive` or `then=ride` switches between driver and passenger mode. Driver money with sample data: `…/--/driving/commission?money=<fine|near|paused|prepaid|none|off>` (all link parameters: `src/dev/trips-fixture.ts`). Messages and route alerts: `…/--/messages?alerts=<some|none|failed|off>` (`src/dev/messages-fixture.ts`); repeating bookings: `…/--/riding/repeat/work?repeats=<some|none|full|offline|off>` (`src/dev/repeat-answers.ts`); pushes of the `local` profile: `GET /dev/v1/push-inbox?phone=`. Several simulators may be booted for other projects: target the UDID, not `booted`.
 - Metro can miss file changes here. If its log says "Could not confirm … is being watched", restart it with `--clear` before trusting what the simulator shows.
 
 ## Rules

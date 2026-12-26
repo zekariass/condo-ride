@@ -468,7 +468,20 @@ All three need an active transaction (`MANDATORY`).
 - Platform locations use their route offsets exactly. Pin-based pickups/drop-offs conservatively allocate the complete segments containing their projected offsets in MVP; sub-segment splitting is P2.
 - When a passenger is marked dropped off, the booking completes. No additional inventory mutation is needed for later segments because they were never allocated; the event is still recorded for analytics and driver manifest correctness.
 
-### 10.4 Other consistency rules
+### 10.4 Repeating seat bookings
+
+One class books days (`RepeatedDays`), whoever asks: creating, resuming, taking back a skip, the outbox listener on `RidePublished` with a schedule, and the hourly round `repeat-round` for whatever failed or was full.
+
+- **One transaction per day**, with the locks and rules of §10.1 (passenger first). Under the passenger's lock it reads the repeating booking again and does nothing when it is not active, the day is not chosen, skipped or outside its validity, or the ride has an active booking of the passenger. So repeating a round changes nothing.
+- **Only what was agreed:** a ride at another time than `agreed_departure_time`, or dearer than `agreed_payable_minor`, is not booked. When the schedule itself has the agreed time, the ride is an older one and its day is `MISSED` with `OTHER_TIME`. Otherwise the repeating booking is paused with `TIME_CHANGED` or `FARE_CHANGED`, its other days stay booked, and the passenger is asked once.
+- A day that cannot be booked for another reason is `MISSED`: told once, tried again every round until the booking cutoff. All misses of one round are one message. The `RidePublished` listener tells at once only when the missed day is today or tomorrow, else the next round does; what the answer to a request shows is not told again.
+- **Release** (pause, end, days taken out, no-shows): each booked day in its own transaction through the usual cancellation, and only while it is free under the booking's own policy.
+- **No-shows:** `consecutive_no_shows` counts up with `PassengerNoShow` and goes to 0 with a completed ride. At `condoride.booking.repeat.no-show-limit` (2) the booking is paused with `NO_SHOWS`, and its days are released.
+- **The driver ends the schedule** (`ScheduleEnded`): the repeating booking ends with `DRIVER`; rides that exist already stay booked. A paused schedule just publishes nothing.
+- On `RidePublished`, passengers who repeat are served in the order in which they started repeating.
+- `BookingConfirmed` and `BookingCancelled` are published for each day as usual. `BookingNotices` is silent for days made or released together; the repeating booking sends one message to the passenger and one to the driver.
+
+### 10.5 Other consistency rules
 
 - **Duplicate booking guard:** a partial unique index on `(ride_id, booker_user_id)` where the status is active.
 - **Idempotency keys** are required on booking creation, cancellation, driver approval and payment initiation (API specification §1.4).
@@ -488,7 +501,8 @@ Consumers are idempotent: `platform.processed_events(consumer, event_id)` has a 
 
 | Job | Frequency | Notes |
 |---|---|---|
-| Recurring ride generation (`schedule-generation`) | Hourly | Details below the table. Also generates recurring seat bookings (M3b) |
+| Recurring ride generation (`schedule-generation`) | Hourly | Details below the table |
+| Repeating seat bookings (`repeat-round`) | Hourly | §10.4. Books days that were missed or never tried; ends the ones past `valid_until` or the schedule's last day; finishes releases and ends that a crash interrupted |
 | Seat-hold expiry (`hold-expiry`) | 30 s | §10.2 |
 | Driver response deadline expiry (`driver-response-expiry`) | 15 s | §10.2. For en-route bookings awaiting driver approval |
 | Route alert messages (`route-alert-dispatch`) | 30 s | §9.6 |
@@ -496,7 +510,8 @@ Consumers are idempotent: `platform.processed_events(consumer, event_id)` has a 
 | Push receipts (`push-receipts`) | 5 min | Asks the push provider what became of pushes sent 15 min to 2 h ago: removes dead tokens, starts the SMS fallback |
 | Message purge (`message-purge`) | Daily | Messages older than 12 months, with their deliveries |
 | Ride transitions (`ride-transitions`) | 1 min | Ready to depart, conditional deadline, not operated, warnings about late and overdue rides (§8.1). One transaction per ride with `FOR UPDATE SKIP LOCKED`: a ride somebody holds waits for the next round |
-| Reminders | 1 min | |
+| Leave-now reminders (`leave-reminders`) | 1 min | §16. Bookings that board within the next 3 hours |
+| Reminders for tomorrow (`tomorrow-reminders`) | Daily, 19:00 Addis Ababa | §16. One job in `booking` for passengers, one in `ride` for drivers; one message each |
 | Payment status polling for `PENDING` intents | 1 min with backoff | Covers missed webhooks |
 | Provider settlement import and reconciliation | Daily (configurable) | |
 | Payout batch | Weekly (configurable) | Requires finance approval above a threshold |
@@ -518,7 +533,7 @@ Consumers are idempotent: `platform.processed_events(consumer, event_id)` has a 
 
 ### 11.3 Event catalogue (initial)
 
-`RidePublished`, `RideReadyToDepart`, `RideStarted`, `RideStopPassed`, `RideCompleted`, `RideCancelled`, `RideNotOperated`, `ScheduleInstancesGenerated`, `BookingHeld`, `BookingPendingDriverApproval`, `BookingDriverAccepted`, `BookingDriverRejected`, `BookingConfirmed`, `BookingCancelled`, `BookingExpired`, `PassengerBoarded`, `PassengerDroppedOff`, `PassengerNoShow`, `CashCollectionRecorded`, `CashCollectionDisputed`, `RouteAlertMatched`, `RouteAlertNotified`, `DriverApproved`, `DriverSuspended`, `DriverDocumentExpiring`, `DriverDocumentExpired`, `PaymentSucceeded`, `PaymentFailed`, `RefundCompleted`, `PayoutCompleted`, `PayoutFailed`, `DriverDepositPosted`, `CommissionLiabilityCreated`, `CommissionLiabilitySettled`, `DriverCashEligibilityChanged`, `DriverRewardQualified`, `DriverRewardAwarded`, `CommissionWaived`, `PassengerRewardAwarded`, `PassengerRewardReversed`, `SosTriggered`, `IncidentReported`.
+`RidePublished`, `RideReadyToDepart`, `RideStarted`, `RideStopPassed`, `RideCompleted`, `RideCancelled`, `RideNotOperated`, `ScheduleEnded`, `ScheduleInstancesGenerated`, `BookingHeld`, `BookingPendingDriverApproval`, `BookingDriverAccepted`, `BookingDriverRejected`, `BookingConfirmed`, `BookingCancelled`, `BookingExpired`, `PassengerBoarded`, `PassengerDroppedOff`, `PassengerNoShow`, `CashCollectionRecorded`, `CashCollectionDisputed`, `RouteAlertMatched`, `RouteAlertNotified`, `DriverApproved`, `DriverSuspended`, `DriverDocumentExpiring`, `DriverDocumentExpired`, `PaymentSucceeded`, `PaymentFailed`, `RefundCompleted`, `PayoutCompleted`, `PayoutFailed`, `DriverDepositPosted`, `CommissionLiabilityCreated`, `CommissionLiabilitySettled`, `DriverCashEligibilityChanged`, `DriverRewardQualified`, `DriverRewardAwarded`, `CommissionWaived`, `PassengerRewardAwarded`, `PassengerRewardReversed`, `SosTriggered`, `IncidentReported`.
 
 Each event has `eventId` (UUID), `type`, `version`, `occurredAt`, `aggregateId`, `correlationId`, `actor` and a payload. Treat event schemas as versioned contracts.
 
@@ -596,6 +611,10 @@ The full design is in the payments document. Key decisions:
 - **SMS** only for critical types (`BOOKING_CONFIRMED`, `JOIN_ACCEPTED`, `RIDE_CANCELLED`, `RIDE_NOT_OPERATED`, `ROUTE_ALERT_MATCHED`), and only when no device can be reached: no token, not seen for more than 7 days, or every push failed. At most 5 a day per user, one of them a route alert, and a platform-wide ceiling. Segments are counted per type for cost.
 - **Retries:** 5 attempts with growing pauses, until the message is no longer useful: each type has a time to live (a join request: until its deadline). Delivery is at least once; the app replaces a push that has the same message id.
 - **Quiet hours** 21:30–05:30 in Addis Ababa: `ROUTE_ALERT`, `NEWS` and document reminders wait until the morning, unless the ride departs before 08:00 that morning. Everything else is sent at once.
+- **Reminders** (API specification §3.15) are decided by `booking` (passengers) and `ride` (drivers). `LEAVE_NOW` is due `walk_minutes` + `condoride.booking.reminders.leave-buffer` (5 min) before the pickup: the planned time before the ride starts, the live estimate afterwards. `leave_reminded_at` is set in the transaction that sends it, so it is sent once. It is no longer useful at the pickup time. A reminder that is more than 10 minutes late (`latest`, after a standstill) is not sent.
+  - A vehicle that is early moves the reminder forward. Whether it is too late, or the passenger booked after its time, counts from the later of plan and estimate, so an estimate that jumps forward loses no reminder.
+  - Changing `walk_minutes` clears `leave_reminded_at`; the message's dedupe key (`leave-now:<booking>`) still allows only one.
+  - The reminders for tomorrow have the person and the day as dedupe key, so a second round tells only those the first did not reach. A missed round is made up for until midnight in Addis Ababa; after that it does nothing, because "tomorrow" would be another day.
 - Sending never happens inside a database transaction. Logs carry ids, types and error codes, never text, tokens or phone numbers.
 
 ## 17. Mobile application architecture

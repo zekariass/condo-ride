@@ -3,7 +3,6 @@ import type { components } from './schema';
 
 type Schemas = components['schemas'];
 
-
 export type Place = Schemas['PlaceMatch'];
 export type Money = Schemas['Money'];
 
@@ -41,7 +40,7 @@ export type QuoteRequest = Schemas['NewFareQuote'];
 export type FareQuote = Schemas['FareQuote'];
 
 export type NewBooking = Schemas['NewBooking'];
-/** `canRate`: completed, within 7 days and not rated yet. */
+/** `canRate`: completed, within 7 days and not rated yet. `recurringBookingId`: one day of a repeating booking. */
 export type Booking = Schemas['Booking'];
 export type BookingStatus = Booking['status'];
 export type BookingEnd = Schemas['BookingStop'];

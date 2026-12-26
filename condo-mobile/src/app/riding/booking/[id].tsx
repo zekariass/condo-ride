@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -9,11 +9,13 @@ import type { Booking, BookingEnd } from '@/api/booking-types';
 import { useBooking, useUserId } from '@/api/bookings';
 import { Loading, Notice } from '@/components/driver/parts';
 import { StepScreen } from '@/components/driver/step-screen';
+import { BookingRepeat, RepeatOffer } from '@/components/repeats/parts';
 import { Arrived } from '@/components/riding/arrived';
 import { DriverCard, OtherRides } from '@/components/riding/booking-parts';
 import { CancelSheet } from '@/components/riding/cancel-sheet';
 import { FollowRide } from '@/components/riding/follow-ride';
 import { JoinEnded, JoinWaiting } from '@/components/riding/join-answer';
+import { LeaveReminder } from '@/components/riding/leave-reminder';
 import { QrCode } from '@/components/riding/qr-code';
 import { Divider, KeyValue, LoadFailed } from '@/components/trips/parts';
 import { AppText, Button, Card, EmptyState, Icon, StatusPill } from '@/components/ui';
@@ -59,7 +61,7 @@ export default function BookingScreen() {
     // Asked for and accepted: the vehicle is on its way already.
     const celebrates = !!booked && booking.status === 'CONFIRMED' && booking.participationType === 'ADVANCE';
     if (follows && !celebrates) return <FollowRide key={dev.link} {...shared} />;
-    const details = <Details key={dev.link} booking={booking} stale={query.isError} />;
+    const details = <Details key={dev.link} booking={booking} stale={query.isError} justBooked={celebrates} />;
     if (celebrates) {
       return (
         <Booked booking={booking} earlier={booked === 'earlier'} onFollow={follows ? () => router.setParams({ booked: undefined }) : undefined} refreshControl={refreshControl}>
@@ -118,11 +120,19 @@ function Booked({ booking, earlier, onFollow, refreshControl, children }: {
   const router = useRouter();
   const now = useNow();
   const { top, bottom } = useSafeAreaInsets();
+  const dev = useDevParams();
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const focused = useIsFocused();
   const close = () => router.dismissTo('/rides');
   return (
     <View style={styles.booked}>
-      <StatusBar style="light" />
-      <ScrollView contentContainerStyle={{ paddingBottom: spacing.xl + bottom }} refreshControl={refreshControl}>
+      {/* Not under the screens opened from here, which are light. */}
+      {focused ? <StatusBar style="light" /> : null}
+      <ScrollView
+        ref={scroll}
+        onContentSizeChange={dev.scroll === 'end' ? () => scroll.current?.scrollToEnd({ animated: false }) : undefined}
+        contentContainerStyle={{ paddingBottom: spacing.xl + bottom }}
+        refreshControl={refreshControl}>
         <View style={[styles.hero, { paddingTop: top + spacing.sm }]}>
           <Pressable accessibilityRole="button" accessibilityLabel={m.drive.close} onPress={close} style={styles.close}>
             <Icon name="close" size={22} color={colors.onTeal} />
@@ -150,7 +160,7 @@ function Booked({ booking, earlier, onFollow, refreshControl, children }: {
   );
 }
 
-function Details({ booking, stale }: { booking: Booking; stale: boolean }) {
+function Details({ booking, stale, justBooked }: { booking: Booking; stale: boolean; justBooked: boolean }) {
   const i18n = useI18n();
   const { m, language } = i18n;
   const userId = useUserId();
@@ -200,6 +210,8 @@ function Details({ booking, stale }: { booking: Booking; stale: boolean }) {
       </Card>
 
       <DriverCard booking={booking} />
+      <LeaveReminder booking={booking} />
+      {justBooked ? <RepeatOffer booking={booking} /> : <BookingRepeat booking={booking} />}
 
       <Card style={styles.card}>
         <KeyValue label={m.trips.route} value={`${route.code} · ${nameOf(route, language)}`} />

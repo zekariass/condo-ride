@@ -9,20 +9,26 @@ import com.condoride.jooq.booking.tables.BookingStatusHistory;
 import com.condoride.jooq.booking.tables.BookingTravellers;
 import com.condoride.jooq.booking.tables.Bookings;
 import com.condoride.jooq.booking.tables.DriverRideEvents;
+import com.condoride.jooq.booking.tables.RecurringSeatBookingDays;
+import com.condoride.jooq.booking.tables.RecurringSeatBookings;
 import com.condoride.jooq.booking.tables.records.BookingSegmentAllocationsRecord;
 import com.condoride.jooq.booking.tables.records.BookingStatusHistoryRecord;
 import com.condoride.jooq.booking.tables.records.BookingTravellersRecord;
 import com.condoride.jooq.booking.tables.records.BookingsRecord;
 import com.condoride.jooq.booking.tables.records.DriverRideEventsRecord;
+import com.condoride.jooq.booking.tables.records.RecurringSeatBookingDaysRecord;
+import com.condoride.jooq.booking.tables.records.RecurringSeatBookingsRecord;
 import com.condoride.jooq.geo.tables.Places;
 import com.condoride.jooq.geo.tables.records.PlacesRecord;
 import com.condoride.jooq.identity.tables.Users;
 import com.condoride.jooq.identity.tables.records.UsersRecord;
 import com.condoride.jooq.pricing.tables.FareQuotes;
 import com.condoride.jooq.pricing.tables.records.FareQuotesRecord;
+import com.condoride.jooq.ride.tables.RecurringSchedules;
 import com.condoride.jooq.ride.tables.RideSegments;
 import com.condoride.jooq.ride.tables.RideStops;
 import com.condoride.jooq.ride.tables.Rides;
+import com.condoride.jooq.ride.tables.records.RecurringSchedulesRecord;
 import com.condoride.jooq.ride.tables.records.RideSegmentsRecord;
 import com.condoride.jooq.ride.tables.records.RideStopsRecord;
 import com.condoride.jooq.ride.tables.records.RidesRecord;
@@ -54,6 +60,8 @@ public class Keys {
     public static final UniqueKey<BookingsRecord> BOOKINGS_ID_RIDE_KEY = Internal.createUniqueKey(Bookings.BOOKINGS, DSL.name("bookings_id_ride_key"), new TableField[] { Bookings.BOOKINGS.ID, Bookings.BOOKINGS.RIDE_ID }, true);
     public static final UniqueKey<BookingsRecord> BOOKINGS_PKEY = Internal.createUniqueKey(Bookings.BOOKINGS, DSL.name("bookings_pkey"), new TableField[] { Bookings.BOOKINGS.ID }, true);
     public static final UniqueKey<DriverRideEventsRecord> DRIVER_RIDE_EVENTS_PKEY = Internal.createUniqueKey(DriverRideEvents.DRIVER_RIDE_EVENTS, DSL.name("driver_ride_events_pkey"), new TableField[] { DriverRideEvents.DRIVER_RIDE_EVENTS.EVENT_ID }, true);
+    public static final UniqueKey<RecurringSeatBookingDaysRecord> RECURRING_SEAT_BOOKING_DAYS_PKEY = Internal.createUniqueKey(RecurringSeatBookingDays.RECURRING_SEAT_BOOKING_DAYS, DSL.name("recurring_seat_booking_days_pkey"), new TableField[] { RecurringSeatBookingDays.RECURRING_SEAT_BOOKING_DAYS.RECURRING_SEAT_BOOKING_ID, RecurringSeatBookingDays.RECURRING_SEAT_BOOKING_DAYS.OCCURRENCE_DATE }, true);
+    public static final UniqueKey<RecurringSeatBookingsRecord> RECURRING_SEAT_BOOKINGS_PKEY = Internal.createUniqueKey(RecurringSeatBookings.RECURRING_SEAT_BOOKINGS, DSL.name("recurring_seat_bookings_pkey"), new TableField[] { RecurringSeatBookings.RECURRING_SEAT_BOOKINGS.ID }, true);
 
     // -------------------------------------------------------------------------
     // FOREIGN KEY definitions
@@ -69,8 +77,14 @@ public class Keys {
     public static final ForeignKey<BookingsRecord, FareQuotesRecord> BOOKINGS__BOOKINGS_FARE_QUOTE_FKEY = Internal.createForeignKey(Bookings.BOOKINGS, DSL.name("bookings_fare_quote_fkey"), new TableField[] { Bookings.BOOKINGS.FARE_QUOTE_ID }, com.condoride.jooq.pricing.Keys.FARE_QUOTES_PKEY, new TableField[] { FareQuotes.FARE_QUOTES.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<BookingsRecord, PlacesRecord> BOOKINGS__BOOKINGS_PICKUP_PLACE_FKEY = Internal.createForeignKey(Bookings.BOOKINGS, DSL.name("bookings_pickup_place_fkey"), new TableField[] { Bookings.BOOKINGS.PICKUP_PLACE_ID }, com.condoride.jooq.geo.Keys.PLACES_PKEY, new TableField[] { Places.PLACES.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<BookingsRecord, RideStopsRecord> BOOKINGS__BOOKINGS_PICKUP_STOP_FKEY = Internal.createForeignKey(Bookings.BOOKINGS, DSL.name("bookings_pickup_stop_fkey"), new TableField[] { Bookings.BOOKINGS.RIDE_ID, Bookings.BOOKINGS.PICKUP_SEQ }, com.condoride.jooq.ride.Keys.RIDE_STOPS_PKEY, new TableField[] { RideStops.RIDE_STOPS.RIDE_ID, RideStops.RIDE_STOPS.SEQ }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<BookingsRecord, RecurringSeatBookingsRecord> BOOKINGS__BOOKINGS_RECURRING_FKEY = Internal.createForeignKey(Bookings.BOOKINGS, DSL.name("bookings_recurring_fkey"), new TableField[] { Bookings.BOOKINGS.RECURRING_SEAT_BOOKING_ID }, Keys.RECURRING_SEAT_BOOKINGS_PKEY, new TableField[] { RecurringSeatBookings.RECURRING_SEAT_BOOKINGS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<BookingsRecord, RidesRecord> BOOKINGS__BOOKINGS_RIDE_FKEY = Internal.createForeignKey(Bookings.BOOKINGS, DSL.name("bookings_ride_fkey"), new TableField[] { Bookings.BOOKINGS.RIDE_ID }, com.condoride.jooq.ride.Keys.RIDES_PKEY, new TableField[] { Rides.RIDES.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<DriverRideEventsRecord, BookingsRecord> DRIVER_RIDE_EVENTS__DRIVER_RIDE_EVENTS_BOOKING_FKEY = Internal.createForeignKey(DriverRideEvents.DRIVER_RIDE_EVENTS, DSL.name("driver_ride_events_booking_fkey"), new TableField[] { DriverRideEvents.DRIVER_RIDE_EVENTS.BOOKING_ID, DriverRideEvents.DRIVER_RIDE_EVENTS.RIDE_ID }, Keys.BOOKINGS_ID_RIDE_KEY, new TableField[] { Bookings.BOOKINGS.ID, Bookings.BOOKINGS.RIDE_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<DriverRideEventsRecord, UsersRecord> DRIVER_RIDE_EVENTS__DRIVER_RIDE_EVENTS_DRIVER_FKEY = Internal.createForeignKey(DriverRideEvents.DRIVER_RIDE_EVENTS, DSL.name("driver_ride_events_driver_fkey"), new TableField[] { DriverRideEvents.DRIVER_RIDE_EVENTS.DRIVER_ID }, com.condoride.jooq.identity.Keys.USERS_PKEY, new TableField[] { Users.USERS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<DriverRideEventsRecord, RidesRecord> DRIVER_RIDE_EVENTS__DRIVER_RIDE_EVENTS_RIDE_FKEY = Internal.createForeignKey(DriverRideEvents.DRIVER_RIDE_EVENTS, DSL.name("driver_ride_events_ride_fkey"), new TableField[] { DriverRideEvents.DRIVER_RIDE_EVENTS.RIDE_ID }, com.condoride.jooq.ride.Keys.RIDES_PKEY, new TableField[] { Rides.RIDES.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<RecurringSeatBookingDaysRecord, RecurringSeatBookingsRecord> RECURRING_SEAT_BOOKING_DAYS__RECURRING_SEAT_BOOKING_DAYS_BOOKING_FKEY = Internal.createForeignKey(RecurringSeatBookingDays.RECURRING_SEAT_BOOKING_DAYS, DSL.name("recurring_seat_booking_days_booking_fkey"), new TableField[] { RecurringSeatBookingDays.RECURRING_SEAT_BOOKING_DAYS.RECURRING_SEAT_BOOKING_ID }, Keys.RECURRING_SEAT_BOOKINGS_PKEY, new TableField[] { RecurringSeatBookings.RECURRING_SEAT_BOOKINGS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<RecurringSeatBookingsRecord, PlacesRecord> RECURRING_SEAT_BOOKINGS__RECURRING_SEAT_BOOKINGS_DROPOFF_FKEY = Internal.createForeignKey(RecurringSeatBookings.RECURRING_SEAT_BOOKINGS, DSL.name("recurring_seat_bookings_dropoff_fkey"), new TableField[] { RecurringSeatBookings.RECURRING_SEAT_BOOKINGS.DROPOFF_PLACE_ID }, com.condoride.jooq.geo.Keys.PLACES_PKEY, new TableField[] { Places.PLACES.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<RecurringSeatBookingsRecord, UsersRecord> RECURRING_SEAT_BOOKINGS__RECURRING_SEAT_BOOKINGS_PASSENGER_FKEY = Internal.createForeignKey(RecurringSeatBookings.RECURRING_SEAT_BOOKINGS, DSL.name("recurring_seat_bookings_passenger_fkey"), new TableField[] { RecurringSeatBookings.RECURRING_SEAT_BOOKINGS.PASSENGER_USER_ID }, com.condoride.jooq.identity.Keys.USERS_PKEY, new TableField[] { Users.USERS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<RecurringSeatBookingsRecord, PlacesRecord> RECURRING_SEAT_BOOKINGS__RECURRING_SEAT_BOOKINGS_PICKUP_FKEY = Internal.createForeignKey(RecurringSeatBookings.RECURRING_SEAT_BOOKINGS, DSL.name("recurring_seat_bookings_pickup_fkey"), new TableField[] { RecurringSeatBookings.RECURRING_SEAT_BOOKINGS.PICKUP_PLACE_ID }, com.condoride.jooq.geo.Keys.PLACES_PKEY, new TableField[] { Places.PLACES.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<RecurringSeatBookingsRecord, RecurringSchedulesRecord> RECURRING_SEAT_BOOKINGS__RECURRING_SEAT_BOOKINGS_SCHEDULE_FKEY = Internal.createForeignKey(RecurringSeatBookings.RECURRING_SEAT_BOOKINGS, DSL.name("recurring_seat_bookings_schedule_fkey"), new TableField[] { RecurringSeatBookings.RECURRING_SEAT_BOOKINGS.SCHEDULE_ID }, com.condoride.jooq.ride.Keys.RECURRING_SCHEDULES_PKEY, new TableField[] { RecurringSchedules.RECURRING_SCHEDULES.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
 }

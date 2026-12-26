@@ -37,6 +37,8 @@ it('says the day where the list does not', () => {
 
 it('marks what was lost or has to be done, and shows types it does not know', () => {
   expect(signOf({ type: 'RIDE_CANCELLED', category: 'BOOKING' })).toEqual({ icon: 'bolt', attention: true });
+  expect(signOf({ type: 'REPEAT_PAUSED_CHANGED', category: 'BOOKING' }).attention).toBe(true);
+  expect(signOf({ type: 'REPEAT_STARTED', category: 'BOOKING' })).toEqual({ icon: 'repeat', attention: false });
   expect(signOf({ type: 'ROUTE_ALERT_MATCHED', category: 'ROUTE_ALERT' })).toEqual({ icon: 'live', attention: false });
   expect(signOf({ type: 'NEW', category: 'LATER' })).toEqual({ icon: 'bell', attention: false });
 });

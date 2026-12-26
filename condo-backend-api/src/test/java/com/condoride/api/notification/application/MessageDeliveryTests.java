@@ -473,6 +473,27 @@ class MessageDeliveryTests {
 	}
 
 	@Test
+	void aReminderToLeaveGoesOutAtNight() {
+		String token = device(user, Duration.ZERO);
+		clock.now = Instant.parse("2031-01-07T02:00:00Z");
+		send(notice(NoticeType.LEAVE_NOW, user, clock.now.plusSeconds(900), clock.now.plusSeconds(900)));
+		delivery.run();
+		assertThat(phones.to(token)).as("05:00 in Addis Ababa").hasSize(1);
+	}
+
+	@Test
+	void withoutATargetThePushStillSaysItsType() {
+		String token = device(user, Duration.ZERO);
+		send(new Notice(NoticeType.RIDES_TOMORROW, user,
+				Map.of("from", new Name("Jemo 1", "ጀሞ 1"), "to", new Name("Bole", "ቦሌ"), "at", new At(NOON), "count",
+						new Count(2)),
+				null, "several:" + user, null, null));
+		delivery.run();
+		Push push = phones.to(token).getFirst();
+		assertThat(push.data()).containsEntry("type", "RIDES_TOMORROW").containsKey("messageId").doesNotContainKey("target");
+	}
+
+	@Test
 	void whatWasMeantForTheEveningDoesNotWakeAnybody() {
 		String token = device(user, Duration.ZERO);
 		clock.now = Instant.parse("2031-01-06T18:29:00Z");

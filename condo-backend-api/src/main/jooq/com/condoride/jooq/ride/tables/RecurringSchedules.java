@@ -4,6 +4,7 @@
 package com.condoride.jooq.ride.tables;
 
 
+import com.condoride.jooq.booking.tables.RecurringSeatBookings.RecurringSeatBookingsPath;
 import com.condoride.jooq.driver.tables.DriverProfiles.DriverProfilesPath;
 import com.condoride.jooq.fleet.tables.Vehicles.VehiclesPath;
 import com.condoride.jooq.geo.tables.Places.PlacesPath;
@@ -300,6 +301,19 @@ public class RecurringSchedules extends TableImpl<RecurringSchedulesRecord> {
             _vehicles = new VehiclesPath(this, Keys.RECURRING_SCHEDULES__RECURRING_SCHEDULES_VEHICLE_FKEY, null);
 
         return _vehicles;
+    }
+
+    private transient RecurringSeatBookingsPath _recurringSeatBookings;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>booking.recurring_seat_bookings</code> table
+     */
+    public RecurringSeatBookingsPath recurringSeatBookings() {
+        if (_recurringSeatBookings == null)
+            _recurringSeatBookings = new RecurringSeatBookingsPath(this, null, com.condoride.jooq.booking.Keys.RECURRING_SEAT_BOOKINGS__RECURRING_SEAT_BOOKINGS_SCHEDULE_FKEY.getInverseKey());
+
+        return _recurringSeatBookings;
     }
 
     private transient RecurringScheduleLocationsPath _recurringScheduleLocations;

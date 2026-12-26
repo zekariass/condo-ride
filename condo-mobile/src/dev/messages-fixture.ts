@@ -9,7 +9,9 @@
  * - `tab=alerts|account|home` (riding) or `tab=today|profile` (driving) goes to a tab.
  * - `phone=on|off|blocked|unavailable` pretends that this phone may or may not receive messages; `phone=real` ends it.
  * - `tap=<number>` opens a message as a tap on it would (0 is the newest: 0 a ride, 1 a request to join, 2 a trip, 3 the rides of
- *   an alert, 4 a booking, 5 the commission, 6 a cancelled booking, 7 the application, 8 a booking that is gone, 9 nothing known).
+ *   an alert, 4 a booking, 5 the commission, 6 a cancelled booking, 7 the application, 8 a booking that is gone, 9 nothing known,
+ *   10 a repeating booking, 11 one that is paused, 12 tomorrow's ride, 13 several rides tomorrow, 14 several trips tomorrow; 10 to 12
+ *   need `…/--/riding/ride/tomorrow?repeats=some` first, repeat-answers.ts).
  *   `pushed=<number>` does it as a tapped push. `n=<anything>` starts again. Trips need theirs first, in driving mode:
  *   `…/--/driving/publish?trips=busy` for 2 and `…/--/driving/run/run?run=<scenario>` for 1 (trips-fixture.ts).
  *
@@ -32,14 +34,14 @@ import { targets } from '@/push/targets';
 
 import { answer } from './driver-fixture';
 import { chooseMessages } from './messages-answers';
-import { answerRiding } from './riding-answers';
+import { answerPassenger } from './repeat-answers';
 import { answerRun } from './run-answers';
 
 const STATES: readonly string[] = ['on', 'off', 'blocked', 'unavailable'] satisfies PushState[];
 const TABS: Record<string, '/' | '/alerts' | '/account' | '/today' | '/profile'> = { home: '/', alerts: '/alerts', account: '/account', today: '/today', profile: '/profile' };
 
 /** Whatever has been chosen on any of the fixtures' screens stays. */
-const answerAll = async (request: Request) => (await answerRiding(request)) ?? (await answerRun(request)) ?? answer(request);
+const answerAll = async (request: Request) => (await answerPassenger(request)) ?? (await answerRun(request)) ?? answer(request);
 
 export function MessagesFixture(): null {
   const params = useGlobalSearchParams<Record<string, string | undefined>>();

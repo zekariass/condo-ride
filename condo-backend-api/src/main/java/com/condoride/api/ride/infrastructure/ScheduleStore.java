@@ -1,19 +1,24 @@
 package com.condoride.api.ride.infrastructure;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.condoride.api.ride.application.RideSchedules.Occurrence;
 import com.condoride.api.ride.application.RideTypes.ScheduleStatus;
 import com.condoride.jooq.ride.tables.records.RecurringScheduleLocationsRecord;
 import com.condoride.jooq.ride.tables.records.RecurringSchedulesRecord;
+import org.jooq.Condition;
 import org.jooq.DSLContext;
 
 import org.springframework.stereotype.Repository;
 
 import static com.condoride.jooq.ride.Tables.RECURRING_SCHEDULES;
 import static com.condoride.jooq.ride.Tables.RECURRING_SCHEDULE_LOCATIONS;
+import static com.condoride.jooq.ride.Tables.RIDES;
 
 /** Recurring schedules and the locations their driver chose. */
 @Repository
@@ -47,6 +52,31 @@ public class ScheduleStore {
 
 	public Optional<RecurringSchedulesRecord> find(UUID id) {
 		return db.selectFrom(RECURRING_SCHEDULES).where(RECURRING_SCHEDULES.ID.eq(id)).fetchOptional();
+	}
+
+	public List<RecurringSchedulesRecord> findAll(Collection<UUID> ids) {
+		return db.selectFrom(RECURRING_SCHEDULES).where(RECURRING_SCHEDULES.ID.in(ids)).fetch();
+	}
+
+	/** Those of these rides that belong to a schedule. */
+	public List<Occurrence> occurrences(Collection<UUID> rideIds) {
+		return occurrences(RIDES.ID.in(rideIds).and(RIDES.SCHEDULE_ID.isNotNull()));
+	}
+
+	public List<Occurrence> leavingAfter(UUID scheduleId, Instant after) {
+		return occurrences(RIDES.SCHEDULE_ID.eq(scheduleId).and(RIDES.DEPARTURE_AT.gt(after)));
+	}
+
+	public Optional<Occurrence> on(UUID scheduleId, LocalDate day) {
+		return occurrences(RIDES.SCHEDULE_ID.eq(scheduleId).and(RIDES.OCCURRENCE_DATE.eq(day))).stream().findFirst();
+	}
+
+	private List<Occurrence> occurrences(Condition condition) {
+		return db.select(RIDES.ID, RIDES.SCHEDULE_ID, RIDES.OCCURRENCE_DATE)
+			.from(RIDES)
+			.where(condition)
+			.orderBy(RIDES.DEPARTURE_AT, RIDES.ID)
+			.fetch(row -> new Occurrence(row.value1(), row.value2(), row.value3()));
 	}
 
 	public Optional<RecurringSchedulesRecord> lock(UUID id) {

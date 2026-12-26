@@ -4,7 +4,9 @@ import { useRouter } from 'expo-router';
 
 import type { Booking } from '@/api/booking-types';
 import { usePastBookings, useUpcomingBookings } from '@/api/bookings';
+import { useRepeats } from '@/api/repeats';
 import { Loading, Notice } from '@/components/driver/parts';
+import { RepeatCard } from '@/components/repeats/parts';
 import { BookingCard } from '@/components/riding/parts';
 import { LoadFailed, Overline } from '@/components/trips/parts';
 import { Button, Chip, EmptyState, Screen } from '@/components/ui';
@@ -15,7 +17,7 @@ import { useDevParams } from '@/trips/dev-params';
 import { useFresh, useNow, usePull } from '@/trips/hooks';
 import { dayText } from '@/trips/texts';
 
-/** P13 My Rides, upcoming and past (Figma 20:275, 78:397, 78:465). */
+/** P13 My Rides, upcoming with what repeats above it, and past (Figma 20:275, 78:397, 78:465, 89:460). */
 export default function MyRides() {
   const i18n = useI18n();
   const { m } = i18n;
@@ -26,11 +28,13 @@ export default function MyRides() {
   const scope = chosen ?? (dev.open === 'past' ? 'past' : 'upcoming');
   const upcoming = useUpcomingBookings();
   const past = usePastBookings(scope === 'past');
+  const { query: repeating, repeats } = useRepeats();
   useFresh(upcoming.query.refetch);
+  useFresh(repeating.refetch);
 
   const query = scope === 'upcoming' ? upcoming.query : past;
   const bookings = scope === 'upcoming' ? upcoming.bookings : past.data?.pages.flatMap((page) => page.items);
-  const pull = usePull(query.refetch);
+  const pull = usePull(() => Promise.all([query.refetch(), ...(scope === 'upcoming' ? [repeating.refetch()] : [])]));
 
   return (
     <Screen title={m.rides.title} refreshControl={<RefreshControl {...pull} />}>
@@ -41,6 +45,16 @@ export default function MyRides() {
       {bookings ? (
         <>
           {query.isError ? <Notice tone="warning" icon="wifiOff" body={scope === 'upcoming' && bookings.length > 0 ? m.riding.offlineSaved : m.common.offline} /> : null}
+          {scope === 'upcoming' && repeats?.length ? (
+            <View style={styles.group}>
+              <Overline>{m.repeat.section}</Overline>
+              {repeats.map((repeat) => (
+                <RepeatCard key={repeat.id} repeat={repeat} />
+              ))}
+            </View>
+          ) : scope === 'upcoming' && repeating.isError && !repeats && !query.isError ? (
+            <Notice tone="warning" icon="alert" body={m.repeat.listFailed} />
+          ) : null}
           {bookings.length === 0 ? (
             <EmptyState icon="ticket" title={scope === 'past' ? m.riding.nonePast : m.riding.noneUpcoming} body={scope === 'past' ? m.riding.nonePastBody : m.riding.noneUpcomingBody} />
           ) : null}

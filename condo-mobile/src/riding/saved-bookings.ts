@@ -1,6 +1,7 @@
 /**
  * Upcoming bookings on this phone, so that the code, PIN and QR can be shown without a network. The PIN and the QR
- * payload are secrets and live in the secure store, one small entry per booking; the rest is in the key-value store.
+ * payload are secrets and live in the secure store, one small entry per booking; the rest is in the key-value store, as are
+ * repeating bookings.
  * Everything goes at sign-out. Work runs one task after another, and a task for a person who has signed out in the
  * meantime does nothing, so an answer that arrives late never leaves a PIN behind.
  */
@@ -8,10 +9,12 @@ import * as SecureStore from 'expo-secure-store';
 import Storage from 'expo-sqlite/kv-store';
 
 import type { Boarding, Booking } from '@/api/booking-types';
+import type { Repeat } from '@/api/repeat-types';
 
 import { ACTIVE_STATUSES } from './book';
 
 const LIST_KEY = 'bookings.saved.v1';
+const REPEATS_KEY = 'repeats.saved.v1';
 const INDEX_KEY = 'boarding.index';
 const passKey = (bookingId: string) => `boarding.${bookingId}`;
 
@@ -41,10 +44,12 @@ function parse<T>(raw: string | null): T | null {
 const readIndex = async () => parse<{ userId: string; ids: string[] }>(await SecureStore.getItemAsync(INDEX_KEY, OPTIONS));
 const writeIndex = (userId: string, ids: string[]) => SecureStore.setItemAsync(INDEX_KEY, JSON.stringify({ userId, ids }), OPTIONS);
 const readList = () => parse<{ userId: string; bookings: Saved[] }>(Storage.getItemSync(LIST_KEY));
+const readRepeats = () => parse<{ userId: string; repeats: Repeat[] }>(Storage.getItemSync(REPEATS_KEY));
 
 /** Passes first and the index last: what a failure leaves behind is still listed for the next try. */
 async function wipe(): Promise<void> {
   Storage.removeItemSync(LIST_KEY);
+  Storage.removeItemSync(REPEATS_KEY);
   const index = await readIndex();
   await Promise.all((index?.ids ?? []).map((id) => SecureStore.deleteItemAsync(passKey(id), OPTIONS)));
   await SecureStore.deleteItemAsync(INDEX_KEY, OPTIONS);
@@ -57,7 +62,7 @@ export const savedBookings = {
   open(userId: string): void {
     owner = userId;
     void inOrder(async () => {
-      const others = [readList()?.userId, (await readIndex())?.userId].some((id) => id !== undefined && id !== userId);
+      const others = [readList()?.userId, readRepeats()?.userId, (await readIndex())?.userId].some((id) => id !== undefined && id !== userId);
       if (others) await wipe();
     }).catch(() => undefined);
   },
@@ -102,6 +107,26 @@ export const savedBookings = {
           return boarding ? { ...booking, boarding } : booking;
         }),
       );
+    }).catch(() => []);
+  },
+
+  /** `whole`: these are all of them, in the server's order. Without it only these are updated or added; ended ones go. */
+  keepRepeats(userId: string, given: Repeat[], whole: boolean): Promise<void> {
+    return inOrder(async () => {
+      if (owner !== userId) return;
+      const list = readRepeats();
+      const known = whole || list?.userId !== userId ? [] : list.repeats;
+      const updated = known.map((one) => given.find(({ id }) => id === one.id) ?? one);
+      const added = given.filter(({ id }) => !known.some((one) => one.id === id));
+      const repeats = [...updated, ...added].filter(({ status }) => status !== 'ENDED');
+      Storage.setItemSync(REPEATS_KEY, JSON.stringify({ userId, repeats }));
+    }).catch(() => undefined);
+  },
+
+  loadRepeats(userId: string): Promise<Repeat[]> {
+    return inOrder(async () => {
+      const list = readRepeats();
+      return owner === userId && list?.userId === userId ? list.repeats : [];
     }).catch(() => []);
   },
 };

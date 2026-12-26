@@ -46,4 +46,8 @@ public final class RideEvents {
 			Instant at) {
 	}
 
+	/** The driver ended a recurring schedule for good; rides it has published stay. */
+	public record ScheduleEnded(UUID eventId, UUID scheduleId, UUID driverId, Instant at) {
+	}
+
 }

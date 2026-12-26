@@ -43,6 +43,10 @@ const ATTENTION = [
   'RIDE_CANCELLED',
   'RIDE_NOT_OPERATED',
   'RIDE_NOT_OPERATED_DRIVER',
+  'REPEAT_DAYS_MISSED',
+  'REPEAT_PAUSED_NO_SHOWS',
+  'REPEAT_PAUSED_CHANGED',
+  'REPEAT_ENDED',
   'DRIVER_CHANGES_REQUESTED',
   'DRIVER_REJECTED',
   'DRIVER_SUSPENDED',
@@ -54,7 +58,7 @@ const ATTENTION = [
 const ICONS: Record<string, IconName> = { BOOKING: 'ticket', DRIVING: 'people', ACCOUNT: 'person', ROUTE_ALERT: 'live', REMINDER: 'clock' };
 
 export function signOf({ type, category }: Pick<Message, 'type' | 'category'>): { icon: IconName; attention: boolean } {
-  return ATTENTION.includes(type) ? { icon: 'bolt', attention: true } : { icon: ICONS[category] ?? 'bell', attention: false };
+  return ATTENTION.includes(type) ? { icon: 'bolt', attention: true } : { icon: type.startsWith('REPEAT_') ? 'repeat' : (ICONS[category] ?? 'bell'), attention: false };
 }
 
 /** Up to 99 fit on the bell and the tab. */

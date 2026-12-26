@@ -3804,6 +3804,44 @@
         "tags" : [ "Bookings" ]
       }
     },
+    "/v1/bookings/{id}/leave-reminder" : {
+      "put" : {
+        "operationId" : "setLeaveReminder",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LeaveReminder"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Booking"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "How long I walk to the pickup, for the reminder to leave; null turns it off",
+        "tags" : [ "Bookings" ]
+      }
+    },
     "/v1/bookings/{id}/rating" : {
       "post" : {
         "operationId" : "rateMyTrip",
@@ -5446,6 +5484,237 @@
         "tags" : [ "Reference data" ]
       }
     },
+    "/v1/recurring-seat-bookings" : {
+      "get" : {
+        "operationId" : "listRecurringSeatBookings",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/RecurringSeatBooking"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "My active and paused ones, oldest first",
+        "tags" : [ "Repeating bookings" ]
+      },
+      "post" : {
+        "operationId" : "createRecurringSeatBooking",
+        "parameters" : [ {
+          "description" : "One key per intended action; send the same key when repeating a request.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 16,
+            "pattern" : "^[A-Za-z0-9-]+$"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewRecurringSeatBooking"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RecurringSeatBooking"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Repeat a seat on a driver's schedule; books the coming days that have seats",
+        "tags" : [ "Repeating bookings" ]
+      }
+    },
+    "/v1/recurring-seat-bookings/preview" : {
+      "post" : {
+        "operationId" : "previewRecurringSeatBooking",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RecurringSeatBookingPreviewRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RecurringSeatBookingPreview"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "What repeating this ride would book and cost; reserves nothing",
+        "tags" : [ "Repeating bookings" ]
+      }
+    },
+    "/v1/recurring-seat-bookings/{id}" : {
+      "get" : {
+        "operationId" : "getRecurringSeatBooking",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RecurringSeatBooking"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "One of mine, also when it has ended",
+        "tags" : [ "Repeating bookings" ]
+      },
+      "patch" : {
+        "operationId" : "updateRecurringSeatBooking",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "header",
+          "name" : "If-Match",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RecurringSeatBookingPatch"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RecurringSeatBooking"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Change days or end, pause, resume, end; send If-Match to reject concurrent edits",
+        "tags" : [ "Repeating bookings" ]
+      }
+    },
+    "/v1/recurring-seat-bookings/{id}/skips/{date}" : {
+      "delete" : {
+        "operationId" : "unskipRecurringSeatBookingDay",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "date",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RecurringSeatBooking"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Take the skip back and book the day if seats are free",
+        "tags" : [ "Repeating bookings" ]
+      },
+      "put" : {
+        "operationId" : "skipRecurringSeatBookingDay",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "date",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RecurringSeatBooking"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Leave one day out; its booking is cancelled if that is free, else INVALID_STATE (409)",
+        "tags" : [ "Repeating bookings" ]
+      }
+    },
     "/v1/rides/search" : {
       "post" : {
         "operationId" : "searchRides",
@@ -6382,6 +6651,13 @@
               "type" : "null"
             } ]
           },
+          "recurringBookingId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "repeatable" : {
+            "type" : "boolean"
+          },
           "ride" : {
             "$ref" : "#/components/schemas/BookingRide"
           },
@@ -6392,9 +6668,15 @@
           "status" : {
             "type" : "string",
             "enum" : [ "HELD", "PENDING_DRIVER_APPROVAL", "CONFIRMED", "BOARDED", "COMPLETED", "NO_SHOW", "CANCELLED", "EXPIRED", "REJECTED" ]
+          },
+          "walkMinutes" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "maximum" : 60,
+            "minimum" : 0
           }
         },
-        "required" : [ "canRate", "cancellable", "cashCollectionStatus", "code", "createdAt", "dropoff", "fare", "id", "participationType", "paymentMethod", "paymentStatus", "pickup", "ride", "seats", "status" ]
+        "required" : [ "canRate", "cancellable", "cashCollectionStatus", "code", "createdAt", "dropoff", "fare", "id", "participationType", "paymentMethod", "paymentStatus", "pickup", "repeatable", "ride", "seats", "status" ]
       },
       "BookingCancellation" : {
         "type" : "object",
@@ -8740,6 +9022,17 @@
         },
         "required" : [ "lat", "lng" ]
       },
+      "LeaveReminder" : {
+        "type" : "object",
+        "properties" : {
+          "walkMinutes" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "maximum" : 60,
+            "minimum" : 0
+          }
+        }
+      },
       "LineGeometry" : {
         "type" : "object",
         "description" : "GeoJSON LineString; coordinates are [lng, lat] pairs",
@@ -9017,7 +9310,7 @@
           },
           "type" : {
             "type" : "string",
-            "enum" : [ "BOOKING_CONFIRMED", "JOIN_ACCEPTED", "JOIN_DECLINED", "JOIN_EXPIRED", "RIDE_CANCELLED", "RIDE_NOT_OPERATED", "JOIN_REQUESTED", "SEAT_BOOKED", "SEAT_CANCELLED", "RIDE_NOT_OPERATED_DRIVER", "DRIVER_APPROVED", "DRIVER_CHANGES_REQUESTED", "DRIVER_REJECTED", "DRIVER_SUSPENDED", "DOCUMENT_REJECTED", "DOCUMENT_EXPIRING", "DOCUMENT_EXPIRED", "CASH_PAUSED", "CASH_RESTORED", "ROUTE_ALERT_MATCHED" ]
+            "enum" : [ "BOOKING_CONFIRMED", "JOIN_ACCEPTED", "JOIN_DECLINED", "JOIN_EXPIRED", "RIDE_CANCELLED", "RIDE_NOT_OPERATED", "JOIN_REQUESTED", "SEAT_BOOKED", "SEAT_CANCELLED", "RIDE_NOT_OPERATED_DRIVER", "REPEAT_STARTED", "REPEAT_DAYS_MISSED", "REPEAT_PAUSED_NO_SHOWS", "REPEAT_PAUSED_CHANGED", "REPEAT_ENDED", "REPEAT_SEAT_BOOKED", "REPEAT_SEAT_ENDED", "DRIVER_APPROVED", "DRIVER_CHANGES_REQUESTED", "DRIVER_REJECTED", "DRIVER_SUSPENDED", "DOCUMENT_REJECTED", "DOCUMENT_EXPIRING", "DOCUMENT_EXPIRED", "CASH_PAUSED", "CASH_RESTORED", "ROUTE_ALERT_MATCHED", "RIDES_TOMORROW", "LEAVE_NOW", "TRIPS_TOMORROW" ]
           }
         },
         "required" : [ "body", "category", "createdAt", "id", "read", "title", "type" ]
@@ -9079,7 +9372,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "BOOKING", "RIDE", "SAVED_ROUTE", "DRIVER_RIDE", "DRIVER_APPLICATION", "DRIVER_WALLET" ]
+            "enum" : [ "BOOKING", "RIDE", "SAVED_ROUTE", "RECURRING_BOOKING", "DRIVER_RIDE", "DRIVER_APPLICATION", "DRIVER_WALLET" ]
           },
           "query" : {
             "type" : [ "object", "null" ],
@@ -9414,6 +9707,55 @@
           }
         },
         "required" : [ "schedule" ]
+      },
+      "NewRecurringSeatBooking" : {
+        "type" : "object",
+        "properties" : {
+          "agreedDepartureTime" : {
+            "type" : "string",
+            "description" : "HH:mm in Addis Ababa",
+            "pattern" : "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+          },
+          "agreedPayable" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "daysOfWeek" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Bit 0 = Monday … bit 6 = Sunday: 31 is Monday to Friday",
+            "maximum" : 127,
+            "minimum" : 1
+          },
+          "dropoffPlaceId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "paymentMethod" : {
+            "type" : "string",
+            "description" : "Only CASH for now",
+            "enum" : [ "CASH", "GATEWAY", "WALLET" ]
+          },
+          "pickupPlaceId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "scheduleId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "seats" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 60,
+            "minimum" : 1
+          },
+          "validUntil" : {
+            "type" : [ "string", "null" ],
+            "format" : "date",
+            "description" : "Last day, inclusive"
+          }
+        },
+        "required" : [ "agreedDepartureTime", "agreedPayable", "daysOfWeek", "dropoffPlaceId", "paymentMethod", "pickupPlaceId", "scheduleId", "seats" ]
       },
       "NewRide" : {
         "type" : "object",
@@ -10225,6 +10567,301 @@
         },
         "required" : [ "departureAt", "rideId", "status" ]
       },
+      "RecurringSeatBooking" : {
+        "type" : "object",
+        "properties" : {
+          "agreedPayable" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "days" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RecurringSeatBookingDay"
+            }
+          },
+          "daysOfWeek" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "departureTime" : {
+            "type" : "string"
+          },
+          "driver" : {
+            "$ref" : "#/components/schemas/BookingDriver"
+          },
+          "dropoff" : {
+            "$ref" : "#/components/schemas/RecurringSeatBookingStop"
+          },
+          "endReason" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "PASSENGER", "DRIVER", "EXPIRED" ]
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "pauseReason" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "PASSENGER", "NO_SHOWS", "TIME_CHANGED", "FARE_CHANGED" ]
+          },
+          "paymentMethod" : {
+            "type" : "string",
+            "enum" : [ "CASH", "GATEWAY", "WALLET" ]
+          },
+          "pickup" : {
+            "$ref" : "#/components/schemas/RecurringSeatBookingStop"
+          },
+          "proposal" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/RecurringSeatBookingProposal"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "route" : {
+            "$ref" : "#/components/schemas/RideRoute"
+          },
+          "scheduleDays" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "scheduleId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "scheduleValidUntil" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "seats" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "ACTIVE", "PAUSED", "ENDED" ]
+          },
+          "validFrom" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "validUntil" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "vehicle" : {
+            "$ref" : "#/components/schemas/BookingVehicle"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "agreedPayable", "createdAt", "days", "daysOfWeek", "departureTime", "driver", "dropoff", "id", "paymentMethod", "pickup", "route", "scheduleDays", "scheduleId", "seats", "status", "validFrom", "vehicle", "version" ]
+      },
+      "RecurringSeatBookingDay" : {
+        "type" : "object",
+        "properties" : {
+          "bookingCode" : {
+            "type" : [ "string", "null" ]
+          },
+          "bookingId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "byHand" : {
+            "type" : [ "boolean", "null" ]
+          },
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "freeToCancel" : {
+            "type" : [ "boolean", "null" ]
+          },
+          "payable" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/Money"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "reason" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "FULL", "OVERLAPPING_BOOKING", "CASH_NOT_AVAILABLE", "OTHER_TIME", "NOT_AVAILABLE" ]
+          },
+          "rideId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "BOOKED", "OPEN", "SKIPPED", "MISSED" ]
+          }
+        },
+        "required" : [ "date", "state" ]
+      },
+      "RecurringSeatBookingPatch" : {
+        "type" : "object",
+        "properties" : {
+          "agreedDepartureTime" : {
+            "type" : [ "string", "null" ],
+            "description" : "HH:mm in Addis Ababa",
+            "pattern" : "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+          },
+          "agreedPayable" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/Money"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "daysOfWeek" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "Bit 0 = Monday … bit 6 = Sunday: 31 is Monday to Friday",
+            "maximum" : 127,
+            "minimum" : 1
+          },
+          "status" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "ACTIVE", "PAUSED", "ENDED" ]
+          },
+          "validUntil" : {
+            "type" : [ "string", "null" ],
+            "format" : "date",
+            "description" : "Last day, inclusive; null removes the end"
+          }
+        }
+      },
+      "RecurringSeatBookingPreview" : {
+        "type" : "object",
+        "properties" : {
+          "days" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RecurringSeatBookingDay"
+            }
+          },
+          "daysOfWeek" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "departureTime" : {
+            "type" : "string"
+          },
+          "driver" : {
+            "$ref" : "#/components/schemas/BookingDriver"
+          },
+          "dropoff" : {
+            "$ref" : "#/components/schemas/RecurringSeatBookingStop"
+          },
+          "payablePerDay" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "pickup" : {
+            "$ref" : "#/components/schemas/RecurringSeatBookingStop"
+          },
+          "route" : {
+            "$ref" : "#/components/schemas/RideRoute"
+          },
+          "scheduleDays" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "scheduleId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "seats" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "validUntil" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "vehicle" : {
+            "$ref" : "#/components/schemas/BookingVehicle"
+          }
+        },
+        "required" : [ "days", "daysOfWeek", "departureTime", "driver", "dropoff", "payablePerDay", "pickup", "route", "scheduleDays", "scheduleId", "seats", "vehicle" ]
+      },
+      "RecurringSeatBookingPreviewRequest" : {
+        "type" : "object",
+        "properties" : {
+          "daysOfWeek" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "Bit 0 = Monday … bit 6 = Sunday: 31 is Monday to Friday. Default: every day of the schedule",
+            "maximum" : 127,
+            "minimum" : 1
+          },
+          "dropoffPlaceId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "pickupPlaceId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "rideId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "seats" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 60,
+            "minimum" : 1
+          }
+        },
+        "required" : [ "dropoffPlaceId", "pickupPlaceId", "rideId", "seats" ]
+      },
+      "RecurringSeatBookingProposal" : {
+        "type" : "object",
+        "properties" : {
+          "departureTime" : {
+            "type" : "string"
+          },
+          "dropoffTime" : {
+            "type" : [ "string", "null" ]
+          },
+          "payablePerDay" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "pickupTime" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "departureTime", "payablePerDay" ]
+      },
+      "RecurringSeatBookingStop" : {
+        "type" : "object",
+        "properties" : {
+          "location" : {
+            "$ref" : "#/components/schemas/LatLng"
+          },
+          "nameAm" : {
+            "type" : "string"
+          },
+          "nameEn" : {
+            "type" : "string"
+          },
+          "placeId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "time" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "location", "nameAm", "nameEn", "placeId" ]
+      },
       "RefreshRequest" : {
         "type" : "object",
         "properties" : {
@@ -10546,6 +11183,9 @@
               "type" : "string"
             }
           },
+          "repeatable" : {
+            "type" : "boolean"
+          },
           "rideId" : {
             "type" : "string",
             "format" : "uuid"
@@ -10580,7 +11220,7 @@
             "$ref" : "#/components/schemas/RideResultVehicle"
           }
         },
-        "required" : [ "bookable", "bookingCutoffAt", "cancellationPolicy", "candidateType", "departureCommitment", "driver", "dropoff", "farePerSeat", "geometry", "needsDriverApproval", "paymentMethods", "pickup", "reasons", "rideId", "route", "seatsAvailable", "status", "stops", "tabs", "total", "vehicle" ]
+        "required" : [ "bookable", "bookingCutoffAt", "cancellationPolicy", "candidateType", "departureCommitment", "driver", "dropoff", "farePerSeat", "geometry", "needsDriverApproval", "paymentMethods", "pickup", "reasons", "repeatable", "rideId", "route", "seatsAvailable", "status", "stops", "tabs", "total", "vehicle" ]
       },
       "RideDraft" : {
         "type" : "object",

@@ -697,6 +697,51 @@ public class BookingsRecord extends UpdatableRecordImpl<BookingsRecord> {
         return (Instant) get(44);
     }
 
+    /**
+     * Setter for <code>booking.bookings.recurring_seat_booking_id</code>.
+     */
+    public BookingsRecord setRecurringSeatBookingId(UUID value) {
+        set(45, value);
+        return this;
+    }
+
+    /**
+     * Getter for <code>booking.bookings.recurring_seat_booking_id</code>.
+     */
+    public UUID getRecurringSeatBookingId() {
+        return (UUID) get(45);
+    }
+
+    /**
+     * Setter for <code>booking.bookings.walk_minutes</code>.
+     */
+    public BookingsRecord setWalkMinutes(Short value) {
+        set(46, value);
+        return this;
+    }
+
+    /**
+     * Getter for <code>booking.bookings.walk_minutes</code>.
+     */
+    public Short getWalkMinutes() {
+        return (Short) get(46);
+    }
+
+    /**
+     * Setter for <code>booking.bookings.leave_reminded_at</code>.
+     */
+    public BookingsRecord setLeaveRemindedAt(Instant value) {
+        set(47, value);
+        return this;
+    }
+
+    /**
+     * Getter for <code>booking.bookings.leave_reminded_at</code>.
+     */
+    public Instant getLeaveRemindedAt() {
+        return (Instant) get(47);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -720,7 +765,7 @@ public class BookingsRecord extends UpdatableRecordImpl<BookingsRecord> {
     /**
      * Create a detached, initialised BookingsRecord
      */
-    public BookingsRecord(UUID id, String code, UUID rideId, UUID bookerUserId, String status, String participationType, Short seats, Short pickupSeq, Short dropoffSeq, UUID pickupPlaceId, UUID dropoffPlaceId, Integer pickupRouteOffsetM, Integer dropoffRouteOffsetM, Instant pickupAt, Instant dropoffAt, String source, UUID searchId, UUID fareQuoteId, Long farePerSeatMinor, Long fareTotalMinor, Long platformDiscountMinor, Long taxMinor, Long passengerPayableMinor, String currency, UUID commissionRuleId, Integer commissionRateBps, Long commissionMinor, String paymentMethod, String paymentStatus, String cashCollectionStatus, Instant holdExpiresAt, Instant driverResponseExpiresAt, byte[] boardingPinEnc, JSONB policyVersions, Instant cancelledAt, String cancelledByType, String cancelReason, Instant createdAt, Instant confirmedAt, Integer version, Instant boardedAt, String boardingMethod, Boolean boardingOffline, Instant droppedOffAt, Instant cashRecordedAt) {
+    public BookingsRecord(UUID id, String code, UUID rideId, UUID bookerUserId, String status, String participationType, Short seats, Short pickupSeq, Short dropoffSeq, UUID pickupPlaceId, UUID dropoffPlaceId, Integer pickupRouteOffsetM, Integer dropoffRouteOffsetM, Instant pickupAt, Instant dropoffAt, String source, UUID searchId, UUID fareQuoteId, Long farePerSeatMinor, Long fareTotalMinor, Long platformDiscountMinor, Long taxMinor, Long passengerPayableMinor, String currency, UUID commissionRuleId, Integer commissionRateBps, Long commissionMinor, String paymentMethod, String paymentStatus, String cashCollectionStatus, Instant holdExpiresAt, Instant driverResponseExpiresAt, byte[] boardingPinEnc, JSONB policyVersions, Instant cancelledAt, String cancelledByType, String cancelReason, Instant createdAt, Instant confirmedAt, Integer version, Instant boardedAt, String boardingMethod, Boolean boardingOffline, Instant droppedOffAt, Instant cashRecordedAt, UUID recurringSeatBookingId, Short walkMinutes, Instant leaveRemindedAt) {
         super(Bookings.BOOKINGS);
 
         setId(id);
@@ -768,6 +813,9 @@ public class BookingsRecord extends UpdatableRecordImpl<BookingsRecord> {
         setBoardingOffline(boardingOffline);
         setDroppedOffAt(droppedOffAt);
         setCashRecordedAt(cashRecordedAt);
+        setRecurringSeatBookingId(recurringSeatBookingId);
+        setWalkMinutes(walkMinutes);
+        setLeaveRemindedAt(leaveRemindedAt);
         resetTouchedOnNotNull();
     }
 }

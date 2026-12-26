@@ -90,6 +90,16 @@ const SAMPLES: Sample[] = [
     ['Your seat is booked', 'Fri 07:00, Ayat Gate 2 → Bole · CR-7KQ2M'], ['ወንበርዎ ተይዟል', 'ዓርብ ጠዋት 1:00፣ አያት በር 2 → ቦሌ · CR-7KQ2M']],
   ['SOMETHING_NEW', 'LATER', 5 * DAY, { kind: 'SOMEWHERE_NEW', id: 'x' },
     ['A message of a later version', 'It has a type and a target this app does not know.'], ['የወደፊት ስሪት መልዕክት', 'ይህ መተግበሪያ የማያውቀው ዓይነት ነው።']],
+  ['REPEAT_STARTED', 'BOOKING', 5 * DAY + HOUR, { kind: 'RECURRING_BOOKING', id: 'work' },
+    ['Your ride repeats', 'Mon–Fri 07:30 · 8 days are booked'], ['ጉዞዎ ይደጋገማል', 'ሰኞ–ዓርብ ጠዋት 1:30 · 8 ቀናት ተይዘዋል']],
+  ['REPEAT_PAUSED_CHANGED', 'BOOKING', 5 * DAY + 2 * HOUR, { kind: 'RECURRING_BOOKING', id: 'time' },
+    ['The driver changed the time', 'Look at the new time to go on.'], ['አሽከርካሪው ሰዓቱን ቀይሯል', 'ለመቀጠል አዲሱን ሰዓት ይመልከቱ።']],
+  ['RIDES_TOMORROW', 'REMINDER', 5 * DAY + 3 * HOUR, { kind: 'BOOKING', id: 'next' },
+    ['Your ride tomorrow', '17:45 · Megenagna → Ayat Gate 2'], ['የነገ ጉዞዎ', 'ከሰዓት 11:45 · መገናኛ → አያት በር 2']],
+  ['RIDES_TOMORROW', 'REMINDER', 5 * DAY + 4 * HOUR, null,
+    ['You have 2 rides tomorrow', 'The first is at 07:30.'], ['ነገ 2 ጉዞዎች አሉዎት', 'የመጀመሪያው ጠዋት 1:30 ነው።']],
+  ['TRIPS_TOMORROW', 'REMINDER', 5 * DAY + 5 * HOUR, null,
+    ['You drive 2 trips tomorrow', 'The first leaves at 07:30.'], ['ነገ 2 ጉዞዎችን ያሽከረክራሉ', 'የመጀመሪያው ጠዋት 1:30 ይነሳል።']],
 ];
 const UNREAD = 4;
 /** More than one page. */

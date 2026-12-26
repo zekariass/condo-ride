@@ -263,6 +263,36 @@ public class RideStore {
 			.fetch();
 	}
 
+	/**
+	 * Drivers with a ride that departs between the two and has not started, in the order of their ids.
+	 *
+	 * @param after the last one of the previous page, or {@code null}
+	 */
+	public List<UUID> driversBetween(Instant from, Instant to, UUID after, int limit) {
+		return db.selectDistinct(RIDES.DRIVER_ID)
+			.from(RIDES)
+			.where(notStartedBetween(from, to))
+			.and(after == null ? DSL.noCondition() : RIDES.DRIVER_ID.gt(after))
+			.orderBy(RIDES.DRIVER_ID)
+			.limit(limit)
+			.fetch(RIDES.DRIVER_ID);
+	}
+
+	/** Soonest first. */
+	public List<RidesRecord> notStartedBetween(UUID driverId, Instant from, Instant to) {
+		return db.selectFrom(RIDES)
+			.where(notStartedBetween(from, to))
+			.and(RIDES.DRIVER_ID.eq(driverId))
+			.orderBy(RIDES.DEPARTURE_AT, RIDES.ID)
+			.fetch();
+	}
+
+	private static Condition notStartedBetween(Instant from, Instant to) {
+		return RIDES.STATUS.in(names(RideStatus.NOT_STARTED))
+			.and(RIDES.DEPARTURE_AT.ge(from))
+			.and(RIDES.DEPARTURE_AT.lt(to));
+	}
+
 	/** READY_TO_DEPART and IN_PROGRESS, soonest departure first. */
 	public List<RidesRecord> running(int limit) {
 		return db.selectFrom(RIDES)

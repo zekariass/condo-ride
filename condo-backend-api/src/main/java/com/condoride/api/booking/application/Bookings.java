@@ -7,6 +7,7 @@ import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -21,9 +22,11 @@ import com.condoride.api.booking.application.BookingTypes.PaymentStatus;
 import com.condoride.api.booking.application.BookingTypes.Scope;
 import com.condoride.api.booking.application.BookingViews.Booking;
 import com.condoride.api.booking.application.BookingViews.CancellationPreview;
+import com.condoride.api.booking.application.RepeatTypes.PauseReason;
 import com.condoride.api.booking.infrastructure.BookingStore;
 import com.condoride.api.booking.infrastructure.BookingStore.Position;
 import com.condoride.api.platform.id.Ids;
+import com.condoride.api.platform.money.Money;
 import com.condoride.api.platform.web.paging.CursorPage;
 import com.condoride.api.platform.web.paging.Cursors;
 import com.condoride.api.platform.web.problem.ApiException;
@@ -37,8 +40,11 @@ import com.condoride.api.ride.application.RideStatus;
 import com.condoride.api.ride.application.Rides;
 import com.condoride.api.ride.application.Rides.Ride;
 import com.condoride.jooq.booking.tables.records.BookingsRecord;
+import com.condoride.jooq.booking.tables.records.RecurringSeatBookingsRecord;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -55,6 +61,12 @@ public class Bookings {
 	private static final String CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 
 	private static final int CODE_ATTEMPTS = 10;
+
+	/** The source of a booking that a repeating one made; clients cannot send it. */
+	private static final String RECURRING = "RECURRING";
+
+	/** Of a first booking; later ones take over what the passenger last had. */
+	private static final short WALK_MINUTES = 10;
 
 	private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -76,6 +88,8 @@ public class Bookings {
 
 	private final BookingStore bookings;
 
+	private final RepeatedRides repeated;
+
 	private final BookingAssembler views;
 
 	private final RunProperties run;
@@ -86,7 +100,7 @@ public class Bookings {
 
 	Bookings(Rides rides, RideRuns runs, Fares fares, Bookability bookability, CashEligibility cash,
 			CancellationTerms cancellation, BoardingCodes boarding, BookingTransitions transitions, BookingStore bookings,
-			BookingAssembler views, RunProperties run, TransactionTemplate tx, Clock clock) {
+			RepeatedRides repeated, BookingAssembler views, RunProperties run, TransactionTemplate tx, Clock clock) {
 		this.rides = rides;
 		this.runs = runs;
 		this.run = run;
@@ -97,6 +111,7 @@ public class Bookings {
 		this.boarding = boarding;
 		this.transitions = transitions;
 		this.bookings = bookings;
+		this.repeated = repeated;
 		this.views = views;
 		this.tx = tx;
 		this.clock = clock;
@@ -142,25 +157,61 @@ public class Bookings {
 			requireUsable(quote, now);
 			Trip trip = bookability.check(ride, passengerId, quote.section().fromPlaceId(),
 					quote.section().toPlaceId(), progress.get(ride.id()), now);
-			bookability.requireFreeTime(trip, passengerId);
-			if (!ride.cashAllowed()) {
-				throw new ApiException(ErrorCode.PAYMENT_METHOD_NOT_ALLOWED);
-			}
-			if (!cash.mayTakeCash(ride.driverId())) {
-				throw new ApiException(ErrorCode.CASH_NOT_AVAILABLE);
-			}
-			List<Integer> segments = rides.reserve(ride.id(), trip.pickup().seq(), trip.dropoff().seq(),
-					quote.seats());
-			BookingsRecord booking = insert(cashBooking(passengerId, request, quote, trip, now));
-			bookings.insertAllocations(booking, segments);
-			if (trip.approach() == null) {
-				transitions.confirmed(booking, now);
-			}
-			else {
-				transitions.requested(booking, ride.driverId(), now);
-			}
+			BookingsRecord booking = take(trip, quote, new Origin(request.source().name(), request.searchId(), null), now);
 			return views.booking(booking, progress);
 		});
+	}
+
+	/**
+	 * One day of a repeating booking (technical design §10.4), at the price of this moment and only as agreed. Never on a
+	 * ride that has started: joining one needs the driver's answer and is always the passenger's own request.
+	 *
+	 * @param repeat as read under the passenger's lock, which the caller holds, and {@code ride} locked after it
+	 * @throws NotAgreed for another time or a higher price than the passenger agreed to; like any other refusal it ends
+	 * the transaction
+	 */
+	@Transactional(propagation = Propagation.MANDATORY)
+	BookingsRecord createRepeated(RecurringSeatBookingsRecord repeat, Ride ride, Instant now) {
+		UUID passengerId = repeat.getPassengerUserId();
+		bookability.requireNoOtherBooking(ride, passengerId);
+		if (!RideStatus.NOT_STARTED.contains(ride.status())) {
+			throw new ApiException(ErrorCode.RIDE_NOT_BOOKABLE);
+		}
+		Trip trip = bookability.check(ride, passengerId, repeat.getPickupPlaceId(), repeat.getDropoffPlaceId(), null, now);
+		if (!Bookability.leavesAt(ride, repeat.getAgreedDepartureTime())) {
+			throw new NotAgreed(PauseReason.TIME_CHANGED);
+		}
+		Quote quote = fares.quote(passengerId, ride.id(), trip.section(), repeat.getSeats());
+		Money payable = quote.price().payable();
+		if (!payable.currency().equals(repeat.getCurrency()) || payable.amountMinor() > repeat.getAgreedPayableMinor()) {
+			throw new NotAgreed(PauseReason.FARE_CHANGED);
+		}
+		return take(trip, quote, new Origin(RECURRING, null, repeat.getId()), now);
+	}
+
+	/**
+	 * Takes the seats and makes the booking, for cash: CONFIRMED, or waiting for the driver on a ride on its way. The
+	 * passenger and the ride are locked, and the trip has been checked under these locks.
+	 */
+	private BookingsRecord take(Trip trip, Quote quote, Origin origin, Instant now) {
+		Ride ride = trip.ride();
+		bookability.requireFreeTime(trip, quote.passengerId());
+		if (!ride.cashAllowed()) {
+			throw new ApiException(ErrorCode.PAYMENT_METHOD_NOT_ALLOWED);
+		}
+		if (!cash.mayTakeCash(ride.driverId())) {
+			throw new ApiException(ErrorCode.CASH_NOT_AVAILABLE);
+		}
+		List<Integer> segments = rides.reserve(ride.id(), trip.pickup().seq(), trip.dropoff().seq(), quote.seats());
+		BookingsRecord booking = insert(cashBooking(quote, trip, origin, now));
+		bookings.insertAllocations(booking, segments);
+		if (trip.approach() == null) {
+			transitions.confirmed(booking, now);
+		}
+		else {
+			transitions.requested(booking, ride.driverId(), now);
+		}
+		return booking;
 	}
 
 	/** Upcoming: soonest first. Past, ended and cancelled ones: newest first. */
@@ -190,12 +241,14 @@ public class Bookings {
 
 	/**
 	 * Before the ride starts, or while a request to join waits for the driver, under the conditions of the preview. The
-	 * seats are free again when it returns.
+	 * seats are free again when it returns. A repeating booking leaves that day out from then on: its round holds the
+	 * passenger's lock too, so it cannot take the seat again in between.
 	 */
 	public Booking cancel(UUID passengerId, UUID bookingId, Cancellation request) {
 		UUID rideId = own(passengerId, bookingId).getRideId();
 		String reason = request.reason() == null || request.reason().isBlank() ? null : request.reason().strip();
 		return tx.execute(status -> {
+			bookings.lockPassenger(passengerId);
 			Ride ride = rides.lock(rideId).orElseThrow();
 			BookingsRecord booking = own(passengerId, bookingId);
 			requireCancellable(booking, ride);
@@ -204,8 +257,30 @@ public class Bookings {
 			if (!transitions.cancel(booking, CancelledBy.PASSENGER, passengerId, reason, "PASSENGER_CANCELLED", now)) {
 				throw new ApiException(ErrorCode.INVALID_STATE, "problem.booking.notCancellable");
 			}
+			repeated.leaveOut(passengerId, rideId, now);
 			return views.booking(own(passengerId, bookingId), Map.of());
 		});
+	}
+
+	/**
+	 * The one place that changes how long a passenger walks to the pickup. The reminder is then decided anew: one that
+	 * was given up may be due after all, and one that was sent is not sent again, because its message exists. On a day of a repeating booking it holds for the later days
+	 * too: those booked already, and through them those still to be booked. Its round holds the passenger's lock as well.
+	 *
+	 * @param walkMinutes {@code null}: no reminder to leave
+	 */
+	public Booking setLeaveReminder(UUID passengerId, UUID bookingId, Integer walkMinutes) {
+		BookingsRecord booking = own(passengerId, bookingId);
+		tx.executeWithoutResult(status -> {
+			bookings.lockPassenger(passengerId);
+			if (!bookings.setWalkMinutes(bookingId, walkMinutes)) {
+				throw new ApiException(ErrorCode.INVALID_STATE, "problem.booking.notConfirmed");
+			}
+			if (booking.getRecurringSeatBookingId() != null) {
+				bookings.setWalkMinutesAfter(booking, walkMinutes);
+			}
+		});
+		return views.booking(own(passengerId, bookingId));
 	}
 
 	private void requireUsable(Quote quote, Instant now) {
@@ -229,13 +304,13 @@ public class Bookings {
 				|| status == BookingStatus.PENDING_DRIVER_APPROVAL && ride.status() == RideStatus.IN_PROGRESS;
 	}
 
-	private BookingsRecord cashBooking(UUID passengerId, NewBooking request, Quote quote, Trip trip, Instant now) {
+	private BookingsRecord cashBooking(Quote quote, Trip trip, Origin origin, Instant now) {
 		Price price = quote.price();
 		UUID id = Ids.newId();
 		boolean enRoute = trip.approach() != null;
 		return new BookingsRecord().setId(id)
 			.setRideId(trip.ride().id())
-			.setBookerUserId(passengerId)
+			.setBookerUserId(quote.passengerId())
 			.setStatus((enRoute ? BookingStatus.PENDING_DRIVER_APPROVAL : BookingStatus.CONFIRMED).name())
 			.setParticipationType((enRoute ? ParticipationType.EN_ROUTE : ParticipationType.ADVANCE).name())
 			.setSeats((short) quote.seats())
@@ -247,8 +322,9 @@ public class Bookings {
 			.setDropoffRouteOffsetM(trip.dropoff().offsetM())
 			.setPickupAt(trip.pickupAt())
 			.setDropoffAt(trip.dropoffAt())
-			.setSource(request.source().name())
-			.setSearchId(request.searchId())
+			.setSource(origin.source())
+			.setSearchId(origin.searchId())
+			.setRecurringSeatBookingId(origin.repeatId())
 			.setFareQuoteId(quote.id())
 			.setFarePerSeatMinor(price.farePerSeat().amountMinor())
 			.setFareTotalMinor(price.total().amountMinor())
@@ -264,10 +340,21 @@ public class Bookings {
 			.setCashCollectionStatus(CashCollectionStatus.PENDING.name())
 			.setBoardingPinEnc(boarding.newPin(id))
 			.setPolicyVersions(cancellation.snapshot())
+			.setWalkMinutes(walkMinutes(quote.passengerId(), origin.repeatId()))
 			.setCreatedAt(now)
 			.setConfirmedAt(enRoute ? null : now)
 			.setDriverResponseExpiresAt(enRoute ? answerBy(trip.approach(), now) : null)
 			.setVersion(0);
+	}
+
+	/**
+	 * As on the newest booking, also when the reminder is off there. A day of a repeating booking takes that of the day
+	 * before it, because it is the same way to the same place.
+	 */
+	private Short walkMinutes(UUID passengerId, UUID repeatId) {
+		Optional<BookingsRecord> newest = repeatId == null ? bookings.newest(passengerId)
+				: bookings.lastDay(repeatId).or(() -> bookings.newest(passengerId));
+		return newest.isPresent() ? newest.get().getWalkMinutes() : Short.valueOf(WALK_MINUTES);
 	}
 
 	/** The driver gets a fixed time, but must answer before the vehicle is nearly there. */
@@ -317,6 +404,26 @@ public class Bookings {
 		catch (DateTimeParseException | IllegalArgumentException ex) {
 			throw new ApiException(ErrorCode.VALIDATION_FAILED, "problem.cursor.invalid");
 		}
+	}
+
+	/** Where a booking comes from. @param repeatId the repeating booking that made it, or {@code null} */
+	private record Origin(String source, UUID searchId, UUID repeatId) {
+	}
+
+	/** The ride is not what the passenger agreed to repeat. */
+	static final class NotAgreed extends RuntimeException {
+
+		private final PauseReason reason;
+
+		NotAgreed(PauseReason reason) {
+			super(reason.name());
+			this.reason = reason;
+		}
+
+		PauseReason reason() {
+			return reason;
+		}
+
 	}
 
 }

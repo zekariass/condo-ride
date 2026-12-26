@@ -8,6 +8,7 @@ import com.condoride.jooq.booking.tables.BookingSegmentAllocations;
 import com.condoride.jooq.booking.tables.BookingStatusHistory;
 import com.condoride.jooq.booking.tables.Bookings;
 import com.condoride.jooq.booking.tables.DriverRideEvents;
+import com.condoride.jooq.booking.tables.RecurringSeatBookings;
 
 import org.jooq.Index;
 import org.jooq.OrderField;
@@ -27,12 +28,16 @@ public class Indexes {
 
     public static final Index BOOKING_SEGMENT_ALLOCATIONS_ACTIVE_IDX = Internal.createIndex(DSL.name("booking_segment_allocations_active_idx"), BookingSegmentAllocations.BOOKING_SEGMENT_ALLOCATIONS, new OrderField[] { BookingSegmentAllocations.BOOKING_SEGMENT_ALLOCATIONS.RIDE_ID, BookingSegmentAllocations.BOOKING_SEGMENT_ALLOCATIONS.SEGMENT_SEQ }, false);
     public static final Index BOOKING_STATUS_HISTORY_BOOKING_IDX = Internal.createIndex(DSL.name("booking_status_history_booking_idx"), BookingStatusHistory.BOOKING_STATUS_HISTORY, new OrderField[] { BookingStatusHistory.BOOKING_STATUS_HISTORY.BOOKING_ID, BookingStatusHistory.BOOKING_STATUS_HISTORY.AT }, false);
+    public static final Index BOOKINGS_BOARDING_IDX = Internal.createIndex(DSL.name("bookings_boarding_idx"), Bookings.BOOKINGS, new OrderField[] { Bookings.BOOKINGS.PICKUP_AT, Bookings.BOOKINGS.ID }, false);
     public static final Index BOOKINGS_BOOKER_IDX = Internal.createIndex(DSL.name("bookings_booker_idx"), Bookings.BOOKINGS, new OrderField[] { Bookings.BOOKINGS.BOOKER_USER_ID, Bookings.BOOKINGS.PICKUP_AT, Bookings.BOOKINGS.ID }, false);
     public static final Index BOOKINGS_DRIVER_RESPONSE_IDX = Internal.createIndex(DSL.name("bookings_driver_response_idx"), Bookings.BOOKINGS, new OrderField[] { Bookings.BOOKINGS.DRIVER_RESPONSE_EXPIRES_AT }, false);
     public static final Index BOOKINGS_HOLD_IDX = Internal.createIndex(DSL.name("bookings_hold_idx"), Bookings.BOOKINGS, new OrderField[] { Bookings.BOOKINGS.HOLD_EXPIRES_AT }, false);
     public static final Index BOOKINGS_ONE_ACTIVE_PER_RIDE = Internal.createIndex(DSL.name("bookings_one_active_per_ride"), Bookings.BOOKINGS, new OrderField[] { Bookings.BOOKINGS.RIDE_ID, Bookings.BOOKINGS.BOOKER_USER_ID }, true);
     public static final Index BOOKINGS_ONE_EN_ROUTE_PER_RIDE = Internal.createIndex(DSL.name("bookings_one_en_route_per_ride"), Bookings.BOOKINGS, new OrderField[] { Bookings.BOOKINGS.RIDE_ID, Bookings.BOOKINGS.BOOKER_USER_ID }, true);
+    public static final Index BOOKINGS_RECURRING_IDX = Internal.createIndex(DSL.name("bookings_recurring_idx"), Bookings.BOOKINGS, new OrderField[] { Bookings.BOOKINGS.RECURRING_SEAT_BOOKING_ID, Bookings.BOOKINGS.RIDE_ID }, false);
     public static final Index BOOKINGS_RIDE_IDX = Internal.createIndex(DSL.name("bookings_ride_idx"), Bookings.BOOKINGS, new OrderField[] { Bookings.BOOKINGS.RIDE_ID, Bookings.BOOKINGS.STATUS }, false);
     public static final Index DRIVER_RIDE_EVENTS_BOOKING_IDX = Internal.createIndex(DSL.name("driver_ride_events_booking_idx"), DriverRideEvents.DRIVER_RIDE_EVENTS, new OrderField[] { DriverRideEvents.DRIVER_RIDE_EVENTS.BOOKING_ID, DriverRideEvents.DRIVER_RIDE_EVENTS.CODE }, false);
     public static final Index DRIVER_RIDE_EVENTS_RIDE_IDX = Internal.createIndex(DSL.name("driver_ride_events_ride_idx"), DriverRideEvents.DRIVER_RIDE_EVENTS, new OrderField[] { DriverRideEvents.DRIVER_RIDE_EVENTS.RIDE_ID, DriverRideEvents.DRIVER_RIDE_EVENTS.RECEIVED_AT }, false);
+    public static final Index RECURRING_SEAT_BOOKINGS_ONE_PER_SCHEDULE = Internal.createIndex(DSL.name("recurring_seat_bookings_one_per_schedule"), RecurringSeatBookings.RECURRING_SEAT_BOOKINGS, new OrderField[] { RecurringSeatBookings.RECURRING_SEAT_BOOKINGS.PASSENGER_USER_ID, RecurringSeatBookings.RECURRING_SEAT_BOOKINGS.SCHEDULE_ID }, true);
+    public static final Index RECURRING_SEAT_BOOKINGS_SCHEDULE_IDX = Internal.createIndex(DSL.name("recurring_seat_bookings_schedule_idx"), RecurringSeatBookings.RECURRING_SEAT_BOOKINGS, new OrderField[] { RecurringSeatBookings.RECURRING_SEAT_BOOKINGS.SCHEDULE_ID }, false);
 }

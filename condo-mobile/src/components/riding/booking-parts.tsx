@@ -62,9 +62,11 @@ export function PassSheet({ boarding, onClose }: { boarding: NonNullable<Booking
 
 const SHOWN = 3;
 
+type Place = Pick<Booking['pickup'], 'placeId' | 'nameEn' | 'nameAm'>;
+
 /** The same trip again from now on, for the rest of today and tomorrow. */
-export function sameTrip({ pickup, dropoff, seats }: Pick<Booking, 'pickup' | 'dropoff' | 'seats'>, now: Date, days = 2): RideSearch {
-  const place = ({ placeId, nameEn, nameAm }: Booking['pickup']) => ({ id: placeId, nameEn, nameAm });
+export function sameTrip({ pickup, dropoff, seats }: { pickup: Place; dropoff: Place; seats: number }, now: Date, days = 2): RideSearch {
+  const place = ({ placeId, nameEn, nameAm }: Place) => ({ id: placeId, nameEn, nameAm });
   return { ...newSearch(now), from: place(pickup), to: place(dropoff), seats, days };
 }
 

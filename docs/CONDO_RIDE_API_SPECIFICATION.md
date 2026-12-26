@@ -152,9 +152,12 @@ Route alerts are managed through `/v1/me/saved-routes` (§2.1). When a matching 
 | POST | `/v1/bookings/{id}/rating` **(I)** | Rate the driver: `{stars, tags?, comment?}` → 201 Rating (below) |
 | GET | `/v1/bookings/{id}/receipt` | Receipt (AM/EN) |
 | POST | `/v1/bookings/{id}/share-links` **(I)** | Create a trip-share link |
-| POST | `/v1/recurring-seat-bookings` **(I)** | Subscribe to a recurring schedule |
-| GET/PATCH | `/v1/recurring-seat-bookings/{id}` | View, pause, resume or cancel |
-| POST | `/v1/recurring-seat-bookings/{id}/skips` **(I)** | Skip a date `{date}` |
+| PUT | `/v1/bookings/{id}/leave-reminder` | `{walkMinutes}` or `{walkMinutes: null}` to turn it off → Booking (§3.15) |
+| POST | `/v1/recurring-seat-bookings/preview` | What repeating a ride would book and cost (§3.14). 30 per minute |
+| POST | `/v1/recurring-seat-bookings` **(I)** | Repeat a seat on a driver's schedule → 201 RecurringSeatBooking (§3.14) |
+| GET | `/v1/recurring-seat-bookings` | A plain array: active and paused, oldest first; ended ones are left out |
+| GET/PATCH | `/v1/recurring-seat-bookings/{id}` | View; change days or end, pause, resume, end. `If-Match` with `version` |
+| PUT/DELETE | `/v1/recurring-seat-bookings/{id}/skips/{date}` | Skip one day (`YYYY-MM-DD`), or take the skip back → RecurringSeatBooking |
 | GET | `/v1/wallet` | Promotional balance and lots (plus the deposited balance if enabled) |
 | GET | `/v1/wallet/transactions` | History |
 | POST | `/v1/wallet/top-ups` **(I)** | *Flag-gated* (`D-05`) |
@@ -686,7 +689,7 @@ Response `201` (absent members are left out):
 }
 ```
 
-- A cancelled booking also has `cancelledAt`, `cancelledBy` (`PASSENGER`, `DRIVER`, `SYSTEM`, `STAFF`) and `cancelReason`: the passenger's own words, `DRIVER_CANCELLED`, `RIDE_NOT_OPERATED` (too few passengers by the deadline, or the ride was never started), or `RIDE_CANCELLED` for every other reason (that a driver was suspended is not disclosed).
+- A cancelled booking also has `cancelledAt`, `cancelledBy` (`PASSENGER`, `DRIVER`, `SYSTEM`, `STAFF`) and `cancelReason`: the passenger's own words, `DRIVER_CANCELLED`, `RIDE_NOT_OPERATED` (too few passengers by the deadline, or the ride was never started), `REPEAT_PAUSED` (by `SYSTEM`: a repeating booking was paused after missed rides, §3.14), or `RIDE_CANCELLED` for every other reason (that a driver was suspended is not disclosed). There is none when the passenger paused or ended a repeating booking or left a day out.
 - `boardedAt` and `droppedOffAt` appear once the driver has recorded them.
 - `canRate` is always present: true while the driver of this completed trip can be rated (§2.4). `rating: {stars}` is the caller's own rating, once given.
 - Cash only until digital payment is built (M6): `GATEWAY` and `WALLET` are refused with `PAYMENT_METHOD_NOT_ALLOWED`. A digital booking will be `HELD` with a payment to start (§3.6).
@@ -956,13 +959,58 @@ STOMP 1.2 over WebSocket at `/ws`, text frames. The `CONNECT` frame carries `Aut
 | `DRIVING` | `JOIN_REQUESTED`, `SEAT_BOOKED`, `SEAT_CANCELLED`, `RIDE_NOT_OPERATED_DRIVER` | no |
 | `ACCOUNT` | `DRIVER_APPROVED`, `DRIVER_CHANGES_REQUESTED`, `DRIVER_REJECTED`, `DRIVER_SUSPENDED`, `DOCUMENT_REJECTED`, `DOCUMENT_EXPIRING`, `DOCUMENT_EXPIRED`, `CASH_PAUSED`, `CASH_RESTORED` | no |
 | `ROUTE_ALERT` | `ROUTE_ALERT_MATCHED` | `routeAlerts` |
-| `REMINDER` | M5b | `reminders` |
+| `BOOKING` (repeating, §3.14) | `REPEAT_STARTED`, `REPEAT_DAYS_MISSED`, `REPEAT_PAUSED_NO_SHOWS`, `REPEAT_PAUSED_CHANGED`, `REPEAT_ENDED` | no |
+| `DRIVING` (repeating, §3.14) | `REPEAT_SEAT_BOOKED`, `REPEAT_SEAT_ENDED` | no |
+| `REMINDER` (§3.15) | `RIDES_TOMORROW`, `LEAVE_NOW`, `TRIPS_TOMORROW` | `reminders` |
 | `NEWS` | later; off unless turned on | `news` |
 
-- `target` = `{kind, id, query?}` says what a tap opens: `BOOKING`, `RIDE` (with `query.pickup`, `query.dropoff`, `query.seats`), `SAVED_ROUTE` (with `query.day`), `DRIVER_RIDE`, `DRIVER_APPLICATION`, `DRIVER_WALLET`. A target that is gone answers `NOT_FOUND`; the message stays.
+- `target` = `{kind, id, query?}` says what a tap opens: `BOOKING`, `RIDE` (with `query.pickup`, `query.dropoff`, `query.seats`), `SAVED_ROUTE` (with `query.day`), `RECURRING_BOOKING`, `DRIVER_RIDE`, `DRIVER_APPLICATION`, `DRIVER_WALLET`. A target that is gone answers `NOT_FOUND`; the message stays.
 - A category that is off sends nothing to the phone; its messages still appear in the inbox.
 - **Push** = `{title, body, data: {type, messageId, target}}`. Its text is general ("A ride for your alert is available"), without stop names, people, amounts or booking codes: it passes through Google's and Apple's servers and shows on a locked screen. The app reads the message itself after the tap.
 - Users see messages for 12 months.
+
+### 3.14 Repeating seat bookings
+
+A passenger repeats a seat on a driver's recurring schedule. Every ride of the schedule on the chosen days gets a booking of its own, with its own code, payment and cancellation. The passenger agrees to a departure time and to a highest price per day; neither gets worse without asking again.
+
+`repeatable: boolean` in Ride details (§3.4) and Booking (§3.5) says whether the ride belongs to an active schedule of another driver and this passenger does not repeat it yet. Booking also has `recurringBookingId?`.
+
+`POST /v1/recurring-seat-bookings/preview`
+
+```json
+{ "rideId": "…", "pickupPlaceId": "…", "dropoffPlaceId": "…", "seats": 1, "daysOfWeek": 31 }
+```
+
+- `daysOfWeek`: bit 0 = Monday … bit 6 = Sunday, as in §3.4. Absent: all days of the schedule.
+- → `{scheduleId, scheduleDays, daysOfWeek, departureTime, validUntil?, route, pickup, dropoff, vehicle, driver, seats, payablePerDay, days: [Day]}`. `departureTime` (`HH:mm`, Addis Ababa) is that of the schedule now, also when this ride was published before the driver changed it; `validUntil` is the last day of the schedule. `pickup.time` and `dropoff.time` are `HH:mm` and belong to `departureTime`. `days` has every day of the schedule, chosen or not; `payablePerDay` is the highest price of one of the chosen days. All prices in this section are for all seats of one day.
+- **Day** = `{date, rideId?, bookingId?, bookingCode?, freeToCancel?, byHand?, state, reason?, payable?}`, soonest first, for the rides that exist (today and 14 days ahead) and have not left. `state`: `BOOKED`, `OPEN` (would be, or is about to be, booked), `SKIPPED`, `MISSED` with `reason` `FULL`, `OVERLAPPING_BOOKING`, `CASH_NOT_AVAILABLE`, `OTHER_TIME` (published before the driver changed the time) or `NOT_AVAILABLE`. A booking the passenger made for that ride by hand counts as `BOOKED`, with `byHand: true`; pausing or ending never cancels it. `freeToCancel` (only with `BOOKED`): whether pausing or ending would cancel this day now. A day left over from an earlier repeating booking of the same schedule counts as booked by hand. `payable` is what a booked day costs, else the price now; it is absent when the ride cannot be booked at all or goes at another time.
+- `INVALID_STATE`: the ride has no active schedule. `ALREADY_REPEATED` (409, with `recurringBookingId`): the passenger repeats this schedule. `VALIDATION_FAILED`: no chosen day is a day of the schedule. `RIDE_NOT_BOOKABLE`: one's own ride. `INVALID_STOPS`.
+
+`POST /v1/recurring-seat-bookings` **(I)**
+
+```json
+{ "scheduleId": "…", "pickupPlaceId": "…", "dropoffPlaceId": "…", "seats": 1, "daysOfWeek": 31,
+  "validUntil": "2027-03-31", "paymentMethod": "CASH",
+  "agreedDepartureTime": "07:00", "agreedPayable": { "amountMinor": 12000, "currency": "ETB" } }
+```
+
+- `QUOTE_CHANGED`: the time of the schedule is not the agreed one, or a day costs more; ask for a preview again. Otherwise 201, with the days that could be booked booked already. That none of them could is no error.
+- **RecurringSeatBooking** = `{id, status: ACTIVE|PAUSED|ENDED, pauseReason?: PASSENGER|NO_SHOWS|TIME_CHANGED|FARE_CHANGED, endReason?: PASSENGER|DRIVER|EXPIRED, scheduleId, scheduleDays, daysOfWeek, departureTime, validFrom, validUntil?, scheduleValidUntil?, route, pickup, dropoff, vehicle, driver, seats, paymentMethod, agreedPayable, proposal?, days: [Day], createdAt, version}`.
+- `departureTime`, `pickup.time` and `dropoff.time` are those agreed to, also while paused. `proposal` = `{departureTime, pickupTime, dropoffTime, payablePerDay}`: what it would be now, while paused with `TIME_CHANGED` or `FARE_CHANGED`, and while paused for another reason if the time or the price has got worse meanwhile, because resuming needs a new agreement then too.
+- While `PAUSED` or `ENDED`, `days` has only the coming days that are still `BOOKED`; when `ENDED`, only those it booked itself.
+- `daysOfWeek` keeps only days of the schedule. `scheduleValidUntil` is the last day of the driver's schedule: with or without a `validUntil`, nothing is booked after it. `EXPIRED`: its last day or that of the schedule is over. `vehicle.plate` is there while a day is booked, never in a preview.
+- `PATCH` `{status?, daysOfWeek?, validUntil?, agreedDepartureTime?, agreedPayable?}`. `validUntil: null` removes the end. Seats and stops cannot be changed: end it and repeat again.
+  - **Pause, end, a day taken out, an earlier end:** the booked days concerned are cancelled as long as that is free (§3.5). A day that is no longer free to cancel stays `BOOKED` and is cancelled by itself, with its preview.
+  - **Resume** (`status: ACTIVE`) books the coming days again. After `TIME_CHANGED` or `FARE_CHANGED` it needs `agreedDepartureTime` and `agreedPayable`, else `QUOTE_CHANGED`; after another pause only if what was agreed no longer holds. Both are refused (`VALIDATION_FAILED`) unless it is active afterwards. Added days or a later end that cost more than agreed: `QUOTE_CHANGED`. `ENDED` is final (`INVALID_STATE`).
+- `PUT …/skips/{date}`: that day's booking is cancelled if there is one. `INVALID_STATE` when cancelling is no longer free or the day was booked by hand: cancel the booking itself. Cancelling a booked day in any way skips it, so it is not booked again. `DELETE` takes it back and books the day if seats are free. `VALIDATION_FAILED` for a day in the past, more than a year ahead or not one of the chosen days.
+- Making or releasing several days sends one message, not one for each day.
+
+### 3.15 Reminders
+
+- `RIDES_TOMORROW`: at 19:00 in Addis Ababa, to every passenger with a confirmed booking the next day; one message however many. `TRIPS_TOMORROW`: the same for drivers with a published ride. The target is the booking (`BOOKING`) or the ride (`DRIVER_RIDE`); with several there is none, and the app opens the list by `type`.
+- `LEAVE_NOW`: `walkMinutes` + 5 minutes before the pickup. For a ride on its way the estimate counts, not the plan, so it comes later when the vehicle is late (and earlier when it is early). Not sent when the passenger booked after that time. The target is the booking.
+- Booking has `walkMinutes?` (0–60; absent: no `LEAVE_NOW`). A new booking takes that of the passenger's newest booking, 10 for the first one; a day of a repeating booking takes that of its last booked day. A `walkMinutes` that is left out counts as `null`. Settable while the booking is `CONFIRMED` (otherwise `INVALID_STATE`), also after the time of the reminder: with a shorter walk it can still come, but never twice; on a booked day of a repeating booking it also applies to its later days, booked already or not.
+- Both belong to the category `REMINDER`.
 
 ## 4. Error code catalogue (core)
 
@@ -982,7 +1030,8 @@ STOMP 1.2 over WebSocket at `/ws`, text frames. The `CONNECT` frame carries `Aut
 | `REQUEST_IN_PROGRESS` | 409 | The first request with this idempotency key has not finished |
 | `METHOD_NOT_ALLOWED` / `NOT_ACCEPTABLE` / `UNSUPPORTED_MEDIA_TYPE` / `PAYLOAD_TOO_LARGE` / `PRECONDITION_FAILED` | 405 / 406 / 415 / 413 / 412 | HTTP-level errors |
 | `SEATS_UNAVAILABLE`, `RIDE_NOT_BOOKABLE`, `BOOKING_CUTOFF_PASSED`, `INVALID_STOPS`, `DUPLICATE_ACTIVE_BOOKING`, `OVERLAPPING_BOOKING`, `JOIN_REQUEST_CLOSED` | 409 | Booking conflicts. `JOIN_REQUEST_CLOSED`: the passenger has already asked to join this ride. `INVALID_STOPS`: the ride does not collect and drop off at these places in this order |
-| `QUOTE_EXPIRED`, `QUOTE_CHANGED` | 409 | Re-quote required. `QUOTE_EXPIRED` also for a quote that was already used; `QUOTE_CHANGED` for a cancellation preview that no longer holds |
+| `ALREADY_REPEATED` | 409 | The passenger repeats this schedule already (`recurringBookingId`) (§3.14) |
+| `QUOTE_EXPIRED`, `QUOTE_CHANGED` | 409 | Re-quote required. `QUOTE_EXPIRED` also for a quote that was already used; `QUOTE_CHANGED` for a cancellation preview that no longer holds, and for a repeating booking whose time or price has changed |
 | `FARE_NOT_AVAILABLE` | 409 | No fare table entry or distance rule, or no commission rule, is in effect for the section at the pickup time |
 | `CASH_NOT_AVAILABLE` | 409 | The driver may not take cash at the moment |
 | `PAYMENT_METHOD_NOT_ALLOWED` | 409 | The ride does not accept this method, or it is not available yet (`GATEWAY`, `WALLET` until M6) |

@@ -77,20 +77,23 @@ export function RouteCard({ route, skipped, stopsError, onRoute, onStops }: {
   );
 }
 
-export function DayChips({ days, onChange }: { days: number[]; onChange: (days: number[]) => void }) {
+/** `available`: the others cannot be chosen. */
+export function DayChips({ days, available, onChange }: { days: number[]; available?: number[]; onChange: (days: number[]) => void }) {
   const { language } = useI18n();
   return (
     <View style={styles.days}>
       {[1, 2, 3, 4, 5, 6, 7].map((day) => {
         const on = days.includes(day);
+        const disabled = !!available && !available.includes(day);
         return (
           <Pressable
             key={day}
             accessibilityRole="checkbox"
-            accessibilityState={{ checked: on }}
+            accessibilityState={{ checked: on, disabled }}
+            disabled={disabled}
             accessibilityLabel={weekdayName(day, language)}
             onPress={() => onChange(on ? days.filter((d) => d !== day) : [...days, day].sort((a, b) => a - b))}
-            style={[styles.day, on && styles.dayOn]}>
+            style={[styles.day, on && styles.dayOn, disabled && styles.dayDisabled]}>
             <AppText variant="captionStrong" color={on ? colors.onTeal : colors.dark}>
               {weekdayName(day, language, 'letter')}
             </AppText>
@@ -168,5 +171,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  dayDisabled: { opacity: 0.35 },
   dayOn: { backgroundColor: colors.teal, borderColor: colors.teal },
 });

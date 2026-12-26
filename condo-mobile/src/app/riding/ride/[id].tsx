@@ -6,6 +6,7 @@ import { ApiError } from '@/api/client';
 import { useRideDetails, type Section } from '@/api/bookings';
 import { Loading, Notice } from '@/components/driver/parts';
 import { StepScreen } from '@/components/driver/step-screen';
+import { RepeatLink } from '@/components/repeats/parts';
 import { JoinRide } from '@/components/riding/join-ride';
 import { CardHead, StopsLine } from '@/components/riding/parts';
 import { RideDriverCard, StopsSheet, type RideViewProps } from '@/components/riding/ride-parts';
@@ -163,6 +164,8 @@ function Ride({ ride, section, busy, stale, onSection, refreshControl }: RideVie
       </Card>
 
       <RideDriverCard ride={ride} seats={seats} busy={busy} onSeats={setSeats} />
+
+      {ride.repeatable ? <RepeatLink from={{ rideId: ride.rideId, pickup: ride.pickup.placeId, dropoff: ride.dropoff.placeId, seats }} /> : null}
 
       <Card style={styles.card}>
         <Overline>{m.riding.cancelling}</Overline>

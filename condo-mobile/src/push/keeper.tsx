@@ -8,7 +8,7 @@ import { bookingKeys } from '@/api/bookings';
 import { messageKeys, openedMessage } from '@/api/messages';
 import { queryClient } from '@/api/queries';
 import { useI18n } from '@/i18n/i18n';
-import { nextStep, pushedDestination } from '@/messages/target';
+import { isTab, nextStep, pushedDestination } from '@/messages/target';
 import { useSession } from '@/session/session';
 
 import { library, push, type PushState } from './push';
@@ -20,7 +20,7 @@ export function usePushState(): PushState {
 
 /** Everything a message can be about. Only what is on a screen is read at once, the rest when it is next looked at. */
 function readAgain(): void {
-  for (const queryKey of [messageKeys.newest, messageKeys.list, alertKeys.all, bookingKeys.bookings, ['driver']]) {
+  for (const queryKey of [messageKeys.newest, messageKeys.list, alertKeys.all, bookingKeys.bookings, bookingKeys.repeats, ['driver']]) {
     void queryClient.invalidateQueries({ queryKey });
   }
 }
@@ -95,6 +95,10 @@ export function PushKeeper(): null {
       return;
     }
     targets.clear();
+    if (isTab(step.to)) {
+      router.dismissTo(step.to.pathname as '/rides' | '/trips');
+      return;
+    }
     // Not a second time when it is open already, such as the trip a join request belongs to.
     router.navigate({ pathname: step.to.pathname, params: step.to.params ?? {} } as Parameters<typeof router.navigate>[0]);
   });

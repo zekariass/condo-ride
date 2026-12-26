@@ -83,6 +83,8 @@ interface Ride {
   notBookable?: NotBookableReason;
   /** It has left and runs this many minutes later than planned. */
   underway?: number;
+  /** Of a driver's repeating trip that is not repeated yet (repeat-answers.ts). */
+  repeatable?: boolean;
 }
 
 const MINUTE = 60_000;
@@ -211,6 +213,7 @@ function details(ride: Ride, from: string, to: string, seats: number): RideDetai
     // As the server: without cash there is no way to pay yet.
     ...(notBookable === 'CASH_NOT_AVAILABLE' ? { paymentMethods: [] } : {}),
     bookingCutoffAt: iso(ride.departureAt - 10 * MINUTE),
+    repeatable: ride.repeatable ?? false,
     stops,
     geometry: { type: 'LineString', coordinates: [[38.8, 9.02], [38.76, 9.01]] },
     cancellationPolicy: { freeUntilMinutes: 60, feePercent: 50, cashFree: true },
@@ -255,6 +258,8 @@ function bookingFor(ride: Ride, from: string, to: string, seats: number, extra: 
     boarding: boarding(bookingId, ride.id, seats),
     cancellable: true,
     canRate: false,
+    repeatable: false,
+    walkMinutes: 10,
     createdAt: iso(Date.now() - 60 * MINUTE),
     ...extra,
   };
@@ -548,7 +553,7 @@ export async function answerRiding(request: Request): Promise<Response | null> {
   const { pathname, searchParams } = new URL(request.url);
   const body = <T>() => request.clone().json() as Promise<T>;
   const timeline = /^\/v1\/routes\/([^/]+)\/timeline$/.exec(pathname);
-  const [, bookingId, action] = /^\/v1\/bookings\/([^/]+)(?:\/(cancel|cancellation-preview|rating))?$/.exec(pathname) ?? [];
+  const [, bookingId, action] = /^\/v1\/bookings\/([^/]+)(?:\/(cancel|cancellation-preview|rating|leave-reminder))?$/.exec(pathname) ?? [];
   const liveId = /^\/v1\/rides\/([^/]+)\/live$/.exec(pathname)?.[1];
   const rideId = /^\/v1\/rides\/([^/]+)$/.exec(pathname)?.[1];
   if (!timeline && !bookingId && !rideId && !liveId && !['/v1/places', '/v1/routes', '/v1/fare-quotes', '/v1/bookings'].includes(pathname)) return null;
@@ -610,6 +615,14 @@ export async function answerRiding(request: Request): Promise<Response | null> {
   }
   const booking = bookings.find((one) => one.id === bookingId);
   if (!booking) return problem(404, 'NOT_FOUND');
+  if (action === 'leave-reminder') {
+    const { walkMinutes } = await body<{ walkMinutes: number | null }>();
+    if (booking.status !== 'CONFIRMED') return problem(409, 'INVALID_STATE');
+    const { recurringBookingId } = booking;
+    const later = bookings.filter((one) => recurringBookingId && one.recurringBookingId === recurringBookingId && one.pickup.at > booking.pickup.at);
+    for (const one of [booking, ...later]) one.walkMinutes = walkMinutes;
+    return json(booking);
+  }
   if (action === 'cancellation-preview') return json(preview(booking));
   if (action === 'rating') {
     const { stars, tags = [], comment } = await body<NewRating>();
@@ -630,6 +643,19 @@ export async function answerRiding(request: Request): Promise<Response | null> {
   }
   return json(booking);
 }
+
+/** For repeat-answers.ts: a ride and a booking more. Bookings made or cancelled there are the ones of these screens. */
+export const sample = {
+  scenario: () => scenario,
+  rides: () => rides,
+  bookings: () => bookings,
+  bookingFor,
+  end,
+  fare,
+  vehicleOf,
+  routeOf,
+};
+export type SampleRide = Ride;
 
 export function chooseRiding(name: string): boolean {
   if (name === 'off') scenario = null;

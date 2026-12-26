@@ -14,6 +14,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import com.condoride.api.IntegrationTest;
 import com.condoride.api.booking.application.CancellationTerms;
 import com.condoride.api.booking.application.JoinableRides;
+import com.condoride.api.booking.application.RepeatableRides;
 import com.condoride.api.booking.application.RideBookings;
 import com.condoride.api.demand.QueryCount;
 import com.condoride.api.demand.infrastructure.SearchStore;
@@ -127,6 +128,9 @@ class RideDiscoveryTests {
 
 	@Autowired
 	CancellationTerms cancellation;
+
+	@Autowired
+	RepeatableRides repeats;
 
 	@Autowired
 	DemandProperties properties;
@@ -781,7 +785,7 @@ class RideDiscoveryTests {
 
 	private RideReads reads(RideBookings bookings) {
 		return new RideReads(rides, rideSearch, bookings, joinableRides, ratings, sections, eligibility, vehicles, routes,
-				places, fares, cancellation, clock);
+				places, fares, cancellation, repeats, clock);
 	}
 
 	/** Bookings as the booking module would report them. */

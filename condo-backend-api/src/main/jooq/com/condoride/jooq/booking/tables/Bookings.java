@@ -11,6 +11,7 @@ import com.condoride.jooq.booking.tables.BookingSegmentAllocations.BookingSegmen
 import com.condoride.jooq.booking.tables.BookingStatusHistory.BookingStatusHistoryPath;
 import com.condoride.jooq.booking.tables.BookingTravellers.BookingTravellersPath;
 import com.condoride.jooq.booking.tables.DriverRideEvents.DriverRideEventsPath;
+import com.condoride.jooq.booking.tables.RecurringSeatBookings.RecurringSeatBookingsPath;
 import com.condoride.jooq.booking.tables.records.BookingsRecord;
 import com.condoride.jooq.geo.tables.Places.PlacesPath;
 import com.condoride.jooq.identity.tables.Users.UsersPath;
@@ -297,6 +298,21 @@ public class Bookings extends TableImpl<BookingsRecord> {
      */
     public final TableField<BookingsRecord, Instant> CASH_RECORDED_AT = createField(DSL.name("cash_recorded_at"), SQLDataType.INSTANT, this, "");
 
+    /**
+     * The column <code>booking.bookings.recurring_seat_booking_id</code>.
+     */
+    public final TableField<BookingsRecord, UUID> RECURRING_SEAT_BOOKING_ID = createField(DSL.name("recurring_seat_booking_id"), SQLDataType.UUID, this, "");
+
+    /**
+     * The column <code>booking.bookings.walk_minutes</code>.
+     */
+    public final TableField<BookingsRecord, Short> WALK_MINUTES = createField(DSL.name("walk_minutes"), SQLDataType.SMALLINT, this, "");
+
+    /**
+     * The column <code>booking.bookings.leave_reminded_at</code>.
+     */
+    public final TableField<BookingsRecord, Instant> LEAVE_REMINDED_AT = createField(DSL.name("leave_reminded_at"), SQLDataType.INSTANT, this, "");
+
     private Bookings(Name alias, Table<BookingsRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }
@@ -366,7 +382,7 @@ public class Bookings extends TableImpl<BookingsRecord> {
 
     @Override
     public List<Index> getIndexes() {
-        return Arrays.asList(Indexes.BOOKINGS_BOOKER_IDX, Indexes.BOOKINGS_DRIVER_RESPONSE_IDX, Indexes.BOOKINGS_HOLD_IDX, Indexes.BOOKINGS_ONE_ACTIVE_PER_RIDE, Indexes.BOOKINGS_ONE_EN_ROUTE_PER_RIDE, Indexes.BOOKINGS_RIDE_IDX);
+        return Arrays.asList(Indexes.BOOKINGS_BOARDING_IDX, Indexes.BOOKINGS_BOOKER_IDX, Indexes.BOOKINGS_DRIVER_RESPONSE_IDX, Indexes.BOOKINGS_HOLD_IDX, Indexes.BOOKINGS_ONE_ACTIVE_PER_RIDE, Indexes.BOOKINGS_ONE_EN_ROUTE_PER_RIDE, Indexes.BOOKINGS_RECURRING_IDX, Indexes.BOOKINGS_RIDE_IDX);
     }
 
     @Override
@@ -381,7 +397,7 @@ public class Bookings extends TableImpl<BookingsRecord> {
 
     @Override
     public List<ForeignKey<BookingsRecord, ?>> getReferences() {
-        return Arrays.asList(Keys.BOOKINGS__BOOKINGS_BOOKER_FKEY, Keys.BOOKINGS__BOOKINGS_DROPOFF_PLACE_FKEY, Keys.BOOKINGS__BOOKINGS_DROPOFF_STOP_FKEY, Keys.BOOKINGS__BOOKINGS_FARE_QUOTE_FKEY, Keys.BOOKINGS__BOOKINGS_PICKUP_PLACE_FKEY, Keys.BOOKINGS__BOOKINGS_PICKUP_STOP_FKEY, Keys.BOOKINGS__BOOKINGS_RIDE_FKEY);
+        return Arrays.asList(Keys.BOOKINGS__BOOKINGS_BOOKER_FKEY, Keys.BOOKINGS__BOOKINGS_DROPOFF_PLACE_FKEY, Keys.BOOKINGS__BOOKINGS_DROPOFF_STOP_FKEY, Keys.BOOKINGS__BOOKINGS_FARE_QUOTE_FKEY, Keys.BOOKINGS__BOOKINGS_PICKUP_PLACE_FKEY, Keys.BOOKINGS__BOOKINGS_PICKUP_STOP_FKEY, Keys.BOOKINGS__BOOKINGS_RECURRING_FKEY, Keys.BOOKINGS__BOOKINGS_RIDE_FKEY);
     }
 
     private transient UsersPath _users;
@@ -458,6 +474,19 @@ public class Bookings extends TableImpl<BookingsRecord> {
             _bookingsPickupStopFkey = new RideStopsPath(this, Keys.BOOKINGS__BOOKINGS_PICKUP_STOP_FKEY, null);
 
         return _bookingsPickupStopFkey;
+    }
+
+    private transient RecurringSeatBookingsPath _recurringSeatBookings;
+
+    /**
+     * Get the implicit join path to the
+     * <code>booking.recurring_seat_bookings</code> table.
+     */
+    public RecurringSeatBookingsPath recurringSeatBookings() {
+        if (_recurringSeatBookings == null)
+            _recurringSeatBookings = new RecurringSeatBookingsPath(this, Keys.BOOKINGS__BOOKINGS_RECURRING_FKEY, null);
+
+        return _recurringSeatBookings;
     }
 
     private transient RidesPath _rides;
@@ -562,7 +591,8 @@ public class Bookings extends TableImpl<BookingsRecord> {
             Internal.createCheck(this, DSL.name("bookings_seats_check"), "((seats > 0))", true),
             Internal.createCheck(this, DSL.name("bookings_source_check"), "((source = ANY (ARRAY['BROWSE'::text, 'SMART_SEARCH'::text, 'ROUTE_ALERT'::text, 'RECURRING'::text, 'WAITLIST'::text, 'ADMIN'::text])))", true),
             Internal.createCheck(this, DSL.name("bookings_status_check"), "((status = ANY (ARRAY['HELD'::text, 'PENDING_DRIVER_APPROVAL'::text, 'CONFIRMED'::text, 'BOARDED'::text, 'COMPLETED'::text, 'NO_SHOW'::text, 'CANCELLED'::text, 'EXPIRED'::text, 'REJECTED'::text])))", true),
-            Internal.createCheck(this, DSL.name("bookings_times_check"), "((pickup_at <= dropoff_at))", true)
+            Internal.createCheck(this, DSL.name("bookings_times_check"), "((pickup_at <= dropoff_at))", true),
+            Internal.createCheck(this, DSL.name("bookings_walk_check"), "(((walk_minutes >= 0) AND (walk_minutes <= 60)))", true)
         );
     }
 

@@ -1,10 +1,11 @@
 /**
- * The passenger's last searches, the route they look at most recently and a booking still waiting for its answer, in
- * the key-value store. Kept per person and removed at sign-out: where someone travels is nobody else's business.
+ * The passenger's last searches, the route they look at most recently and what still waits for its answer (a booking, a
+ * repeating one), in the key-value store. Kept per person and removed at sign-out: where someone travels is nobody else's business.
  */
 import Storage from 'expo-sqlite/kv-store';
 
 import type { BookingAttempt } from '@/riding/book';
+import type { RepeatAttempt } from '@/repeats/submit';
 import type { RecentTrip } from '@/riding/search';
 
 const KEY = 'riding.v1';
@@ -14,6 +15,7 @@ interface Stored {
   recents: RecentTrip[];
   routeId?: string;
   attempt: BookingAttempt | null;
+  repeat?: RepeatAttempt | null;
 }
 
 function read(userId: string): Stored {
@@ -44,5 +46,8 @@ export const rideSearchStore = {
   attempt: (userId: string) => read(userId).attempt,
   /** Throws when it cannot be written: a booking is not sent without its key on the phone. */
   setAttempt: (userId: string, attempt: BookingAttempt | null) => write(userId, { attempt }),
+  repeat: (userId: string) => read(userId).repeat ?? null,
+  /** Throws, as setAttempt. */
+  setRepeat: (userId: string, repeat: RepeatAttempt | null) => write(userId, { repeat }),
   clear: () => Storage.removeItemSync(KEY),
 };

@@ -67,13 +67,16 @@ class BookingAssembler {
 
 	private final GivenRatings ratings;
 
+	private final RepeatableRides repeats;
+
 	private final Clock clock;
 
 	BookingAssembler(Rides rides, RideRuns runs, RouteCatalog routes, PlaceService places, Vehicles vehicles,
 			DriverNames driverNames, BoardingCodes boarding, BookingProperties properties, CompletedTrips trips,
-			GivenRatings ratings, Clock clock) {
+			GivenRatings ratings, RepeatableRides repeats, Clock clock) {
 		this.trips = trips;
 		this.ratings = ratings;
+		this.repeats = repeats;
 		this.rides = rides;
 		this.runs = runs;
 		this.clock = clock;
@@ -94,7 +97,7 @@ class BookingAssembler {
 		return bookings(List.of(booking), progress).getFirst();
 	}
 
-	/** Same order. */
+	/** All of the same passenger. Same order. */
 	List<Booking> bookings(List<BookingsRecord> bookings) {
 		Set<UUID> coming = ids(
 				bookings.stream().filter(BookingAssembler::waitsForVehicle).map(BookingsRecord::getRideId));
@@ -117,6 +120,7 @@ class BookingAssembler {
 			.filter(booking -> BookingStatus.COMPLETED.name().equals(booking.getStatus()))
 			.map(BookingsRecord::getId));
 		Map<UUID, Integer> stars = completed.isEmpty() ? Map.of() : ratings.stars(completed);
+		Set<UUID> repeatable = repeats.repeatable(bookings.getFirst().getBookerUserId(), byRide.keySet());
 		return bookings.stream().map(booking -> {
 			Ride ride = byRide.get(booking.getRideId());
 			// Asking must not be a way to collect plates: search shows only the outline.
@@ -124,12 +128,13 @@ class BookingAssembler {
 			BookingRide rideView = new BookingRide(ride.id(), ride.status(),
 					route(versions.get(ride.routeVersionId()).route()), ride.departureAt(),
 					booking.getConfirmedAt() == null ? vehicle.withoutPlate() : vehicle, new BookingDriver(drivers.get(ride.driverId())));
-			return booking(booking, ride, rideView, byPlace, progress.get(ride.id()), stars.get(booking.getId()));
+			return booking(booking, ride, rideView, byPlace, progress.get(ride.id()), stars.get(booking.getId()),
+					repeatable.contains(ride.id()));
 		}).toList();
 	}
 
 	private Booking booking(BookingsRecord booking, Ride ride, BookingRide rideView, Map<UUID, PlaceView> places,
-			Progress progress, Integer stars) {
+			Progress progress, Integer stars, boolean repeatable) {
 		Function<Long, Money> money = minor -> new Money(minor, booking.getCurrency());
 		return new Booking(booking.getId(), booking.getCode(), BookingStatus.valueOf(booking.getStatus()), rideView,
 				stop(booking.getPickupSeq(), places.get(booking.getPickupPlaceId()), booking.getPickupAt()),
@@ -147,7 +152,9 @@ class BookingAssembler {
 				BookingStatus.PENDING_DRIVER_APPROVAL.name().equals(booking.getStatus())
 						? booking.getDriverResponseExpiresAt() : null,
 				waitsForVehicle(booking) && progress != null ? enRoute(booking, progress) : null,
-				stars == null ? null : new GivenRating(stars), stars == null && trips.ratable(booking));
+				stars == null ? null : new GivenRating(stars), stars == null && trips.ratable(booking),
+				repeatable, booking.getRecurringSeatBookingId(),
+				booking.getWalkMinutes() == null ? null : booking.getWalkMinutes().intValue());
 	}
 
 	/** Asked to join a ride on its way, and has not got on yet. */
@@ -179,11 +186,11 @@ class BookingAssembler {
 				place.instructionsEn(), place.instructionsAm(), at);
 	}
 
-	private static RideRoute route(Route route) {
+	static RideRoute route(Route route) {
 		return new RideRoute(route.id(), route.code(), route.nameEn(), route.nameAm(), route.directionType());
 	}
 
-	private static BookingVehicle vehicle(VehicleView vehicle) {
+	static BookingVehicle vehicle(VehicleView vehicle) {
 		return new BookingVehicle(vehicle.categoryCode(), vehicle.make(), vehicle.model(), vehicle.colourEn(),
 				vehicle.colourAm(),
 				vehicle.plateCode() + " " + vehicle.plateRegion() + " " + vehicle.plateNumber());

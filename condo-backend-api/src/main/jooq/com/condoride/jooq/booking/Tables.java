@@ -9,6 +9,8 @@ import com.condoride.jooq.booking.tables.BookingStatusHistory;
 import com.condoride.jooq.booking.tables.BookingTravellers;
 import com.condoride.jooq.booking.tables.Bookings;
 import com.condoride.jooq.booking.tables.DriverRideEvents;
+import com.condoride.jooq.booking.tables.RecurringSeatBookingDays;
+import com.condoride.jooq.booking.tables.RecurringSeatBookings;
 
 
 /**
@@ -41,4 +43,14 @@ public class Tables {
      * The table <code>booking.driver_ride_events</code>.
      */
     public static final DriverRideEvents DRIVER_RIDE_EVENTS = DriverRideEvents.DRIVER_RIDE_EVENTS;
+
+    /**
+     * The table <code>booking.recurring_seat_booking_days</code>.
+     */
+    public static final RecurringSeatBookingDays RECURRING_SEAT_BOOKING_DAYS = RecurringSeatBookingDays.RECURRING_SEAT_BOOKING_DAYS;
+
+    /**
+     * The table <code>booking.recurring_seat_bookings</code>.
+     */
+    public static final RecurringSeatBookings RECURRING_SEAT_BOOKINGS = RecurringSeatBookings.RECURRING_SEAT_BOOKINGS;
 }

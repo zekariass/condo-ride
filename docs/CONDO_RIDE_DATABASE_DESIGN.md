@@ -38,7 +38,7 @@ ride.recurring_schedules ─< ride.rides ─< ride.ride_service_locations
 ride.rides ─< ride.ride_stops ; ride.rides ─< ride.ride_segments
 ride.rides ─< booking.bookings ─< booking.booking_travellers
 booking.bookings ─< booking.booking_segment_allocations >─ ride.ride_segments
-booking.recurring_seat_bookings ─< booking.bookings ; booking.recurring_seat_booking_skips
+booking.recurring_seat_bookings ─< booking.bookings ; booking.recurring_seat_booking_days
 demand.match_searches ; demand.route_alert_matches
 passenger.saved_routes ─> geo.places (origin, destination)             -- route alerts
 pricing.fare_tables ─< pricing.fare_table_entries ; pricing.distance_fare_rules ; pricing.directional_pricing_rules ; pricing.commission_rules ; pricing.fare_quotes
@@ -806,27 +806,51 @@ CREATE INDEX ON booking.driver_ride_events (booking_id, code);  -- wrong codes p
 -- Not built yet, each comes with the feature that uses it:
 --   requested pickup/drop-off place and point, exact points, pickup_relocation_consent_at  (exact pins;
 --   pickup_seq and dropoff_seq then become optional)
---   recurring_seat_booking_id and the two tables below                                 (recurring seat bookings)
+
+-- A seat repeated on a driver's schedule. Every change takes the passenger's lock first, so no lock on this row is needed.
 CREATE TABLE booking.recurring_seat_bookings (
   id uuid PRIMARY KEY,
   passenger_user_id uuid NOT NULL REFERENCES identity.users(id),
   schedule_id uuid NOT NULL REFERENCES ride.recurring_schedules(id),
-  days_of_week smallint NOT NULL, seats smallint NOT NULL CHECK (seats > 0),
-  pickup_seq smallint NOT NULL, dropoff_seq smallint NOT NULL,
+  days_of_week smallint NOT NULL CHECK (days_of_week BETWEEN 1 AND 127),       -- bit 0 = Monday
+  seats smallint NOT NULL CHECK (seats > 0),
+  pickup_place_id uuid NOT NULL REFERENCES geo.places(id),                     -- places, not sequences: a new route version may renumber
+  dropoff_place_id uuid NOT NULL REFERENCES geo.places(id),
   payment_method text NOT NULL CHECK (payment_method IN ('CASH','GATEWAY','WALLET')),
-  status text NOT NULL CHECK (status IN ('ACTIVE','PAUSED','CANCELLED')),
-  pause_reason text, consecutive_no_shows smallint NOT NULL DEFAULT 0,
+  agreed_departure_time time NOT NULL,                                         -- Addis Ababa
+  agreed_payable_minor bigint NOT NULL CHECK (agreed_payable_minor >= 0), currency char(3) NOT NULL,   -- highest price of one day
+  status text NOT NULL CHECK (status IN ('ACTIVE','PAUSED','ENDED')),
+  pause_reason text CHECK (pause_reason IN ('PASSENGER','NO_SHOWS','TIME_CHANGED','FARE_CHANGED')),
+  end_reason text CHECK (end_reason IN ('PASSENGER','DRIVER','EXPIRED')),
+  consecutive_no_shows smallint NOT NULL DEFAULT 0,
   valid_from date NOT NULL, valid_until date,
-  created_at timestamptz NOT NULL DEFAULT now(),
-  CHECK (pickup_seq < dropoff_seq)
+  created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), version int NOT NULL DEFAULT 0,
+  CHECK (pickup_place_id <> dropoff_place_id), CHECK (valid_until >= valid_from),
+  CHECK ((status = 'PAUSED') = (pause_reason IS NOT NULL)), CHECK ((status = 'ENDED') = (end_reason IS NOT NULL))
 );
-CREATE TABLE booking.recurring_seat_booking_skips (
+CREATE UNIQUE INDEX ON booking.recurring_seat_bookings (passenger_user_id, schedule_id) WHERE status <> 'ENDED';  -- ★ once per schedule
+CREATE INDEX ON booking.recurring_seat_bookings (schedule_id) WHERE status <> 'ENDED';
+
+-- Days without a booking, and why. A booked day has no row here.
+CREATE TABLE booking.recurring_seat_booking_days (
   recurring_seat_booking_id uuid NOT NULL REFERENCES booking.recurring_seat_bookings(id),
-  occurrence_date date NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (recurring_seat_booking_id, occurrence_date)
+  occurrence_date date NOT NULL,
+  status text NOT NULL CHECK (status IN ('SKIPPED','MISSED')),                 -- SKIPPED: by the passenger. MISSED: tried again until the cutoff
+  reason text CHECK (reason IN ('FULL','OVERLAPPING_BOOKING','CASH_NOT_AVAILABLE','OTHER_TIME','NOT_AVAILABLE')),
+  notified_at timestamptz,                                                     -- MISSED: when the passenger was told (once)
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (recurring_seat_booking_id, occurrence_date),
+  CHECK ((status = 'MISSED') = (reason IS NOT NULL))
 );
--- ★ one generated booking per subscription per ride:
-CREATE UNIQUE INDEX ON booking.bookings (recurring_seat_booking_id, ride_id) WHERE recurring_seat_booking_id IS NOT NULL;
+ALTER TABLE booking.bookings ADD COLUMN recurring_seat_booking_id uuid REFERENCES booking.recurring_seat_bookings(id);
+CREATE INDEX ON booking.bookings (recurring_seat_booking_id, ride_id) WHERE recurring_seat_booking_id IS NOT NULL;
+-- One booking per day: the unique index on (ride_id, booker_user_id) for active bookings above.
+
+-- Reminders (technical design §16)
+ALTER TABLE booking.bookings ADD COLUMN walk_minutes smallint CHECK (walk_minutes BETWEEN 0 AND 60);   -- NULL: no "leave now"
+ALTER TABLE booking.bookings ADD COLUMN leave_reminded_at timestamptz;                                 -- decided: sent, or too late to be of use; a new walk_minutes clears it
+-- V25. Bookings made before it got walk_minutes = 10, like a first booking.
+CREATE INDEX ON booking.bookings (pickup_at, id) WHERE status = 'CONFIRMED';
 
 -- P2: booking.waitlist_entries. Segment inventory is MVP and no longer deferred.
 ```

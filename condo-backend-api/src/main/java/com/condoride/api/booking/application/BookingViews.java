@@ -42,6 +42,9 @@ public final class BookingViews {
 	 * @param enRoute only for EN_ROUTE, while the passenger waits for the vehicle
 	 * @param rating what the passenger gave the driver
 	 * @param canRate completed, not rated yet, and still in time
+	 * @param repeatable the ride belongs to an active schedule the passenger does not repeat yet
+	 * @param recurringBookingId the repeating booking that made this one
+	 * @param walkMinutes to the pickup, for the reminder to leave; {@code null} without one
 	 */
 	@Schema(name = "Booking")
 	public record Booking(UUID id, String code, BookingStatus status, BookingRide ride, BookingStop pickup,
@@ -54,7 +57,10 @@ public final class BookingViews {
 			@Schema(types = { "string", "null" }, format = "date-time") Instant boardedAt,
 			@Schema(types = { "string", "null" }, format = "date-time") Instant droppedOffAt,
 			@Schema(types = { "string", "null" }, format = "date-time") Instant driverResponseExpiresAt,
-			@Schema(nullable = true) EnRoute enRoute, @Schema(nullable = true) GivenRating rating, boolean canRate) {
+			@Schema(nullable = true) EnRoute enRoute, @Schema(nullable = true) GivenRating rating, boolean canRate,
+			boolean repeatable,
+			@Schema(types = { "string", "null" }, format = "uuid") UUID recurringBookingId,
+			@Schema(types = { "integer", "null" }, format = "int32", minimum = "0", maximum = "60") Integer walkMinutes) {
 	}
 
 	/**

@@ -1667,6 +1667,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/bookings/{id}/leave-reminder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** How long I walk to the pickup, for the reminder to leave; null turns it off */
+        put: operations["setLeaveReminder"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/bookings/{id}/rating": {
         parameters: {
             query?: never;
@@ -2374,6 +2391,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/recurring-seat-bookings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My active and paused ones, oldest first */
+        get: operations["listRecurringSeatBookings"];
+        put?: never;
+        /** Repeat a seat on a driver's schedule; books the coming days that have seats */
+        post: operations["createRecurringSeatBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/recurring-seat-bookings/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What repeating this ride would book and cost; reserves nothing */
+        post: operations["previewRecurringSeatBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/recurring-seat-bookings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One of mine, also when it has ended */
+        get: operations["getRecurringSeatBooking"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change days or end, pause, resume, end; send If-Match to reject concurrent edits */
+        patch: operations["updateRecurringSeatBooking"];
+        trace?: never;
+    };
+    "/v1/recurring-seat-bookings/{id}/skips/{date}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Leave one day out; its booking is cancelled if that is free, else INVALID_STATE (409) */
+        put: operations["skipRecurringSeatBookingDay"];
+        post?: never;
+        /** Take the skip back and book the day if seats are free */
+        delete: operations["unskipRecurringSeatBookingDay"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/rides/search": {
         parameters: {
             query?: never;
@@ -2763,11 +2851,16 @@ export interface components {
             paymentStatus: "NOT_REQUIRED" | "PENDING" | "PAID" | "PARTIALLY_REFUNDED" | "REFUNDED" | "FAILED";
             pickup: components["schemas"]["BookingStop"];
             rating?: components["schemas"]["GivenRating"] | null;
+            /** Format: uuid */
+            recurringBookingId?: string | null;
+            repeatable: boolean;
             ride: components["schemas"]["BookingRide"];
             /** Format: int32 */
             seats: number;
             /** @enum {string} */
             status: "HELD" | "PENDING_DRIVER_APPROVAL" | "CONFIRMED" | "BOARDED" | "COMPLETED" | "NO_SHOW" | "CANCELLED" | "EXPIRED" | "REJECTED";
+            /** Format: int32 */
+            walkMinutes?: number | null;
         };
         BookingCancellation: {
             previewToken: string;
@@ -3638,6 +3731,10 @@ export interface components {
             /** Format: double */
             lng: number;
         };
+        LeaveReminder: {
+            /** Format: int32 */
+            walkMinutes?: number | null;
+        };
         /** @description GeoJSON LineString; coordinates are [lng, lat] pairs */
         LineGeometry: {
             coordinates: number[][];
@@ -3742,7 +3839,7 @@ export interface components {
             target?: components["schemas"]["MessageTarget"] | null;
             title: string;
             /** @enum {string} */
-            type: "BOOKING_CONFIRMED" | "JOIN_ACCEPTED" | "JOIN_DECLINED" | "JOIN_EXPIRED" | "RIDE_CANCELLED" | "RIDE_NOT_OPERATED" | "JOIN_REQUESTED" | "SEAT_BOOKED" | "SEAT_CANCELLED" | "RIDE_NOT_OPERATED_DRIVER" | "DRIVER_APPROVED" | "DRIVER_CHANGES_REQUESTED" | "DRIVER_REJECTED" | "DRIVER_SUSPENDED" | "DOCUMENT_REJECTED" | "DOCUMENT_EXPIRING" | "DOCUMENT_EXPIRED" | "CASH_PAUSED" | "CASH_RESTORED" | "ROUTE_ALERT_MATCHED";
+            type: "BOOKING_CONFIRMED" | "JOIN_ACCEPTED" | "JOIN_DECLINED" | "JOIN_EXPIRED" | "RIDE_CANCELLED" | "RIDE_NOT_OPERATED" | "JOIN_REQUESTED" | "SEAT_BOOKED" | "SEAT_CANCELLED" | "RIDE_NOT_OPERATED_DRIVER" | "REPEAT_STARTED" | "REPEAT_DAYS_MISSED" | "REPEAT_PAUSED_NO_SHOWS" | "REPEAT_PAUSED_CHANGED" | "REPEAT_ENDED" | "REPEAT_SEAT_BOOKED" | "REPEAT_SEAT_ENDED" | "DRIVER_APPROVED" | "DRIVER_CHANGES_REQUESTED" | "DRIVER_REJECTED" | "DRIVER_SUSPENDED" | "DOCUMENT_REJECTED" | "DOCUMENT_EXPIRING" | "DOCUMENT_EXPIRED" | "CASH_PAUSED" | "CASH_RESTORED" | "ROUTE_ALERT_MATCHED" | "RIDES_TOMORROW" | "LEAVE_NOW" | "TRIPS_TOMORROW";
         };
         MessagePage: {
             items: components["schemas"]["Message"][];
@@ -3764,7 +3861,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "BOOKING" | "RIDE" | "SAVED_ROUTE" | "DRIVER_RIDE" | "DRIVER_APPLICATION" | "DRIVER_WALLET";
+            kind: "BOOKING" | "RIDE" | "SAVED_ROUTE" | "RECURRING_BOOKING" | "DRIVER_RIDE" | "DRIVER_APPLICATION" | "DRIVER_WALLET";
             query?: {
                 [key: string]: string;
             } | null;
@@ -3891,6 +3988,34 @@ export interface components {
         NewRecurringScheduleResult: {
             returnSchedule?: components["schemas"]["RecurringSchedule"] | null;
             schedule: components["schemas"]["RecurringSchedule"];
+        };
+        NewRecurringSeatBooking: {
+            /** @description HH:mm in Addis Ababa */
+            agreedDepartureTime: string;
+            agreedPayable: components["schemas"]["Money"];
+            /**
+             * Format: int32
+             * @description Bit 0 = Monday … bit 6 = Sunday: 31 is Monday to Friday
+             */
+            daysOfWeek: number;
+            /** Format: uuid */
+            dropoffPlaceId: string;
+            /**
+             * @description Only CASH for now
+             * @enum {string}
+             */
+            paymentMethod: "CASH" | "GATEWAY" | "WALLET";
+            /** Format: uuid */
+            pickupPlaceId: string;
+            /** Format: uuid */
+            scheduleId: string;
+            /** Format: int32 */
+            seats: number;
+            /**
+             * Format: date
+             * @description Last day, inclusive
+             */
+            validUntil?: string | null;
         };
         NewRide: {
             /**
@@ -4181,6 +4306,127 @@ export interface components {
             /** @enum {string} */
             status: "DRAFT" | "PUBLISHED" | "READY_TO_DEPART" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | "NOT_OPERATED";
         };
+        RecurringSeatBooking: {
+            agreedPayable: components["schemas"]["Money"];
+            /** Format: date-time */
+            createdAt: string;
+            days: components["schemas"]["RecurringSeatBookingDay"][];
+            /** Format: int32 */
+            daysOfWeek: number;
+            departureTime: string;
+            driver: components["schemas"]["BookingDriver"];
+            dropoff: components["schemas"]["RecurringSeatBookingStop"];
+            /** @enum {string|null} */
+            endReason?: "PASSENGER" | "DRIVER" | "EXPIRED" | null;
+            /** Format: uuid */
+            id: string;
+            /** @enum {string|null} */
+            pauseReason?: "PASSENGER" | "NO_SHOWS" | "TIME_CHANGED" | "FARE_CHANGED" | null;
+            /** @enum {string} */
+            paymentMethod: "CASH" | "GATEWAY" | "WALLET";
+            pickup: components["schemas"]["RecurringSeatBookingStop"];
+            proposal?: components["schemas"]["RecurringSeatBookingProposal"] | null;
+            route: components["schemas"]["RideRoute"];
+            /** Format: int32 */
+            scheduleDays: number;
+            /** Format: uuid */
+            scheduleId: string;
+            /** Format: date */
+            scheduleValidUntil?: string | null;
+            /** Format: int32 */
+            seats: number;
+            /** @enum {string} */
+            status: "ACTIVE" | "PAUSED" | "ENDED";
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validUntil?: string | null;
+            vehicle: components["schemas"]["BookingVehicle"];
+            /** Format: int32 */
+            version: number;
+        };
+        RecurringSeatBookingDay: {
+            bookingCode?: string | null;
+            /** Format: uuid */
+            bookingId?: string | null;
+            byHand?: boolean | null;
+            /** Format: date */
+            date: string;
+            freeToCancel?: boolean | null;
+            payable?: components["schemas"]["Money"] | null;
+            /** @enum {string|null} */
+            reason?: "FULL" | "OVERLAPPING_BOOKING" | "CASH_NOT_AVAILABLE" | "OTHER_TIME" | "NOT_AVAILABLE" | null;
+            /** Format: uuid */
+            rideId?: string | null;
+            /** @enum {string} */
+            state: "BOOKED" | "OPEN" | "SKIPPED" | "MISSED";
+        };
+        RecurringSeatBookingPatch: {
+            /** @description HH:mm in Addis Ababa */
+            agreedDepartureTime?: string | null;
+            agreedPayable?: components["schemas"]["Money"] | null;
+            /**
+             * Format: int32
+             * @description Bit 0 = Monday … bit 6 = Sunday: 31 is Monday to Friday
+             */
+            daysOfWeek?: number | null;
+            /** @enum {string|null} */
+            status?: "ACTIVE" | "PAUSED" | "ENDED" | null;
+            /**
+             * Format: date
+             * @description Last day, inclusive; null removes the end
+             */
+            validUntil?: string | null;
+        };
+        RecurringSeatBookingPreview: {
+            days: components["schemas"]["RecurringSeatBookingDay"][];
+            /** Format: int32 */
+            daysOfWeek: number;
+            departureTime: string;
+            driver: components["schemas"]["BookingDriver"];
+            dropoff: components["schemas"]["RecurringSeatBookingStop"];
+            payablePerDay: components["schemas"]["Money"];
+            pickup: components["schemas"]["RecurringSeatBookingStop"];
+            route: components["schemas"]["RideRoute"];
+            /** Format: int32 */
+            scheduleDays: number;
+            /** Format: uuid */
+            scheduleId: string;
+            /** Format: int32 */
+            seats: number;
+            /** Format: date */
+            validUntil?: string | null;
+            vehicle: components["schemas"]["BookingVehicle"];
+        };
+        RecurringSeatBookingPreviewRequest: {
+            /**
+             * Format: int32
+             * @description Bit 0 = Monday … bit 6 = Sunday: 31 is Monday to Friday. Default: every day of the schedule
+             */
+            daysOfWeek?: number | null;
+            /** Format: uuid */
+            dropoffPlaceId: string;
+            /** Format: uuid */
+            pickupPlaceId: string;
+            /** Format: uuid */
+            rideId: string;
+            /** Format: int32 */
+            seats: number;
+        };
+        RecurringSeatBookingProposal: {
+            departureTime: string;
+            dropoffTime?: string | null;
+            payablePerDay: components["schemas"]["Money"];
+            pickupTime?: string | null;
+        };
+        RecurringSeatBookingStop: {
+            location: components["schemas"]["LatLng"];
+            nameAm: string;
+            nameEn: string;
+            /** Format: uuid */
+            placeId: string;
+            time?: string | null;
+        };
         RefreshRequest: {
             deviceId: string;
             refreshToken: string;
@@ -4293,6 +4539,7 @@ export interface components {
             pickup: components["schemas"]["RideResultStop"];
             position?: components["schemas"]["LatLng"] | null;
             reasons: string[];
+            repeatable: boolean;
             /** Format: uuid */
             rideId: string;
             route: components["schemas"]["RideResultRoute"];
@@ -7721,6 +7968,32 @@ export interface operations {
             };
         };
     };
+    setLeaveReminder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeaveReminder"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Booking"];
+                };
+            };
+        };
+    };
     rateMyTrip: {
         parameters: {
             query?: never;
@@ -8926,6 +9199,173 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlaceMatch"][];
+                };
+            };
+        };
+    };
+    listRecurringSeatBookings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringSeatBooking"][];
+                };
+            };
+        };
+    };
+    createRecurringSeatBooking: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description One key per intended action; send the same key when repeating a request. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewRecurringSeatBooking"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringSeatBooking"];
+                };
+            };
+        };
+    };
+    previewRecurringSeatBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecurringSeatBookingPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringSeatBookingPreview"];
+                };
+            };
+        };
+    };
+    getRecurringSeatBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringSeatBooking"];
+                };
+            };
+        };
+    };
+    updateRecurringSeatBooking: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecurringSeatBookingPatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringSeatBooking"];
+                };
+            };
+        };
+    };
+    skipRecurringSeatBookingDay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                date: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringSeatBooking"];
+                };
+            };
+        };
+    };
+    unskipRecurringSeatBookingDay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                date: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringSeatBooking"];
                 };
             };
         };

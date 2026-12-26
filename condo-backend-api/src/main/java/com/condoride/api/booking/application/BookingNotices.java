@@ -63,21 +63,33 @@ class BookingNotices {
 		this.notifier = notifier;
 	}
 
-	/** Not for a seat on a ride on its way: there {@link BookingDriverAccepted} says it, and the driver has just agreed. */
+	/**
+	 * Not for a seat on a ride on its way: there {@link BookingDriverAccepted} says it, and the driver has just agreed. Nor
+	 * for a day of a repeating booking: {@link RepeatNotices} tells of many days at once.
+	 */
 	@ApplicationModuleListener
 	void on(BookingConfirmed event) {
 		BookingsRecord booking = booking(event.bookingId());
 		if (!is(booking, BookingStatus.CONFIRMED)
-				|| ParticipationType.EN_ROUTE.name().equals(booking.getParticipationType())) {
+				|| ParticipationType.EN_ROUTE.name().equals(booking.getParticipationType())
+				|| booking.getRecurringSeatBookingId() != null) {
 			return;
 		}
-		toPassenger(NoticeType.BOOKING_CONFIRMED, booking, event.eventId(), booking.getPickupAt());
-		toDriver(NoticeType.SEAT_BOOKED, booking, event.eventId(), booking.getPickupAt());
+		confirmed(booking, event.eventId());
+	}
+
+	/** Needs a transaction. */
+	void confirmed(BookingsRecord booking, UUID eventId) {
+		toPassenger(NoticeType.BOOKING_CONFIRMED, booking, eventId, booking.getPickupAt());
+		toDriver(NoticeType.SEAT_BOOKED, booking, eventId, booking.getPickupAt());
 	}
 
 	/** Also when the ride itself was cancelled: the passenger gets this one message about it. */
 	@ApplicationModuleListener
 	void on(BookingCancelled event) {
+		if (RepeatedDays.RELEASED.equals(event.reasonCode())) {
+			return;
+		}
 		BookingsRecord booking = booking(event.bookingId());
 		if (event.cancelledBy() != CancelledBy.PASSENGER) {
 			toPassenger(NOT_OPERATED.contains(event.reasonCode()) ? NoticeType.RIDE_NOT_OPERATED

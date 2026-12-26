@@ -36,6 +36,9 @@ public class BookingStore {
 
 	private static final Condition ACTIVE = BOOKINGS.STATUS.in(names(BookingStatus.ACTIVE));
 
+	/** Written into the statement, so that the partial index is used. */
+	private static final Condition CONFIRMED = BOOKINGS.STATUS.eq(DSL.inline(BookingStatus.CONFIRMED.name()));
+
 	private static final Condition ASKED_TO_JOIN = BOOKINGS.PARTICIPATION_TYPE.eq(ParticipationType.EN_ROUTE.name());
 
 	private final DSLContext db;
@@ -292,6 +295,106 @@ public class BookingStore {
 			.and(BOOKINGS.COMMISSION_MINOR.gt(0L))
 			.groupBy(BOOKINGS.RIDE_ID)
 			.fetchMap(BOOKINGS.RIDE_ID, row -> row.value2().longValueExact());
+	}
+
+	// ------------------------------------------------------------------------------------------------ reminders
+
+	/** The booking the passenger made last, whatever became of it. */
+	public Optional<BookingsRecord> newest(UUID passengerId) {
+		return db.selectFrom(BOOKINGS)
+			.where(BOOKINGS.BOOKER_USER_ID.eq(passengerId))
+			.orderBy(BOOKINGS.CREATED_AT.desc(), BOOKINGS.ID.desc())
+			.limit(1)
+			.fetchOptional();
+	}
+
+	/**
+	 * The reminder to leave is open again.
+	 *
+	 * @param walkMinutes {@code null} for no reminder
+	 * @return {@code false} when the booking is not CONFIRMED; nothing changed then
+	 */
+	public boolean setWalkMinutes(UUID id, Integer walkMinutes) {
+		return setWalkMinutes(BOOKINGS.ID.eq(id), walkMinutes) == 1;
+	}
+
+	/** The same for the later days of the repeating booking that made this one. */
+	public void setWalkMinutesAfter(BookingsRecord day, Integer walkMinutes) {
+		setWalkMinutes(BOOKINGS.RECURRING_SEAT_BOOKING_ID.eq(day.getRecurringSeatBookingId())
+			.and(BOOKINGS.PICKUP_AT.gt(day.getPickupAt())), walkMinutes);
+	}
+
+	private int setWalkMinutes(Condition which, Integer walkMinutes) {
+		return db.update(BOOKINGS)
+			.set(BOOKINGS.WALK_MINUTES, walkMinutes == null ? null : walkMinutes.shortValue())
+			.setNull(BOOKINGS.LEAVE_REMINDED_AT)
+			.set(BOOKINGS.VERSION, BOOKINGS.VERSION.plus(1))
+			.where(which)
+			.and(CONFIRMED)
+			.execute();
+	}
+
+	/** The last day this repeating booking has booked and that was not cancelled. */
+	public Optional<BookingsRecord> lastDay(UUID repeatId) {
+		return db.selectFrom(BOOKINGS)
+			.where(BOOKINGS.RECURRING_SEAT_BOOKING_ID.eq(repeatId))
+			.and(BOOKINGS.CANCELLED_AT.isNull())
+			.orderBy(BOOKINGS.PICKUP_AT.desc())
+			.limit(1)
+			.fetchOptional();
+	}
+
+	/**
+	 * Who boards until then, by the plan, and has a reminder to leave that is not decided yet; soonest first.
+	 *
+	 * @param after the last row of the previous page, or {@code null}
+	 */
+	public List<BookingsRecord> withoutLeaveReminder(Instant until, Position after, int limit) {
+		return db.selectFrom(BOOKINGS)
+			.where(CONFIRMED)
+			.and(BOOKINGS.PICKUP_AT.le(until))
+			.and(BOOKINGS.WALK_MINUTES.isNotNull())
+			.and(BOOKINGS.LEAVE_REMINDED_AT.isNull())
+			.and(after == null ? DSL.noCondition()
+					: DSL.row(BOOKINGS.PICKUP_AT, BOOKINGS.ID).gt(after.pickupAt(), after.id()))
+			.orderBy(BOOKINGS.PICKUP_AT, BOOKINGS.ID)
+			.limit(limit)
+			.fetch();
+	}
+
+	/** @return {@code false} when it was decided already, or the booking is not as it was read; nothing changed then */
+	public boolean leaveReminded(UUID id, short walkMinutes, Instant now) {
+		return db.update(BOOKINGS)
+			.set(BOOKINGS.LEAVE_REMINDED_AT, now)
+			.where(BOOKINGS.ID.eq(id))
+			.and(CONFIRMED)
+			.and(BOOKINGS.WALK_MINUTES.eq(walkMinutes))
+			.and(BOOKINGS.LEAVE_REMINDED_AT.isNull())
+			.execute() == 1;
+	}
+
+	/** Passengers who board between the two, in the order of their ids. @param after the last of the previous page */
+	public List<UUID> passengersBetween(Instant from, Instant to, UUID after, int limit) {
+		return db.selectDistinct(BOOKINGS.BOOKER_USER_ID)
+			.from(BOOKINGS)
+			.where(CONFIRMED)
+			.and(BOOKINGS.PICKUP_AT.ge(from))
+			.and(BOOKINGS.PICKUP_AT.lt(to))
+			.and(after == null ? DSL.noCondition() : BOOKINGS.BOOKER_USER_ID.gt(after))
+			.orderBy(BOOKINGS.BOOKER_USER_ID)
+			.limit(limit)
+			.fetch(BOOKINGS.BOOKER_USER_ID);
+	}
+
+	/** Soonest first. */
+	public List<BookingsRecord> confirmedBetween(UUID passengerId, Instant from, Instant to) {
+		return db.selectFrom(BOOKINGS)
+			.where(CONFIRMED)
+			.and(BOOKINGS.BOOKER_USER_ID.eq(passengerId))
+			.and(BOOKINGS.PICKUP_AT.ge(from))
+			.and(BOOKINGS.PICKUP_AT.lt(to))
+			.orderBy(BOOKINGS.PICKUP_AT, BOOKINGS.ID)
+			.fetch();
 	}
 
 	private static Condition lapsed(BookingStatus status, Instant now) {

@@ -29,6 +29,12 @@ public final class BookingCommands {
 			@Schema(types = { "string", "null" }, format = "uuid") UUID searchId) {
 	}
 
+	/** @param walkMinutes to the pickup; {@code null} for no reminder */
+	@Schema(name = "LeaveReminder")
+	public record LeaveReminder(
+			@Schema(types = { "integer", "null" }, format = "int32") @Min(0) @Max(60) Integer walkMinutes) {
+	}
+
 	/** @param previewToken from the cancellation preview the passenger agreed to */
 	@Schema(name = "BookingCancellation")
 	public record Cancellation(@NotBlank @Size(max = 200) String previewToken,

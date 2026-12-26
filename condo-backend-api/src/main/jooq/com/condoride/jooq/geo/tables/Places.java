@@ -6,6 +6,7 @@ package com.condoride.jooq.geo.tables;
 
 import com.condoride.api.platform.persistence.JtsGeometryBinding;
 import com.condoride.jooq.booking.tables.Bookings.BookingsPath;
+import com.condoride.jooq.booking.tables.RecurringSeatBookings.RecurringSeatBookingsPath;
 import com.condoride.jooq.geo.Geo;
 import com.condoride.jooq.geo.Indexes;
 import com.condoride.jooq.geo.Keys;
@@ -285,6 +286,34 @@ public class Places extends TableImpl<PlacesRecord> {
             _bookingsPickupPlaceFkey = new BookingsPath(this, null, com.condoride.jooq.booking.Keys.BOOKINGS__BOOKINGS_PICKUP_PLACE_FKEY.getInverseKey());
 
         return _bookingsPickupPlaceFkey;
+    }
+
+    private transient RecurringSeatBookingsPath _recurringSeatBookingsDropoffFkey;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>booking.recurring_seat_bookings</code> table, via the
+     * <code>recurring_seat_bookings_dropoff_fkey</code> key
+     */
+    public RecurringSeatBookingsPath recurringSeatBookingsDropoffFkey() {
+        if (_recurringSeatBookingsDropoffFkey == null)
+            _recurringSeatBookingsDropoffFkey = new RecurringSeatBookingsPath(this, null, com.condoride.jooq.booking.Keys.RECURRING_SEAT_BOOKINGS__RECURRING_SEAT_BOOKINGS_DROPOFF_FKEY.getInverseKey());
+
+        return _recurringSeatBookingsDropoffFkey;
+    }
+
+    private transient RecurringSeatBookingsPath _recurringSeatBookingsPickupFkey;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>booking.recurring_seat_bookings</code> table, via the
+     * <code>recurring_seat_bookings_pickup_fkey</code> key
+     */
+    public RecurringSeatBookingsPath recurringSeatBookingsPickupFkey() {
+        if (_recurringSeatBookingsPickupFkey == null)
+            _recurringSeatBookingsPickupFkey = new RecurringSeatBookingsPath(this, null, com.condoride.jooq.booking.Keys.RECURRING_SEAT_BOOKINGS__RECURRING_SEAT_BOOKINGS_PICKUP_FKEY.getInverseKey());
+
+        return _recurringSeatBookingsPickupFkey;
     }
 
     private transient PickupZonePlacesPath _pickupZonePlaces;

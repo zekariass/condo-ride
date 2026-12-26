@@ -3,6 +3,7 @@ package com.condoride.api.booking.application;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -107,6 +108,11 @@ class Bookability {
 	/** Documents have to be in force on this day, also when the ride ends after midnight. */
 	static LocalDate departureDay(Ride ride) {
 		return LocalDate.ofInstant(ride.departureAt(), TimeConfig.ADDIS_ABABA);
+	}
+
+	/** At this time of day in Addis Ababa. */
+	static boolean leavesAt(Ride ride, LocalTime time) {
+		return LocalTime.ofInstant(ride.departureAt(), TimeConfig.ADDIS_ABABA).equals(time);
 	}
 
 	static boolean seatsFree(Ride ride, int pickupSeq, int dropoffSeq, int seats) {

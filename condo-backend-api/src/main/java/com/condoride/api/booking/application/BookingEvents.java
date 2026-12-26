@@ -21,7 +21,8 @@ public final class BookingEvents {
 
 	/**
 	 * @param from the status before
-	 * @param reasonCode PASSENGER_CANCELLED, or the reason code of the ride's cancellation
+	 * @param reasonCode PASSENGER_CANCELLED, REPEAT_RELEASED (a day of a repeating booking that paused, ended
+	 * or leaves it out), or the reason code of the ride's cancellation
 	 */
 	public record BookingCancelled(UUID eventId, UUID bookingId, UUID rideId, UUID passengerId, BookingStatus from,
 			CancelledBy cancelledBy, String reasonCode, Instant at) {

@@ -22,6 +22,7 @@ import com.condoride.api.ride.application.JourneyPlan.Location;
 import com.condoride.api.ride.application.RideCommands.NewSchedule;
 import com.condoride.api.ride.application.RideCommands.SchedulePatch;
 import com.condoride.api.ride.application.RideCommands.ServiceLocation;
+import com.condoride.api.ride.application.RideEvents.ScheduleEnded;
 import com.condoride.api.ride.application.RideTypes.ScheduleStatus;
 import com.condoride.api.ride.application.RideViews.Schedule;
 import com.condoride.api.ride.application.RideViews.SchedulePair;
@@ -29,6 +30,7 @@ import com.condoride.api.ride.infrastructure.ScheduleStore;
 import com.condoride.jooq.ride.tables.records.RecurringScheduleLocationsRecord;
 import com.condoride.jooq.ride.tables.records.RecurringSchedulesRecord;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -56,11 +58,13 @@ public class RecurringSchedules {
 
 	private final TransactionTemplate tx;
 
+	private final ApplicationEventPublisher events;
+
 	private final Clock clock;
 
 	RecurringSchedules(PublishEligibility eligibility, RouteCatalog routes, Vehicles vehicles, PublishRules rules,
 			ScheduleGenerator generator, ScheduleStore schedules, DriverRideViews views, TransactionTemplate tx,
-			Clock clock) {
+			ApplicationEventPublisher events, Clock clock) {
 		this.eligibility = eligibility;
 		this.routes = routes;
 		this.vehicles = vehicles;
@@ -69,6 +73,7 @@ public class RecurringSchedules {
 		this.schedules = schedules;
 		this.views = views;
 		this.tx = tx;
+		this.events = events;
 		this.clock = clock;
 	}
 
@@ -201,7 +206,11 @@ public class RecurringSchedules {
 				}
 				row.setValidUntil(patch.validUntil());
 			}
-			schedules.update(row, clock.instant());
+			Instant now = clock.instant();
+			schedules.update(row, now);
+			if (target == ScheduleStatus.ENDED) {
+				events.publishEvent(new ScheduleEnded(Ids.newId(), scheduleId, driverId, now));
+			}
 			return target == ScheduleStatus.ACTIVE;
 		}));
 		if (active) {
