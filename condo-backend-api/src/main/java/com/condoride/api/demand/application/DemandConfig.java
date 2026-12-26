@@ -18,6 +18,24 @@ class DemandConfig {
 	}
 
 	@Bean
+	JobDetail routeAlertDispatchJob() {
+		return JobBuilder.newJob(RouteAlertDispatchJob.class)
+			.withIdentity("route-alert-dispatch", "demand")
+			.storeDurably()
+			.build();
+	}
+
+	@Bean
+	Trigger routeAlertDispatchTrigger(JobDetail routeAlertDispatchJob) {
+		return TriggerBuilder.newTrigger()
+			.forJob(routeAlertDispatchJob)
+			.withIdentity("route-alert-dispatch", "demand")
+			.withSchedule(
+					SimpleScheduleBuilder.repeatSecondlyForever(30).withMisfireHandlingInstructionNextWithRemainingCount())
+			.build();
+	}
+
+	@Bean
 	Trigger searchPurgeTrigger(JobDetail searchPurgeJob) {
 		return TriggerBuilder.newTrigger()
 			.forJob(searchPurgeJob)

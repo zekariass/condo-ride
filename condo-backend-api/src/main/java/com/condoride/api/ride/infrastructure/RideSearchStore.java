@@ -1,11 +1,14 @@
 package com.condoride.api.ride.infrastructure;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import com.condoride.api.platform.money.Money;
+import com.condoride.api.ride.application.Punctuality;
 import com.condoride.api.ride.application.RideSearch.Offer;
 import com.condoride.api.ride.application.RideSearch.OnTheWayQuery;
 import com.condoride.api.ride.application.RideSearch.Point;
@@ -88,9 +91,13 @@ public class RideSearchStore {
 
 	private static Condition wanted(Collection<UUID> origins, Collection<UUID> destinations, int seats,
 			String vehicleCategoryCode, boolean cashOnly, Instant publishedAfter, Collection<UUID> rideIds) {
-		Condition condition = PICKUP.PLACE_ID.eq(any(origins))
-			.and(DROPOFF.PLACE_ID.eq(any(destinations)))
-			.and(FREE.ge(seats));
+		Condition condition = FREE.ge(seats);
+		if (origins != null) {
+			condition = condition.and(PICKUP.PLACE_ID.eq(any(origins)));
+		}
+		if (destinations != null) {
+			condition = condition.and(DROPOFF.PLACE_ID.eq(any(destinations)));
+		}
 		if (vehicleCategoryCode != null) {
 			condition = condition.and(RIDES.VEHICLE_CATEGORY_CODE.eq(vehicleCategoryCode));
 		}
@@ -187,13 +194,36 @@ public class RideSearchStore {
 			.fetch(RideSearchStore::section);
 	}
 
+	/** By ride id; rides published by hand are left out. */
+	public Map<UUID, UUID> schedules(Collection<UUID> rideIds) {
+		return db.select(RIDES.ID, RIDES.SCHEDULE_ID)
+			.from(RIDES)
+			.where(RIDES.ID.in(rideIds))
+			.and(RIDES.SCHEDULE_ID.isNotNull())
+			.fetchMap(RIDES.ID, RIDES.SCHEDULE_ID);
+	}
+
+	/** Completed rides by driver id; drivers without any are left out. */
+	public Map<UUID, Punctuality.Tally> punctuality(Collection<UUID> driverIds, Instant departedSince, Duration tolerance) {
+		Field<Integer> onTime = DSL.count()
+			.filterWhere(DSL.condition("{0} <= {1} + {2} * interval '1 second'", RIDES.STARTED_AT, RIDES.DEPARTURE_AT,
+					DSL.inline(tolerance.toSeconds())));
+		return db.select(RIDES.DRIVER_ID, DSL.count(), onTime)
+			.from(RIDES)
+			.where(RIDES.DRIVER_ID.in(driverIds))
+			.and(RIDES.STATUS.eq(RideStatus.COMPLETED.name()))
+			.and(RIDES.DEPARTURE_AT.ge(departedSince))
+			.groupBy(RIDES.DRIVER_ID)
+			.fetchMap(RIDES.DRIVER_ID, row -> new Punctuality.Tally(row.value2(), row.value3()));
+	}
+
 	/** Not started, before the cutoff, and driven by somebody else. */
 	private static Condition open(UUID passengerId, Instant now) {
 		// Inlined, so that the planner can match the partial index rides_bookable_idx.
 		return RIDES.STATUS.in(DSL.inline(RideStatus.PUBLISHED.name()), DSL.inline(RideStatus.READY_TO_DEPART.name()))
 			.and(RIDES.BOOKING_CUTOFF_AT.gt(now))
 			.and(RIDES.DEPARTURE_AT.gt(now))
-			.and(RIDES.DRIVER_ID.ne(passengerId));
+			.and(notDrivenBy(passengerId));
 	}
 
 	/** Started, taking requests, and driven by somebody else. */
@@ -201,7 +231,11 @@ public class RideSearchStore {
 		// As in the partial index rides_en_route_idx.
 		return RIDES.STATUS.eq(DSL.inline(RideStatus.IN_PROGRESS.name()))
 			.and(DSL.condition(RIDES.EN_ROUTE_BOOKING_ENABLED))
-			.and(RIDES.DRIVER_ID.ne(passengerId));
+			.and(notDrivenBy(passengerId));
+	}
+
+	private static Condition notDrivenBy(UUID passengerId) {
+		return passengerId == null ? DSL.noCondition() : RIDES.DRIVER_ID.ne(passengerId);
 	}
 
 	/** The fewest free seats on the segments from one stop to another, as {@code free.seats}. */

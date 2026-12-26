@@ -7,17 +7,22 @@ import { colors, spacing } from '@/theme/tokens';
 import { AppText } from './text';
 
 /** Standard tab screen: title, scrollable content on the light-gray app background. */
-export function Screen({ title, refreshControl, children }: {
+export function Screen({ title, action, refreshControl, children }: {
   title: string;
+  /** Beside the title. */
+  action?: ReactNode;
   refreshControl?: ComponentProps<typeof ScrollView>['refreshControl'];
   children: ReactNode;
 }) {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <ScrollView contentContainerStyle={styles.content} refreshControl={refreshControl}>
-        <AppText variant="title" accessibilityRole="header">
-          {title}
-        </AppText>
+        <View style={styles.head}>
+          <AppText variant="title" accessibilityRole="header" style={styles.title}>
+            {title}
+          </AppText>
+          {action}
+        </View>
         <View style={styles.body}>{children}</View>
       </ScrollView>
     </SafeAreaView>
@@ -27,5 +32,7 @@ export function Screen({ title, refreshControl, children }: {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
   content: { padding: spacing.xl, gap: spacing.lg },
+  head: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  title: { flex: 1 },
   body: { gap: spacing.lg },
 });

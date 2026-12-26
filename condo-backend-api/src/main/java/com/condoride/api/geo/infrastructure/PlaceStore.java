@@ -2,6 +2,7 @@ package com.condoride.api.geo.infrastructure;
 
 import java.time.Instant;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -14,6 +15,7 @@ import com.condoride.api.geo.application.PlaceView;
 import com.condoride.api.geo.application.PlaceView.PlaceAlias;
 import com.condoride.api.geo.domain.GeoTypes.PlaceStatus;
 import com.condoride.api.geo.domain.GeoTypes.PlaceType;
+import com.condoride.jooq.geo.tables.Places;
 import com.condoride.jooq.geo.tables.records.PlacesRecord;
 import org.jooq.Condition;
 import org.jooq.DSLContext;
@@ -83,6 +85,22 @@ public class PlaceStore {
 			.where(PLACES.STATUS.eq(PlaceStatus.ACTIVE.name()))
 			.and(DSL.condition("ST_DWithin({0}, {1}::geography, {2})", PLACES.LOCATION, centre, DSL.val(radiusM)))
 			.fetchMap(PLACES.ID, distance);
+	}
+
+	/** The same around each of these ACTIVE places, by its id. */
+	public Map<UUID, Map<UUID, Double>> near(Collection<UUID> ids, double radiusM) {
+		Places middle = PLACES.as("middle");
+		Field<Double> distance = DSL.field("ST_Distance({0}, {1})", Double.class, PLACES.LOCATION, middle.LOCATION);
+		Map<UUID, Map<UUID, Double>> near = new HashMap<>();
+		db.select(middle.ID, PLACES.ID, distance)
+			.from(middle)
+			.join(PLACES)
+			.on(DSL.condition("ST_DWithin({0}, {1}, {2})", PLACES.LOCATION, middle.LOCATION, DSL.val(radiusM)))
+			.where(middle.ID.in(ids))
+			.and(middle.STATUS.eq(PlaceStatus.ACTIVE.name()))
+			.and(PLACES.STATUS.eq(PlaceStatus.ACTIVE.name()))
+			.forEach(row -> near.computeIfAbsent(row.value1(), id -> new HashMap<>()).put(row.value2(), row.value3()));
+		return near;
 	}
 
 	/** Existing ids among {@code ids}. */

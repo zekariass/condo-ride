@@ -1,5 +1,6 @@
 import { AccountActions } from '@/components/account-actions';
 import { DriveCard } from '@/components/driver/entry';
+import { MessageSettingsRow } from '@/components/messages/parts';
 import { DisplaySettings } from '@/components/display-settings';
 import { Screen } from '@/components/ui';
 import { useI18n } from '@/i18n/i18n';
@@ -10,6 +11,7 @@ export default function Account() {
   return (
     <Screen title={m.account.title}>
       <DriveCard />
+      <MessageSettingsRow />
       <DisplaySettings />
       <AccountActions />
     </Screen>

@@ -21,6 +21,7 @@ import type {
   SearchTab,
   SectionEnd,
 } from '@/api/booking-types';
+import type { SmartResult } from '@/api/alert-types';
 import type { Route } from '@/api/ride-types';
 import type { RideLive } from '@/api/run-types';
 import { addDays, addisInstant } from '@/lib/addis-time';
@@ -386,7 +387,39 @@ function reset(name: Scenario): void {
   ];
 }
 
-function search({ criteria, tab, cursor }: SearchRequest): Response {
+/** What the server would say about each of the rides found, compared with the others and with what was asked for. */
+function ranked(found: RideResult[], wanted: number | null): SmartResult[] {
+  const cheapest = Math.min(...found.map((ride) => ride.farePerSeat.amountMinor));
+  const nearest = Math.min(...found.map((ride) => ride.pickup.walkMeters ?? 0));
+  return found.map((ride, i) => {
+    const walk = ride.pickup.walkMeters ?? 0;
+    const later = wanted === null ? 0 : Math.round((Date.parse(ride.pickup.at) - wanted) / MINUTE);
+    const more = ride.farePerSeat.amountMinor - cheapest;
+    const far = walk >= 300 && walk > nearest;
+    return {
+      ...ride,
+      score: Math.max(0, 1 - i / 10),
+      reasons: [
+        ...(i === 0 && found.length > 1 ? ['BEST_MATCH'] : []),
+        'PICKUP_IN_WINDOW',
+        ...(walk && !far ? [`WALK_${walk}M`] : []),
+        ...(i === 1 ? ['CHEAPEST'] : []),
+        ...(ride.driver.rating ? ['RELIABLE_DRIVER'] : []),
+        ...(ride.conditionalDeparture?.minimumPassengers === 6 ? ['FILLS_MINIMUM'] : []),
+        'SOMETHING_NEW',
+      ],
+      tradeOffs: [
+        ...(ride.enRoute ? ['NEEDS_DRIVER_APPROVAL'] : []),
+        ...(later >= 5 ? [`LEAVES_${later}_MIN_LATER`] : []),
+        ...(far ? [`WALK_${walk}M`] : []),
+        ...(more > 0 ? [`COSTS_${more}_MORE`] : []),
+        ...(ride.conditionalDeparture?.minimumPassengers ? [`ONLY_WITH_${ride.conditionalDeparture.minimumPassengers}_RIDERS`] : []),
+      ].slice(0, 3),
+    };
+  });
+}
+
+function search({ criteria, tab, cursor }: SearchRequest, smart = false): Response {
   const placeOf = (point: SearchPoint) => point.placeId ?? '';
   const [from, to] = [placeOf(criteria.origin), placeOf(criteria.destination)];
   const window = criteria.window;
@@ -405,10 +438,11 @@ function search({ criteria, tab, cursor }: SearchRequest): Response {
   if (page.same !== same) return problem(400, 'VALIDATION_FAILED');
   const next = page.start + RESULTS_PER_PAGE;
   const length = window ? Date.parse(window.end) - Date.parse(window.start) : 0;
-  const actions = [...(length < 6 * 24 * 60 * MINUTE ? ['WIDEN_WINDOW'] : []), ...((criteria.maxWalkMeters ?? 500) < 2000 ? ['INCREASE_WALK'] : [])];
+  const places = !!criteria.origin.placeId && !!criteria.destination.placeId;
+  const actions = [...(places ? ['CREATE_ROUTE_ALERT'] : []), ...(length < 6 * 24 * 60 * MINUTE ? ['WIDEN_WINDOW'] : []), ...((criteria.maxWalkMeters ?? 500) < 2000 ? ['INCREASE_WALK'] : [])];
   return json({
     searchId: '44444444-4444-4444-8444-444444444444',
-    items: fits.slice(page.start, next),
+    items: (smart ? ranked(fits, window ? Date.parse(window.start) : null) : fits).slice(page.start, next),
     ...(fits.length <= page.start ? { emptyState: { code: 'NO_MATCH', actions } } : {}),
     // A full page may be followed by an empty one, which also says so in `emptyState`.
     ...(next <= fits.length ? { nextCursor: JSON.stringify({ same, start: next }) } : {}),
@@ -533,6 +567,7 @@ export async function answerRiding(request: Request): Promise<Response | null> {
     const wanted = (searchParams.get('query') ?? '').trim().toLowerCase();
     return json(PLACES.filter((place) => place.nameEn.toLowerCase().includes(wanted) || place.nameAm.includes(wanted)));
   }
+  if (pathname === '/v1/rides/smart-search') return search(await body<SearchRequest>(), true);
   if (pathname === '/v1/rides/search') return search(await body<SearchRequest>());
   if (timeline) {
     const departures = rides.filter((ride) => ride.route.id === timeline[1] && !ride.notBookable && ride.departureAt < Date.now() + 2 * 24 * 60 * MINUTE);

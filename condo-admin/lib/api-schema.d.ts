@@ -2242,13 +2242,102 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Register or update this device's push token */
+        /** Register or update this device's push token; an empty one removes it */
         put: operations["registerDevice"];
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/me/message-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which optional messages may reach my phone */
+        get: operations["getMyMessageSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Turn optional messages on or off; what is left out keeps its value */
+        patch: operations["updateMyMessageSettings"];
+        trace?: never;
+    };
+    "/v1/me/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My messages, newest first, in my language and time display; with the number of unread ones */
+        get: operations["listMyMessages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/messages/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark a message and all older ones as read */
+        post: operations["markMyMessagesRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/saved-routes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My saved routes and route alerts, oldest first */
+        get: operations["listSavedRoutes"];
+        put?: never;
+        /** Save a way; with alertsEnabled I am told when a ride for it is published */
+        post: operations["createSavedRoute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/saved-routes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One of my saved routes */
+        get: operations["getSavedRoute"];
+        put?: never;
+        post?: never;
+        /** Also when it is gone already */
+        delete: operations["deleteSavedRoute"];
+        options?: never;
+        head?: never;
+        /** Change it or turn its alerts on and off; send If-Match to reject concurrent edits */
+        patch: operations["updateSavedRoute"];
         trace?: never;
     };
     "/v1/pickup-zones": {
@@ -2296,6 +2385,40 @@ export interface paths {
         put?: never;
         /** Bookable rides from near the origin to near the destination, best match first */
         post: operations["searchRides"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rides/smart-search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The rides of searchRides without a tab, with what speaks for and against each of them */
+        post: operations["smartSearchRides"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rides/smart-search/{searchId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The same smart search again, as a new one */
+        get: operations["repeatSmartSearch"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3607,6 +3730,49 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
+        Message: {
+            body: string;
+            /** @enum {string} */
+            category: "BOOKING" | "DRIVING" | "ACCOUNT" | "ROUTE_ALERT" | "REMINDER" | "NEWS";
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: uuid */
+            id: string;
+            read: boolean;
+            target?: components["schemas"]["MessageTarget"] | null;
+            title: string;
+            /** @enum {string} */
+            type: "BOOKING_CONFIRMED" | "JOIN_ACCEPTED" | "JOIN_DECLINED" | "JOIN_EXPIRED" | "RIDE_CANCELLED" | "RIDE_NOT_OPERATED" | "JOIN_REQUESTED" | "SEAT_BOOKED" | "SEAT_CANCELLED" | "RIDE_NOT_OPERATED_DRIVER" | "DRIVER_APPROVED" | "DRIVER_CHANGES_REQUESTED" | "DRIVER_REJECTED" | "DRIVER_SUSPENDED" | "DOCUMENT_REJECTED" | "DOCUMENT_EXPIRING" | "DOCUMENT_EXPIRED" | "CASH_PAUSED" | "CASH_RESTORED" | "ROUTE_ALERT_MATCHED";
+        };
+        MessagePage: {
+            items: components["schemas"]["Message"][];
+            nextCursor?: string | null;
+            /** Format: int32 */
+            unread: number;
+        };
+        MessageSettings: {
+            news: boolean;
+            reminders: boolean;
+            routeAlerts: boolean;
+        };
+        MessageSettingsChange: {
+            news?: boolean | null;
+            reminders?: boolean | null;
+            routeAlerts?: boolean | null;
+        };
+        MessageTarget: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "BOOKING" | "RIDE" | "SAVED_ROUTE" | "DRIVER_RIDE" | "DRIVER_APPLICATION" | "DRIVER_WALLET";
+            query?: {
+                [key: string]: string;
+            } | null;
+        };
+        MessagesRead: {
+            /** Format: uuid */
+            upTo: string;
+        };
         Money: {
             /** Format: int64 */
             amountMinor: number;
@@ -3775,6 +3941,33 @@ export interface components {
              */
             effectiveFrom?: string | null;
             locations: components["schemas"]["RouteLocationInput"][];
+        };
+        NewSavedRoute: {
+            /** @description Default true */
+            alertsEnabled?: boolean | null;
+            /**
+             * Format: int32
+             * @description Bit 0 = Monday … bit 6 = Sunday: 31 is Monday to Friday
+             */
+            daysOfWeek: number;
+            /** Format: uuid */
+            destinationPlaceId: string;
+            /**
+             * Format: int32
+             * @description Default 500
+             */
+            maxWalkMeters?: number | null;
+            /** Format: uuid */
+            originPlaceId: string;
+            /**
+             * Format: int32
+             * @description Default 1
+             */
+            seats?: number | null;
+            /** @description HH:mm in Addis Ababa, after the start */
+            windowEnd: string;
+            /** @description HH:mm in Addis Ababa */
+            windowStart: string;
         };
         NewStaff: {
             /** Format: email */
@@ -4252,10 +4445,13 @@ export interface components {
             /** Format: uuid */
             rideId: string;
             route: components["schemas"]["RideResultRoute"];
+            /** Format: double */
+            score?: number | null;
             /** Format: int32 */
             seatsAvailable: number;
             tabs: components["schemas"]["RideSearchTab"][];
             total: components["schemas"]["Money"];
+            tradeOffs?: string[] | null;
             vehicle: components["schemas"]["RideResultVehicle"];
         };
         RideResultDriver: {
@@ -4326,7 +4522,7 @@ export interface components {
             window?: components["schemas"]["RideSearchWindow"] | null;
         };
         RideSearchEmptyState: {
-            actions: ("WIDEN_WINDOW" | "INCREASE_WALK")[];
+            actions: ("CREATE_ROUTE_ALERT" | "WIDEN_WINDOW" | "INCREASE_WALK")[];
             /** @enum {string} */
             code: "NO_MATCH";
         };
@@ -4571,6 +4767,56 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
+        SavedRoute: {
+            alertsEnabled: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int32 */
+            daysOfWeek: number;
+            destination: components["schemas"]["SavedRouteEnd"];
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            maxWalkMeters: number;
+            nextRides?: components["schemas"]["SavedRouteNextRides"] | null;
+            origin: components["schemas"]["SavedRouteEnd"];
+            /** Format: int32 */
+            seats: number;
+            /** Format: int32 */
+            version: number;
+            windowEnd: string;
+            windowStart: string;
+        };
+        SavedRouteEnd: {
+            nameAm: string;
+            nameEn: string;
+            /** Format: uuid */
+            placeId: string;
+        };
+        SavedRouteNextRides: {
+            /** Format: int32 */
+            count: number;
+            /** Format: date */
+            day: string;
+        };
+        SavedRoutePatch: {
+            alertsEnabled?: boolean | null;
+            /**
+             * Format: int32
+             * @description Bit 0 = Monday … bit 6 = Sunday: 31 is Monday to Friday
+             */
+            daysOfWeek?: number | null;
+            /** Format: uuid */
+            destinationPlaceId?: string | null;
+            /** Format: int32 */
+            maxWalkMeters?: number | null;
+            /** Format: uuid */
+            originPlaceId?: string | null;
+            /** Format: int32 */
+            seats?: number | null;
+            windowEnd?: string | null;
+            windowStart?: string | null;
+        };
         ServiceWindow: {
             end: string;
             start: string;
@@ -4608,6 +4854,16 @@ export interface components {
             reason?: string | null;
             /** @description Of the bank or telebirr; stored in capitals and without spaces */
             reference: string;
+        };
+        SmartSearchRequest: {
+            criteria: components["schemas"]["RideSearchCriteria"];
+            /** @description nextCursor of the previous page; send the same criteria with it */
+            cursor?: string | null;
+            /**
+             * Format: int32
+             * @description Default 20
+             */
+            limit?: number | null;
         };
         StaffLoginRequest: {
             /** Format: email */
@@ -8421,6 +8677,209 @@ export interface operations {
             };
         };
     };
+    getMyMessageSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageSettings"];
+                };
+            };
+        };
+    };
+    updateMyMessageSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MessageSettingsChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageSettings"];
+                };
+            };
+        };
+    };
+    listMyMessages: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessagePage"];
+                };
+            };
+        };
+    };
+    markMyMessagesRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MessagesRead"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listSavedRoutes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedRoute"][];
+                };
+            };
+        };
+    };
+    createSavedRoute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewSavedRoute"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedRoute"];
+                };
+            };
+        };
+    };
+    getSavedRoute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedRoute"];
+                };
+            };
+        };
+    };
+    deleteSavedRoute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    updateSavedRoute: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavedRoutePatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedRoute"];
+                };
+            };
+        };
+    };
     listPickupZones: {
         parameters: {
             query?: {
@@ -8483,6 +8942,56 @@ export interface operations {
                 "application/json": components["schemas"]["RideSearchRequest"];
             };
         };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RideSearchPage"];
+                };
+            };
+        };
+    };
+    smartSearchRides: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SmartSearchRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RideSearchPage"];
+                };
+            };
+        };
+    };
+    repeatSmartSearch: {
+        parameters: {
+            query?: {
+                limit?: number;
+                /** @description nextCursor of an answer of this endpoint, with the searchId of that answer: returns its next page instead */
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                searchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description OK */
             200: {

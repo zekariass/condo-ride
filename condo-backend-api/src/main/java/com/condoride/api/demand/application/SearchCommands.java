@@ -12,7 +12,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
-/** The request of {@code POST /v1/rides/search} (API specification §3.1, §3.2). */
+/** The requests of Browse and Smart search (API specification §3.1–§3.3). */
 public final class SearchCommands {
 
 	/** Metres. */
@@ -27,6 +27,13 @@ public final class SearchCommands {
 			@Schema(types = { "integer", "null" }, description = "Default 20") @Min(1) @Max(50) Integer limit,
 			@Schema(types = { "string", "null" },
 					description = "nextCursor of the previous page; send the same criteria and tab with it") String cursor) {
+	}
+
+	@Schema(name = "SmartSearchRequest")
+	public record SmartSearchRequest(@NotNull @Valid Criteria criteria,
+			@Schema(types = { "integer", "null" }, description = "Default 20") @Min(1) @Max(50) Integer limit,
+			@Schema(types = { "string", "null" },
+					description = "nextCursor of the previous page; send the same criteria with it") String cursor) {
 	}
 
 	@Schema(name = "RideSearchCriteria")

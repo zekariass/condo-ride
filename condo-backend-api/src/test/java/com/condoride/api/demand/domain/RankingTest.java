@@ -8,11 +8,13 @@ import java.util.Set;
 import java.util.UUID;
 
 import com.condoride.api.demand.domain.Ranking.Entry;
+import com.condoride.api.demand.domain.Ranking.Ranked;
 import com.condoride.api.demand.domain.Ranking.Weights;
 import com.condoride.api.demand.domain.Ranking.Wish;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 class RankingTest {
 
@@ -20,7 +22,7 @@ class RankingTest {
 
 	private static final Wish WISH = new Wish(EIGHT, Duration.ofHours(1), 1000);
 
-	private static final Weights WEIGHTS = new Weights(1, 0.25, 0.15, 0.10, 0.15, 0.10);
+	private static final Weights WEIGHTS = new Weights(2, 0.25, 0.15, 0.10, 0.15, 0.10, 0.10);
 
 	@Test
 	void theOneFactorThatDiffersDecides() {
@@ -48,7 +50,7 @@ class RankingTest {
 			.isEqualTo(Ranking.order(equal.reversed(), WISH, WEIGHTS, seed));
 		Set<UUID> winners = new HashSet<>();
 		for (int i = 0; i < 200; i++) {
-			winners.add(Ranking.order(equal, WISH, WEIGHTS, UUID.randomUUID()).getFirst());
+			winners.add(Ranking.order(equal, WISH, WEIGHTS, UUID.randomUUID()).getFirst().rideId());
 		}
 		assertThat(winners).hasSize(3);
 	}
@@ -56,17 +58,48 @@ class RankingTest {
 	@Test
 	void aSearchThatAllowsNoWalkingStillRanks() {
 		Entry only = entry(0, 0, 0, 5000, 0);
-		assertThat(Ranking.order(List.of(only), new Wish(EIGHT, Duration.ofHours(1), 0), WEIGHTS, UUID.randomUUID()))
+		assertThat(ids(Ranking.order(List.of(only), new Wish(EIGHT, Duration.ofHours(1), 0), WEIGHTS, UUID.randomUUID())))
 			.containsExactly(only.rideId());
 	}
 
+	@Test
+	void theDriverWhoLeavesOnTimeComesFirstButFewRidesSayLittle() {
+		Entry unknown = driven(0, 0);
+		Entry reliable = driven(20, 20);
+		Entry late = driven(20, 5);
+		Entry lateOnce = driven(1, 0);
+		assertThat(order(late, unknown, lateOnce, reliable)).containsExactly(reliable.rideId(), unknown.rideId(),
+				lateOnce.rideId(), late.rideId());
+	}
+
+	@Test
+	void theScoreIsTheShareOfWhatIsPossible() {
+		Entry perfect = new Entry(UUID.randomUUID(), EIGHT, EIGHT, 0, 0, 5000, 100_000, 100_000, 1);
+		assertThat(Ranking.order(List.of(perfect), WISH, WEIGHTS, UUID.randomUUID()).getFirst().score())
+			.isCloseTo(1, within(0.001));
+		// Without history: 8 of 10 rides on time.
+		assertThat(Ranking.order(List.of(entry(0, 0, 0, 5000, 1)), WISH, WEIGHTS, UUID.randomUUID()).getFirst().score())
+			.isCloseTo((0.85 - 0.02) / 0.85, within(0.001));
+		assertThat(Ranking.order(List.of(entry(60, 1000, 1000, 5000, 0)), WISH, WEIGHTS, UUID.randomUUID())
+			.getFirst()
+			.score()).isCloseTo((0.15 + 0.08) / 0.85, within(0.001));
+	}
+
 	private static List<UUID> order(Entry... entries) {
-		return Ranking.order(List.of(entries), WISH, WEIGHTS, UUID.randomUUID());
+		return ids(Ranking.order(List.of(entries), WISH, WEIGHTS, UUID.randomUUID()));
+	}
+
+	private static List<UUID> ids(List<Ranked> order) {
+		return order.stream().map(Ranked::rideId).toList();
+	}
+
+	private static Entry driven(int rides, int onTime) {
+		return new Entry(UUID.randomUUID(), EIGHT, EIGHT, 0, 0, 5000, rides, onTime, 0);
 	}
 
 	private static Entry entry(int minutes, int originWalk, int destinationWalk, long fare, double fill) {
 		Instant at = EIGHT.plus(Duration.ofMinutes(minutes));
-		return new Entry(UUID.randomUUID(), at, at, originWalk, destinationWalk, fare, fill);
+		return new Entry(UUID.randomUUID(), at, at, originWalk, destinationWalk, fare, 0, 0, fill);
 	}
 
 }

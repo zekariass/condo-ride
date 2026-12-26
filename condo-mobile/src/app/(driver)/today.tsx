@@ -7,6 +7,7 @@ import { Notice, Loading } from '@/components/driver/parts';
 import { PublishNotice } from '@/components/driver/entry';
 import { CashNotice } from '@/components/earnings/parts';
 import { LoadFailed } from '@/components/trips/parts';
+import { MessagesBell, PushNotice } from '@/components/messages/parts';
 import { NextTripCard, TripsByDay } from '@/components/trips/ride-cards';
 import { AppText, Button, EmptyState, Screen } from '@/components/ui';
 import { useFreshDriverProfile } from '@/driver/use-application';
@@ -21,7 +22,7 @@ import { useSharing } from '@/running/hooks';
 const LATER = 4;
 
 /**
- * D02 Driver home (Figma 23:124, 72:1697, 72:1740): the next trip, the ones after it and publishing. From an hour
+ * D02 Driver home (Figma 23:124, 72:1697, 72:1740, 87:680): the next trip, the ones after it and publishing. From an hour
  * before departure the way to running it. The map comes with W-9, the peak-hour prompt with M5.
  */
 export default function DriverToday() {
@@ -45,9 +46,10 @@ export default function DriverToday() {
   const today = trips.filter((ride) => isoDateInAddis(ride.departureAt) === isoDateInAddis(now)).length;
 
   return (
-    <Screen title={name ? `${greeting}, ${name}` : greeting} refreshControl={<RefreshControl {...pull} />}>
+    <Screen title={name ? `${greeting}, ${name}` : greeting} action={<MessagesBell />} refreshControl={<RefreshControl {...pull} />}>
       <PublishNotice />
       <CashNotice />
+      <PushNotice driving />
       {query.data ? (
         <>
           {query.isError ? <Notice tone="warning" icon="wifiOff" body={m.common.offline} /> : null}

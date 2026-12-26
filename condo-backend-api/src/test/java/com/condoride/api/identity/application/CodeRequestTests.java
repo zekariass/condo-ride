@@ -1,6 +1,7 @@
 package com.condoride.api.identity.application;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
@@ -96,11 +97,19 @@ class CodeRequestTests {
 
 	@BeforeEach
 	void wire() {
-		SmsSender flaky = (phone, code, validFor, language) -> {
-			if (smsDown.get()) {
-				throw new ApiException(ErrorCode.SERVICE_UNAVAILABLE);
+		SmsSender flaky = new SmsSender() {
+			@Override
+			public void sendOtp(String phone, String code, Duration validFor, String language) {
+				if (smsDown.get()) {
+					throw new ApiException(ErrorCode.SERVICE_UNAVAILABLE);
+				}
+				inbox.sendOtp(phone, code, validFor, language);
 			}
-			inbox.sendOtp(phone, code, validFor, language);
+
+			@Override
+			public String sendText(String phone, String text) {
+				throw new UnsupportedOperationException();
+			}
 		};
 		signIn = new PhoneSignIn(properties, challenges, users, refreshTokens, devices, consents, flaky, rateLimiter,
 				keys, appConfig, accessTokens, tx, clock);

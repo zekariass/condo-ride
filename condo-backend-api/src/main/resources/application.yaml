@@ -271,7 +271,11 @@ condoride:
     searches-per-user: { max: 60, window: 1m }
     search-retention: 90d
     # Ranking (technical design §9.5). Raise the version with every change: it is stored with each search.
-    weights: { version: 1, time: 0.25, origin-walk: 0.15, destination-walk: 0.10, fare: 0.15, fill: 0.10 }
+    weights: { version: 2, time: 0.25, origin-walk: 0.15, destination-walk: 0.10, fare: 0.15, reliability: 0.10, fill: 0.10 }
+    # Route alerts (technical design §9.6): days ahead like condoride.ride.generation-days, or the last rides of a
+    # schedule are never looked at; and how long a found ride waits for others, to become one message with them.
+    alert-days-ahead: 14
+    alert-settle: 20s
   settlement:
     # Commission on cash rides (payments §8). Reaching either limit ends new cash bookings of a driver. Values open: D-28.
     # They count until finance sets general limits in the console; drivers can also have limits of their own.
@@ -284,6 +288,36 @@ condoride:
   sms:
     # none (default until D-24 picks an aggregator) | dev-inbox (local and tests only)
     provider: ${CONDO_SMS_PROVIDER:none}
+  push:
+    # none (default) | expo | dev-inbox (local and tests only)
+    provider: ${CONDO_PUSH_PROVIDER:none}
+    expo:
+      base-url: https://exp.host/--/api/v2
+      # Needed only when "enhanced push security" is on for the Expo project.
+      access-token: ${CONDO_EXPO_ACCESS_TOKEN:}
+      connect-timeout: 3s
+      read-timeout: 15s
+  notification:
+    # Messages to phones (technical design §16). Right after a message is stored; false: only the job sends.
+    deliver-at-once: true
+    # How long one instance may take to send what it has claimed.
+    lease: 2m
+    # The pauses between 5 attempts.
+    retry-after: [10s, 30s, 2m, 10m]
+    # A device not seen for longer does not count as reachable: critical messages also go out by SMS.
+    device-fresh-for: 7d
+    # Route alerts, news and document reminders wait for the morning, unless the ride departs before urgent-before.
+    quiet-from: "21:30"
+    quiet-until: "05:30"
+    urgent-before: "08:00"
+    sms-per-day: 5
+    route-alert-sms-per-day: 1
+    # All messages by SMS together: a ceiling against runaway costs. Raise it with real traffic.
+    sms-platform: { max: 1000, window: 1h }
+    # When Expo is asked what became of a push, and until when.
+    receipt-after: 15m
+    receipt-until: 2h
+    retention: 365d
   routing:
     # osrm (default) | straight-line (no road network: tests, or an environment without OSRM)
     provider: ${CONDO_ROUTING_PROVIDER:osrm}

@@ -5,6 +5,7 @@ package com.condoride.jooq.identity.tables;
 
 
 import com.condoride.jooq.identity.Identity;
+import com.condoride.jooq.identity.Indexes;
 import com.condoride.jooq.identity.Keys;
 import com.condoride.jooq.identity.tables.Users.UsersPath;
 import com.condoride.jooq.identity.tables.records.UserDevicesRecord;
@@ -19,6 +20,7 @@ import org.jooq.Check;
 import org.jooq.Condition;
 import org.jooq.Field;
 import org.jooq.ForeignKey;
+import org.jooq.Index;
 import org.jooq.InverseForeignKey;
 import org.jooq.Name;
 import org.jooq.Path;
@@ -160,6 +162,11 @@ public class UserDevices extends TableImpl<UserDevicesRecord> {
     @Override
     public Schema getSchema() {
         return aliased() ? null : Identity.IDENTITY;
+    }
+
+    @Override
+    public List<Index> getIndexes() {
+        return Arrays.asList(Indexes.USER_DEVICES_PUSH_TOKEN_KEY);
     }
 
     @Override

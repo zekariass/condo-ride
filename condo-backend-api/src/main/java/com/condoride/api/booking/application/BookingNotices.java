@@ -1,0 +1,161 @@
+package com.condoride.api.booking.application;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+import com.condoride.api.booking.application.BookingEvents.BookingCancelled;
+import com.condoride.api.booking.application.BookingEvents.BookingConfirmed;
+import com.condoride.api.booking.application.BookingEvents.BookingDriverAccepted;
+import com.condoride.api.booking.application.BookingEvents.BookingDriverRejected;
+import com.condoride.api.booking.application.BookingEvents.BookingExpired;
+import com.condoride.api.booking.application.BookingEvents.BookingPendingDriverApproval;
+import com.condoride.api.booking.application.BookingTypes.CancelledBy;
+import com.condoride.api.booking.application.BookingTypes.ParticipationType;
+import com.condoride.api.booking.infrastructure.BookingStore;
+import com.condoride.api.geo.application.PlaceService;
+import com.condoride.api.geo.application.PlaceView;
+import com.condoride.api.notification.application.Notice;
+import com.condoride.api.notification.application.Notice.At;
+import com.condoride.api.notification.application.Notice.Code;
+import com.condoride.api.notification.application.Notice.Count;
+import com.condoride.api.notification.application.Notice.Name;
+import com.condoride.api.notification.application.Notice.Param;
+import com.condoride.api.notification.application.Notice.Target;
+import com.condoride.api.notification.application.Notice.TargetKind;
+import com.condoride.api.notification.application.NoticeType;
+import com.condoride.api.notification.application.Notifier;
+import com.condoride.api.ride.application.Rides;
+import com.condoride.jooq.booking.tables.records.BookingsRecord;
+
+import org.springframework.modulith.events.ApplicationModuleListener;
+import org.springframework.stereotype.Component;
+
+/**
+ * Who hears of a booking (technical design §16): always the other side, never the one who did it. The exception is the
+ * passenger's confirmation, which is what they keep. A passenger is not told why a ride was cancelled, because the
+ * reason can be the driver's private matter.
+ */
+@Component
+class BookingNotices {
+
+	/** Reason codes of a ride that did not take place, as opposed to one that was cancelled. */
+	private static final Set<String> NOT_OPERATED = Set.of("MINIMUM_NOT_REACHED", "NOT_STARTED");
+
+	/** The pickup of a ride on its way is an estimate. */
+	private static final Duration LATE_PICKUP = Duration.ofMinutes(10);
+
+	private final BookingStore bookings;
+
+	private final Rides rides;
+
+	private final PlaceService places;
+
+	private final Notifier notifier;
+
+	BookingNotices(BookingStore bookings, Rides rides, PlaceService places, Notifier notifier) {
+		this.bookings = bookings;
+		this.rides = rides;
+		this.places = places;
+		this.notifier = notifier;
+	}
+
+	/** Not for a seat on a ride on its way: there {@link BookingDriverAccepted} says it, and the driver has just agreed. */
+	@ApplicationModuleListener
+	void on(BookingConfirmed event) {
+		BookingsRecord booking = booking(event.bookingId());
+		if (!is(booking, BookingStatus.CONFIRMED)
+				|| ParticipationType.EN_ROUTE.name().equals(booking.getParticipationType())) {
+			return;
+		}
+		toPassenger(NoticeType.BOOKING_CONFIRMED, booking, event.eventId(), booking.getPickupAt());
+		toDriver(NoticeType.SEAT_BOOKED, booking, event.eventId(), booking.getPickupAt());
+	}
+
+	/** Also when the ride itself was cancelled: the passenger gets this one message about it. */
+	@ApplicationModuleListener
+	void on(BookingCancelled event) {
+		BookingsRecord booking = booking(event.bookingId());
+		if (event.cancelledBy() != CancelledBy.PASSENGER) {
+			toPassenger(NOT_OPERATED.contains(event.reasonCode()) ? NoticeType.RIDE_NOT_OPERATED
+					: NoticeType.RIDE_CANCELLED, booking, event.eventId(), null);
+		}
+		else if (event.from() == BookingStatus.CONFIRMED) {
+			// A request that is withdrawn just disappears from the driver's list.
+			toDriver(NoticeType.SEAT_CANCELLED, booking, event.eventId(), booking.getPickupAt().plus(LATE_PICKUP));
+		}
+	}
+
+	@ApplicationModuleListener
+	void on(BookingPendingDriverApproval event) {
+		BookingsRecord booking = booking(event.bookingId());
+		if (is(booking, BookingStatus.PENDING_DRIVER_APPROVAL)) {
+			toDriver(NoticeType.JOIN_REQUESTED, booking, event.eventId(), event.expiresAt());
+		}
+	}
+
+	@ApplicationModuleListener
+	void on(BookingDriverAccepted event) {
+		BookingsRecord booking = booking(event.bookingId());
+		if (is(booking, BookingStatus.CONFIRMED)) {
+			toPassenger(NoticeType.JOIN_ACCEPTED, booking, event.eventId(), booking.getPickupAt().plus(LATE_PICKUP));
+		}
+	}
+
+	@ApplicationModuleListener
+	void on(BookingDriverRejected event) {
+		toPassenger(NoticeType.JOIN_DECLINED, booking(event.bookingId()), event.eventId(), null);
+	}
+
+	/** Not when a payment did not come in time (M6). */
+	@ApplicationModuleListener
+	void on(BookingExpired event) {
+		if (event.from() == BookingStatus.PENDING_DRIVER_APPROVAL) {
+			toPassenger(NoticeType.JOIN_EXPIRED, booking(event.bookingId()), event.eventId(), null);
+		}
+	}
+
+	private void toPassenger(NoticeType type, BookingsRecord booking, UUID eventId, Instant usefulUntil) {
+		Map<String, Param> params = params(booking);
+		params.put("code", new Code(booking.getCode()));
+		send(type, booking.getBookerUserId(), params, new Target(TargetKind.BOOKING, booking.getId(), Map.of()), eventId,
+				usefulUntil, booking.getPickupAt());
+	}
+
+	private void toDriver(NoticeType type, BookingsRecord booking, UUID eventId, Instant usefulUntil) {
+		UUID driverId = rides.find(booking.getRideId()).orElseThrow().driverId();
+		send(type, driverId, params(booking), new Target(TargetKind.DRIVER_RIDE, booking.getRideId(), Map.of()), eventId,
+				usefulUntil, booking.getPickupAt());
+	}
+
+	private void send(NoticeType type, UUID userId, Map<String, Param> params, Target target, UUID eventId,
+			Instant usefulUntil, Instant urgentAt) {
+		notifier.send(new Notice(type, userId, params, target, eventId + ":" + userId, usefulUntil, urgentAt));
+	}
+
+	private Map<String, Param> params(BookingsRecord booking) {
+		Map<UUID, PlaceView> byId = places.findAll(Set.of(booking.getPickupPlaceId(), booking.getDropoffPlaceId()));
+		Map<String, Param> params = new LinkedHashMap<>();
+		params.put("from", name(byId.get(booking.getPickupPlaceId())));
+		params.put("to", name(byId.get(booking.getDropoffPlaceId())));
+		params.put("at", new At(booking.getPickupAt()));
+		params.put("count", new Count(booking.getSeats()));
+		return params;
+	}
+
+	private BookingsRecord booking(UUID id) {
+		return bookings.find(id).orElseThrow();
+	}
+
+	private static Name name(PlaceView place) {
+		return new Name(place.nameEn(), place.nameAm());
+	}
+
+	private static boolean is(BookingsRecord booking, BookingStatus status) {
+		return status.name().equals(booking.getStatus());
+	}
+
+}

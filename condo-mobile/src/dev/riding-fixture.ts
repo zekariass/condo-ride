@@ -8,6 +8,7 @@
  * - `open`, `press`, `scroll` are read by the screens (src/trips/dev-params.ts): search `open=from|to|date|time&q=ayat`,
  *   results `open=ON_THE_WAY|DEPARTING_SOON|SCHEDULED|NEW`, ride `open=stops`, confirm `press=book|twice`, booking
  *   `open=cancel&press=cancel`, My rides `open=past`. `n=<anything>` starts again.
+ * - Route alerts and messages have their own: messages-fixture.ts.
  *
  * Riding (M3c): the rides `joinable` and `joinlate` are on their way; ask from `ride/joinable?pickup=p-cmc&dropoff=p-meskel`
  * with `press=book`, in the scenarios `accept`, `decline`, `silent`, `lost`, `offline`, `asked` and `toolate`. `rides=road`

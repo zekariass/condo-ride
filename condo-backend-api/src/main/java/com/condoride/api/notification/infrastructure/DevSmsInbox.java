@@ -45,7 +45,17 @@ class DevSmsInbox implements SmsSender {
 
 	@Override
 	public synchronized void sendOtp(String phoneE164, String code, Duration validFor, String language) {
-		messages.addFirst(new Message(phoneE164, texts.otp(code, validFor, language), code, clock.instant()));
+		add(new Message(phoneE164, texts.otp(code, validFor, language), code, clock.instant()));
+	}
+
+	@Override
+	public synchronized String sendText(String phoneE164, String text) {
+		add(new Message(phoneE164, text, null, clock.instant()));
+		return null;
+	}
+
+	private void add(Message message) {
+		messages.addFirst(message);
 		while (messages.size() > CAPACITY) {
 			messages.removeLast();
 		}
@@ -56,6 +66,7 @@ class DevSmsInbox implements SmsSender {
 		return messages.stream().filter(message -> message.to().equals(phoneE164)).toList();
 	}
 
+	/** @param code only for a sign-in code */
 	record Message(String to, String text, String code, Instant sentAt) {
 	}
 

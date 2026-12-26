@@ -62,7 +62,12 @@ public class JoinableRides {
 		this.clock = clock;
 	}
 
-	/** Every section gets an answer. A ride that is not on its way is {@link Refusal#NOT_AVAILABLE}. */
+	/**
+	 * Every section gets an answer. A ride that is not on its way is {@link Refusal#NOT_AVAILABLE}.
+	 *
+	 * @param passengerId {@code null} for nobody in particular: whether it is their own ride, or one they asked to join,
+	 * is then for the caller to check
+	 */
 	public Map<Section, Answer> ask(UUID passengerId, Collection<Section> sections, int seats) {
 		if (sections.isEmpty()) {
 			return Map.of();

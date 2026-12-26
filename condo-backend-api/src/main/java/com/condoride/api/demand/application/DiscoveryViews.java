@@ -38,7 +38,8 @@ public final class DiscoveryViews {
 	@Schema(name = "RideSearchEmptyAction")
 	public enum EmptyAction {
 
-		WIDEN_WINDOW, INCREASE_WALK
+		/** Only when both ends of the search are places. */
+		CREATE_ROUTE_ALERT, WIDEN_WINDOW, INCREASE_WALK
 
 	}
 
@@ -49,14 +50,19 @@ public final class DiscoveryViews {
 	 * @param total for the seats asked for
 	 * @param conditionalDeparture for CONDITIONAL departures that have not started; show it before booking
 	 * @param enRoute only for EN_ROUTE_RIDE; booking it asks the driver, who has to accept
-	 * @param reasons PICKUP_IN_WINDOW, ARRIVES_IN_WINDOW, WALK_&lt;metres&gt;M, CHEAPEST, FILLS_MINIMUM; ignore others
+	 * @param score 0…1, only for comparing the results of one search; only in smart search, like {@code tradeOffs}
+	 * @param reasons PICKUP_IN_WINDOW, ARRIVES_IN_WINDOW, WALK_&lt;metres&gt;M, CHEAPEST, FILLS_MINIMUM, and in smart
+	 * search BEST_MATCH and RELIABLE_DRIVER; ignore others
+	 * @param tradeOffs at most 3, the most important first (API specification §3.3); ignore unknown ones
 	 */
 	@Schema(name = "RideResult")
 	public record RideResult(CandidateType candidateType, UUID rideId,
 			ResultRoute route, ResultStop pickup, ResultStop dropoff, ResultVehicle vehicle, ResultDriver driver,
 			int seatsAvailable, Money farePerSeat, Money total, List<PaymentMethod> paymentMethods,
 			DepartureCommitment departureCommitment, @Schema(nullable = true) ConditionalDeparture conditionalDeparture,
-			@Schema(nullable = true) EnRoute enRoute, List<Tab> tabs, List<String> reasons) {
+			@Schema(nullable = true) EnRoute enRoute, List<Tab> tabs,
+			@Schema(types = { "number", "null" }) Double score, List<String> reasons,
+			@Schema(types = { "array", "null" }) List<String> tradeOffs) {
 	}
 
 	@Schema(name = "RideCandidateType", enumAsRef = true)

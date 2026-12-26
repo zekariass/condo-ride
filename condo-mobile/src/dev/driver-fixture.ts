@@ -30,6 +30,7 @@ import { useSession, type Me } from '@/session/session';
 import { tokenStore } from '@/session/token-store';
 
 import { answerEarnings } from './earnings-answers';
+import { answerMessages } from './messages-answers';
 import { answerTrips } from './trips-answers';
 
 const DRIVER_DOCS: DocumentType[] = ['PHOTO', 'NATIONAL_ID', 'DRIVING_LICENCE', 'OPERATING_LICENCE'];
@@ -158,9 +159,9 @@ function recount(next: DriverProfile): DriverProfile {
   return { ...next, missing, canSubmit: missing.length === 0 };
 }
 
-/** Also answers for the driver's trips and money when a scenario for them is on (trips-fixture.ts). */
+/** Also answers for the driver's trips and money (trips-fixture.ts) and messages (messages-fixture.ts) when a scenario for them is on. */
 export async function answer(request: Request): Promise<Response | null> {
-  const known = (await answerTrips(request)) ?? (await answerEarnings(request));
+  const known = (await answerTrips(request)) ?? (await answerEarnings(request)) ?? (await answerMessages(request));
   if (known) return known;
   if (!active) return null;
   const path = new URL(request.url).pathname;

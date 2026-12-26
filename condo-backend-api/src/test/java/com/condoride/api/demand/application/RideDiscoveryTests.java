@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -16,6 +17,7 @@ import com.condoride.api.booking.application.JoinableRides;
 import com.condoride.api.booking.application.RideBookings;
 import com.condoride.api.demand.QueryCount;
 import com.condoride.api.demand.infrastructure.SearchStore;
+import com.condoride.api.demand.infrastructure.SearchStore.SearchPath;
 import com.condoride.api.driver.application.PublishEligibility;
 import com.condoride.api.fleet.application.Vehicles;
 import com.condoride.api.geo.application.PlaceCatalog;
@@ -24,6 +26,7 @@ import com.condoride.api.platform.ratelimit.RateLimiter;
 import com.condoride.api.platform.security.AccessTokens;
 import com.condoride.api.platform.web.problem.ApiException;
 import com.condoride.api.pricing.application.Fares;
+import com.condoride.api.ride.application.Punctuality;
 import com.condoride.api.ride.application.RideFixtures;
 import com.condoride.api.ride.application.RideFixtures.Driver;
 import com.condoride.api.ride.application.RideFixtures.Route;
@@ -88,6 +91,9 @@ class RideDiscoveryTests {
 
 	@Autowired
 	JoinableRides joinableRides;
+
+	@Autowired
+	Punctuality punctuality;
 
 	@Autowired
 	Ratings ratings;
@@ -218,6 +224,10 @@ class RideDiscoveryTests {
 		search(between(3, 1, 1)).andExpect(status().isOk())
 			.andExpect(jsonPath("$.items.length()").value(0))
 			.andExpect(jsonPath("$.emptyState.code").value("NO_MATCH"))
+			.andExpect(jsonPath("$.emptyState.actions", org.hamcrest.Matchers.contains("CREATE_ROUTE_ALERT", "WIDEN_WINDOW", "INCREASE_WALK")));
+		// An alert cannot be made from a point.
+		search(criteria(place(route.places().get(3)), "{\"point\":{\"lat\":%s,\"lng\":%s}}".formatted(lat, lng), null, 1))
+			.andExpect(jsonPath("$.items.length()").value(0))
 			.andExpect(jsonPath("$.emptyState.actions", org.hamcrest.Matchers.contains("WIDEN_WINDOW", "INCREASE_WALK")));
 	}
 
@@ -372,7 +382,7 @@ class RideDiscoveryTests {
 		ids(tab("AVAILABLE_SEATS"), 2);
 		tab("ON_THE_WAY").andExpect(status().isOk())
 			.andExpect(jsonPath("$.items.length()").value(0))
-			.andExpect(jsonPath("$.emptyState.actions", org.hamcrest.Matchers.contains("INCREASE_WALK")));
+			.andExpect(jsonPath("$.emptyState.actions", org.hamcrest.Matchers.contains("CREATE_ROUTE_ALERT", "INCREASE_WALK")));
 		search(between(0, 4, 1))
 			.andExpect(jsonPath("$.items[0].tabs", org.hamcrest.Matchers.contains("NEW", "DEPARTING_SOON", "AVAILABLE_SEATS")))
 			.andExpect(jsonPath("$.items[1].tabs", org.hamcrest.Matchers.contains("SCHEDULED", "AVAILABLE_SEATS")));
@@ -431,10 +441,10 @@ class RideDiscoveryTests {
 		SearchPurgeJob job = new SearchPurgeJob(searches, properties, clock);
 		db.execute("UPDATE demand.match_searches SET created_at = now() - interval '89 days' WHERE id = ?", searchId);
 		job.execute(null);
-		assertThat(searches.find(searchId, passenger)).isPresent();
+		assertThat(searches.find(searchId, passenger, SearchPath.BROWSE)).isPresent();
 		db.execute("UPDATE demand.match_searches SET created_at = now() - interval '91 days' WHERE id = ?", searchId);
 		job.execute(null);
-		assertThat(searches.find(searchId, passenger)).isEmpty();
+		assertThat(searches.find(searchId, passenger, SearchPath.BROWSE)).isEmpty();
 	}
 
 	@Test
@@ -448,7 +458,7 @@ class RideDiscoveryTests {
 		}
 		int ten = queries.of(() -> ids(search(between(0, 4, 1)), 10));
 		int tenDepartures = queries.of(() -> timeline("").andExpect(jsonPath("$.length()").value(10)));
-		assertThat(ten).isEqualTo(one).isLessThanOrEqualTo(27);
+		assertThat(ten).isEqualTo(one).isLessThanOrEqualTo(28);
 		assertThat(tenDepartures).isEqualTo(oneDeparture).isLessThanOrEqualTo(21);
 	}
 
@@ -630,8 +640,9 @@ class RideDiscoveryTests {
 		var details = reads(two).details(passenger, id, null, null, 1);
 		assertThat(details.conditionalDeparture().confirmedPassengers()).isEqualTo(2);
 		assertThat(details.conditionalDeparture().committedRevenue().amountMinor()).isEqualTo(4200);
-		RideSearches withBookings = new RideSearches(rideSearch, two, joinableRides, ratings, sections, walkableStops,
-				places, searches, rateLimiter, properties, json, clock);
+		RideMatcher matcher = new RideMatcher(rideSearch, two, joinableRides, sections, properties, clock);
+		RideSearches withBookings = new RideSearches(matcher, punctuality, ratings, sections, walkableStops, places,
+				searches, rateLimiter, properties, json, clock);
 		var request = json.readValue("{\"criteria\":" + between(0, 4, 1) + "}", SearchCommands.SearchRequest.class);
 		assertThat(withBookings.search(passenger, request).items().getFirst().reasons()).contains("FILLS_MINIMUM");
 	}
@@ -784,6 +795,16 @@ class RideDiscoveryTests {
 		@Override
 		public boolean hasBooking(UUID rideId, UUID passengerId) {
 			return any;
+		}
+
+		@Override
+		public Map<UUID, Set<UUID>> everBooked(Collection<UUID> passengerIds, Collection<UUID> rideIds) {
+			return Map.of();
+		}
+
+		@Override
+		public Map<UUID, List<Journey>> journeys(Collection<UUID> passengerIds, Instant from, Instant to) {
+			return Map.of();
 		}
 
 	}

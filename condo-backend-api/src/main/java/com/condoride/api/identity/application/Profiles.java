@@ -82,7 +82,11 @@ public class Profiles {
 			.orElseThrow(() -> new ApiException(ErrorCode.PRECONDITION_FAILED));
 	}
 
-	/** {@code PUT /v1/me/devices/{deviceId}}. */
+	/**
+	 * {@code PUT /v1/me/devices/{deviceId}}.
+	 *
+	 * @param pushToken {@code null} keeps the stored one, empty removes it
+	 */
 	@Transactional
 	public void registerDevice(UUID userId, String deviceId, String platform, String pushToken, String appVersion) {
 		devices.upsert(userId, deviceId, platform, pushToken, appVersion, clock.instant());

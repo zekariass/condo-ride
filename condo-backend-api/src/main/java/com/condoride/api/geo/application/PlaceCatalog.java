@@ -40,6 +40,14 @@ public class PlaceCatalog {
 		return places.within(point.toPoint(), radiusM);
 	}
 
+	/**
+	 * {@link #within} around several ACTIVE places at once, by the id of the place in the middle, which is among its own
+	 * neighbours. Places that are not ACTIVE are left out.
+	 */
+	public Map<UUID, Map<UUID, Double>> near(Collection<UUID> placeIds, double radiusM) {
+		return placeIds.isEmpty() ? Map.of() : places.near(placeIds, radiusM);
+	}
+
 	/** Both instructions may be {@code null}. */
 	public record StopPlace(UUID id, String nameEn, String nameAm, LatLng location, String instructionsEn,
 			String instructionsAm) {

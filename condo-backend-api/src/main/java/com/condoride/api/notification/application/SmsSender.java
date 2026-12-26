@@ -16,4 +16,31 @@ public interface SmsSender {
 	 */
 	void sendOtp(String phoneE164, String code, Duration validFor, String language);
 
+	/**
+	 * Sends a finished text once; the caller tries again if that is worth it.
+	 *
+	 * @return the provider's id of the message, or {@code null}
+	 * @throws SmsNotSentException with a code that is safe to store and to log
+	 */
+	String sendText(String phoneE164, String text);
+
+	class SmsNotSentException extends RuntimeException {
+
+		private final boolean worthRetrying;
+
+		public SmsNotSentException(String errorCode, boolean worthRetrying) {
+			super(errorCode);
+			this.worthRetrying = worthRetrying;
+		}
+
+		public String errorCode() {
+			return getMessage();
+		}
+
+		public boolean worthRetrying() {
+			return worthRetrying;
+		}
+
+	}
+
 }

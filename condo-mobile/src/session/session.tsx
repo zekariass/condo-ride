@@ -12,6 +12,7 @@ import { queryClient } from '@/api/queries';
 import type { components } from '@/api/schema';
 import { useI18n } from '@/i18n/i18n';
 import type { DisplayPrefs } from '@/lib/format';
+import { push } from '@/push/push';
 import { savedBookings } from '@/riding/saved-bookings';
 import { runSession } from '@/running/runs';
 import { rideSearchStore } from '@/storage/ride-search';
@@ -92,6 +93,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     // PINs, QR codes and where this person travels do not stay on the phone.
     void savedBookings.clear();
     rideSearchStore.clear();
+    push.close();
     // Stops sharing the position. Unsent actions of a trip outlive a session that ended by itself, not a sign-out.
     runSession.close();
     setSession({ status: 'signedOut' });
@@ -136,6 +138,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (!restored) {
       void savedBookings.clear();
       runSession.close();
+      push.close();
       setSession({ status: 'signedOut' });
       return;
     }

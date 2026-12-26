@@ -87,10 +87,13 @@ Every state-changing endpoint marked **(I)** requires the `Idempotency-Key: <uui
 | POST | `/v1/auth/token/refresh` | `{refreshToken, deviceId}` → new token pair. Each refresh token works once: reuse, use from another device, or presenting a revoked token revokes the whole family (`UNAUTHENTICATED`). **Retry grace:** the same device may present the old token again within 60 s of the rotation (`condoride.identity.refresh-retry-grace`) while the token it was exchanged for is unused, for example after a lost response; it gets a new pair and the unused token is revoked, so one live token remains. An expired token is `UNAUTHENTICATED`; a suspended or closed account is `ACCOUNT_DISABLED` and its family is revoked |
 | POST | `/v1/auth/logout` | `{refreshToken}` → 204; revokes the token's family. Always 204, also for an unknown token |
 | GET/PATCH | `/v1/me` | Profile, language, time and calendar display, `roles`, `capabilities`, `version`. GET has no `ETag`: roles and capabilities change without a new version, so it must never be answered with `304`. Send `If-Match: "<version>"` on PATCH to reject a concurrent edit (`PRECONDITION_FAILED`, matching as in §1.6). `firstName` and `lastName` lose surrounding space (Unicode: also no-break spaces and invisible format characters), then must be 1–60 characters with no control or invisible formatting characters, `<` or `>`; else `VALIDATION_FAILED` with `errors[{field}]` |
-| PUT | `/v1/me/devices/{deviceId}` | Register a push token |
+| PUT | `/v1/me/devices/{deviceId}` | Register a push token `{platform, pushToken?, appVersion?}`. Without `pushToken` the stored one is kept; `""` removes it (messages turned off on the phone). A token belongs to one account and device: registering it takes it away from any other. Signing out removes it |
+| GET | `/v1/me/messages` | The inbox, newest first: `{items: [Message], nextCursor?, unread}` (§3.13) |
+| POST | `/v1/me/messages/read` | `{upTo}`: the id of the newest message seen; marks it and all older ones read → 204 |
+| GET/PATCH | `/v1/me/message-settings` | `{routeAlerts, reminders, news}`: booleans (§3.13) |
 | GET/POST/DELETE | `/v1/me/trusted-contacts` | Trusted contacts |
 | GET/POST/DELETE | `/v1/me/saved-places` | Saved places |
-| GET/POST/PATCH/DELETE | `/v1/me/saved-routes` | Saved routes and **route alerts** (each saved route has an `alertsEnabled` flag) |
+| GET/POST | `/v1/me/saved-routes`, GET/PATCH/DELETE `/v1/me/saved-routes/{id}` | Saved routes and **route alerts** (§3.4) |
 | POST | `/v1/me/consents` | Record consent grants and withdrawals. A `TERMS` or `PRIVACY` grant must name the current document version (`/v1/app-config` `policies`), else `VALIDATION_FAILED` with `errors[{field: "grants[i].documentVersion"}]` |
 | POST | `/v1/me/data-export`, `/v1/me/deletion-request` | Data subject rights |
 | GET | `/dev/v1/sms-inbox?phone=` | **Local and test only** (`condoride.sms.provider=dev-inbox`; the application refuses to start with it unless the `local` or `test` profile is active, and the path is public only while the inbox exists). The last SMS sent to a number, so sign-in can be exercised without an SMS aggregator. Not in the OpenAPI document |
@@ -119,7 +122,7 @@ Shapes: bilingual names are `nameEn` / `nameAm`; points are `{lat, lng}`; route 
 |---|---|---|
 | POST | `/v1/rides/search` | **Browse rides**: filters `tab=NEW\|SCHEDULED\|DEPARTING_SOON\|ON_THE_WAY\|AVAILABLE_SEATS` (§3.2) |
 | POST | `/v1/rides/smart-search` | **Smart search**: ranked published and active rides with trade-off explanations |
-| GET | `/v1/rides/smart-search/{searchId}` | Refresh Smart search results (rides may have changed since the original search) |
+| GET | `/v1/rides/smart-search/{searchId}` | The same search again with its stored criteria: ranked anew, under a new `searchId` (§3.3) |
 | GET | `/v1/rides/{rideId}` | Ride details for a passenger: route, section, fare, seats, whether and why not it can be booked; for rides on their way also waiting time and ETA (§3.2.1) |
 | GET | `/v1/rides/{rideId}/stops` | Planned stops with this ride's pickups and drop-offs and free seats (§3.2.1). Planned times only; estimates are in `live` |
 | GET | `/v1/rides/{rideId}/live` | **Follow a ride** → RideLive. For its driver and for passengers with an active booking on it; `NOT_FOUND` for everybody else. 60 per user and minute |
@@ -131,7 +134,7 @@ Shapes: bilingual names are `nameEn` / `nameAm`; points are `{lat, lng}`; route 
 - `waitsUntil`: until when the driver waits at the stop for missing passengers; absent until the vehicle arrives.
 - An ended ride has its status, no position and no stops. Poll every 10–15 s when the WebSocket (§3.12) is not connected.
 
-Route alerts are managed through `/v1/me/saved-routes` (§2.1). When a matching ride is published, the system sends a push notification (and SMS fallback) to the passenger.
+Route alerts are managed through `/v1/me/saved-routes` (§2.1). When a matching ride is published, the passenger gets a message (§3.13).
 
 ### 2.4 Bookings and payments (passenger)
 
@@ -539,7 +542,7 @@ Request: `{ "criteria": {…}, "tab": "DEPARTING_SOON", "limit": 20, "cursor": "
 - **`conditionalDeparture`** is present exactly for `CONDITIONAL` departures that have not started, with one or both of `minimumPassengers` and `minimumJourneyRevenue`. Show it before booking: passengers must never discover the condition later.
 - **`driver.rating`** is the average of the stars with one decimal, absent while the driver has fewer than 5 ratings.
 - **`reasons`**: `PICKUP_IN_WINDOW` or `ARRIVES_IN_WINDOW`, `WALK_<metres>M` (to the pickup), `CHEAPEST` (when fares differ), `FILLS_MINIMUM` (these seats complete the minimum of a conditional ride). Ignore unknown ones.
-- **No results**: `items` is empty and `emptyState` is `{ "code": "NO_MATCH", "actions": ["WIDEN_WINDOW", "INCREASE_WALK"] }`, with only the actions that can still help: in `ON_THE_WAY`, `WIDEN_WINDOW` only when the window starts later than now. `SMART_SEARCH` and `CREATE_ROUTE_ALERT` join them in M5.
+- **No results**: `items` is empty and `emptyState` is `{ "code": "NO_MATCH", "actions": ["WIDEN_WINDOW", "INCREASE_WALK"] }`, with only the actions that can still help: in `ON_THE_WAY`, `WIDEN_WINDOW` only when the window starts later than now. `CREATE_ROUTE_ALERT` comes first when both ends are places (an alert cannot be made from a point).
 - **Paging**: send the same `criteria` and `tab` with `cursor`; a cursor for other criteria, or of another user, is `VALIDATION_FAILED`. All pages follow the order of the first one and share its `searchId`, so nothing is repeated or skipped. Seats, fares and validity are read again, and a ride that can no longer be booked is dropped, so a page may end the list early. A ride that has started since then comes as `EN_ROUTE_RIDE` if it can be joined, except in `DEPARTING_SOON` and `SCHEDULED`. One search pages through at most 100 rides.
 
 **Rides on their way** (`EN_ROUTE_RIDE`). Booking one asks the driver, who has to accept (§3.5, §3.11). The item has the same members, plus
@@ -577,79 +580,51 @@ A place where this ride does not collect, or does not drop off after the pickup,
 
 ### 3.3 Smart search — `POST /v1/rides/smart-search`
 
-Request: `{ "criteria": {…} }`
+Request: `{ "criteria": {…}, "limit": 20, "cursor": "…" }`. Criteria, paging, limits and the answer are those of Browse (§3.2) without a tab: published rides and rides on their way together, with the same hard filters and the same order. Each item has, in addition:
 
 ```json
-{
-  "searchId": "0193…",
-  "items": [{
-    "candidateType": "PUBLISHED_RIDE",
-    "rideId": "0193…",
-    "route": { "code": "AYT-BOL", "name": "Ayat → Bole", "direction": "OUTBOUND" },
-    "pickup": { "placeId": "…", "name": "Ayat Site 2 Gate 3", "walkMeters": 240, "plannedDepartureAt": "2026-12-08T04:25:00Z" },
-    "dropoff": { "placeId": "…", "name": "Bole Medhanialem", "walkMeters": 380, "plannedArrivalAt": "2026-12-08T05:10:00Z" },
-    "vehicle": { "category": "CAR", "colour": "White", "model": "Toyota Vitz", "plateMasked": "3-A••••7" },
-    "driver": { "firstName": "Dawit", "rating": 4.8, "verified": true },
-    "seatsAvailable": 3,
-    "seatsAvailableOnRequestedSections": 3,
-    "farePerSeat": { "amountMinor": 9000, "currency": "ETB" },
-    "total": { "amountMinor": 18000, "currency": "ETB" },
-    "paymentMethods": ["CASH", "GATEWAY"],
-    "enRoute": {
-      "isEnRoute": false,
-      "waitingTimeMinutes": null,
-      "estimatedPickupAt": null,
-      "stopsAway": null
-    },
-    "score": 0.92,
-    "reasons": ["PICKUP_IN_WINDOW", "SAME_ROUTE", "WALK_240M", "CHEAPEST"],
-    "tradeOffs": []
-  }],
-  "emptyState": null,
-  "nextCursor": null
-}
+"score": 0.92,
+"reasons": ["BEST_MATCH", "PICKUP_IN_WINDOW", "WALK_240M", "CHEAPEST"],
+"tradeOffs": ["LEAVES_12_MIN_LATER"]
 ```
 
-Smart search returns the same item shape as Browse but with richer ranking (`score`, `reasons[]`, `tradeOffs[]`). Results include both published and active rides. Active rides carry `enRoute` data with waiting time and ETA.
-
-- When there are no results, `emptyState` is `{ "code": "NO_MATCH", "actions": ["CREATE_ROUTE_ALERT", "WIDEN_WINDOW"] }`. The app offers to save the criteria as a route alert.
+- **`score`**: 0–1, two decimals, only for comparing the results of one search.
+- **`reasons`** beyond those of §3.2: `BEST_MATCH` (the first result, when there are at least two), `RELIABLE_DRIVER` (on-time rate of 0.9 or more from at least 10 completed rides).
+- **`tradeOffs`** compare with what was asked for, and with the best value among the results. At most 3, the most important first: `LEAVES_<n>_MIN_EARLIER` / `LEAVES_<n>_MIN_LATER` (5 minutes or more from the wanted time; for `ARRIVE_BY` `ARRIVES_<n>_MIN_EARLIER`), `WALK_<metres>M` (300 m or more to the pickup, and more than the least), `COSTS_<santim>_MORE` (per seat, than the cheapest), `ONLY_WITH_<n>_RIDERS` (conditional, still short of its minimum), `NEEDS_DRIVER_APPROVAL` (on its way). Ignore unknown ones.
+- A walk is either a reason or a trade-off, never both.
+- **`GET /v1/rides/smart-search/{searchId}`** runs the stored criteria again. `NOT_FOUND` for another passenger's search, a Browse search or one that has been purged; `VALIDATION_FAILED` on `criteria.window.end` once its window is over. Points were stored to about 100 m, so an app that still has the exact criteria should send them again instead. It takes `limit`; a `nextCursor` of its answer is sent as `cursor` together with the `searchId` of that answer.
 - **No driver dispatch.** Smart search ranks existing rides; it does not contact or dispatch drivers. **Nothing in this response is a booking.** **[AGREED]**
 
 ### 3.4 Route alerts
 
-Route alerts are saved routes with `alertsEnabled: true`, managed through the `/v1/me/saved-routes` endpoints.
+A saved route is a pair of stops with days and a time of day; with `alertsEnabled` it is a route alert. It names places, not a platform route: several routes can serve the same way, and one that no route serves yet is exactly what operations wants to know.
 
-**Create a route alert — `POST /v1/me/saved-routes`**
-
-```json
-{
-  "originPlaceId": "0193…",
-  "destinationPlaceId": "0194…",
-  "daysOfWeek": 31,
-  "windowStart": "04:00:00",
-  "windowEnd": "05:00:00",
-  "alertsEnabled": true
-}
-```
-
-Response `201`:
+`POST /v1/me/saved-routes`
 
 ```json
 {
-  "id": "0193…",
-  "originPlaceId": "0193…",
-  "destinationPlaceId": "0194…",
-  "daysOfWeek": 31,
-  "windowStart": "04:00:00",
-  "windowEnd": "05:00:00",
-  "alertsEnabled": true,
-  "createdAt": "2026-12-08T03:30:00Z"
+  "originPlaceId": "0193…", "destinationPlaceId": "0194…",
+  "daysOfWeek": 31, "windowStart": "07:00", "windowEnd": "08:30",
+  "seats": 1, "maxWalkMeters": 500, "alertsEnabled": true
 }
 ```
 
-When a matching ride is published, the system evaluates active route alerts and sends push (and SMS fallback) notifications. The notification includes the ride summary and a deep link to the ride detail or booking screen.
+→ `201` **SavedRoute** = `{id, origin: {placeId, nameEn, nameAm}, destination: {…}, daysOfWeek, windowStart, windowEnd, seats, maxWalkMeters, alertsEnabled, nextRides, createdAt, version}`.
 
-Operations sees aggregated unfulfilled-alert data to identify underserved routes and times and recruit drivers.
+- `daysOfWeek` 1–127, bit 0 = Monday. Times are the clock in Addis Ababa, `HH:mm`, end after start (a window does not cross midnight). `seats` 1–60, default 1; `maxWalkMeters` 0–2000, default 500; `alertsEnabled` default `true`.
+- `nextRides` = `{count, day}`: how many rides can be booked on the next day of the alert that is not over (today or later, within 7 days). Absent when alerts are off. Only in `GET` answers, which therefore have no `ETag` (it changes without a new version); `If-Match` takes `version`.
+- `GET /v1/me/saved-routes` → a plain array, oldest first. At most 20 per passenger, and the same way, days and window only once: otherwise `INVALID_STATE`, and `detail` says which.
+- `PATCH` takes the members of the request, all optional, and `If-Match` (§1.6). `DELETE` → 204, also when it is gone already.
+
+**When a message is sent.** A ride matches when Browse would show it to this passenger for that day, window, seats and walk; the time compared is the pickup at the passenger's stop. Rides are looked at when they are published, when they start (then with the estimated pickup), and when seats become free again.
+
+- Once per alert and ride, and once per alert and recurring schedule: a driver's weekday schedule is one message, not one a day.
+- Rides published together are one message: `count` and the first of them.
+- Only rides that depart today or within the next 14 calendar days when they are looked at (one published further ahead is not told later), and never the passenger's own ride or one they have booked.
+- A passenger who already has a booking that overlaps in time is not told about that ride.
+- Nothing is booked or held. The message opens the ride (one) or the search for that day (several).
+
+Operations sees unfulfilled alerts to find underserved routes and times (M5c).
 
 ### 3.5 Create a booking — `POST /v1/bookings` **(I)**
 
@@ -970,6 +945,24 @@ STOMP 1.2 over WebSocket at `/ws`, text frames. The `CONNECT` frame carries `Aut
 - A refusal is an `ERROR` frame whose `message` header and body are a code (`UNAUTHENTICATED`, `FORBIDDEN`, `MALFORMED_REQUEST`, `INTERNAL_ERROR`), and the connection is closed. Close code `4401`: the access token has expired; refresh it and connect again.
 - A passenger who may no longer follow the ride stops receiving positions within 30 seconds, without a message.
 - Trip-share viewers follow with the share links (later).
+
+### 3.13 Messages (notifications)
+
+**Message** = `{id, type, category, title, body, target?, createdAt, read}`. `title` and `body` are written by the server in the user's language and time display at the time of reading. Ignore a `type` you do not know, and still show its text.
+
+| `category` | Types | Can be turned off |
+|---|---|---|
+| `BOOKING` | `BOOKING_CONFIRMED`, `JOIN_ACCEPTED`, `JOIN_DECLINED`, `JOIN_EXPIRED`, `RIDE_CANCELLED`, `RIDE_NOT_OPERATED` | no |
+| `DRIVING` | `JOIN_REQUESTED`, `SEAT_BOOKED`, `SEAT_CANCELLED`, `RIDE_NOT_OPERATED_DRIVER` | no |
+| `ACCOUNT` | `DRIVER_APPROVED`, `DRIVER_CHANGES_REQUESTED`, `DRIVER_REJECTED`, `DRIVER_SUSPENDED`, `DOCUMENT_REJECTED`, `DOCUMENT_EXPIRING`, `DOCUMENT_EXPIRED`, `CASH_PAUSED`, `CASH_RESTORED` | no |
+| `ROUTE_ALERT` | `ROUTE_ALERT_MATCHED` | `routeAlerts` |
+| `REMINDER` | M5b | `reminders` |
+| `NEWS` | later; off unless turned on | `news` |
+
+- `target` = `{kind, id, query?}` says what a tap opens: `BOOKING`, `RIDE` (with `query.pickup`, `query.dropoff`, `query.seats`), `SAVED_ROUTE` (with `query.day`), `DRIVER_RIDE`, `DRIVER_APPLICATION`, `DRIVER_WALLET`. A target that is gone answers `NOT_FOUND`; the message stays.
+- A category that is off sends nothing to the phone; its messages still appear in the inbox.
+- **Push** = `{title, body, data: {type, messageId, target}}`. Its text is general ("A ride for your alert is available"), without stop names, people, amounts or booking codes: it passes through Google's and Apple's servers and shows on a locked screen. The app reads the message itself after the tap.
+- Users see messages for 12 months.
 
 ## 4. Error code catalogue (core)
 

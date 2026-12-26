@@ -40,7 +40,7 @@ ride.rides ─< booking.bookings ─< booking.booking_travellers
 booking.bookings ─< booking.booking_segment_allocations >─ ride.ride_segments
 booking.recurring_seat_bookings ─< booking.bookings ; booking.recurring_seat_booking_skips
 demand.match_searches ; demand.route_alert_matches
-passenger.saved_routes ─> geo.routes                                   -- route alerts
+passenger.saved_routes ─> geo.places (origin, destination)             -- route alerts
 pricing.fare_tables ─< pricing.fare_table_entries ; pricing.distance_fare_rules ; pricing.directional_pricing_rules ; pricing.commission_rules ; pricing.fare_quotes
 payment.payment_intents ─< payment.payment_intent_targets ; payment.provider_events ; payment.refunds ; payment.payouts
 ledger.ledger_accounts ─< ledger.ledger_postings >─ ledger.ledger_journals ; ledger.account_balances ; ledger.wallet_holds (later)
@@ -115,6 +115,7 @@ CREATE TABLE identity.user_devices (
   last_seen_at timestamptz,
   UNIQUE (user_id, device_id)
 );
+CREATE UNIQUE INDEX ON identity.user_devices (push_token) WHERE push_token IS NOT NULL;  -- ★ V22; a token belongs to one account and device
 
 CREATE TABLE identity.consents (
   id            uuid PRIMARY KEY,
@@ -202,21 +203,20 @@ CREATE TABLE passenger.saved_places (
   location geography(Point,4326), private_note_enc bytea,     -- e.g. block/house: encrypted, never shared
   created_at timestamptz NOT NULL DEFAULT now()
 );
-CREATE TABLE passenger.saved_routes (                          -- route alerts: notify when a matching ride is published
+CREATE TABLE passenger.saved_routes (                          -- V23; with alerts_enabled: a route alert
   id uuid PRIMARY KEY, user_id uuid NOT NULL REFERENCES identity.users(id),
-  route_id uuid NOT NULL REFERENCES geo.routes(id),            -- ★ always a platform-defined route
-  preferred_pickup_place_id uuid REFERENCES geo.places(id),    -- preferred stop within the route; null = any pickup stop
-  preferred_dropoff_place_id uuid REFERENCES geo.places(id),   -- preferred stop within the route; null = any dropoff stop
+  origin_place_id uuid NOT NULL REFERENCES geo.places(id),     -- places, not a route: several routes can serve one way, or none yet
+  destination_place_id uuid NOT NULL REFERENCES geo.places(id),
   days_of_week smallint NOT NULL CHECK (days_of_week BETWEEN 1 AND 127),   -- bitmask Mon=1..Sun=64
-  window_start time NOT NULL, window_end time NOT NULL,
-  seats smallint NOT NULL DEFAULT 1 CHECK (seats > 0),
+  window_start time NOT NULL, window_end time NOT NULL CHECK (window_end > window_start),   -- clock in Addis Ababa
+  seats smallint NOT NULL DEFAULT 1 CHECK (seats BETWEEN 1 AND 60),
+  max_walk_m smallint NOT NULL CHECK (max_walk_m BETWEEN 0 AND 2000),
   alerts_enabled boolean NOT NULL DEFAULT true,
-  notify_channels text[] NOT NULL DEFAULT '{IN_APP,PUSH}',     -- which channels to use for alerts
-  status text NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE','PAUSED','DELETED')),
-  created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (user_id, route_id, days_of_week, window_start)      -- ★ no duplicate alerts for same route/window
+  created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), version int NOT NULL DEFAULT 0,
+  CHECK (origin_place_id <> destination_place_id),
+  UNIQUE (user_id, origin_place_id, destination_place_id, days_of_week, window_start, window_end)   -- ★ no duplicate alerts
 );
-CREATE INDEX ON passenger.saved_routes (route_id, days_of_week) WHERE status = 'ACTIVE' AND alerts_enabled = true;
+CREATE INDEX ON passenger.saved_routes (origin_place_id, destination_place_id) WHERE alerts_enabled;
 CREATE TABLE passenger.trusted_contacts (
   id uuid PRIMARY KEY, user_id uuid NOT NULL REFERENCES identity.users(id),
   name text NOT NULL, phone_e164 text NOT NULL, auto_share boolean NOT NULL DEFAULT false,
@@ -839,25 +839,28 @@ CREATE TABLE demand.match_searches (            -- V15; analytics + paging; purg
   path text NOT NULL CHECK (path IN ('BROWSE','SMART_SEARCH')),
   criteria jsonb NOT NULL,                       -- {tab, criteria} with the window used; exact points rounded to 3 decimals (about 100 m)
   weights_version int, result_count int NOT NULL CHECK (result_count >= 0),
-  top_results jsonb,                             -- ride ids, best first (at most 100): the order every page follows
+  top_results jsonb,                             -- [{rideId, score}], best first (at most 100): the order and scores every page follows
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX ON demand.match_searches (created_at);
 CREATE INDEX ON demand.match_searches (passenger_user_id);
 
-CREATE TABLE demand.route_alert_matches (        -- M5; tracks which ride publications triggered which route alerts
+CREATE TABLE demand.route_alert_matches (        -- V23; a ride found for a route alert, whether or not a message was due
   id uuid PRIMARY KEY,
-  saved_route_id uuid NOT NULL REFERENCES passenger.saved_routes(id),
+  saved_route_id uuid NOT NULL REFERENCES passenger.saved_routes(id) ON DELETE CASCADE,
   ride_id uuid NOT NULL REFERENCES ride.rides(id),
+  schedule_id uuid,                                    -- the ride's recurring schedule: one message per alert and schedule
   passenger_user_id uuid NOT NULL,
-  matched_at timestamptz NOT NULL DEFAULT now(),
-  notification_sent boolean NOT NULL DEFAULT false,
-  notification_sent_at timestamptz,
-  booking_id uuid REFERENCES booking.bookings(id),     -- set if the passenger booked after this alert
-  UNIQUE (saved_route_id, ride_id)                      -- ★ no duplicate alerts for the same ride
+  departure_at timestamptz NOT NULL,                   -- pickup at the passenger's stop
+  pickup_place_id uuid NOT NULL, dropoff_place_id uuid NOT NULL,
+  matched_at timestamptz NOT NULL,
+  status text NOT NULL CHECK (status IN ('PENDING','NOTIFIED','SKIPPED')),   -- SKIPPED: this schedule was announced before, or the ride no longer suits the alert (full, cancelled, alert off or changed); PENDING again when a seat becomes free
+  notified_at timestamptz,                             -- set exactly when NOTIFIED
+  UNIQUE (saved_route_id, ride_id)                     -- ★ no duplicate alerts for the same ride
 );
-CREATE INDEX ON demand.route_alert_matches (ride_id) WHERE notification_sent = false;
-CREATE INDEX ON demand.route_alert_matches (passenger_user_id, matched_at DESC);
+CREATE INDEX ON demand.route_alert_matches (matched_at) WHERE status = 'PENDING';
+CREATE INDEX ON demand.route_alert_matches (saved_route_id, schedule_id);
+CREATE INDEX ON demand.route_alert_matches (ride_id);
 ```
 
 ## 10. Pricing
@@ -1283,17 +1286,31 @@ CREATE TABLE reward.referrals (
 ## 15. Notification, safety, admin, platform
 
 ```sql
-CREATE TABLE notification.messages (
-  id uuid PRIMARY KEY, user_id uuid NOT NULL, event_type text NOT NULL,
-  channel text NOT NULL CHECK (channel IN ('IN_APP','PUSH','SMS')), language text NOT NULL,
-  template_key text NOT NULL, params jsonb NOT NULL,
-  status text NOT NULL CHECK (status IN ('PENDING','SENT','DELIVERED','FAILED','READ')),
-  attempts smallint NOT NULL DEFAULT 0, provider_ref text, cost_minor bigint,
-  dedupe_key text UNIQUE, created_at timestamptz NOT NULL DEFAULT now(), sent_at timestamptz
+CREATE TABLE notification.messages (              -- V22; the inbox: one row per user and event
+  id uuid PRIMARY KEY, user_id uuid NOT NULL REFERENCES identity.users(id),
+  type text NOT NULL, category text NOT NULL,
+  params jsonb NOT NULL,                           -- ids, times and place names for the text; never a phone number, PIN or anything typed
+  target jsonb,
+  dedupe_key text NOT NULL UNIQUE,                 -- ★ an event delivered twice is one message
+  created_at timestamptz NOT NULL, read_at timestamptz
 );
-CREATE TABLE notification.preferences (
-  user_id uuid NOT NULL, category text NOT NULL, channel text NOT NULL, enabled boolean NOT NULL,
-  PRIMARY KEY (user_id, category, channel)
+CREATE INDEX ON notification.messages (user_id, created_at DESC, id DESC);
+CREATE INDEX ON notification.messages (user_id) WHERE read_at IS NULL;
+CREATE TABLE notification.deliveries (            -- V22; what went to a phone, and how often it was tried
+  id uuid PRIMARY KEY, message_id uuid NOT NULL REFERENCES notification.messages(id) ON DELETE CASCADE,
+  channel text NOT NULL CHECK (channel IN ('PUSH','SMS')),
+  device_id text,                                  -- PUSH only
+  status text NOT NULL CHECK (status IN ('PENDING','SENT','FAILED','EXPIRED')),
+  attempts smallint NOT NULL DEFAULT 0, next_attempt_at timestamptz NOT NULL, expires_at timestamptz NOT NULL,
+  provider_ref text,                               -- PUSH: the ticket, until its receipt has been read
+  error_code text, sms_segments smallint, sent_at timestamptz, created_at timestamptz NOT NULL
+);
+CREATE INDEX ON notification.deliveries (next_attempt_at) WHERE status = 'PENDING';
+CREATE INDEX ON notification.deliveries (message_id);
+CREATE INDEX ON notification.deliveries (sent_at) WHERE status = 'SENT' AND channel = 'PUSH' AND provider_ref IS NOT NULL;  -- receipts to read
+CREATE TABLE notification.preferences (           -- V22; no row: the default of the category
+  user_id uuid NOT NULL REFERENCES identity.users(id), category text NOT NULL, enabled boolean NOT NULL,
+  PRIMARY KEY (user_id, category)
 );
 
 CREATE TABLE safety.ratings (                       -- migration V18; passengers rate drivers, the other way later

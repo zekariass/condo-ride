@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
-import type { EmptyAction, RideResult, SearchTab } from '@/api/booking-types';
+import type { SearchEmptyAction } from '@/api/alert-types';
+import type { RideResult, SearchTab } from '@/api/booking-types';
 import { useRideSearch } from '@/api/bookings';
 import { Loading, Notice } from '@/components/driver/parts';
+import { AlertOffer } from '@/components/alerts/parts';
 import { StepScreen } from '@/components/driver/step-screen';
 import { RideCard } from '@/components/riding/parts';
 import { LoadFailed } from '@/components/trips/parts';
@@ -18,14 +20,17 @@ import { useDevParams } from '@/trips/dev-params';
 import { useNow, usePull } from '@/trips/hooks';
 import { nameOf } from '@/trips/texts';
 
-/** P05 Rides found (Figma 16:123, 77:184, 77:231, 77:270). */
+/**
+ * P05 Rides found (Figma 16:123, 77:184, 77:231, 77:270, 87:2, 87:116). "All" is the smart search, the other tabs
+ * browse. `alert`: the search came from a route alert, so none is offered.
+ */
 export default function Results() {
-  const { search } = useLocalSearchParams<{ search?: string }>();
+  const { search, alert } = useLocalSearchParams<{ search?: string; alert?: string }>();
   const dev = useDevParams();
-  return <Found key={`${search ?? ''}${dev.link ?? ''}`} initial={search} />;
+  return <Found key={`${search ?? ''}${dev.link ?? ''}`} initial={search} hasAlert={!!alert} />;
 }
 
-function Found({ initial }: { initial?: string }) {
+function Found({ initial, hasAlert }: { initial?: string; hasAlert: boolean }) {
   const i18n = useI18n();
   const { m, language } = i18n;
   const router = useRouter();
@@ -34,7 +39,7 @@ function Found({ initial }: { initial?: string }) {
   // The window starts now, so it is worked out once per search and not at every render.
   const [{ search, criteria }, setAsked] = useState(() => asked(fromParam(initial, new Date())));
   const [tab, setTab] = useState<SearchTab | undefined>(TABS.find((name) => name === dev.open));
-  const query = useRideSearch(criteria, tab);
+  const query = useRideSearch(criteria, tab ?? 'SMART');
   const pull = usePull(query.refetch);
 
   const pages = query.data?.pages ?? [];
@@ -50,8 +55,12 @@ function Found({ initial }: { initial?: string }) {
       params: { id: ride.rideId, pickup: ride.pickup.placeId, dropoff: ride.dropoff.placeId, seats: String(search.seats), searchId },
     });
 
+  // An alert is for two places; both ends are, however the search was made.
+  const alertable = !hasAlert && !!search.from && !!search.to;
+  const createAlert = () => router.push({ pathname: '/riding/alert', params: { search: toParam(search) } });
+
   const tabName: Partial<Record<SearchTab, string>> = { ON_THE_WAY: m.join.onTheWay, DEPARTING_SOON: m.riding.tabSoon, SCHEDULED: m.riding.tabScheduled, NEW: m.riding.tabNew };
-  const widenLabel = (action: EmptyAction, wider: RideSearch) =>
+  const widenLabel = (action: SearchEmptyAction, wider: RideSearch) =>
     action === 'INCREASE_WALK'
       ? interpolate(m.riding.walkUpTo, { distance: interpolate(m.riding.km, { count: wider.walkMeters / 1000 }) })
       : wider.days === 1
@@ -89,19 +98,20 @@ function Found({ initial }: { initial?: string }) {
         <>
           {query.isError ? <Notice tone="warning" icon="wifiOff" body={m.common.offline} /> : null}
           {rides.map(({ ride, searchId }) => (
-            <RideCard key={ride.rideId} ride={ride} now={now} onPress={() => open(ride, searchId)} />
+            <RideCard key={ride.rideId} ride={ride} now={now} anyTime={!search.time || !!search.until} onPress={() => open(ride, searchId)} />
           ))}
           {query.hasNextPage ? <Button variant="soft" label={m.trips.more} loading={query.isFetchingNextPage} onPress={() => void query.fetchNextPage()} /> : null}
+          {alertable ? <AlertOffer onPress={createAlert} /> : null}
         </>
       ) : query.isError ? (
         <LoadFailed title={m.riding.resultsFailed} error={query.error} busy={query.isFetching} onRetry={() => void query.refetch()} />
       ) : query.isPending ? (
         <Loading />
       ) : (
-        <Nothing tab={tab} onAll={() => setTab(undefined)}>
-          {(pages[0]?.emptyState?.actions ?? []).map((action, i) => {
+        <Nothing tab={tab} onAll={() => setTab(undefined)} onAlert={alertable ? createAlert : undefined}>
+          {(pages[0]?.emptyState?.actions ?? []).filter((action) => action !== 'CREATE_ROUTE_ALERT').map((action, i) => {
             const wider = widened(search, action);
-            return wider ? <Button key={action} variant={i === 0 ? 'secondary' : 'soft'} label={widenLabel(action, wider)} onPress={() => widen(wider)} /> : null;
+            return wider ? <Button key={action} variant={i === 0 && !alertable ? 'secondary' : 'soft'} label={widenLabel(action, wider)} onPress={() => widen(wider)} /> : null;
           })}
         </Nothing>
       )}
@@ -113,20 +123,22 @@ function asked(search: RideSearch) {
   return { search, criteria: criteriaOf(search, new Date()) };
 }
 
-/** In a tab the first thing to try is all rides; widening the search comes after that. */
-function Nothing({ tab, onAll, children }: { tab?: SearchTab; onAll: () => void; children: React.ReactNode }) {
+/** In a tab the first thing to try is all rides. Otherwise it is to be told when there is one, then a wider search. */
+function Nothing({ tab, onAll, onAlert, children }: { tab?: SearchTab; onAll: () => void; onAlert?: () => void; children: React.ReactNode }) {
   const { m } = useI18n();
   if (tab) {
     return (
       <>
         <EmptyState icon="car" title={m.riding.noneTabTitle} body={m.riding.noneTabBody} />
         <Button variant="secondary" label={m.riding.seeAll} onPress={onAll} />
+        {onAlert ? <Button variant="soft" label={m.alerts.tellMe} onPress={onAlert} /> : null}
       </>
     );
   }
   return (
     <>
-      <EmptyState icon="car" title={m.riding.noneTitle} body={m.riding.noneBody} />
+      <EmptyState icon="car" title={m.riding.noneTitle} body={onAlert ? m.alerts.noRidesBody : m.riding.noneBody} />
+      {onAlert ? <Button variant="secondary" label={m.alerts.tellMe} onPress={onAlert} /> : null}
       {children}
     </>
   );

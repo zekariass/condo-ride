@@ -7,6 +7,7 @@ import type { HeldQuote } from '@/riding/quote';
 import { useSession } from '@/session/session';
 
 import type { Booking, NewBooking, NewRating, QuoteRequest, RideDetails, SearchCriteria, SearchTab } from './booking-types';
+import type { FoundPage } from './alert-types';
 import { api, clockOffset, unwrap } from './client';
 import { queryClient } from './queries';
 import { runApi } from './runs';
@@ -40,6 +41,8 @@ export const bookingApi = {
 
   search: (criteria: SearchCriteria, tab?: SearchTab, cursor?: string) =>
     unwrap(api.POST('/v1/rides/search', { body: { criteria, limit: RESULTS, ...(tab ? { tab } : {}), ...(cursor ? { cursor } : {}) } })),
+  smartSearch: (criteria: SearchCriteria, cursor?: string) =>
+    unwrap(api.POST('/v1/rides/smart-search', { body: { criteria, limit: RESULTS, ...(cursor ? { cursor } : {}) } })),
   ride: (rideId: string, section: Section) => unwrap(api.GET('/v1/rides/{rideId}', { params: { path: { rideId }, query: section } })),
   timeline: (id: string) => unwrap(api.GET('/v1/routes/{id}/timeline', { params: { path: { id }, query: { days: 2 } } })),
 
@@ -71,7 +74,7 @@ export const bookingApi = {
 export const bookingKeys = {
   all: ['passenger'] as const,
   places: (query: string) => ['passenger', 'places', query] as const,
-  search: (criteria: SearchCriteria | null, tab?: SearchTab) => ['passenger', 'search', criteria, tab] as const,
+  search: (criteria: SearchCriteria | null, tab?: SearchTab | 'SMART') => ['passenger', 'search', criteria, tab] as const,
   rides: ['passenger', 'ride'] as const,
   ride: (id: string, section: Section) => ['passenger', 'ride', id, section] as const,
   timelines: ['passenger', 'timeline'] as const,
@@ -106,11 +109,17 @@ export function usePlaces(query: string) {
   });
 }
 
-/** Another page keeps the criteria and the tab; changing either is another key, so it starts without a cursor. */
-export function useRideSearch(criteria: SearchCriteria | null, tab?: SearchTab) {
+/**
+ * Another page keeps the criteria and the tab; changing either is another key, so it starts without a cursor. `SMART`:
+ * every ride that fits, with what speaks for it and what is different from what was asked for.
+ */
+export function useRideSearch(criteria: SearchCriteria | null, tab?: SearchTab | 'SMART') {
   return useInfiniteQuery({
     queryKey: bookingKeys.search(criteria, tab),
-    queryFn: ({ pageParam }) => bookingApi.search(criteria as SearchCriteria, tab, pageParam),
+    queryFn: async ({ pageParam }): Promise<FoundPage> => {
+      const wanted = criteria as SearchCriteria;
+      return tab === 'SMART' ? bookingApi.smartSearch(wanted, pageParam) : bookingApi.search(wanted, tab, pageParam);
+    },
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (page) => page.nextCursor ?? undefined,
     enabled: criteria !== null,

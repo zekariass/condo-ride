@@ -10,6 +10,7 @@ import com.condoride.jooq.identity.tables.RefreshTokens;
 import com.condoride.jooq.identity.tables.StaffMfaChallenges;
 import com.condoride.jooq.identity.tables.StaffRoleAssignments;
 import com.condoride.jooq.identity.tables.StaffSessions;
+import com.condoride.jooq.identity.tables.UserDevices;
 
 import org.jooq.Index;
 import org.jooq.OrderField;
@@ -39,4 +40,5 @@ public class Indexes {
     public static final Index STAFF_ROLE_ASSIGNMENTS_UQ = Internal.createIndex(DSL.name("staff_role_assignments_uq"), StaffRoleAssignments.STAFF_ROLE_ASSIGNMENTS, new OrderField[] { StaffRoleAssignments.STAFF_ROLE_ASSIGNMENTS.STAFF_ID, StaffRoleAssignments.STAFF_ROLE_ASSIGNMENTS.ROLE, StaffRoleAssignments.STAFF_ROLE_ASSIGNMENTS.SCOPE_TYPE, StaffRoleAssignments.STAFF_ROLE_ASSIGNMENTS.SCOPE_ID }, true);
     public static final Index STAFF_SESSIONS_EXPIRES_IDX = Internal.createIndex(DSL.name("staff_sessions_expires_idx"), StaffSessions.STAFF_SESSIONS, new OrderField[] { StaffSessions.STAFF_SESSIONS.EXPIRES_AT }, false);
     public static final Index STAFF_SESSIONS_STAFF_IDX = Internal.createIndex(DSL.name("staff_sessions_staff_idx"), StaffSessions.STAFF_SESSIONS, new OrderField[] { StaffSessions.STAFF_SESSIONS.STAFF_ID }, false);
+    public static final Index USER_DEVICES_PUSH_TOKEN_KEY = Internal.createIndex(DSL.name("user_devices_push_token_key"), UserDevices.USER_DEVICES, new OrderField[] { UserDevices.USER_DEVICES.PUSH_TOKEN }, true);
 }

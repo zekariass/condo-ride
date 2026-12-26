@@ -65,17 +65,23 @@ export function SwitchRow({ title, detail, value, disabled, onChange }: {
           </AppText>
         ) : null}
       </View>
-      <Switch
-        accessibilityLabel={title}
-        accessibilityHint={detail}
-        value={value}
-        disabled={disabled}
-        onValueChange={onChange}
-        trackColor={{ true: colors.teal, false: colors.line }}
-        thumbColor={colors.white}
-        ios_backgroundColor={colors.line}
-      />
+      <Toggle label={title} hint={detail} value={value} disabled={disabled} onChange={onChange} />
     </View>
+  );
+}
+
+export function Toggle({ label, hint, value, disabled, onChange }: { label: string; hint?: string; value: boolean; disabled?: boolean; onChange: (value: boolean) => void }) {
+  return (
+    <Switch
+      accessibilityLabel={label}
+      accessibilityHint={hint}
+      value={value}
+      disabled={disabled}
+      onValueChange={onChange}
+      trackColor={{ true: colors.teal, false: colors.line }}
+      thumbColor={colors.white}
+      ios_backgroundColor={colors.line}
+    />
   );
 }
 

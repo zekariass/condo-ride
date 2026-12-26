@@ -6,11 +6,13 @@ package com.condoride.jooq.ride.tables;
 
 import com.condoride.jooq.booking.tables.Bookings.BookingsPath;
 import com.condoride.jooq.booking.tables.DriverRideEvents.DriverRideEventsPath;
+import com.condoride.jooq.demand.tables.RouteAlertMatches.RouteAlertMatchesPath;
 import com.condoride.jooq.driver.tables.DriverProfiles.DriverProfilesPath;
 import com.condoride.jooq.fleet.tables.VehicleCategories.VehicleCategoriesPath;
 import com.condoride.jooq.fleet.tables.Vehicles.VehiclesPath;
 import com.condoride.jooq.geo.tables.Places.PlacesPath;
 import com.condoride.jooq.geo.tables.RouteVersions.RouteVersionsPath;
+import com.condoride.jooq.passenger.tables.SavedRoutes.SavedRoutesPath;
 import com.condoride.jooq.ride.Indexes;
 import com.condoride.jooq.ride.Keys;
 import com.condoride.jooq.ride.Ride;
@@ -421,6 +423,19 @@ public class Rides extends TableImpl<RidesRecord> {
         return _driverRideEvents;
     }
 
+    private transient RouteAlertMatchesPath _routeAlertMatches;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>demand.route_alert_matches</code> table
+     */
+    public RouteAlertMatchesPath routeAlertMatches() {
+        if (_routeAlertMatches == null)
+            _routeAlertMatches = new RouteAlertMatchesPath(this, null, com.condoride.jooq.demand.Keys.ROUTE_ALERT_MATCHES__ROUTE_ALERT_MATCHES_RIDE_FKEY.getInverseKey());
+
+        return _routeAlertMatches;
+    }
+
     private transient RideServiceLocationsPath _rideServiceLocations;
 
     /**
@@ -484,6 +499,14 @@ public class Rides extends TableImpl<RidesRecord> {
             _rideEarnings = new RideEarningsPath(this, null, com.condoride.jooq.settlement.Keys.RIDE_EARNINGS__RIDE_EARNINGS_RIDE_FKEY.getInverseKey());
 
         return _rideEarnings;
+    }
+
+    /**
+     * Get the implicit many-to-many join path to the
+     * <code>passenger.saved_routes</code> table
+     */
+    public SavedRoutesPath savedRoutes() {
+        return routeAlertMatches().savedRoutes();
     }
 
     /**

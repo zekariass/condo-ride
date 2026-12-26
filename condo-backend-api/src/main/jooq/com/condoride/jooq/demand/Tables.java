@@ -5,6 +5,7 @@ package com.condoride.jooq.demand;
 
 
 import com.condoride.jooq.demand.tables.MatchSearches;
+import com.condoride.jooq.demand.tables.RouteAlertMatches;
 
 
 /**
@@ -17,4 +18,9 @@ public class Tables {
      * The table <code>demand.match_searches</code>.
      */
     public static final MatchSearches MATCH_SEARCHES = MatchSearches.MATCH_SEARCHES;
+
+    /**
+     * The table <code>demand.route_alert_matches</code>.
+     */
+    public static final RouteAlertMatches ROUTE_ALERT_MATCHES = RouteAlertMatches.ROUTE_ALERT_MATCHES;
 }

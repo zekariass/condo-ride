@@ -392,24 +392,24 @@ Time semantics: the pickup lies inside the window for *leave after* (target: its
 | Reliability | Bayesian on-time rate: `(onTime + α) / (rides + α + β)`, prior α=8, β=2 | 0.10 |
 | Occupancy fill | Rewards rides close to minimum conditions or with confirmed passengers | 0.10 |
 
-Browse uses the factors that have data: time, both walks, fare and occupancy fill. Route fit is the same for every ride, on its way or not, and reliability has no history yet; the remaining weights keep their values. For *arrive by*, time fit compares the drop-off. Occupancy fill is the share of the minimum already reached for a conditional ride (of both minimums, the lower share), otherwise, and once a ride has started, confirmed passengers ÷ offered seats.
+Browse and Smart Search use the same factors: time, both walks, fare, reliability and occupancy fill. Route fit is the same for every ride, on its way or not, and is left out. The score shown is divided by the sum of the weights used. Reliability counts the driver's completed rides of the last 90 days; on time means that the ride started at most 5 minutes after its planned departure. For *arrive by*, time fit compares the drop-off. Occupancy fill is the share of the minimum already reached for a conditional ride (of both minimums, the lower share), otherwise, and once a ride has started, confirmed passengers ÷ offered seats.
 
 Each result returns `reasons[]` (for example `PICKUP_IN_WINDOW`, `SAME_ROUTE`, `WALK_250M`, `CHEAPEST`, `FILLS_MINIMUM`) and `tradeOffs[]` (for example `LEAVES_12_MIN_LATER`, `ADDS_4_MIN_DETOUR`). Ties are broken by earlier departure, then a stable random seed per search, to avoid always favouring the same driver. **[AGREED fairness]**
 
 ### 9.6 Route alert matching
 
-When a ride is published (`RidePublished` event), or starts with free seats and en-route booking enabled (`RideStarted`), the system evaluates active route alerts. For a started ride, the time window is compared with the ETA at the passenger's stop, and only stops still ahead count:
+An alert is matched by the search engine itself, so a message never promises what the results do not show. `demand` listens to `RidePublished`, `RideStarted` and the booking events that free seats:
 
-1. Query `passenger.saved_routes` where `status = 'ACTIVE'` and `alerts_enabled = true`, the route matches the ride's route, the day-of-week matches, and the departure falls within the alert's time window.
-2. For each matching alert, check seat availability against the alert's `seats` preference.
-3. Insert a `demand.route_alert_matches` row and dispatch a notification (push + in-app; SMS fallback if push undeliverable).
-4. The notification includes the ride summary, departure time, fare estimate and a deep link to the ride detail for booking.
+1. The ride's pickup and drop-off places, widened by the longest walk (2000 m), select the enabled alerts whose two ends lie within reach. Day and window are compared in Addis Ababa.
+2. The engine reads what this ride offers once; ends, seats, walk, day and window of each alert are then compared in memory, with the engine's own choice of stops. Rules that depend on the passenger (own ride, already booked, overlapping booking) are checked per passenger.
+3. What fits is stored in `demand.route_alert_matches`; `UNIQUE (saved_route_id, ride_id)` makes repeating harmless. A `SKIPPED` match is `PENDING` again when the ride is found again, for example after a seat became free.
+4. The job `route-alert-dispatch` (every 30 s) takes `PENDING` matches older than 20 s, checks the alert as it is now and that the rides can still be booked, and sends one message per alert, however many rides were found together. A ride of a schedule that this alert was told about before is `SKIPPED`.
 
-The same logic runs periodically (every minute) as a catch-up for any alerts that were missed during publishing (network failures, outbox redelivery). Deduplication via `UNIQUE (saved_route_id, ride_id)` prevents duplicate notifications.
+There is no separate catch-up: the outbox delivers an event again until its listener succeeds (§11.1). Matching runs after commit, at most two rides at a time per instance, and never delays publishing.
 
 ### 9.7 Route overlap for route alerts and admin demand analysis (MVP)
 
-For saved routes, a ride matches if both the origin and destination lie within a buffer (default 800 m) of the route geometry and `ST_LineLocatePoint(origin) < ST_LineLocatePoint(destination)`. This also powers the admin demand aggregation views and directional demand analysis.
+For demand analysis (not for messages, §9.6), an alert belongs to a route if both ends lie within a buffer (default 800 m) of the route geometry and `ST_LineLocatePoint(origin) < ST_LineLocatePoint(destination)`. This powers the admin demand views and directional demand analysis.
 
 ### 9.8 Revalidation at booking
 
@@ -491,7 +491,10 @@ Consumers are idempotent: `platform.processed_events(consumer, event_id)` has a 
 | Recurring ride generation (`schedule-generation`) | Hourly | Details below the table. Also generates recurring seat bookings (M3b) |
 | Seat-hold expiry (`hold-expiry`) | 30 s | §10.2 |
 | Driver response deadline expiry (`driver-response-expiry`) | 15 s | §10.2. For en-route bookings awaiting driver approval |
-| Route alert matching (catch-up) | 1 min | Finds unmatched published rides and evaluates alerts |
+| Route alert messages (`route-alert-dispatch`) | 30 s | §9.6 |
+| Message delivery (`message-delivery`) | 15 s | §16. Sends due pushes and SMS; also right after the message is stored |
+| Push receipts (`push-receipts`) | 5 min | Asks the push provider what became of pushes sent 15 min to 2 h ago: removes dead tokens, starts the SMS fallback |
+| Message purge (`message-purge`) | Daily | Messages older than 12 months, with their deliveries |
 | Ride transitions (`ride-transitions`) | 1 min | Ready to depart, conditional deadline, not operated, warnings about late and overdue rides (§8.1). One transaction per ride with `FOR UPDATE SKIP LOCKED`: a ride somebody holds waits for the next round |
 | Reminders | 1 min | |
 | Payment status polling for `PENDING` intents | 1 min with backoff | Covers missed webhooks |
@@ -585,10 +588,15 @@ The full design is in the payments document. Key decisions:
 
 ## 16. Notifications
 
-- Templates are keyed by `(event, channel, language)`, with placeholders for both Ethiopian and international time formats.
-- Dispatch goes through the outbox → notification module → channel adapters (push, SMS, in-app), with per-message delivery records and retries.
-- **Channel policy:** in-app always; push for all user-facing events; SMS for critical events or when push is undeliverable (no valid token, or the device has been inactive for more than 7 days). SMS cost is tracked per event type.
-- Nothing is sent before the transaction commits (the outbox guarantees this).
+**Who does what.** `notification` knows nothing about rides or bookings. The module that owns an event listens to it, decides who should hear of it, and calls `notification.application.Notifier.send(Notice)`: type, user, parameters, target, dedupe key. Language, time display, phone number and devices come through the port `Recipients`, which `identity` implements, because `identity` already depends on `notification` for sign-in codes.
+
+- **In-app always.** `send` stores the message in the caller's transaction (an outbox listener, so after the change has committed). Text is rendered when it is read, from `messages*.properties` (`notify.<TYPE>.title`, `.body`, `.push`, `.sms`), in the user's language, and with Ethiopian or international time as they chose. A missing key fails a test, not a user.
+- **Push** to every device with a token, for each category that is on. The provider is a port (`PushSender`): Expo in staging and production, an inbox in memory locally (`GET /dev/v1/push-inbox?phone=`). A token the provider calls unregistered is removed.
+- **Android channels** (created by the app, sent as `channelId`): `trips` for `BOOKING`, `DRIVING` and `REMINDER`; `alerts` for `ROUTE_ALERT`; `default` for `ACCOUNT` and `NEWS`.
+- **SMS** only for critical types (`BOOKING_CONFIRMED`, `JOIN_ACCEPTED`, `RIDE_CANCELLED`, `RIDE_NOT_OPERATED`, `ROUTE_ALERT_MATCHED`), and only when no device can be reached: no token, not seen for more than 7 days, or every push failed. At most 5 a day per user, one of them a route alert, and a platform-wide ceiling. Segments are counted per type for cost.
+- **Retries:** 5 attempts with growing pauses, until the message is no longer useful: each type has a time to live (a join request: until its deadline). Delivery is at least once; the app replaces a push that has the same message id.
+- **Quiet hours** 21:30–05:30 in Addis Ababa: `ROUTE_ALERT`, `NEWS` and document reminders wait until the morning, unless the ride departs before 08:00 that morning. Everything else is sent at once.
+- Sending never happens inside a database transaction. Logs carry ids, types and error codes, never text, tokens or phone numbers.
 
 ## 17. Mobile application architecture
 

@@ -1,5 +1,6 @@
 import { AccountActions } from '@/components/account-actions';
 import { DocumentsRow, PublishNotice } from '@/components/driver/entry';
+import { MessageSettingsRow } from '@/components/messages/parts';
 import { DisplaySettings } from '@/components/display-settings';
 import { Screen } from '@/components/ui';
 import { useI18n } from '@/i18n/i18n';
@@ -11,6 +12,7 @@ export default function DriverProfile() {
     <Screen title={m.driver.profileTitle}>
       <PublishNotice />
       <DocumentsRow />
+      <MessageSettingsRow />
       <DisplaySettings />
       <AccountActions />
     </Screen>

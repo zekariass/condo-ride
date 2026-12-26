@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import com.condoride.api.booking.application.BookingStatus;
 import com.condoride.api.booking.application.BookingTypes.BoardingMethod;
@@ -14,6 +15,7 @@ import com.condoride.api.booking.application.BookingTypes.CancelledBy;
 import com.condoride.api.booking.application.BookingTypes.CashCollectionStatus;
 import com.condoride.api.booking.application.BookingTypes.ParticipationType;
 import com.condoride.api.booking.application.RideBookings.Confirmed;
+import com.condoride.api.booking.application.RideBookings.Journey;
 import com.condoride.jooq.booking.tables.records.BookingSegmentAllocationsRecord;
 import com.condoride.jooq.booking.tables.records.BookingStatusHistoryRecord;
 import com.condoride.jooq.booking.tables.records.BookingsRecord;
@@ -108,6 +110,30 @@ public class BookingStore {
 			.and(ACTIVE)
 			.and(BOOKINGS.PICKUP_AT.lt(to))
 			.and(BOOKINGS.DROPOFF_AT.gt(from)));
+	}
+
+	/** Of these rides, the ones each passenger ever booked, by passenger id. */
+	public Map<UUID, Set<UUID>> everBooked(Collection<UUID> passengerIds, Collection<UUID> rideIds) {
+		return db.selectDistinct(BOOKINGS.BOOKER_USER_ID, BOOKINGS.RIDE_ID)
+			.from(BOOKINGS)
+			.where(BOOKINGS.BOOKER_USER_ID.in(passengerIds))
+			.and(BOOKINGS.RIDE_ID.in(rideIds))
+			.fetch()
+			.intoGroups(BOOKINGS.BOOKER_USER_ID, BOOKINGS.RIDE_ID)
+			.entrySet()
+			.stream()
+			.collect(Collectors.toMap(Map.Entry::getKey, entry -> Set.copyOf(entry.getValue())));
+	}
+
+	/** Active bookings at any moment between the two, by passenger id. */
+	public Map<UUID, List<Journey>> journeys(Collection<UUID> passengerIds, Instant from, Instant to) {
+		return db.select(BOOKINGS.BOOKER_USER_ID, BOOKINGS.PICKUP_AT, BOOKINGS.DROPOFF_AT)
+			.from(BOOKINGS)
+			.where(BOOKINGS.BOOKER_USER_ID.in(passengerIds))
+			.and(ACTIVE)
+			.and(BOOKINGS.PICKUP_AT.lt(to))
+			.and(BOOKINGS.DROPOFF_AT.gt(from))
+			.fetchGroups(BOOKINGS.BOOKER_USER_ID, row -> new Journey(row.value2(), row.value3()));
 	}
 
 	public List<BookingsRecord> activeOn(UUID rideId) {

@@ -19,6 +19,9 @@ import com.condoride.jooq.identity.tables.RefreshTokens.RefreshTokensPath;
 import com.condoride.jooq.identity.tables.UserDevices.UserDevicesPath;
 import com.condoride.jooq.identity.tables.UserRoles.UserRolesPath;
 import com.condoride.jooq.identity.tables.records.UsersRecord;
+import com.condoride.jooq.notification.tables.Messages.MessagesPath;
+import com.condoride.jooq.notification.tables.Preferences.PreferencesPath;
+import com.condoride.jooq.passenger.tables.SavedRoutes.SavedRoutesPath;
 import com.condoride.jooq.pricing.tables.FareQuotes.FareQuotesPath;
 import com.condoride.jooq.safety.tables.Ratings.RatingsPath;
 
@@ -357,6 +360,45 @@ public class Users extends TableImpl<UsersRecord> {
             _userRoles = new UserRolesPath(this, null, Keys.USER_ROLES__USER_ROLES_USER_ID_FKEY.getInverseKey());
 
         return _userRoles;
+    }
+
+    private transient MessagesPath _messages;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>notification.messages</code> table
+     */
+    public MessagesPath messages() {
+        if (_messages == null)
+            _messages = new MessagesPath(this, null, com.condoride.jooq.notification.Keys.MESSAGES__MESSAGES_USER_FKEY.getInverseKey());
+
+        return _messages;
+    }
+
+    private transient PreferencesPath _preferences;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>notification.preferences</code> table
+     */
+    public PreferencesPath preferences() {
+        if (_preferences == null)
+            _preferences = new PreferencesPath(this, null, com.condoride.jooq.notification.Keys.PREFERENCES__PREFERENCES_USER_FKEY.getInverseKey());
+
+        return _preferences;
+    }
+
+    private transient SavedRoutesPath _savedRoutes;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>passenger.saved_routes</code> table
+     */
+    public SavedRoutesPath savedRoutes() {
+        if (_savedRoutes == null)
+            _savedRoutes = new SavedRoutesPath(this, null, com.condoride.jooq.passenger.Keys.SAVED_ROUTES__SAVED_ROUTES_USER_FKEY.getInverseKey());
+
+        return _savedRoutes;
     }
 
     private transient FareQuotesPath _fareQuotes;

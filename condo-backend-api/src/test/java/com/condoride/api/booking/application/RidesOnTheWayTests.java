@@ -191,9 +191,9 @@ class RidesOnTheWayTests {
 		search(hana, criteria(2, 4, 1, null), "ON_THE_WAY").andExpect(jsonPath("$.emptyState").doesNotExist());
 		Instant tomorrow = Instant.now().plus(Duration.ofDays(1));
 		search(hana, criteria(2, 4, 1, window(tomorrow, tomorrow.plusSeconds(60), "AROUND")), "ON_THE_WAY")
-			.andExpect(jsonPath("$.emptyState.actions", contains("WIDEN_WINDOW", "INCREASE_WALK")));
+			.andExpect(jsonPath("$.emptyState.actions", contains("CREATE_ROUTE_ALERT", "WIDEN_WINDOW", "INCREASE_WALK")));
 		search(hana, criteria(4, 2, 1, null), "ON_THE_WAY").andExpect(jsonPath("$.items.length()").value(0))
-			.andExpect(jsonPath("$.emptyState.actions", contains("INCREASE_WALK")));
+			.andExpect(jsonPath("$.emptyState.actions", contains("CREATE_ROUTE_ALERT", "INCREASE_WALK")));
 	}
 
 	/** Two rides on their way and two that leave later, in one order over all pages. */

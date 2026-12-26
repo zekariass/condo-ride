@@ -50,7 +50,7 @@ function SearchForm({ initial }: { initial?: string }) {
     setOpen(null);
   };
   // Another day or time starts from one day again, whatever an earlier search was widened to.
-  const changeWhen = (patch: Partial<RideSearch>) => change({ days: 1, ...patch });
+  const changeWhen = (patch: Partial<RideSearch>) => change({ days: 1, until: undefined, ...patch });
 
   const today = isoDateInAddis(now);
   const tomorrow = addDays(today, 1);

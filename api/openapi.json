@@ -5100,8 +5100,252 @@
             "description" : "OK"
           }
         },
-        "summary" : "Register or update this device's push token",
+        "summary" : "Register or update this device's push token; an empty one removes it",
         "tags" : [ "Me" ]
+      }
+    },
+    "/v1/me/message-settings" : {
+      "get" : {
+        "operationId" : "getMyMessageSettings",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MessageSettings"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Which optional messages may reach my phone",
+        "tags" : [ "Messages" ]
+      },
+      "patch" : {
+        "operationId" : "updateMyMessageSettings",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MessageSettingsChange"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MessageSettings"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Turn optional messages on or off; what is left out keeps its value",
+        "tags" : [ "Messages" ]
+      }
+    },
+    "/v1/me/messages" : {
+      "get" : {
+        "operationId" : "listMyMessages",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MessagePage"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "My messages, newest first, in my language and time display; with the number of unread ones",
+        "tags" : [ "Messages" ]
+      }
+    },
+    "/v1/me/messages/read" : {
+      "post" : {
+        "operationId" : "markMyMessagesRead",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MessagesRead"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "Mark a message and all older ones as read",
+        "tags" : [ "Messages" ]
+      }
+    },
+    "/v1/me/saved-routes" : {
+      "get" : {
+        "operationId" : "listSavedRoutes",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/SavedRoute"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "My saved routes and route alerts, oldest first",
+        "tags" : [ "Saved routes" ]
+      },
+      "post" : {
+        "operationId" : "createSavedRoute",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewSavedRoute"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SavedRoute"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Save a way; with alertsEnabled I am told when a ride for it is published",
+        "tags" : [ "Saved routes" ]
+      }
+    },
+    "/v1/me/saved-routes/{id}" : {
+      "delete" : {
+        "operationId" : "deleteSavedRoute",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "Also when it is gone already",
+        "tags" : [ "Saved routes" ]
+      },
+      "get" : {
+        "operationId" : "getSavedRoute",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SavedRoute"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "One of my saved routes",
+        "tags" : [ "Saved routes" ]
+      },
+      "patch" : {
+        "operationId" : "updateSavedRoute",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "header",
+          "name" : "If-Match",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SavedRoutePatch"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SavedRoute"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Change it or turn its alerts on and off; send If-Match to reject concurrent edits",
+        "tags" : [ "Saved routes" ]
       }
     },
     "/v1/pickup-zones" : {
@@ -5228,6 +5472,82 @@
           }
         },
         "summary" : "Bookable rides from near the origin to near the destination, best match first",
+        "tags" : [ "Ride discovery" ]
+      }
+    },
+    "/v1/rides/smart-search" : {
+      "post" : {
+        "operationId" : "smartSearchRides",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SmartSearchRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RideSearchPage"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "The rides of searchRides without a tab, with what speaks for and against each of them",
+        "tags" : [ "Ride discovery" ]
+      }
+    },
+    "/v1/rides/smart-search/{searchId}" : {
+      "get" : {
+        "operationId" : "repeatSmartSearch",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "searchId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 50,
+            "minimum" : 1
+          }
+        }, {
+          "description" : "nextCursor of an answer of this endpoint, with the searchId of that answer: returns its next page instead",
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RideSearchPage"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "The same smart search again, as a new one",
         "tags" : [ "Ride discovery" ]
       }
     },
@@ -8664,6 +8984,122 @@
         },
         "required" : [ "calendarDisplay", "capabilities", "id", "phone", "preferredLanguage", "roles", "status", "timeDisplay", "version" ]
       },
+      "Message" : {
+        "type" : "object",
+        "properties" : {
+          "body" : {
+            "type" : "string"
+          },
+          "category" : {
+            "type" : "string",
+            "enum" : [ "BOOKING", "DRIVING", "ACCOUNT", "ROUTE_ALERT", "REMINDER", "NEWS" ]
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "read" : {
+            "type" : "boolean"
+          },
+          "target" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/MessageTarget"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "BOOKING_CONFIRMED", "JOIN_ACCEPTED", "JOIN_DECLINED", "JOIN_EXPIRED", "RIDE_CANCELLED", "RIDE_NOT_OPERATED", "JOIN_REQUESTED", "SEAT_BOOKED", "SEAT_CANCELLED", "RIDE_NOT_OPERATED_DRIVER", "DRIVER_APPROVED", "DRIVER_CHANGES_REQUESTED", "DRIVER_REJECTED", "DRIVER_SUSPENDED", "DOCUMENT_REJECTED", "DOCUMENT_EXPIRING", "DOCUMENT_EXPIRED", "CASH_PAUSED", "CASH_RESTORED", "ROUTE_ALERT_MATCHED" ]
+          }
+        },
+        "required" : [ "body", "category", "createdAt", "id", "read", "title", "type" ]
+      },
+      "MessagePage" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Message"
+            }
+          },
+          "nextCursor" : {
+            "type" : [ "string", "null" ]
+          },
+          "unread" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "items", "unread" ]
+      },
+      "MessageSettings" : {
+        "type" : "object",
+        "properties" : {
+          "news" : {
+            "type" : "boolean"
+          },
+          "reminders" : {
+            "type" : "boolean"
+          },
+          "routeAlerts" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "news", "reminders", "routeAlerts" ]
+      },
+      "MessageSettingsChange" : {
+        "type" : "object",
+        "properties" : {
+          "news" : {
+            "type" : [ "boolean", "null" ]
+          },
+          "reminders" : {
+            "type" : [ "boolean", "null" ]
+          },
+          "routeAlerts" : {
+            "type" : [ "boolean", "null" ]
+          }
+        }
+      },
+      "MessageTarget" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "BOOKING", "RIDE", "SAVED_ROUTE", "DRIVER_RIDE", "DRIVER_APPLICATION", "DRIVER_WALLET" ]
+          },
+          "query" : {
+            "type" : [ "object", "null" ],
+            "additionalProperties" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [ "id", "kind" ]
+      },
+      "MessagesRead" : {
+        "type" : "object",
+        "properties" : {
+          "upTo" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "upTo" ]
+      },
       "Money" : {
         "type" : "object",
         "properties" : {
@@ -9099,6 +9535,55 @@
           }
         },
         "required" : [ "locations" ]
+      },
+      "NewSavedRoute" : {
+        "type" : "object",
+        "properties" : {
+          "alertsEnabled" : {
+            "type" : [ "boolean", "null" ],
+            "description" : "Default true"
+          },
+          "daysOfWeek" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Bit 0 = Monday … bit 6 = Sunday: 31 is Monday to Friday",
+            "maximum" : 127,
+            "minimum" : 1
+          },
+          "destinationPlaceId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "maxWalkMeters" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "Default 500",
+            "maximum" : 2000,
+            "minimum" : 0
+          },
+          "originPlaceId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "seats" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "Default 1",
+            "maximum" : 60,
+            "minimum" : 1
+          },
+          "windowEnd" : {
+            "type" : "string",
+            "description" : "HH:mm in Addis Ababa, after the start",
+            "pattern" : "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+          },
+          "windowStart" : {
+            "type" : "string",
+            "description" : "HH:mm in Addis Ababa",
+            "pattern" : "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+          }
+        },
+        "required" : [ "daysOfWeek", "destinationPlaceId", "originPlaceId", "windowEnd", "windowStart" ]
       },
       "NewStaff" : {
         "type" : "object",
@@ -10498,6 +10983,10 @@
           "route" : {
             "$ref" : "#/components/schemas/RideResultRoute"
           },
+          "score" : {
+            "type" : [ "number", "null" ],
+            "format" : "double"
+          },
           "seatsAvailable" : {
             "type" : "integer",
             "format" : "int32"
@@ -10510,6 +10999,12 @@
           },
           "total" : {
             "$ref" : "#/components/schemas/Money"
+          },
+          "tradeOffs" : {
+            "type" : [ "array", "null" ],
+            "items" : {
+              "type" : "string"
+            }
           },
           "vehicle" : {
             "$ref" : "#/components/schemas/RideResultVehicle"
@@ -10693,7 +11188,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "WIDEN_WINDOW", "INCREASE_WALK" ]
+              "enum" : [ "CREATE_ROUTE_ALERT", "WIDEN_WINDOW", "INCREASE_WALK" ]
             }
           },
           "code" : {
@@ -11307,6 +11802,131 @@
         },
         "required" : [ "distanceM", "effectiveFrom", "id", "routingSource", "typicalDurationS", "version" ]
       },
+      "SavedRoute" : {
+        "type" : "object",
+        "properties" : {
+          "alertsEnabled" : {
+            "type" : "boolean"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "daysOfWeek" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "destination" : {
+            "$ref" : "#/components/schemas/SavedRouteEnd"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "maxWalkMeters" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "nextRides" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/SavedRouteNextRides"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "origin" : {
+            "$ref" : "#/components/schemas/SavedRouteEnd"
+          },
+          "seats" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "windowEnd" : {
+            "type" : "string"
+          },
+          "windowStart" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "alertsEnabled", "createdAt", "daysOfWeek", "destination", "id", "maxWalkMeters", "origin", "seats", "version", "windowEnd", "windowStart" ]
+      },
+      "SavedRouteEnd" : {
+        "type" : "object",
+        "properties" : {
+          "nameAm" : {
+            "type" : "string"
+          },
+          "nameEn" : {
+            "type" : "string"
+          },
+          "placeId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "nameAm", "nameEn", "placeId" ]
+      },
+      "SavedRouteNextRides" : {
+        "type" : "object",
+        "properties" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "day" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        },
+        "required" : [ "count", "day" ]
+      },
+      "SavedRoutePatch" : {
+        "type" : "object",
+        "properties" : {
+          "alertsEnabled" : {
+            "type" : [ "boolean", "null" ]
+          },
+          "daysOfWeek" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "Bit 0 = Monday … bit 6 = Sunday: 31 is Monday to Friday",
+            "maximum" : 127,
+            "minimum" : 1
+          },
+          "destinationPlaceId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "maxWalkMeters" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "maximum" : 2000,
+            "minimum" : 0
+          },
+          "originPlaceId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "seats" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "maximum" : 60,
+            "minimum" : 1
+          },
+          "windowEnd" : {
+            "type" : [ "string", "null" ],
+            "pattern" : "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+          },
+          "windowStart" : {
+            "type" : [ "string", "null" ],
+            "pattern" : "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+          }
+        }
+      },
       "ServiceWindow" : {
         "type" : "object",
         "properties" : {
@@ -11404,6 +12024,26 @@
           }
         },
         "required" : [ "amount", "evidenceId", "method", "paidOn", "reference" ]
+      },
+      "SmartSearchRequest" : {
+        "type" : "object",
+        "properties" : {
+          "criteria" : {
+            "$ref" : "#/components/schemas/RideSearchCriteria"
+          },
+          "cursor" : {
+            "type" : [ "string", "null" ],
+            "description" : "nextCursor of the previous page; send the same criteria with it"
+          },
+          "limit" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "Default 20",
+            "maximum" : 50,
+            "minimum" : 1
+          }
+        },
+        "required" : [ "criteria" ]
       },
       "StaffLoginRequest" : {
         "type" : "object",

@@ -1,5 +1,6 @@
 /** What the passenger is looking for, and the request it becomes (product requirements §10.3). */
-import type { EmptyAction, Place, SearchCriteria, SearchTab, WindowSemantics } from '@/api/booking-types';
+import type { SearchEmptyAction } from '@/api/alert-types';
+import type { Place, SearchCriteria, SearchTab, WindowSemantics } from '@/api/booking-types';
 import { addDays, addisInstant } from '@/lib/addis-time';
 import { isoDateInAddis } from '@/lib/format';
 
@@ -12,6 +13,8 @@ export interface RideSearch {
   date: string;
   /** `HH:mm`; null = any time of that day. */
   time: string | null;
+  /** `HH:mm`, with `time`: the window ends then. Only from a route alert; choosing a time ends it. */
+  until?: string;
   semantics: WindowSemantics;
   seats: number;
   /** Days looked at from `date` on, when there is no time. */
@@ -45,8 +48,8 @@ export function windowOf(search: RideSearch, now: Date): SearchCriteria['window'
   if (search.time) {
     const at = addisInstant(search.date, search.time).getTime();
     const [before, after] = AROUND[search.semantics];
-    start = at - before;
-    end = at + after;
+    start = search.until ? at : at - before;
+    end = search.until ? addisInstant(search.date, search.until).getTime() : at + after;
   } else {
     start = addisInstant(search.date, '00:00').getTime();
     end = addisInstant(addDays(search.date, search.days), '00:00').getTime();
@@ -78,12 +81,13 @@ export function criteriaOf(search: RideSearch, now: Date): SearchCriteria | null
 }
 
 /** The next wider search for what the server says can still help; null when there is no wider one. */
-export function widened(search: RideSearch, action: EmptyAction): RideSearch | null {
+export function widened(search: RideSearch, action: SearchEmptyAction): RideSearch | null {
   if (action === 'INCREASE_WALK') {
     const walkMeters = WALK_STEPS.find((step) => step > search.walkMeters);
     return walkMeters ? { ...search, walkMeters } : null;
   }
-  if (search.time) return { ...search, time: null, days: 1 };
+  if (action !== 'WIDEN_WINDOW') return null;
+  if (search.time) return { ...search, time: null, until: undefined, days: 1 };
   const days = DAY_STEPS.find((step) => step > search.days);
   return days ? { ...search, days } : null;
 }

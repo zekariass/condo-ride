@@ -35,6 +35,9 @@ condoride:
   # Sign-in codes are kept in memory: curl "http://localhost:8095/dev/v1/sms-inbox?phone=%2B251911234567"
   sms:
     provider: dev-inbox
+  # Pushes are kept in memory too: curl "http://localhost:8095/dev/v1/push-inbox?phone=%2B251911234567"
+  push:
+    provider: dev-inbox
   # OSRM from infra/docker-compose.yml (--profile routing); when it is not running the straight-line fallback answers.
   routing:
     base-url: http://127.0.0.1:55000

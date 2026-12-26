@@ -17,6 +17,7 @@ import com.condoride.jooq.geo.tables.RouteLocations.RouteLocationsPath;
 import com.condoride.jooq.geo.tables.RouteVersions.RouteVersionsPath;
 import com.condoride.jooq.geo.tables.records.PlacesRecord;
 import com.condoride.jooq.identity.tables.StaffUsers.StaffUsersPath;
+import com.condoride.jooq.passenger.tables.SavedRoutes.SavedRoutesPath;
 import com.condoride.jooq.pricing.tables.FareTableEntries.FareTableEntriesPath;
 import com.condoride.jooq.ride.tables.RecurringScheduleLocations.RecurringScheduleLocationsPath;
 import com.condoride.jooq.ride.tables.RecurringSchedules.RecurringSchedulesPath;
@@ -323,6 +324,34 @@ public class Places extends TableImpl<PlacesRecord> {
             _routeLocations = new RouteLocationsPath(this, null, Keys.ROUTE_LOCATIONS__ROUTE_LOCATIONS_PLACE_FKEY.getInverseKey());
 
         return _routeLocations;
+    }
+
+    private transient SavedRoutesPath _savedRoutesDestinationFkey;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>passenger.saved_routes</code> table, via the
+     * <code>saved_routes_destination_fkey</code> key
+     */
+    public SavedRoutesPath savedRoutesDestinationFkey() {
+        if (_savedRoutesDestinationFkey == null)
+            _savedRoutesDestinationFkey = new SavedRoutesPath(this, null, com.condoride.jooq.passenger.Keys.SAVED_ROUTES__SAVED_ROUTES_DESTINATION_FKEY.getInverseKey());
+
+        return _savedRoutesDestinationFkey;
+    }
+
+    private transient SavedRoutesPath _savedRoutesOriginFkey;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>passenger.saved_routes</code> table, via the
+     * <code>saved_routes_origin_fkey</code> key
+     */
+    public SavedRoutesPath savedRoutesOriginFkey() {
+        if (_savedRoutesOriginFkey == null)
+            _savedRoutesOriginFkey = new SavedRoutesPath(this, null, com.condoride.jooq.passenger.Keys.SAVED_ROUTES__SAVED_ROUTES_ORIGIN_FKEY.getInverseKey());
+
+        return _savedRoutesOriginFkey;
     }
 
     private transient FareTableEntriesPath _fareTableEntriesFromFkey;

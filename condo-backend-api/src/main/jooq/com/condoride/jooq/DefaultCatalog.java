@@ -12,6 +12,8 @@ import com.condoride.jooq.fleet.Fleet;
 import com.condoride.jooq.geo.Geo;
 import com.condoride.jooq.identity.Identity;
 import com.condoride.jooq.ledger.Ledger;
+import com.condoride.jooq.notification.Notification;
+import com.condoride.jooq.passenger.Passenger;
 import com.condoride.jooq.platform.Platform;
 import com.condoride.jooq.pricing.Pricing;
 import com.condoride.jooq.ride.Ride;
@@ -80,6 +82,16 @@ public class DefaultCatalog extends CatalogImpl {
     public final Ledger LEDGER = Ledger.LEDGER;
 
     /**
+     * The schema <code>notification</code>.
+     */
+    public final Notification NOTIFICATION = Notification.NOTIFICATION;
+
+    /**
+     * The schema <code>passenger</code>.
+     */
+    public final Passenger PASSENGER = Passenger.PASSENGER;
+
+    /**
      * The schema <code>platform</code>.
      */
     public final Platform PLATFORM = Platform.PLATFORM;
@@ -122,6 +134,8 @@ public class DefaultCatalog extends CatalogImpl {
             Geo.GEO,
             Identity.IDENTITY,
             Ledger.LEDGER,
+            Notification.NOTIFICATION,
+            Passenger.PASSENGER,
             Platform.PLATFORM,
             Pricing.PRICING,
             Ride.RIDE,

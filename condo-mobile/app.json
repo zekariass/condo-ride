@@ -75,6 +75,13 @@
           "motionUsagePermission": false,
           "locationFullAccuracyPermission": false
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#0D7377",
+          "defaultChannel": "default"
+        }
       ]
     ],
     "experiments": {

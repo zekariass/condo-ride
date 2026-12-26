@@ -6,6 +6,7 @@ package com.condoride.jooq.demand;
 
 import com.condoride.jooq.DefaultCatalog;
 import com.condoride.jooq.demand.tables.MatchSearches;
+import com.condoride.jooq.demand.tables.RouteAlertMatches;
 
 import java.util.Arrays;
 import java.util.List;
@@ -35,6 +36,11 @@ public class Demand extends SchemaImpl {
     public final MatchSearches MATCH_SEARCHES = MatchSearches.MATCH_SEARCHES;
 
     /**
+     * The table <code>demand.route_alert_matches</code>.
+     */
+    public final RouteAlertMatches ROUTE_ALERT_MATCHES = RouteAlertMatches.ROUTE_ALERT_MATCHES;
+
+    /**
      * No further instances allowed
      */
     private Demand() {
@@ -50,7 +56,8 @@ public class Demand extends SchemaImpl {
     @Override
     public final List<Table<?>> getTables() {
         return Arrays.asList(
-            MatchSearches.MATCH_SEARCHES
+            MatchSearches.MATCH_SEARCHES,
+            RouteAlertMatches.ROUTE_ALERT_MATCHES
         );
     }
 }

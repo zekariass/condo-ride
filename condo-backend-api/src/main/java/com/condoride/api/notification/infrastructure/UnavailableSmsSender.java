@@ -11,7 +11,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
-/** Default until an SMS aggregator is contracted (D-24): every send fails with {@code SERVICE_UNAVAILABLE}. */
+/** Default until an SMS aggregator is contracted (D-24): nothing is sent. */
 @Component
 @ConditionalOnProperty(name = "condoride.sms.provider", havingValue = "none", matchIfMissing = true)
 class UnavailableSmsSender implements SmsSender {
@@ -22,6 +22,11 @@ class UnavailableSmsSender implements SmsSender {
 	public void sendOtp(String phoneE164, String code, Duration validFor, String language) {
 		log.warn("SMS requested but no SMS provider is configured (condoride.sms.provider=none)");
 		throw new ApiException(ErrorCode.SERVICE_UNAVAILABLE);
+	}
+
+	@Override
+	public String sendText(String phoneE164, String text) {
+		throw new SmsNotSentException("NOT_CONFIGURED", false);
 	}
 
 }

@@ -2,7 +2,8 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 
-import type { Booking, PassengerRideStop, RideResult, TimelineRide } from '@/api/booking-types';
+import type { SmartResult } from '@/api/alert-types';
+import type { Booking, PassengerRideStop, TimelineRide } from '@/api/booking-types';
 import { Notice } from '@/components/driver/parts';
 import { Divider, Overline } from '@/components/trips/parts';
 import { AppText, Card, Icon, StatusPill } from '@/components/ui';
@@ -10,6 +11,7 @@ import { interpolate, useI18n } from '@/i18n/i18n';
 import { formatMoney, formatTime, isoDateInAddis } from '@/lib/format';
 import { serverNow } from '@/running/clock';
 import { followable } from '@/riding/follow';
+import { pillsOf } from '@/riding/pills';
 import { awayText, bookingStatus, colourOf, conditionTitle, freeText, seatsText, walkText } from '@/riding/texts';
 import { colors, radius, spacing, touchTarget } from '@/theme/tokens';
 import { dayText, nameOf } from '@/trips/texts';
@@ -59,17 +61,18 @@ export function Section({ from, to, times = true }: { from: End; to: End; times?
   );
 }
 
-export function RideCard({ ride, now, onPress }: { ride: RideResult; now: Date; onPress: () => void }) {
+export function RideCard({ ride, now, anyTime, onPress }: { ride: SmartResult; now: Date; anyTime?: boolean; onPress: () => void }) {
   const i18n = useI18n();
   const { m, language } = i18n;
   const day = dayText(isoDateInAddis(ride.pickup.at), now, m, i18n);
   // Already on its way: its times are estimates, and a seat can only be asked for.
   const away = ride.enRoute ? awayText(ride.enRoute.waitingTimeMinutes, m) : null;
   const time = away ? interpolate(m.run.around, { time: formatTime(ride.pickup.at, i18n) }) : formatTime(ride.pickup.at, i18n);
+  const pills = pillsOf(ride, m, language, anyTime);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${away ? `${away}. ${m.join.ask}. ` : ''}${day}, ${time}. ${nameOf(ride.pickup, language)} – ${nameOf(ride.dropoff, language)}. ${formatMoney(ride.farePerSeat, language)} ${m.trips.perSeat}. ${freeText(ride.seatsAvailable, m)}`}
+      accessibilityLabel={`${away ? `${away}. ${m.join.ask}. ` : ''}${day}, ${time}. ${nameOf(ride.pickup, language)} – ${nameOf(ride.dropoff, language)}. ${formatMoney(ride.farePerSeat, language)} ${m.trips.perSeat}. ${freeText(ride.seatsAvailable, m)}${pills.map(({ label }) => `. ${label}`).join('')}`}
       onPress={onPress}>
       <Card style={styles.card}>
         {away ? <StatusPill icon="live" label={away} /> : null}
@@ -90,6 +93,13 @@ export function RideCard({ ride, now, onPress }: { ride: RideResult; now: Date; 
           </View>
         </View>
         {ride.conditionalDeparture ? <StatusPill tone="amber" label={conditionTitle(ride.conditionalDeparture, m)} /> : null}
+        {pills.length > 0 ? (
+          <View style={styles.pills}>
+            {pills.map(({ label, tone }) => (
+              <StatusPill key={label} tone={tone} label={label} />
+            ))}
+          </View>
+        ) : null}
         <Section from={ride.pickup} to={ride.dropoff} times={false} />
         <Divider />
         <View style={styles.spread}>
@@ -287,6 +297,7 @@ export function SeatsLine({ seats }: { seats: number }) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   end: { alignItems: 'flex-end' },
+  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs + spacing.xxs },
   card: { gap: spacing.md },
   next: { gap: spacing.md, borderWidth: 1.5, borderColor: colors.teal },
   score: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },

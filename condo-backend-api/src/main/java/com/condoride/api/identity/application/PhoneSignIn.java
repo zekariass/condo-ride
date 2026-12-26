@@ -185,8 +185,9 @@ public class PhoneSignIn {
 		}
 		consents.grant(user.id(), "TERMS", request.termsVersion(), now);
 		consents.grant(user.id(), "PRIVACY", request.privacyVersion(), now);
-		devices.upsert(user.id(), request.deviceId(), request.platform(), null, request.appVersion(), now);
+		// Tokens before the device, as everywhere, so that a refresh at the same moment cannot deadlock.
 		refreshTokens.revokeForDevice(user.id(), request.deviceId(), now);
+		devices.upsert(user.id(), request.deviceId(), request.platform(), null, request.appVersion(), now);
 		Tokens tokens = issueTokens(user, Ids.newId(), Ids.newId(), request.deviceId(), now);
 		log.info("User {} signed in{}", user.id(), newUser ? " (new account)" : "");
 		return new VerifyOutcome.Success(new SignedIn(tokens, user, newUser));
@@ -239,6 +240,7 @@ public class PhoneSignIn {
 			refreshTokens.revokeFamily(row.getFamilyId(), now);
 			return user == null ? RefreshOutcome.UNAUTHENTICATED : new RefreshOutcome(null, ErrorCode.ACCOUNT_DISABLED);
 		}
+		devices.seen(user.id(), deviceId, now);
 		UUID nextId = Ids.newId();
 		Tokens tokens = issueTokens(user, nextId, row.getFamilyId(), deviceId, now);
 		if (unusedSuccessor == null) {
@@ -263,17 +265,29 @@ public class PhoneSignIn {
 	}
 
 	private void endFamily(RefreshTokensRecord row, Instant now, String reason) {
-		int revoked = refreshTokens.revokeFamily(row.getFamilyId(), now);
+		int revoked = signOut(row, now);
 		if (revoked > 0) {
 			log.warn("{} for user {}: revoked {} token(s) of the family", reason, row.getUserId(), revoked);
 		}
 	}
 
-	/** {@code POST /v1/auth/logout}: ends the session of this refresh token. Unknown tokens are ignored. */
+	/**
+	 * {@code POST /v1/auth/logout}: ends the session of this refresh token and removes the device's push token. Unknown
+	 * tokens are ignored.
+	 */
 	public void logout(String refreshToken) {
 		Instant now = clock.instant();
 		tx.executeWithoutResult(status -> refreshTokens.lockByHash(Secrets.sha256(refreshToken))
-			.ifPresent(row -> refreshTokens.revokeFamily(row.getFamilyId(), now)));
+			.ifPresent(row -> signOut(row, now)));
+	}
+
+	/** Messages to the device end with its session. A family that was over already says nothing about the current one. */
+	private int signOut(RefreshTokensRecord row, Instant now) {
+		int revoked = refreshTokens.revokeFamily(row.getFamilyId(), now);
+		if (revoked > 0) {
+			devices.removeToken(row.getUserId(), row.getDeviceId());
+		}
+		return revoked;
 	}
 
 	private Tokens issueTokens(User user, UUID refreshTokenId, UUID familyId, String deviceId, Instant now) {

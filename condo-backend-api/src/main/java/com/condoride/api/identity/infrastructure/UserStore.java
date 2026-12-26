@@ -1,6 +1,7 @@
 package com.condoride.api.identity.infrastructure;
 
 import java.time.Clock;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -32,6 +33,15 @@ public class UserStore {
 
 	public Optional<User> findById(UUID id) {
 		return db.selectFrom(USERS).where(USERS.ID.eq(id)).fetchOptional().map(this::toUser);
+	}
+
+	/** What sending somebody a message takes, without the roles; unknown ids are left out. */
+	public List<Addressee> addressees(Collection<UUID> ids) {
+		return db.selectFrom(USERS)
+			.where(USERS.ID.in(ids))
+			.fetch(row -> new Addressee(row.getId(), row.getPhoneE164(), row.getPreferredLanguage(),
+					TimeDisplay.valueOf(row.getTimeDisplay()), CalendarDisplay.valueOf(row.getCalendarDisplay()),
+					Status.valueOf(row.getStatus())));
 	}
 
 	public Optional<User> findByPhone(String phoneE164) {
@@ -103,6 +113,17 @@ public class UserStore {
 				row.getPreferredLanguage(), TimeDisplay.valueOf(row.getTimeDisplay()),
 				CalendarDisplay.valueOf(row.getCalendarDisplay()), Status.valueOf(row.getStatus()), row.getVersion(),
 				roles);
+	}
+
+	public record Addressee(UUID id, String phoneE164, String language, TimeDisplay timeDisplay,
+			CalendarDisplay calendarDisplay, Status status) {
+
+		/** Never print the phone number. */
+		@Override
+		public String toString() {
+			return "Addressee[id=" + id + "]";
+		}
+
 	}
 
 }

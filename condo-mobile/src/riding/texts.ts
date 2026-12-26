@@ -1,4 +1,5 @@
 /** Searches, rides and bookings in words: when, conditions, statuses, reasons and refusals. */
+import { windowText } from '@/alerts/window';
 import { ApiError, NETWORK_ERROR } from '@/api/client';
 import type { Booking, ConditionalDeparture, NotBookableReason } from '@/api/booking-types';
 import type { IconName } from '@/components/ui';
@@ -15,9 +16,11 @@ import type { RideSearch } from './search';
 /** 80 metres a minute; the metres are approximate already. */
 const METRES_PER_MINUTE = 80;
 
+export const walkMinutes = (metres: number) => Math.ceil(metres / METRES_PER_MINUTE);
+
 export function walkText(metres: number | null | undefined, m: Messages): string | null {
   if (metres == null || metres < METRES_PER_MINUTE / 2) return null;
-  return interpolate(m.riding.walk, { minutes: Math.ceil(metres / METRES_PER_MINUTE) });
+  return interpolate(m.riding.walk, { minutes: walkMinutes(metres) });
 }
 
 export function seatsText(count: number, m: Messages): string {
@@ -32,7 +35,9 @@ export function freeText(count: number, m: Messages): string {
 export function searchText(search: RideSearch, now: Date, m: Messages, prefs: DisplayPrefs): string {
   const day = dayText(search.date, now, m, prefs);
   const time = search.time ? timeText(search.time, prefs) : null;
-  const when = time
+  const when = search.time && search.until
+    ? windowText(search.time, search.until, prefs)
+    : time
     ? interpolate({ LEAVE_AFTER: m.riding.leaveAfterTime, ARRIVE_BY: m.riding.arriveByTime, AROUND: m.riding.aroundTime }[search.semantics], { time })
     : search.days > 1
       ? interpolate(m.riding.andDays, { count: search.days - 1 })

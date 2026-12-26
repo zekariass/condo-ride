@@ -26,7 +26,9 @@ import org.springframework.test.context.ActiveProfiles;
 @Retention(RetentionPolicy.RUNTIME)
 @SpringBootTest(properties = { "springdoc.api-docs.enabled=true", "spring.quartz.auto-startup=false",
 		"condoride.auth.allow-ephemeral-signing-key=true", "condoride.identity.otp.pepper=test-pepper",
-		"condoride.sms.provider=dev-inbox", "condoride.routing.provider=straight-line",
+		"condoride.sms.provider=dev-inbox", "condoride.push.provider=dev-inbox",
+		// Tests of the delivery say when it runs.
+		"condoride.notification.deliver-at-once=false", "condoride.routing.provider=straight-line",
 		// Files live in memory (platform.storage.InMemoryObjectStorage).
 		"condoride.storage.provider=in-memory-test",
 		// Test-only: the publicly known development key (FieldCipher.DEV_KEY_BASE64).

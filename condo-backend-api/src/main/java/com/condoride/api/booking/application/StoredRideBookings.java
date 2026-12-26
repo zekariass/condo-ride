@@ -1,8 +1,11 @@
 package com.condoride.api.booking.application;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import com.condoride.api.booking.infrastructure.BookingStore;
@@ -31,6 +34,16 @@ class StoredRideBookings implements RideBookings {
 	@Override
 	public boolean hasBooking(UUID rideId, UUID passengerId) {
 		return bookings.exists(rideId, passengerId);
+	}
+
+	@Override
+	public Map<UUID, Set<UUID>> everBooked(Collection<UUID> passengerIds, Collection<UUID> rideIds) {
+		return passengerIds.isEmpty() || rideIds.isEmpty() ? Map.of() : bookings.everBooked(passengerIds, rideIds);
+	}
+
+	@Override
+	public Map<UUID, List<Journey>> journeys(Collection<UUID> passengerIds, Instant from, Instant to) {
+		return passengerIds.isEmpty() ? Map.of() : bookings.journeys(passengerIds, from, to);
 	}
 
 }

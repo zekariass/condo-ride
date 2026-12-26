@@ -11,6 +11,7 @@ import com.condoride.api.demand.application.DiscoveryViews.SearchPage;
 import com.condoride.api.demand.application.RideReads;
 import com.condoride.api.demand.application.RideSearches;
 import com.condoride.api.demand.application.SearchCommands.SearchRequest;
+import com.condoride.api.demand.application.SearchCommands.SmartSearchRequest;
 import com.condoride.api.platform.security.CurrentUser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -29,7 +30,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Finding a ride (API specification §2.2, §2.3, §3.2). */
+/** Finding a ride (API specification §2.2, §2.3, §3.2, §3.3). */
 @Tag(name = "Ride discovery")
 @RestController
 @RequestMapping("/v1")
@@ -50,6 +51,21 @@ class RideDiscoveryController {
 	@PostMapping("/rides/search")
 	SearchPage search(@Valid @RequestBody SearchRequest request) {
 		return searches.search(CurrentUser.id(), request);
+	}
+
+	@Operation(operationId = "smartSearchRides",
+			summary = "The rides of searchRides without a tab, with what speaks for and against each of them")
+	@PostMapping("/rides/smart-search")
+	SearchPage smartSearch(@Valid @RequestBody SmartSearchRequest request) {
+		return searches.smartSearch(CurrentUser.id(), request);
+	}
+
+	@Operation(operationId = "repeatSmartSearch", summary = "The same smart search again, as a new one")
+	@GetMapping("/rides/smart-search/{searchId}")
+	SearchPage smartSearchAgain(@PathVariable UUID searchId, @RequestParam(defaultValue = "20") @Min(1) @Max(50) int limit,
+			@Parameter(description = "nextCursor of an answer of this endpoint, with the searchId of that answer: "
+					+ "returns its next page instead") @RequestParam(required = false) String cursor) {
+		return searches.smartSearchAgain(CurrentUser.id(), searchId, limit, cursor);
 	}
 
 	@Operation(operationId = "getRide", summary = "A ride for one section and number of seats, before booking")

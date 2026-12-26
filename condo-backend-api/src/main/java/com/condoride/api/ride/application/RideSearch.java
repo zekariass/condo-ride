@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import com.condoride.api.platform.money.Money;
@@ -34,7 +35,7 @@ public class RideSearch {
 	 * {@link Query#target()} first.
 	 */
 	public List<Section> find(Query query) {
-		if (query.originPlaceIds().isEmpty() || query.destinationPlaceIds().isEmpty()) {
+		if (nowhere(query.originPlaceIds()) || nowhere(query.destinationPlaceIds())) {
 			return List.of();
 		}
 		return store.sections(query, clock.instant());
@@ -45,8 +46,12 @@ public class RideSearch {
 	 * still be joined is for the booking module to say; the times are the planned ones.
 	 */
 	public List<Section> findOnTheWay(OnTheWayQuery query) {
-		return query.originPlaceIds().isEmpty() || query.destinationPlaceIds().isEmpty() ? List.of()
+		return nowhere(query.originPlaceIds()) || nowhere(query.destinationPlaceIds()) ? List.of()
 				: store.sectionsOnTheWay(query);
+	}
+
+	private static boolean nowhere(Collection<UUID> placeIds) {
+		return placeIds != null && placeIds.isEmpty();
 	}
 
 	/** Like {@link #departures}, among rides that are under way and take requests. */
@@ -64,8 +69,14 @@ public class RideSearch {
 				: store.departures(passengerId, routeVersionIds, from, to, clock.instant(), limit);
 	}
 
+	/** The recurring schedule of each of these rides that belongs to one, by ride id. */
+	public Map<UUID, UUID> schedules(Collection<UUID> rideIds) {
+		return rideIds.isEmpty() ? Map.of() : store.schedules(rideIds);
+	}
+
 	/**
-	 * @param passengerId rides this user drives are left out
+	 * @param passengerId rides this user drives are left out; {@code null} for nobody in particular
+	 * @param originPlaceIds {@code null} for any, like {@code destinationPlaceIds}: only together with {@code rideIds}
 	 * @param from with {@code to}, both included: the time at the pickup, or at the drop-off when {@code byArrival}
 	 * @param target the time results should be near
 	 * @param vehicleCategoryCode {@code null} for any

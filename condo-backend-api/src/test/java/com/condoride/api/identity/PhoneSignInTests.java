@@ -37,6 +37,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -373,6 +374,35 @@ class PhoneSignInTests {
 		refresh(token, device).andExpect(status().isUnauthorized());
 	}
 
+	/** The push token goes with the session, but an old session says nothing about the current one. */
+	@Test
+	void signingOutEndsPushesToTheDevice() throws Exception {
+		Phone phone = Phone.random();
+		String device = device();
+		String old = signIn(phone, device);
+		resetResendCooldown(phone);
+		String current = signIn(phone, device);
+		mvc.perform(put("/v1/me/devices/" + device).header(HttpHeaders.AUTHORIZATION, bearer(current))
+			.contentType(MediaType.APPLICATION_JSON)
+			.content("{\"platform\":\"IOS\",\"pushToken\":\"ExponentPushToken[" + UUID.randomUUID() + "]\"}"))
+			.andExpect(status().isNoContent());
+		logout(old);
+		assertThat(devicesWithToken(device)).isEqualTo(1);
+		logout(current);
+		assertThat(devicesWithToken(device)).isZero();
+	}
+
+	/** Whether a push is enough depends on when the device was last seen (technical design §16). */
+	@Test
+	void refreshingShowsThatTheDeviceIsInUse() throws Exception {
+		String device = device();
+		String token = JsonPath.read(signIn(Phone.random(), device), "$.refreshToken");
+		db.execute("UPDATE identity.user_devices SET last_seen_at = now() - interval '9 days' WHERE device_id = ?", device);
+		refresh(token, device).andExpect(status().isOk());
+		assertThat(db.fetch("SELECT 1 FROM identity.user_devices WHERE device_id = ? "
+				+ "AND last_seen_at > now() - interval '1 minute'", device)).hasSize(1);
+	}
+
 	@Test
 	void profileUpdatesUseOptimisticVersions() throws Exception {
 		String session = signIn(Phone.random(), device());
@@ -568,6 +598,17 @@ class PhoneSignInTests {
 	private ResultActions refresh(String refreshToken, String device) throws Exception {
 		return mvc.perform(post("/v1/auth/token/refresh").contentType(MediaType.APPLICATION_JSON)
 			.content("{\"refreshToken\":\"" + refreshToken + "\",\"deviceId\":\"" + device + "\"}"));
+	}
+
+	private void logout(String sessionJson) throws Exception {
+		mvc.perform(post("/v1/auth/logout").contentType(MediaType.APPLICATION_JSON)
+			.content("{\"refreshToken\":\"" + JsonPath.read(sessionJson, "$.refreshToken") + "\"}"))
+			.andExpect(status().isNoContent());
+	}
+
+	private int devicesWithToken(String device) {
+		return db.fetch("SELECT 1 FROM identity.user_devices WHERE device_id = ? AND push_token IS NOT NULL", device)
+			.size();
 	}
 
 	private String codeSentTo(Phone phone) throws Exception {

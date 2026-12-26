@@ -1,9 +1,6 @@
 package com.condoride.api.identity.api;
 
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
-import java.util.function.IntPredicate;
 
 import com.condoride.api.identity.application.NameRules;
 import com.condoride.api.identity.application.Profiles;
@@ -13,8 +10,7 @@ import com.condoride.api.identity.domain.User;
 import com.condoride.api.identity.domain.User.CalendarDisplay;
 import com.condoride.api.identity.domain.User.TimeDisplay;
 import com.condoride.api.platform.security.CurrentUser;
-import com.condoride.api.platform.web.problem.ApiException;
-import com.condoride.api.platform.web.problem.ErrorCode;
+import com.condoride.api.platform.web.IfMatch;
 import com.condoride.api.platform.web.problem.FieldErrors;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -51,8 +47,6 @@ class MeController {
 	private static final String NAME_RULES = "1-60 characters after removing surrounding space; no control or "
 			+ "invisible characters, < or >";
 
-	private static final java.util.regex.Pattern VERSION = java.util.regex.Pattern.compile("^[0-9]{1,9}$");
-
 	private final Profiles profiles;
 
 	MeController(Profiles profiles) {
@@ -77,7 +71,7 @@ class MeController {
 		String firstName = NameRules.clean("firstName", patch.firstName(), errors);
 		String lastName = NameRules.clean("lastName", patch.lastName(), errors);
 		errors.throwIfAny();
-		User updated = profiles.update(CurrentUser.id(), ifMatch(ifMatch), new ProfileChange(firstName, lastName,
+		User updated = profiles.update(CurrentUser.id(), IfMatch.versions(ifMatch), new ProfileChange(firstName, lastName,
 				patch.language(), patch.timeDisplay(), patch.calendarDisplay()));
 		return ResponseEntity.ok()
 			.eTag("\"" + updated.version() + "\"")
@@ -85,7 +79,7 @@ class MeController {
 			.body(MeResponse.of(updated, profiles.capabilities(updated)));
 	}
 
-	@Operation(operationId = "registerDevice", summary = "Register or update this device's push token")
+	@Operation(operationId = "registerDevice", summary = "Register or update this device's push token; an empty one removes it")
 	@PutMapping("/devices/{deviceId}")
 	ResponseEntity<Void> registerDevice(@PathVariable @Pattern(regexp = AuthController.DEVICE_ID) String deviceId,
 			@Valid @RequestBody DeviceRequest request) {
@@ -100,41 +94,6 @@ class MeController {
 				request.grants().stream().map(grant -> new Grant(grant.type(), grant.documentVersion())).toList(),
 				request.withdrawals());
 		return ResponseEntity.noContent().build();
-	}
-
-	/**
-	 * {@code If-Match} (RFC 9110 §13.1.1) against {@code ETag: "<version>"}: {@code *} matches any version; otherwise
-	 * a comma-separated list of entity tags, compared strongly, so a weak tag ({@code W/"3"}) never matches.
-	 * {@code null} when the header is absent. A malformed header is {@code PRECONDITION_FAILED}.
-	 */
-	static IntPredicate ifMatch(String header) {
-		if (header == null || header.isBlank()) {
-			return null;
-		}
-		Set<Integer> versions = new HashSet<>();
-		int i = 0;
-		while (i < header.length()) {
-			char c = header.charAt(i);
-			if (c == ' ' || c == '\t' || c == ',') {
-				i++;
-				continue;
-			}
-			if (c == '*') {
-				return version -> true;
-			}
-			boolean weak = header.startsWith("W/", i);
-			int open = weak ? i + 2 : i;
-			int close = open < header.length() && header.charAt(open) == '"' ? header.indexOf('"', open + 1) : -1;
-			if (close < 0) {
-				throw new ApiException(ErrorCode.PRECONDITION_FAILED);
-			}
-			String tag = header.substring(open + 1, close);
-			if (!weak && VERSION.matcher(tag).matches()) {
-				versions.add(Integer.valueOf(tag));
-			}
-			i = close + 1;
-		}
-		return versions::contains;
 	}
 
 	record MePatch(@Schema(types = { "string", "null" }, description = NAME_RULES) @Size(max = 256) String firstName,
