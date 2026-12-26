@@ -75,6 +75,18 @@ public class Ratings implements GivenRatings {
 		return ratings.averages(driverIds, ENOUGH);
 	}
 
+	/** All ratings of each driver, for comparing drivers only: they include those too few to show. By driver id. */
+	public Map<UUID, Tally> tallies(Collection<UUID> driverIds) {
+		return ratings.tallies(driverIds);
+	}
+
+	/** @param stars of all {@code count} ratings together */
+	public record Tally(int count, int stars) {
+
+		public static final Tally NONE = new Tally(0, 0);
+
+	}
+
 	private static ApiException alreadyRated() {
 		return new ApiException(ErrorCode.INVALID_STATE, "problem.rating.alreadyRated");
 	}

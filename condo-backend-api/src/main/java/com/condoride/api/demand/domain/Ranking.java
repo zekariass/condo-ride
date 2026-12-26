@@ -23,6 +23,14 @@ public final class Ranking {
 
 	private static final double PRIOR_RIDES = 10;
 
+	/** And as if 10 passengers had given 4.5 stars on average. */
+	private static final double PRIOR_STARS = 45;
+
+	private static final double PRIOR_RATINGS = 10;
+
+	/** Of the reliability; the rest is what passengers say. */
+	private static final double PUNCTUALITY = 0.7;
+
 	private Ranking() {
 	}
 
@@ -60,9 +68,11 @@ public final class Ranking {
 		return walkM == 0 ? 1 : 1 - Math.min((double) walkM / maxWalkM, 1);
 	}
 
-	/** The on-time rate, drawn towards the usual one while there are few rides: one late start is no verdict. */
+	/** The on-time rate and the rating, drawn towards the usual ones while there are few: one late start is no verdict. */
 	private static double reliability(Entry entry) {
-		return (entry.onTimeRides() + PRIOR_ON_TIME) / (entry.completedRides() + PRIOR_RIDES);
+		double onTime = (entry.onTimeRides() + PRIOR_ON_TIME) / (entry.completedRides() + PRIOR_RIDES);
+		double stars = (entry.stars() + PRIOR_STARS) / (entry.ratings() + PRIOR_RATINGS);
+		return PUNCTUALITY * onTime + (1 - PUNCTUALITY) * (stars - 1) / 4;
 	}
 
 	private static long shuffled(UUID rideId, UUID seed) {
@@ -72,10 +82,11 @@ public final class Ranking {
 	/**
 	 * @param at the time compared with the wish: pickup, or drop-off for "arrive by"
 	 * @param completedRides the driver's recent ones, of which {@code onTimeRides} started on time
+	 * @param ratings of the driver, with {@code stars} altogether
 	 * @param fill 0…1, how close the ride is to its minimum, or how full it is
 	 */
 	public record Entry(UUID rideId, Instant departureAt, Instant at, int originWalkM, int destinationWalkM,
-			long fareMinor, int completedRides, int onTimeRides, double fill) {
+			long fareMinor, int completedRides, int onTimeRides, int ratings, int stars, double fill) {
 	}
 
 	/** @param score 0…1, only comparable within one search */

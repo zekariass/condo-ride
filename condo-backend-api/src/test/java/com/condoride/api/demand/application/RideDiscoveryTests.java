@@ -462,7 +462,7 @@ class RideDiscoveryTests {
 		}
 		int ten = queries.of(() -> ids(search(between(0, 4, 1)), 10));
 		int tenDepartures = queries.of(() -> timeline("").andExpect(jsonPath("$.length()").value(10)));
-		assertThat(ten).isEqualTo(one).isLessThanOrEqualTo(30);
+		assertThat(ten).isEqualTo(one).isLessThanOrEqualTo(31);
 		assertThat(tenDepartures).isEqualTo(oneDeparture).isLessThanOrEqualTo(21);
 	}
 
@@ -476,7 +476,7 @@ class RideDiscoveryTests {
 		}
 		int six = queries.of(() -> ids(search(between(1, 4, 1)), 6));
 		int sixDepartures = queries.of(() -> timeline("").andExpect(jsonPath("$.length()").value(6)));
-		assertThat(six).isEqualTo(one).isLessThanOrEqualTo(48);
+		assertThat(six).isEqualTo(one).isLessThanOrEqualTo(49);
 		assertThat(sixDepartures).isEqualTo(oneDeparture).isLessThanOrEqualTo(48);
 	}
 

@@ -29,8 +29,11 @@ public interface RideSettlement {
 
 	}
 
-	/** @param owedForThisRide after what the prepaid balance paid at once */
-	record Settled(Money owedForThisRide, Money paidFromPrepaid, Money totalOwed, CashStanding standing) {
+	/**
+	 * @param waived commission that a free journey took off
+	 * @param owedForThisRide after that and what the prepaid balance paid at once
+	 */
+	record Settled(Money waived, Money owedForThisRide, Money paidFromPrepaid, Money totalOwed, CashStanding standing) {
 	}
 
 	/** @param reason MAX_RIDES, MAX_AMOUNT or BOTH while not eligible, otherwise {@code null} */

@@ -9,6 +9,8 @@ enum JournalType {
 	PREPAID_APPLIED,
 	/** J3 */
 	PROCEEDS_APPLIED,
+	/** J3, when the driver asks for it */
+	EARNINGS_APPLIED,
 	/** J7 */
 	DIRECT_SETTLEMENT,
 	/** §6.5a */

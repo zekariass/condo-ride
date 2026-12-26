@@ -14,6 +14,8 @@
  * - `money=<scenario>` with a name from SCENARIOS (earnings-answers.ts): earnings and commission; `money=off` ends it. Screens:
  *   `…/--/driving/commission`, `…/--/driving/how-to-pay` (`press=copy`), and `tab=earnings` with `open=day|week|month`, or
  *   `open=week-2` for two weeks back. With `run=…` completing the trip adds its commission.
+ * - `rewards=<some|many|none|down|off>` on `…/--/driving/rewards` (reward-answers.ts); `money=rewards` has money from rewards to
+ *   pay with on `…/--/driving/commission`.
  * - `tab=today|trips|earnings|account` goes to a tab (`tab=account&open=signout`: the question before signing out). Trip ids of the busy scenario: next, past, cancelled; schedules: first, paused.
  */
 import { useEffect, useEffectEvent } from 'react';
@@ -23,6 +25,7 @@ import Storage from 'expo-sqlite/kv-store';
 import { setDevInterceptor } from '@/api/client';
 import { earningsKeys } from '@/api/earnings';
 import { queryClient } from '@/api/queries';
+import { rewardKeys } from '@/api/rewards';
 import { useI18n } from '@/i18n/i18n';
 import { isoDateInAddis } from '@/lib/format';
 import { useSession } from '@/session/session';
@@ -34,6 +37,7 @@ import { DEFAULT_TIME, nextDate, type TripDraft } from '@/trips/draft';
 
 import { answer } from './driver-fixture';
 import { chooseEarnings } from './earnings-answers';
+import { chooseDriverRewards } from './reward-answers';
 import { answerRun, chooseRun, chooseTrouble, passOf } from './run-answers';
 import { chooseScenario } from './trips-answers';
 
@@ -95,7 +99,7 @@ export function TripsFixture(): null {
   const router = useRouter();
 
   const apply = useEffectEvent(() => {
-    const { trips, lang, clock, calendar, draft, tab, run, trouble, open, money } = params;
+    const { trips, lang, clock, calendar, draft, tab, run, trouble, open, money, rewards } = params;
     if (lang === 'am' || lang === 'en') setLanguage(lang);
     if (clock === 'ethiopian' || clock === 'international') setClock(clock);
     if (calendar === 'ethiopian' || calendar === 'gregorian') setCalendar(calendar);
@@ -111,6 +115,10 @@ export function TripsFixture(): null {
     if (money && chooseEarnings(money)) {
       setDevInterceptor(answerAll);
       void queryClient.resetQueries({ queryKey: earningsKeys.all });
+    }
+    if (rewards && chooseDriverRewards(rewards)) {
+      setDevInterceptor(answerAll);
+      void queryClient.resetQueries({ queryKey: rewardKeys.driver });
     }
     if (trouble) chooseTrouble(trouble);
     if (run && session.status === 'signedIn' && chooseRun(run)) {

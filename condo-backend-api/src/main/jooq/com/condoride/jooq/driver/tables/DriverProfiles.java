@@ -11,6 +11,9 @@ import com.condoride.jooq.driver.tables.DriverStatusHistory.DriverStatusHistoryP
 import com.condoride.jooq.driver.tables.VerificationDocuments.VerificationDocumentsPath;
 import com.condoride.jooq.driver.tables.records.DriverProfilesRecord;
 import com.condoride.jooq.identity.tables.Users.UsersPath;
+import com.condoride.jooq.reward.tables.DriverAwards.DriverAwardsPath;
+import com.condoride.jooq.reward.tables.Progress.ProgressPath;
+import com.condoride.jooq.reward.tables.QualifyingRides.QualifyingRidesPath;
 import com.condoride.jooq.ride.tables.RecurringSchedules.RecurringSchedulesPath;
 import com.condoride.jooq.ride.tables.Rides.RidesPath;
 import com.condoride.jooq.settlement.tables.CashLimits.CashLimitsPath;
@@ -269,6 +272,45 @@ public class DriverProfiles extends TableImpl<DriverProfilesRecord> {
             _verificationDocuments = new VerificationDocumentsPath(this, null, Keys.VERIFICATION_DOCUMENTS__VERIFICATION_DOCUMENTS_UPLOADED_BY_FKEY.getInverseKey());
 
         return _verificationDocuments;
+    }
+
+    private transient DriverAwardsPath _driverAwards;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>reward.driver_awards</code> table
+     */
+    public DriverAwardsPath driverAwards() {
+        if (_driverAwards == null)
+            _driverAwards = new DriverAwardsPath(this, null, com.condoride.jooq.reward.Keys.DRIVER_AWARDS__DRIVER_AWARDS_DRIVER_FKEY.getInverseKey());
+
+        return _driverAwards;
+    }
+
+    private transient ProgressPath _progress;
+
+    /**
+     * Get the implicit to-many join path to the <code>reward.progress</code>
+     * table
+     */
+    public ProgressPath progress() {
+        if (_progress == null)
+            _progress = new ProgressPath(this, null, com.condoride.jooq.reward.Keys.PROGRESS__PROGRESS_DRIVER_FKEY.getInverseKey());
+
+        return _progress;
+    }
+
+    private transient QualifyingRidesPath _qualifyingRides;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>reward.qualifying_rides</code> table
+     */
+    public QualifyingRidesPath qualifyingRides() {
+        if (_qualifyingRides == null)
+            _qualifyingRides = new QualifyingRidesPath(this, null, com.condoride.jooq.reward.Keys.QUALIFYING_RIDES__QUALIFYING_RIDES_DRIVER_FKEY.getInverseKey());
+
+        return _qualifyingRides;
     }
 
     private transient RecurringSchedulesPath _recurringSchedules;

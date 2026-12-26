@@ -86,9 +86,12 @@ public final class DriverRunViews {
 	public record Earnings(Money cashFares, Money digitalFares, Money commission, Money net) {
 	}
 
-	/** @param owedForThisRide after what the prepaid balance paid at once */
+	/**
+	 * @param waived commission that a free journey took off; {@code commission} of the earnings is without it
+	 * @param owedForThisRide after what the prepaid balance paid at once
+	 */
 	@Schema(name = "RideCommissionStatus")
-	public record CommissionStatus(Money owedForThisRide, Money paidFromPrepaid, Money totalOwed,
+	public record CommissionStatus(Money waived, Money owedForThisRide, Money paidFromPrepaid, Money totalOwed,
 			CashEligibilityView cashEligibility) {
 	}
 

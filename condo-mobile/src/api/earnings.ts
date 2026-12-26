@@ -13,6 +13,8 @@ export const earningsApi = {
   wallet: () => unwrap(api.GET('/v1/driver/wallet')),
   unpaid: (cursor?: string) => unwrap(api.GET('/v1/driver/liabilities', { params: { query: { status: 'OPEN', ...page(cursor) } } })),
   transactions: (cursor?: string) => unwrap(api.GET('/v1/driver/wallet/transactions', { params: { query: page(cursor) } })),
+  /** As much of the commission as the rewards cover, oldest trip first. */
+  payFromEarnings: (key: string) => unwrap(api.POST('/v1/driver/wallet/pay-from-earnings', { params: { header: { 'Idempotency-Key': key } } })),
   /** Without a date: the period of now, by the server's clock. */
   earnings: (period: EarningsPeriod, date: string | null) =>
     unwrap(api.GET('/v1/driver/earnings', { params: { query: { period, ...(date ? { date } : {}) } } })),

@@ -88,6 +88,13 @@ public class RouteCatalog {
 		return routes.versionIds(routeId);
 	}
 
+	/** By route id, whatever its status; unknown ids are left out. */
+	public Map<UUID, Route> routes(Collection<UUID> routeIds) {
+		return routeIds.isEmpty() ? Map.of() : routes.findByIds(routeIds)
+			.stream()
+			.collect(Collectors.toMap(RoutesRecord::getId, RouteCatalog::route));
+	}
+
 	/** The line of an existing version, to locate vehicles on it. */
 	public RouteLine line(UUID versionId) {
 		RouteVersionsRecord version = routes.versionsByIds(List.of(versionId)).getFirst();

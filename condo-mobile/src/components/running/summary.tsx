@@ -82,12 +82,15 @@ function Earned({ completion: { earnings, passengers, noShows } }: { completion:
   );
 }
 
-function Owed({ status: { owedForThisRide, paidFromPrepaid, totalOwed, cashEligibility } }: { status: CommissionStatus }) {
+function Owed({ status: { waived, owedForThisRide, paidFromPrepaid, totalOwed, cashEligibility } }: { status: CommissionStatus }) {
   const { m, language } = useI18n();
   const standing = standingOf(cashEligibility);
+  // A trip completed before there were rewards may still be on this phone.
+  const free = waived ? waived.amountMinor > 0 : false;
   const text = [
+    free ? interpolate(m.run.waived, { amount: formatMoney(waived, language) }) : null,
     paidFromPrepaid.amountMinor > 0 ? interpolate(m.run.fromPrepaid, { amount: formatMoney(paidFromPrepaid, language) }) : null,
-    owedForThisRide.amountMinor > 0 ? interpolate(m.run.owedAdded, { amount: formatMoney(owedForThisRide, language) }) : paidFromPrepaid.amountMinor > 0 ? null : m.run.owedNone,
+    owedForThisRide.amountMinor > 0 ? interpolate(m.run.owedAdded, { amount: formatMoney(owedForThisRide, language) }) : free || paidFromPrepaid.amountMinor > 0 ? null : m.run.owedNone,
     standing === 'paused' ? m.money.stoppedNow : standing === 'near' ? limitText(cashEligibility, m.money.stopAt, language) : null,
   ];
   return (

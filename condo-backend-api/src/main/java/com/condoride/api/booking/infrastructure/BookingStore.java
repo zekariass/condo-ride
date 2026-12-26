@@ -14,6 +14,7 @@ import com.condoride.api.booking.application.BookingTypes.BoardingMethod;
 import com.condoride.api.booking.application.BookingTypes.CancelledBy;
 import com.condoride.api.booking.application.BookingTypes.CashCollectionStatus;
 import com.condoride.api.booking.application.BookingTypes.ParticipationType;
+import com.condoride.api.booking.application.BookingTypes.PaymentStatus;
 import com.condoride.api.booking.application.RideBookings.Confirmed;
 import com.condoride.api.booking.application.RideBookings.Journey;
 import com.condoride.api.booking.application.RideBookings.PastTrip;
@@ -323,6 +324,17 @@ public class BookingStore {
 			.and(BOOKINGS.COMMISSION_MINOR.gt(0L))
 			.groupBy(BOOKINGS.RIDE_ID)
 			.fetchMap(BOOKINGS.RIDE_ID, row -> row.value2().longValueExact());
+	}
+
+	/** The rides on which this passenger was carried; of those paid for only, if asked. */
+	public List<UUID> ridesMade(UUID passengerId, boolean paidOnly) {
+		return db.selectDistinct(BOOKINGS.RIDE_ID)
+			.from(BOOKINGS)
+			.where(BOOKINGS.BOOKER_USER_ID.eq(passengerId))
+			.and(COMPLETED)
+			.and(paidOnly ? BOOKINGS.CASH_COLLECTION_STATUS.eq(CashCollectionStatus.COLLECTED.name())
+				.or(BOOKINGS.PAYMENT_STATUS.eq(PaymentStatus.PAID.name())) : DSL.noCondition())
+			.fetch(BOOKINGS.RIDE_ID);
 	}
 
 	// ------------------------------------------------------------------------------------------------ reminders

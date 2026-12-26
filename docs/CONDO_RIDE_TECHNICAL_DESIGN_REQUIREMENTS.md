@@ -122,7 +122,7 @@ Each module owns its tables (in its own PostgreSQL schema, Section 6.3), exposes
 | 10 | `payment` | Payment intents, provider adapters, provider events, refunds, payouts, provider settlement imports | MVP |
 | 11 | `ledger` | Accounts, journals, postings, balances, holds | MVP |
 | 12 | `settlement` | Ride earnings, cash commission liabilities, allocations, cash positions and eligibility | MVP |
-| 13 | `reward` | Driver programmes, progress, awards, waivers; passenger campaigns, promo lots, referrals | MVP |
+| 13 | `reward` | Programmes for drivers and passengers, progress, awards, waivers, ride credit, invitations | MVP |
 | 14 | `notification` | Templates (AM/EN), preferences, inbox, push/SMS dispatch, delivery tracking | MVP |
 | 15 | `safety` | Ratings, support cases (questions, reports, payment problems), SOS, trip-share links | MVP |
 | 16 | `admin` | Staff RBAC, audit log, approvals (dual control), feature flags, configuration | MVP |
@@ -166,7 +166,7 @@ SavedRoute (route alert) ─> Route ; SavedRoute 1─* RouteAlertMatch *─1 Rid
 PaymentIntent *─1 Booking|DriverDeposit|Settlement ; PaymentIntent 1─* ProviderEvent ; Refund *─1 PaymentIntent
 LedgerJournal 1─* LedgerPosting *─1 LedgerAccount
 Ride(cash, completed) 1─0..1 CommissionLiability 1─* SettlementAllocation
-DriverRewardProgramme 1─* DriverRewardAward 1─* CommissionWaiver 1─1 Ride
+RewardProgramme 1─* DriverAward 1─* CommissionWaiver 1─1 Ride
 ```
 
 A ride stores its route version and direction (`OUTBOUND`/`RETURN`/`OTHER`), driver-configured limits and departure policy. The route is always required — there is no undecided or matching state. Bookings store their own boarding/alighting details and segment allocations; passenger bookings never duplicate the route entity. The intended route, driver-enabled locations, passenger-specific pickup/drop-off and the actual GPS route trail are separate concepts.
@@ -389,7 +389,7 @@ Time semantics: the pickup lies inside the window for *leave after* (target: its
 | Origin walk | `1 − min(walk_o / maxWalk, 1)` | 0.15 |
 | Destination walk | `1 − min(walk_d / maxWalk, 1)` | 0.10 |
 | Fare | `(maxFare − fare) / (maxFare − minFare)` within the result set (1 if all equal) | 0.15 |
-| Reliability | Bayesian on-time rate: `(onTime + α) / (rides + α + β)`, prior α=8, β=2 | 0.10 |
+| Reliability | `0.7 · onTime + 0.3 · rating`. `onTime = (onTimeRides + 8) / (rides + 10)`; `rating = (average − 1) / 4`, where the average counts 10 more ratings of 4.5 | 0.10 |
 | Occupancy fill | Rewards rides close to minimum conditions or with confirmed passengers | 0.10 |
 
 Browse and Smart Search use the same factors: time, both walks, fare, reliability and occupancy fill. Route fit is the same for every ride, on its way or not, and is left out. The score shown is divided by the sum of the weights used. Reliability counts the driver's completed rides of the last 90 days; on time means that the ride started at most 5 minutes after its planned departure. For *arrive by*, time fit compares the drop-off. Occupancy fill is the share of the minimum already reached for a conditional ride (of both minimums, the lower share), otherwise, and once a ride has started, confirmed passengers ÷ offered seats.
@@ -529,7 +529,7 @@ Consumers are idempotent: `platform.processed_events(consumer, event_id)` has a 
 | Finance checks (`finance-checks`) | Daily, 02:30 Addis Ababa | Payments document §10. Repairs cash positions, never the ledger; findings are logged as `ERROR` with ids only |
 | Approval expiry (`approval-expiry`) | Hourly | Requests nobody decided within `condoride.approvals.open-for` (14 days). A new request also closes overdue ones first |
 | Transfer evidence clean-up (`evidence-cleanup`) | Daily, 03:10 in Addis Ababa | Upload objects older than a day, and receipts that never became part of a request |
-| Reward period close and award issuance | Hourly / at period end | |
+| Reward upkeep (`reward-upkeep`) | Hourly, at :20 | Free journeys and credit whose time is over (the unused part goes back to the budget), and programmes two hours after their last day. Awards need no job: the ride that reaches the goal gives them |
 | Document expiry reminders and suspension | Daily | |
 | Search log purge (`search-purge`) | Daily | `demand.match_searches` older than `condoride.demand.search-retention` (90 days) |
 | Location trail partitions (`location-partitions`) | Daily, and at every start | Creates the partitions of the coming months, drops those older than `condoride.ride.run.trail-retention` (90 days), and deletes leftover positions of ended rides |
@@ -543,7 +543,7 @@ Consumers are idempotent: `platform.processed_events(consumer, event_id)` has a 
 
 ### 11.3 Event catalogue (initial)
 
-`RidePublished`, `RideReadyToDepart`, `RideStarted`, `RideStopPassed`, `RideCompleted`, `RideCancelled`, `RideNotOperated`, `ScheduleEnded`, `ScheduleInstancesGenerated`, `BookingHeld`, `BookingPendingDriverApproval`, `BookingDriverAccepted`, `BookingDriverRejected`, `BookingConfirmed`, `BookingCancelled`, `BookingExpired`, `PassengerBoarded`, `PassengerDroppedOff`, `PassengerNoShow`, `CashCollectionRecorded`, `CashCollectionDisputed`, `RouteAlertMatched`, `RouteAlertNotified`, `DriverApproved`, `DriverSuspended`, `DriverDocumentExpiring`, `DriverDocumentExpired`, `PaymentSucceeded`, `PaymentFailed`, `RefundCompleted`, `PayoutCompleted`, `PayoutFailed`, `DriverDepositPosted`, `CommissionLiabilityCreated`, `CommissionLiabilitySettled`, `DriverCashEligibilityChanged`, `DriverRewardQualified`, `DriverRewardAwarded`, `CommissionWaived`, `PassengerRewardAwarded`, `PassengerRewardReversed`, `SosTriggered`, `IncidentReported`.
+`RidePublished`, `RideReadyToDepart`, `RideStarted`, `RideStopPassed`, `RideCompleted`, `RideCancelled`, `RideNotOperated`, `ScheduleEnded`, `ScheduleInstancesGenerated`, `BookingHeld`, `BookingPendingDriverApproval`, `BookingDriverAccepted`, `BookingDriverRejected`, `BookingConfirmed`, `BookingCancelled`, `BookingExpired`, `PassengerBoarded`, `PassengerDroppedOff`, `PassengerNoShow`, `CashCollectionRecorded`, `CashCollectionDisputed`, `RouteAlertMatched`, `RouteAlertNotified`, `DriverApproved`, `DriverSuspended`, `DriverDocumentExpiring`, `DriverDocumentExpired`, `PaymentSucceeded`, `PaymentFailed`, `RefundCompleted`, `PayoutCompleted`, `PayoutFailed`, `DriverDepositPosted`, `CommissionLiabilityCreated`, `CommissionLiabilitySettled`, `DriverCashEligibilityChanged`, `ProgrammeResumed`, `SosTriggered`, `IncidentReported`.
 
 Each event has `eventId` (UUID), `type`, `version`, `occurredAt`, `aggregateId`, `correlationId`, `actor` and a payload. Treat event schemas as versioned contracts.
 
@@ -588,12 +588,16 @@ The full design is in the payments document. Key decisions:
 
 ## 14. Rewards engine
 
-- **Driver reward types** are restricted at the database level: `CHECK (reward_type IN ('CASH_REWARD','COMMISSION_FREE_JOURNEY'))`. **[AGREED]**
-- **Progress:** the `RideCompleted` consumer evaluates the active programmes the driver is eligible for, inserts `driver_reward_qualifying_rides (programme_id, ride_id)` (primary key prevents double counting), increments progress for the period key, and issues an award when the threshold is met: `UNIQUE (programme_id, driver_id, period_key)`.
-- **Budget:** award issuance decrements the programme budget with a conditional update (`budget_used + amount ≤ budget`); if exhausted, the award is not issued and the programme pauses.
-- **Waiver:** at completion, *before* commission posting, the settlement service selects an available `COMMISSION_FREE_JOURNEY` award (oldest expiry first) under `FOR UPDATE`, writes `commission_waivers (award_id, ride_id UNIQUE)` and posts zero commission for that ride (capped by `max_waiver_minor` if set; any remainder is charged normally).
-- **Reversal:** if a ride is later invalidated, its qualifying-ride row is marked reversed, progress is decremented, and an already issued award is reversed only if the programme's reversal policy says so (default: reverse unpaid cash rewards; restore waivers).
-- **Passenger campaigns** use the same idempotent pattern with `promo_credit_lots`.
+Built in M7c (module `reward`). A programme has a kind: `CASH_REWARD` or `COMMISSION_FREE_JOURNEY` for drivers (exactly these two, also by `CHECK` **[AGREED]**), `CASHBACK` or `REFERRAL` for passengers.
+
+- **What counts:** rides completed after the start of the programme, on its days, routes, vehicle categories and, if asked for, in peak hours, with at least `min_riders` travellers who **paid**. A driver's own booking counts for nothing. Rides while a programme is paused do not count. The day is that of the completion in Addis Ababa; weeks start on Monday. "On time" is the rule of the ranking (§9.5).
+- **After a ride:** the listener of `RideCompleted` (outbox, at least once) inserts `qualifying_rides (programme_id, ride_id)`, adds to the progress of the period and gives the award when the goal is reached: `UNIQUE (programme_id, driver_id, period_key)`. With `stackable` off, a ride counts for no second programme. Cashback and invitations are settled in the same transaction.
+- **Budget:** a conditional update (`budget_used + amount ≤ budget`). Free journeys set aside the most they can cost; what they did not need goes back when they are used, end or are taken back. If the next reward does not fit, the programme pauses by itself (`out_of_budget`). Whoever had reached the goal waits; raising the budget publishes `ProgrammeResumed`, and they get their reward. Cashback is not made up for. The console warns while a programme still runs but cannot pay another reward.
+- **Free journeys:** at completion, before the commission is posted, the settlement takes one from the award that ends first (`FOR UPDATE`), writes `commission_waivers` (`ride_id` is the primary key) and posts only the rest of the commission. They are used without being asked for.
+- **Invitations:** a code per person, made when it is first needed. A new passenger (30 days, no ride yet) may enter one; not that of an account on the same phone. Both get credit after N paid rides of the friend; rides driven by the inviter do not count. The terms are those of the campaign that ran when the code was entered, also when it has ended since.
+- **Four eyes:** starting, raising a budget and taking back go through approval requests (payments document §11). Pausing and ending take effect at once: they only save money.
+- **Lock order:** cash position, award, programme, ledger balances. The listener: programmes by id, progress, the new award, ledger.
+- **Taking back** is a decision of finance about one person. A ride whose commission is corrected later changes nothing by itself. Credit for a refunded ride is taken back with refunds (M6, AC-17).
 
 ## 15. Real-time tracking
 

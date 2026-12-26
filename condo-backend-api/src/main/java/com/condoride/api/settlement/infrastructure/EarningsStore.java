@@ -65,11 +65,11 @@ public class EarningsStore {
 		return DSL.sum(amount).cast(SQLDataType.BIGINT);
 	}
 
-	/** By ride id: the commission on cash that was settled, and the one that was made a liability. */
+	/** By ride id: the commission on cash that was settled, and the part that was made a liability or waived. */
 	public Map<UUID, Settled> settled(Collection<UUID> rideIds) {
 		return db
 			.select(RIDE_EARNINGS.RIDE_ID, RIDE_EARNINGS.COMMISSION_CASH_MINOR,
-					DSL.coalesce(COMMISSION_LIABILITIES.COMMISSION_MINOR, 0L))
+					DSL.coalesce(COMMISSION_LIABILITIES.COMMISSION_MINOR, 0L).plus(RIDE_EARNINGS.WAIVED_MINOR))
 			.from(RIDE_EARNINGS)
 			.leftJoin(COMMISSION_LIABILITIES)
 			.on(COMMISSION_LIABILITIES.RIDE_ID.eq(RIDE_EARNINGS.RIDE_ID))
@@ -86,7 +86,7 @@ public class EarningsStore {
 			long riders, long seatsOffered) {
 	}
 
-	public record Settled(long commissionMinor, long liabilityMinor) {
+	public record Settled(long commissionMinor, long accountedMinor) {
 	}
 
 }

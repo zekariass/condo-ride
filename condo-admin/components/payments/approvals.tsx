@@ -122,7 +122,7 @@ function Request({ title, sub }: { title: string; sub: string }) {
   );
 }
 
-/** The driver, as a link when the request names them directly. A correction names the trip's commission instead. */
+/** The driver or the programme, as a link when the request names them directly. A correction names the trip's commission instead. */
 function Target({ approval: x }: { approval: Approval }) {
   return (
     <td className={cell}>
@@ -130,6 +130,10 @@ function Target({ approval: x }: { approval: Approval }) {
         a.everybody
       ) : x.target.type === "DRIVER" ? (
         <Link href={`/payments/drivers/${encodeURIComponent(x.target.id)}`} className="font-medium hover:text-teal-dark focus-visible:outline-2 focus-visible:outline-teal">
+          {x.target.label}
+        </Link>
+      ) : x.target.type === "REWARD_PROGRAMME" ? (
+        <Link href={`/rewards/${encodeURIComponent(x.target.id)}`} className="font-medium hover:text-teal-dark focus-visible:outline-2 focus-visible:outline-teal">
           {x.target.label}
         </Link>
       ) : (

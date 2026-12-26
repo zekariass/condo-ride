@@ -3,6 +3,7 @@ import {
   CalendarDays,
   Car,
   CircleHelp,
+  Gift,
   LayoutGrid,
   Map as MapIcon,
   MapPin,
@@ -58,6 +59,7 @@ export const NAV: NavSection[] = [
     items: [
       { href: "/payments", label: "Payments", icon: Wallet, frame: "A08", milestone: "M4", summary: "Commission that drivers owe on cash rides, approvals, limits and account checks." },
       { href: "/pricing", label: "Pricing", icon: Tag, frame: "A07", milestone: "M3", summary: "Platform-set fares: fixed per section or by distance, commission rules and approvals." },
+      { href: "/rewards", label: "Rewards", icon: Gift, frame: "A12", milestone: "M7", summary: "What drivers and passengers can earn, and what it costs." },
     ],
   },
   {

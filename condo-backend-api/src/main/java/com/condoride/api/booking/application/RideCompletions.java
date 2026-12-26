@@ -117,10 +117,11 @@ public class RideCompletions {
 		Money cash = sum(carried, booking -> booking.paid() == Paid.CASH, Carried::fare);
 		Money digital = sum(carried, booking -> booking.paid() == Paid.DIGITAL, Carried::fare);
 		Money commission = sum(carried, booking -> booking.paid() != Paid.NOT_PAID, Carried::commission);
+		Money due = commission.minus(settled.waived());
 		return new Completion(ride.id(), RideStatus.COMPLETED, at, carried.stream().mapToInt(Carried::seats).sum(),
 				ended.stream().filter(is(BookingStatus.NO_SHOW)).mapToInt(BookingsRecord::getSeats).sum(),
-				new Earnings(cash, digital, commission, cash.plus(digital).minus(commission)),
-				new CommissionStatus(settled.owedForThisRide(), settled.paidFromPrepaid(), settled.totalOwed(),
+				new Earnings(cash, digital, due, cash.plus(digital).minus(due)),
+				new CommissionStatus(settled.waived(), settled.owedForThisRide(), settled.paidFromPrepaid(), settled.totalOwed(),
 						CashEligibilityView.of(settled.standing())));
 	}
 

@@ -16,7 +16,7 @@ public final class WalletViews {
 	}
 
 	/**
-	 * @param earningsBalance from digitally paid rides, to be paid out; always zero until there are any
+	 * @param earningsBalance from rewards and digitally paid rides (M6): pays commission when the driver asks, and will be paid out
 	 * @param payTo where to transfer the commission; empty: get in touch with Condo Ride
 	 * @param oldestOwedSince absent when nothing is owed
 	 */
@@ -63,6 +63,12 @@ public final class WalletViews {
 		PAYMENT,
 		/** Commission paid from the prepaid balance. */
 		FROM_PREPAID,
+		/** Commission paid from the earnings balance, because the driver asked for it. */
+		FROM_EARNINGS,
+		/** Added to the earnings balance: a reward. */
+		REWARD,
+		/** A reward that was given by mistake. */
+		REWARD_TAKEN_BACK,
 		/** Added to the prepaid balance: the rest of a payment, or what a correction gave back. */
 		TO_PREPAID,
 		/** Commission that is not owed any more because the ride should not have cost any. */

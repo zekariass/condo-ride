@@ -44,8 +44,8 @@ it('colours each limit by itself, exactly from the percentage and from the limit
 it('gives each change its sign for the commission owed', () => {
   const shown = (type: TransactionType) => transactionAmount({ type, amount: etb(12_450) }, 'en');
   expect(shown('COMMISSION')).toBe('+ETB 124.50');
-  for (const type of ['PAYMENT', 'FROM_PREPAID', 'CORRECTION', 'WRITE_OFF'] as const) expect(shown(type)).toBe('−ETB 124.50');
-  expect(shown('TO_PREPAID')).toBe('ETB 124.50');
+  for (const type of ['PAYMENT', 'FROM_PREPAID', 'CORRECTION', 'WRITE_OFF', 'FROM_EARNINGS'] as const) expect(shown(type)).toBe('−ETB 124.50');
+  for (const type of ['TO_PREPAID', 'REWARD', 'REWARD_TAKEN_BACK'] as const) expect(shown(type)).toBe('ETB 124.50');
   expect(transactionAmount({ type: 'PAYMENT', amount: etb(60_000) }, 'am')).toBe('−600 ብር');
 });
 

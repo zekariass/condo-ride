@@ -16,6 +16,8 @@ export interface Destination {
     | '/driving/trip/[id]'
     | '/driving/run/[id]'
     | '/driving/commission'
+    | '/driving/rewards'
+    | '/riding/credit'
     | '/drive'
     | '/help/[id]'
     | '/messages';
@@ -52,6 +54,10 @@ export function destinationOf(target: MessageTarget | null | undefined, type?: s
       return { side: 'any', pathname: '/drive' };
     case 'DRIVER_WALLET':
       return { side: 'driver', pathname: '/driving/commission' };
+    case 'DRIVER_REWARDS':
+      return { side: 'driver', pathname: '/driving/rewards' };
+    case 'RIDE_CREDIT':
+      return { side: 'passenger', pathname: '/riding/credit' };
     case 'SUPPORT_CASE':
       return { side: 'any', pathname: '/help/[id]', params: { id } };
     default:

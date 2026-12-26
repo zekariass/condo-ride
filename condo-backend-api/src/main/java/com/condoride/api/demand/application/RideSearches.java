@@ -194,8 +194,9 @@ public class RideSearches {
 		UUID searchId = Ids.newId();
 		Wish wish = new Wish(RideMatcher.target(window), Duration.between(window.start(), window.end()).dividedBy(2),
 				maxWalk(asked.criteria()));
+		Map<UUID, Ratings.Tally> rated = ratings.tallies(drivers(matches.values()));
 		List<Ranked> order = Ranking
-			.order(matches.values().stream().map(match -> entry(match, window, starts)).toList(), wish,
+			.order(matches.values().stream().map(match -> entry(match, window, starts, rated)).toList(), wish,
 					properties.weights(), searchId)
 			.stream()
 			.limit(properties.maxResults())
@@ -247,7 +248,11 @@ public class RideSearches {
 	}
 
 	private Map<UUID, Tally> starts(Collection<Match> matches) {
-		return punctuality.of(matches.stream().map(match -> match.ride().driverId()).collect(Collectors.toSet()));
+		return punctuality.of(drivers(matches));
+	}
+
+	private static Set<UUID> drivers(Collection<Match> matches) {
+		return matches.stream().map(match -> match.ride().driverId()).collect(Collectors.toSet());
 	}
 
 	private SearchPage page(UUID searchId, Asked asked, Window window, List<Ranked> order, int offset,
@@ -405,12 +410,13 @@ public class RideSearches {
 		return new ApiException(ErrorCode.VALIDATION_FAILED, "problem.cursor.invalid");
 	}
 
-	private static Entry entry(Match match, Window window, Map<UUID, Tally> starts) {
+	private static Entry entry(Match match, Window window, Map<UUID, Tally> starts, Map<UUID, Ratings.Tally> rated) {
 		Tally tally = starts.getOrDefault(match.ride().driverId(), Tally.NONE);
+		Ratings.Tally ratings = rated.getOrDefault(match.ride().driverId(), Ratings.Tally.NONE);
 		return new Entry(match.ride().id(), match.ride().departureAt(),
 				window.semantics() == Semantics.ARRIVE_BY ? match.offered().dropoffAt() : match.offered().pickupAt(),
 				match.originWalk(), match.destinationWalk(), match.fareMinor(), tally.completed(), tally.onTime(),
-				match.fill());
+				ratings.count(), ratings.stars(), match.fill());
 	}
 
 	/** {@code demand.match_searches.criteria}. */

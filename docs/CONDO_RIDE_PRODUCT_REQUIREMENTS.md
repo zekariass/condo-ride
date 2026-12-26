@@ -752,6 +752,9 @@ After qualifying, the driver earns a configured number of commission-free comple
 
 ### 18.3 Qualification rules
 
+**As built (M7c):** the goal is a number of completed rides, occupied seats or on-time rides, per week, per month or once for the whole programme. A ride counts from a number of **paying** travellers on, optionally only on some routes, with some vehicles or in peak hours. Every programme has a budget, and a second person in finance agrees before it starts, before the budget is raised and before something is taken back. When the budget is used up the programme pauses; drivers who had reached the goal get their reward once it is raised. Until payouts start (M6), money from rewards can pay the commission a driver owes. Communities as a condition are not offered: routes do the same.
+
+
 Configurable per programme: name, type, threshold (completed rides, occupied seats, on-time rides), period, award amount or journey count, eligible drivers/categories/routes/communities, dates, budget cap, award expiry, and stacking. Only legitimate completed journeys count. Awards are issued exactly once. **[AGREED]**
 
 ## 19. Passenger incentives
@@ -764,6 +767,8 @@ Mechanisms, each with eligibility, routes, communities, categories, dates, budge
 - **Group discount** (P2) — a fare discount for bookings with N or more seats.
 
 Promotional value is never deposited money and never withdrawable.
+
+**As built (M7c):** the app calls it *ride credit*. A paid ride gets cashback from one campaign at most. An invitation gives both people credit after the friend's first paid rides (the number is set per campaign); the friend enters the code within 30 days of signing up and before the first ride. Credit is collected from now on and **can be spent once rides can be paid in the app (M6)**; the app says so.
 
 ## 20. Safety, trust and passenger protection
 

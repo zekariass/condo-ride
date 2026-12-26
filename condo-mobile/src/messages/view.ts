@@ -58,7 +58,7 @@ const ATTENTION = [
 const ICONS: Record<string, IconName> = { BOOKING: 'ticket', DRIVING: 'people', ACCOUNT: 'person', ROUTE_ALERT: 'live', REMINDER: 'clock' };
 
 export function signOf({ type, category }: Pick<Message, 'type' | 'category'>): { icon: IconName; attention: boolean } {
-  return ATTENTION.includes(type) ? { icon: 'bolt', attention: true } : { icon: type.startsWith('REPEAT_') ? 'repeat' : type.startsWith('SUPPORT_') ? 'help' : (ICONS[category] ?? 'bell'), attention: false };
+  return ATTENTION.includes(type) ? { icon: 'bolt', attention: true } : { icon: type.startsWith('REPEAT_') ? 'repeat' : type.startsWith('SUPPORT_') ? 'help' : type.startsWith('REWARD_') || type.startsWith('CREDIT_') ? 'gift' : (ICONS[category] ?? 'bell'), attention: false };
 }
 
 /** Up to 99 fit on the bell and the tab. */

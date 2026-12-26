@@ -36,6 +36,7 @@ import { EVIDENCE_TYPES } from "../api-types-m4";
 import { birr } from "../money";
 import { addisDay, EVIDENCE_MAX, isDay, isReference, LIMIT_MAX, LIMIT_MIN, normaliseReference, OVERRIDE_DAYS, PAID_DAYS_BACK, PAYMENT_MAX, PAYMENT_MIN, sniffType, statusNow } from "../payments";
 import { accountById, pdfOf, type Account } from "./m2";
+import { decideReward } from "./m7c";
 import { invalid, ok, problem } from "./util";
 
 type Limits = { maxRides: number; maxAmount: number };
@@ -263,6 +264,7 @@ const has = (a: Account, ...roles: string[]) => a.roles.some((r) => roles.includ
 
 /** @return a problem when it can no longer be done; the request then stays open */
 function execute(s: State, a: Stored): RawResponse | null {
+  if (a.type === "REWARD_START" || a.type === "REWARD_BUDGET" || a.type === "REWARD_REVERSAL") return decideReward(a.type, a.target.id, a.details, accountById(a.decidedBy!)?.fullName);
   const d = s.drivers.find((x) => x.id === a.driverId);
   const reason = {
     MANUAL_SETTLEMENT: "PAYMENT_RECEIVED",
@@ -323,6 +325,12 @@ function ask(s: State, me: Account, type: ApprovalType, target: Approval["target
   s.approvals.push(a);
   return ok(view(a, me), 202);
 }
+
+/** For the rewards (m7c.ts). */
+export const askAboutReward = (me: Account, type: ApprovalType, target: Approval["target"], details: ApprovalDetails, reason: string): RawResponse => ask(db(), me, type, target, details, reason, {});
+
+/** Types of the open requests about a programme or about something that was given. */
+export const openAbout = (targetId: string): ApprovalType[] => db().approvals.filter((a) => a.target.id === targetId && statusNow(a, Date.now()) === "PENDING").map((a) => a.type);
 
 // ---------- requests ----------
 

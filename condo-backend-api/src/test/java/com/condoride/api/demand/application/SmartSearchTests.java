@@ -78,7 +78,7 @@ class SmartSearchTests {
 		assertThat(path(browse)).isEqualTo("BROWSE");
 		assertThat(path(smart)).isEqualTo("SMART_SEARCH");
 		assertThat(db.fetchValue("SELECT weights_version FROM demand.match_searches WHERE id = ?::uuid", searchId(smart)))
-			.isEqualTo(2);
+			.isEqualTo(3);
 	}
 
 	@Test
@@ -281,7 +281,7 @@ class SmartSearchTests {
 			demand.published(driver(), morning(1).plusSeconds(i * 420), 3);
 		}
 		int six = queries.of(() -> demand.smart(hana, criteria, null).andExpect(jsonPath("$.items.length()").value(6)));
-		assertThat(six).isEqualTo(one).isLessThanOrEqualTo(30);
+		assertThat(six).isEqualTo(one).isLessThanOrEqualTo(31);
 	}
 
 	// ------------------------------------------------------------------------------------------------ helpers

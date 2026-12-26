@@ -1254,6 +1254,179 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/v1/rewards/given/{id}/take-back-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Asks to take back what somebody received and has not used */
+        post: operations["adminRequestRewardTakeBack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/rewards/programmes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Newest first; discarded drafts are left out */
+        get: operations["adminListRewardProgrammes"];
+        put?: never;
+        /** Writes a draft; nothing is given yet */
+        post: operations["adminCreateRewardProgramme"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/rewards/programmes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One programme with its state and open requests */
+        get: operations["adminGetRewardProgramme"];
+        /** Replaces a draft that nobody was asked to approve */
+        put: operations["adminUpdateRewardProgramme"];
+        post?: never;
+        /** Throws a draft away */
+        delete: operations["adminDiscardRewardProgramme"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/rewards/programmes/{id}/budget-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Asks for a higher budget; a programme that had used up its budget then goes on */
+        post: operations["adminRequestRewardBudget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/rewards/programmes/{id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ends a programme for good; what was given stays */
+        post: operations["adminEndRewardProgramme"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/rewards/programmes/{id}/given": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who received something from a programme, newest first */
+        get: operations["adminListGivenRewards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/rewards/programmes/{id}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rides in the meantime do not count */
+        post: operations["adminPauseRewardProgramme"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/rewards/programmes/{id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Goes on with a paused programme */
+        post: operations["adminResumeRewardProgramme"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/rewards/programmes/{id}/start-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Asks a finance approver to start a draft */
+        post: operations["adminRequestRewardStart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/rewards/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What rewards cost in a month, against the commission */
+        get: operations["adminRewardSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/v1/rides": {
         parameters: {
             query?: never;
@@ -2352,6 +2525,23 @@ export interface paths {
         patch: operations["updateMyRecurringSchedule"];
         trace?: never;
     };
+    "/v1/driver/rewards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Free journeys, goals with my progress, and what I received */
+        get: operations["getMyRewards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/driver/rides": {
         parameters: {
             query?: never;
@@ -2569,6 +2759,23 @@ export interface paths {
         get: operations["getMyWallet"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/driver/wallet/pay-from-earnings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pays as much of the commission owed as the earnings balance allows, the oldest first */
+        post: operations["payCommissionFromEarnings"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2907,6 +3114,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/referrals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Says who invited me; once, before the first ride. Returns my ride credit as it is then */
+        post: operations["enterInvitationCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/rides/search": {
         parameters: {
             query?: never;
@@ -3198,6 +3422,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/wallet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My ride credit, how to get more, and my invitation code */
+        get: operations["getRideCredit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3345,7 +3586,7 @@ export interface components {
             rideId?: string | null;
             routeCode?: string | null;
             /** @enum {string} */
-            type: "COMMISSION" | "PAYMENT" | "FROM_PREPAID" | "TO_PREPAID" | "CORRECTION" | "WRITE_OFF";
+            type: "COMMISSION" | "PAYMENT" | "FROM_PREPAID" | "FROM_EARNINGS" | "REWARD" | "REWARD_TAKEN_BACK" | "TO_PREPAID" | "CORRECTION" | "WRITE_OFF";
         };
         AppConfig: {
             defaultLanguage: string;
@@ -3377,7 +3618,7 @@ export interface components {
             status: "PENDING" | "EXECUTED" | "REJECTED" | "WITHDRAWN" | "EXPIRED";
             target: components["schemas"]["ApprovalTarget"];
             /** @enum {string} */
-            type: "MANUAL_SETTLEMENT" | "LIABILITY_REVERSAL" | "LIABILITY_WRITE_OFF" | "CASH_OVERRIDE" | "CASH_LIMITS";
+            type: "MANUAL_SETTLEMENT" | "LIABILITY_REVERSAL" | "LIABILITY_WRITE_OFF" | "CASH_OVERRIDE" | "CASH_LIMITS" | "REWARD_START" | "REWARD_BUDGET" | "REWARD_REVERSAL";
             /** Format: int32 */
             version: number;
         };
@@ -3387,6 +3628,11 @@ export interface components {
             /** Format: int32 */
             currentMaxRides?: number | null;
             evidenceUrlAvailable?: boolean | null;
+            /**
+             * Format: int32
+             * @description REWARD_REVERSAL: free journeys that are left
+             */
+            journeys?: number | null;
             maxAmount?: components["schemas"]["Money"] | null;
             /**
              * Format: int32
@@ -3398,6 +3644,12 @@ export interface components {
             outstanding?: components["schemas"]["Money"] | null;
             /** Format: date */
             paidOn?: string | null;
+            /** @description REWARD_BUDGET: the budget until now */
+            previousAmount?: components["schemas"]["Money"] | null;
+            /** Format: uuid */
+            programmeId?: string | null;
+            /** @enum {string|null} */
+            programmeKind?: "CASH_REWARD" | "COMMISSION_FREE_JOURNEY" | "CASHBACK" | "REFERRAL" | null;
             reference?: string | null;
             /** Format: uuid */
             rideId?: string | null;
@@ -3415,10 +3667,10 @@ export interface components {
         };
         ApprovalTarget: {
             id: string;
-            /** @description The driver's name, or "All drivers" */
+            /** @description The driver's name, "All drivers", or the name of the programme */
             label: string;
             /** @enum {string} */
-            type: "DRIVER" | "LIABILITY" | "GENERAL";
+            type: "DRIVER" | "LIABILITY" | "GENERAL" | "REWARD_PROGRAMME" | "REWARD_GIVEN";
         };
         ApprovalVersion: {
             /** Format: int32 */
@@ -3632,6 +3884,20 @@ export interface components {
             name: string;
             phoneMasked: string;
         };
+        CashbackOffer: {
+            amount?: components["schemas"]["Money"] | null;
+            /** Format: date */
+            endsOn?: string | null;
+            /** Format: uuid */
+            id: string;
+            maxAmount?: components["schemas"]["Money"] | null;
+            nameAm: string;
+            nameEn: string;
+            peakOnly: boolean;
+            /** Format: int32 */
+            percent?: number | null;
+            routes: components["schemas"]["RewardRoute"][];
+        };
         CodeSent: {
             /** Format: uuid */
             challengeId: string;
@@ -3774,6 +4040,10 @@ export interface components {
             items: components["schemas"]["DriverWalletTransaction"][];
             nextCursor: string;
         };
+        CursorPageGivenReward: {
+            items: components["schemas"]["GivenReward"][];
+            nextCursor: string;
+        };
         CursorPageIncidentItem: {
             items: components["schemas"]["IncidentItem"][];
             nextCursor: string;
@@ -3880,6 +4150,19 @@ export interface components {
         };
         DriverApplicationRequest: {
             operatorType: string;
+        };
+        DriverAward: {
+            amount?: components["schemas"]["Money"] | null;
+            /** Format: date-time */
+            at: string;
+            /** Format: int32 */
+            freeJourneys?: number | null;
+            /** Format: uuid */
+            id: string;
+            nameAm: string;
+            nameEn: string;
+            /** @enum {string} */
+            status: "PAID" | "ACTIVE" | "USED" | "EXPIRED" | "TAKEN_BACK";
         };
         DriverCashLimitsRequest: {
             /** @description ETB 100 to ETB 100,000 */
@@ -4049,6 +4332,43 @@ export interface components {
             categoryCode: string;
             plate: string;
         };
+        DriverRewardGoal: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            metric: "COMPLETED_RIDES" | "OCCUPIED_SEATS" | "ON_TIME_RIDES";
+            /** Format: int32 */
+            minRiders: number;
+            nameAm: string;
+            nameEn: string;
+            peakOnly: boolean;
+            /** @enum {string} */
+            period: "WEEKLY" | "MONTHLY" | "WHOLE";
+            /** Format: date */
+            periodEndsOn?: string | null;
+            reached: boolean;
+            reward: components["schemas"]["DriverRewardOffer"];
+            routes: components["schemas"]["RewardRoute"][];
+            /** Format: int32 */
+            threshold: number;
+            /** Format: int32 */
+            value: number;
+            vehicleCategories: string[];
+            waiting: boolean;
+        };
+        DriverRewardOffer: {
+            amount?: components["schemas"]["Money"] | null;
+            /** Format: int32 */
+            freeJourneys?: number | null;
+            maxPerJourney?: components["schemas"]["Money"] | null;
+            /** Format: int32 */
+            validDays?: number | null;
+        };
+        DriverRewards: {
+            awards: components["schemas"]["DriverAward"][];
+            freeJourneys: components["schemas"]["FreeJourneys"][];
+            programmes: components["schemas"]["DriverRewardGoal"][];
+        };
         DriverRide: {
             /** Format: date-time */
             arrivalAt: string;
@@ -4131,11 +4451,19 @@ export interface components {
             rideId?: string | null;
             routeCode?: string | null;
             /** @enum {string} */
-            type: "COMMISSION" | "PAYMENT" | "FROM_PREPAID" | "TO_PREPAID" | "CORRECTION" | "WRITE_OFF";
+            type: "COMMISSION" | "PAYMENT" | "FROM_PREPAID" | "FROM_EARNINGS" | "REWARD" | "REWARD_TAKEN_BACK" | "TO_PREPAID" | "CORRECTION" | "WRITE_OFF";
         };
         EmergencyNumber: {
             key: string;
             number: string;
+        };
+        EnteredInvitationCode: {
+            amount: components["schemas"]["Money"];
+            rewarded: boolean;
+            /** Format: int32 */
+            rides: number;
+            /** Format: int32 */
+            ridesMade: number;
         };
         EvidenceLink: {
             contentType: string;
@@ -4316,6 +4644,19 @@ export interface components {
             pendingApprovals: number;
             settledThisMonth: components["schemas"]["Money"];
         };
+        FreeJourneys: {
+            /** Format: uuid */
+            awardId: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: int32 */
+            granted: number;
+            /** Format: int32 */
+            left: number;
+            maxPerJourney: components["schemas"]["Money"];
+            nameAm: string;
+            nameEn: string;
+        };
         GeneralCashLimitsRequest: {
             /** @description ETB 100 to ETB 100,000 */
             maxAmount: components["schemas"]["Money"];
@@ -4326,6 +4667,30 @@ export interface components {
         GivenRating: {
             /** Format: int32 */
             stars: number;
+        };
+        GivenReward: {
+            amount?: components["schemas"]["Money"] | null;
+            /** Format: date-time */
+            at: string;
+            /** Format: date-time */
+            expiresAt?: string | null;
+            /** Format: int32 */
+            freeJourneys?: number | null;
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            journeysLeft?: number | null;
+            /** Format: date */
+            periodStart?: string | null;
+            person: string;
+            /** Format: uuid */
+            personId: string;
+            phoneMasked: string;
+            /** @enum {string|null} */
+            source?: "CASHBACK" | "INVITED_SOMEBODY" | "WAS_INVITED" | null;
+            /** @enum {string} */
+            status: "PAID" | "ACTIVE" | "USED" | "EXPIRED" | "TAKEN_BACK";
+            takeBackRequested: boolean;
         };
         Incident: {
             entries: components["schemas"]["IncidentEntry"][];
@@ -4420,6 +4785,20 @@ export interface components {
             /** @enum {string} */
             status: "HELD" | "PENDING_DRIVER_APPROVAL" | "CONFIRMED" | "BOARDED" | "COMPLETED" | "NO_SHOW" | "CANCELLED" | "EXPIRED" | "REJECTED";
             toEn: string;
+        };
+        Invitation: {
+            amount: components["schemas"]["Money"];
+            code: string;
+            friendAmount: components["schemas"]["Money"];
+            /** Format: int32 */
+            invited: number;
+            /** Format: int32 */
+            rewarded: number;
+            /** Format: int32 */
+            rides: number;
+        };
+        InvitationCode: {
+            code: string;
         };
         JoinDecision: {
             /** Format: uuid */
@@ -4576,7 +4955,7 @@ export interface components {
             target?: components["schemas"]["MessageTarget"] | null;
             title: string;
             /** @enum {string} */
-            type: "BOOKING_CONFIRMED" | "JOIN_ACCEPTED" | "JOIN_DECLINED" | "JOIN_EXPIRED" | "RIDE_CANCELLED" | "RIDE_NOT_OPERATED" | "JOIN_REQUESTED" | "SEAT_BOOKED" | "SEAT_CANCELLED" | "RIDE_NOT_OPERATED_DRIVER" | "REPEAT_STARTED" | "REPEAT_DAYS_MISSED" | "REPEAT_PAUSED_NO_SHOWS" | "REPEAT_PAUSED_CHANGED" | "REPEAT_ENDED" | "REPEAT_SEAT_BOOKED" | "REPEAT_SEAT_ENDED" | "DRIVER_APPROVED" | "DRIVER_CHANGES_REQUESTED" | "DRIVER_REJECTED" | "DRIVER_SUSPENDED" | "DOCUMENT_REJECTED" | "DOCUMENT_EXPIRING" | "DOCUMENT_EXPIRED" | "CASH_PAUSED" | "CASH_RESTORED" | "SUPPORT_ANSWERED" | "SUPPORT_CLOSED" | "ROUTE_ALERT_MATCHED" | "RIDES_TOMORROW" | "LEAVE_NOW" | "TRIPS_TOMORROW";
+            type: "BOOKING_CONFIRMED" | "JOIN_ACCEPTED" | "JOIN_DECLINED" | "JOIN_EXPIRED" | "RIDE_CANCELLED" | "RIDE_NOT_OPERATED" | "JOIN_REQUESTED" | "SEAT_BOOKED" | "SEAT_CANCELLED" | "RIDE_NOT_OPERATED_DRIVER" | "REPEAT_STARTED" | "REPEAT_DAYS_MISSED" | "REPEAT_PAUSED_NO_SHOWS" | "REPEAT_PAUSED_CHANGED" | "REPEAT_ENDED" | "REPEAT_SEAT_BOOKED" | "REPEAT_SEAT_ENDED" | "DRIVER_APPROVED" | "DRIVER_CHANGES_REQUESTED" | "DRIVER_REJECTED" | "DRIVER_SUSPENDED" | "DOCUMENT_REJECTED" | "DOCUMENT_EXPIRING" | "DOCUMENT_EXPIRED" | "CASH_PAUSED" | "CASH_RESTORED" | "SUPPORT_ANSWERED" | "SUPPORT_CLOSED" | "REWARD_MONEY" | "REWARD_FREE_JOURNEYS" | "CREDIT_FOR_RIDE" | "CREDIT_FOR_INVITATION" | "ROUTE_ALERT_MATCHED" | "RIDES_TOMORROW" | "LEAVE_NOW" | "TRIPS_TOMORROW";
         };
         MessagePage: {
             items: components["schemas"]["Message"][];
@@ -4598,7 +4977,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "BOOKING" | "RIDE" | "SAVED_ROUTE" | "RECURRING_BOOKING" | "DRIVER_RIDE" | "DRIVER_APPLICATION" | "DRIVER_WALLET" | "SUPPORT_CASE";
+            kind: "BOOKING" | "RIDE" | "SAVED_ROUTE" | "RECURRING_BOOKING" | "DRIVER_RIDE" | "DRIVER_APPLICATION" | "DRIVER_WALLET" | "SUPPORT_CASE" | "DRIVER_REWARDS" | "RIDE_CREDIT";
             query?: {
                 [key: string]: string;
             } | null;
@@ -5303,6 +5682,128 @@ export interface components {
         ReviewReason: {
             reason: string;
         };
+        RewardBudgetRequest: {
+            /** @description The whole new budget */
+            budget: components["schemas"]["Money"];
+            reason: string;
+        };
+        RewardProgramme: {
+            amount?: components["schemas"]["Money"] | null;
+            /** @enum {string} */
+            audience: "DRIVERS" | "PASSENGERS";
+            budget: components["schemas"]["Money"];
+            budgetUsed: components["schemas"]["Money"];
+            /** Format: date */
+            endsOn?: string | null;
+            /** Format: int32 */
+            freeJourneys?: number | null;
+            friendAmount?: components["schemas"]["Money"] | null;
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "CASH_REWARD" | "COMMISSION_FREE_JOURNEY" | "CASHBACK" | "REFERRAL";
+            maxAmount?: components["schemas"]["Money"] | null;
+            /** @enum {string|null} */
+            metric?: "COMPLETED_RIDES" | "OCCUPIED_SEATS" | "ON_TIME_RIDES" | null;
+            /** Format: int32 */
+            minRiders?: number | null;
+            nameAm: string;
+            nameEn: string;
+            /** Format: int32 */
+            onTheWay: number;
+            outOfBudget: boolean;
+            peakOnly: boolean;
+            perPersonCap?: components["schemas"]["Money"] | null;
+            /** Format: int32 */
+            percent?: number | null;
+            /** @enum {string|null} */
+            period?: "WEEKLY" | "MONTHLY" | "WHOLE" | null;
+            /** Format: int32 */
+            rewarded: number;
+            routes: components["schemas"]["RewardRoute"][];
+            stackable: boolean;
+            /** Format: date */
+            startsOn: string;
+            /** @enum {string} */
+            status: "DRAFT" | "ACTIVE" | "PAUSED" | "ENDED";
+            /** Format: int32 */
+            threshold?: number | null;
+            /** Format: int32 */
+            validDays?: number | null;
+            vehicleCategories: string[];
+            /** Format: int32 */
+            version: number;
+            waitingForApproval: boolean;
+        };
+        RewardProgrammeDetail: {
+            /** Format: date-time */
+            activatedAt?: string | null;
+            approvedBy?: string | null;
+            createdBy: string;
+            /** Format: date-time */
+            endedAt?: string | null;
+            openRequests: string[];
+            programme: components["schemas"]["RewardProgramme"];
+            /** Format: int32 */
+            waitingForBudget: number;
+        };
+        RewardProgrammeInput: {
+            amount?: components["schemas"]["Money"] | null;
+            budget: components["schemas"]["Money"];
+            /** Format: date */
+            endsOn?: string | null;
+            /** Format: int32 */
+            freeJourneys?: number | null;
+            friendAmount?: components["schemas"]["Money"] | null;
+            /** @enum {string} */
+            kind: "CASH_REWARD" | "COMMISSION_FREE_JOURNEY" | "CASHBACK" | "REFERRAL";
+            maxAmount?: components["schemas"]["Money"] | null;
+            /** @enum {string|null} */
+            metric?: "COMPLETED_RIDES" | "OCCUPIED_SEATS" | "ON_TIME_RIDES" | null;
+            /** Format: int32 */
+            minRiders?: number | null;
+            nameAm: string;
+            nameEn: string;
+            peakOnly: boolean;
+            perPersonCap?: components["schemas"]["Money"] | null;
+            /** Format: int32 */
+            percent?: number | null;
+            /** @enum {string|null} */
+            period?: "WEEKLY" | "MONTHLY" | "WHOLE" | null;
+            routeIds?: string[] | null;
+            /** @description Drivers; default true */
+            stackable?: boolean | null;
+            /** Format: date */
+            startsOn: string;
+            /** Format: int32 */
+            threshold?: number | null;
+            /** Format: int32 */
+            validDays?: number | null;
+            vehicleCategories?: string[] | null;
+        };
+        RewardReason: {
+            reason: string;
+        };
+        RewardRoute: {
+            code: string;
+            /** Format: uuid */
+            id: string;
+            nameAm: string;
+            nameEn: string;
+        };
+        RewardStartRequest: {
+            reason: string;
+            /** Format: int32 */
+            version: number;
+        };
+        RewardSummary: {
+            commission: components["schemas"]["Money"];
+            driverRewards: components["schemas"]["Money"];
+            left: components["schemas"]["Money"];
+            /** @example 2026-12 */
+            month: string;
+            passengerCredit: components["schemas"]["Money"];
+        };
         RideCancellation: {
             reason: string;
         };
@@ -5320,6 +5821,7 @@ export interface components {
             owedForThisRide: components["schemas"]["Money"];
             paidFromPrepaid: components["schemas"]["Money"];
             totalOwed: components["schemas"]["Money"];
+            waived: components["schemas"]["Money"];
         };
         RideCompletion: {
             commissionStatus: components["schemas"]["RideCommissionStatus"];
@@ -5348,6 +5850,26 @@ export interface components {
             minimumJourneyRevenue?: components["schemas"]["Money"] | null;
             /** Format: int32 */
             minimumPassengers?: number | null;
+        };
+        RideCredit: {
+            balance: components["schemas"]["Money"];
+            canEnterCode: boolean;
+            enteredCode?: components["schemas"]["EnteredInvitationCode"] | null;
+            history: components["schemas"]["RideCreditEntry"][];
+            invitation?: components["schemas"]["Invitation"] | null;
+            offers: components["schemas"]["CashbackOffer"][];
+            usable: boolean;
+        };
+        RideCreditEntry: {
+            amount: components["schemas"]["Money"];
+            /** Format: date-time */
+            at: string;
+            /** Format: date-time */
+            expiresAt?: string | null;
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            type: "CASHBACK" | "INVITED_SOMEBODY" | "WAS_INVITED" | "USED" | "EXPIRED" | "TAKEN_BACK";
         };
         RideDetails: {
             bookable: boolean;
@@ -8292,6 +8814,339 @@ export interface operations {
             };
         };
     };
+    adminRequestRewardTakeBack: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description One key per intended action; send the same key when repeating a request. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RewardReason"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Approval"];
+                };
+            };
+        };
+    };
+    adminListRewardProgrammes: {
+        parameters: {
+            query: {
+                audience: "DRIVERS" | "PASSENGERS";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewardProgramme"][];
+                };
+            };
+        };
+    };
+    adminCreateRewardProgramme: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description One key per intended action; send the same key when repeating a request. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RewardProgrammeInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewardProgrammeDetail"];
+                };
+            };
+        };
+    };
+    adminGetRewardProgramme: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewardProgrammeDetail"];
+                };
+            };
+        };
+    };
+    adminUpdateRewardProgramme: {
+        parameters: {
+            query: {
+                /** @description The version that was read */
+                version: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RewardProgrammeInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewardProgrammeDetail"];
+                };
+            };
+        };
+    };
+    adminDiscardRewardProgramme: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    adminRequestRewardBudget: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description One key per intended action; send the same key when repeating a request. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RewardBudgetRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Approval"];
+                };
+            };
+        };
+    };
+    adminEndRewardProgramme: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RewardReason"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewardProgrammeDetail"];
+                };
+            };
+        };
+    };
+    adminListGivenRewards: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CursorPageGivenReward"];
+                };
+            };
+        };
+    };
+    adminPauseRewardProgramme: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RewardReason"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewardProgrammeDetail"];
+                };
+            };
+        };
+    };
+    adminResumeRewardProgramme: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RewardReason"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewardProgrammeDetail"];
+                };
+            };
+        };
+    };
+    adminRequestRewardStart: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description One key per intended action; send the same key when repeating a request. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RewardStartRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Approval"];
+                };
+            };
+        };
+    };
+    adminRewardSummary: {
+        parameters: {
+            query?: {
+                /** @description 2026-12; default the current month in Addis Ababa */
+                month?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewardSummary"];
+                };
+            };
+        };
+    };
     adminListRides: {
         parameters: {
             query?: {
@@ -10039,6 +10894,26 @@ export interface operations {
             };
         };
     };
+    getMyRewards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverRewards"];
+                };
+            };
+        };
+    };
     listMyRides: {
         parameters: {
             query?: {
@@ -10393,6 +11268,29 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverWallet"];
+                };
+            };
+        };
+    };
+    payCommissionFromEarnings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description One key per intended action; send the same key when repeating a request. */
+                "Idempotency-Key": string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -11052,6 +11950,30 @@ export interface operations {
             };
         };
     };
+    enterInvitationCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvitationCode"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RideCredit"];
+                };
+            };
+        };
+    };
     searchRides: {
         parameters: {
             query?: never;
@@ -11500,6 +12422,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VehicleCategory"][];
+                };
+            };
+        };
+    };
+    getRideCredit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RideCredit"];
                 };
             };
         };

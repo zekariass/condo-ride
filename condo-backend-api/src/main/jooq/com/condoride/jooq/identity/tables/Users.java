@@ -26,6 +26,9 @@ import com.condoride.jooq.notification.tables.Preferences.PreferencesPath;
 import com.condoride.jooq.passenger.tables.SavedRoutes.SavedRoutesPath;
 import com.condoride.jooq.passenger.tables.TrustedContacts.TrustedContactsPath;
 import com.condoride.jooq.pricing.tables.FareQuotes.FareQuotesPath;
+import com.condoride.jooq.reward.tables.Credits.CreditsPath;
+import com.condoride.jooq.reward.tables.ReferralCodes.ReferralCodesPath;
+import com.condoride.jooq.reward.tables.Referrals.ReferralsPath;
 import com.condoride.jooq.safety.tables.Incidents.IncidentsPath;
 import com.condoride.jooq.safety.tables.Ratings.RatingsPath;
 import com.condoride.jooq.safety.tables.SupportCases.SupportCasesPath;
@@ -457,6 +460,58 @@ public class Users extends TableImpl<UsersRecord> {
             _fareQuotes = new FareQuotesPath(this, null, com.condoride.jooq.pricing.Keys.FARE_QUOTES__FARE_QUOTES_PASSENGER_FKEY.getInverseKey());
 
         return _fareQuotes;
+    }
+
+    private transient CreditsPath _credits;
+
+    /**
+     * Get the implicit to-many join path to the <code>reward.credits</code>
+     * table
+     */
+    public CreditsPath credits() {
+        if (_credits == null)
+            _credits = new CreditsPath(this, null, com.condoride.jooq.reward.Keys.CREDITS__CREDITS_USER_FKEY.getInverseKey());
+
+        return _credits;
+    }
+
+    private transient ReferralCodesPath _referralCodes;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>reward.referral_codes</code> table
+     */
+    public ReferralCodesPath referralCodes() {
+        if (_referralCodes == null)
+            _referralCodes = new ReferralCodesPath(this, null, com.condoride.jooq.reward.Keys.REFERRAL_CODES__REFERRAL_CODES_USER_FKEY.getInverseKey());
+
+        return _referralCodes;
+    }
+
+    private transient ReferralsPath _referralsFriendFkey;
+
+    /**
+     * Get the implicit to-many join path to the <code>reward.referrals</code>
+     * table, via the <code>referrals_friend_fkey</code> key
+     */
+    public ReferralsPath referralsFriendFkey() {
+        if (_referralsFriendFkey == null)
+            _referralsFriendFkey = new ReferralsPath(this, null, com.condoride.jooq.reward.Keys.REFERRALS__REFERRALS_FRIEND_FKEY.getInverseKey());
+
+        return _referralsFriendFkey;
+    }
+
+    private transient ReferralsPath _referralsInviterFkey;
+
+    /**
+     * Get the implicit to-many join path to the <code>reward.referrals</code>
+     * table, via the <code>referrals_inviter_fkey</code> key
+     */
+    public ReferralsPath referralsInviterFkey() {
+        if (_referralsInviterFkey == null)
+            _referralsInviterFkey = new ReferralsPath(this, null, com.condoride.jooq.reward.Keys.REFERRALS__REFERRALS_INVITER_FKEY.getInverseKey());
+
+        return _referralsInviterFkey;
     }
 
     private transient IncidentsPath _incidents;

@@ -1,6 +1,7 @@
 "use client";
 
-import { AlertTriangle, FileText, Undo2, X } from "lucide-react";
+import { AlertTriangle, FileText, Gift, Undo2, X } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { Modal } from "@/components/modal";
@@ -18,7 +19,7 @@ import { APPROVAL_STATUS_LABEL, t } from "@/lib/strings";
 
 import { ErrorBanner, Facts, wideSecondary } from "./parts";
 import { ReceiptViewer } from "./receipt-viewer";
-import { APPROVAL_TONE, isGeneral, methodName } from "./text";
+import { APPROVAL_TONE, isGeneral, methodName, takenBack } from "./text";
 import { useAttempt, useSubmission } from "./use-submission";
 
 const r = t.payments.review;
@@ -46,7 +47,7 @@ export function ApprovalDialog({ approval: a, access, now, onClose, onNotice }: 
     onNotice({ tone: "success", text });
     onClose();
   };
-  const { amount, evidenceUrlAvailable } = a.details;
+  const { amount, evidenceUrlAvailable, programmeId } = a.details;
   const title = a.type === "MANUAL_SETTLEMENT" ? r.title.MANUAL_SETTLEMENT(methodName(a)) : a.type === "CASH_OVERRIDE" && !a.details.until ? r.endOverride : r.title[a.type];
   const asked = formatAddisDateTime(a.requestedAt);
 
@@ -80,13 +81,19 @@ export function ApprovalDialog({ approval: a, access, now, onClose, onNotice }: 
             <p className="text-xs text-muted">{r.noReceipt}</p>
           )
         ) : null}
+        {programmeId ? (
+          <Link href={`/rewards/${encodeURIComponent(programmeId)}`} className={`${wideSecondary} w-full justify-start px-3.5`}>
+            <Gift size={16} aria-hidden />
+            {r.openProgramme}
+          </Link>
+        ) : null}
 
         {error ? <ErrorBanner>{impossible ? `${problemText(error)} ${r.impossible}` : outOfDate && error.code !== "PRECONDITION_FAILED" ? `${problemText(error)} ${r.reload}` : problemText(error)}</ErrorBanner> : null}
         {status === "EXPIRED" && a.status === "PENDING" ? <p className="text-[13px] text-muted">{r.expired}</p> : null}
         {decide && !impossible ? (
           <Banner tone="warning">
             <AlertTriangle size={18} className="mt-px shrink-0" aria-hidden />
-            <span>{a.type === "MANUAL_SETTLEMENT" ? r.checkMoney : r.checkReason}</span>
+            <span>{a.type === "MANUAL_SETTLEMENT" ? r.checkMoney : a.type === "REWARD_START" ? r.checkProgramme : r.checkReason}</span>
           </Banner>
         ) : waiting && a.mine ? (
           <TitledBanner tone="info" title={r.ownTitle}>
@@ -122,7 +129,7 @@ export function ApprovalDialog({ approval: a, access, now, onClose, onNotice }: 
         </div>
       </div>
 
-      {amount ? <ReceiptViewer approval={a} open={dialog === "receipt"} onClose={() => setDialog(null)} /> : null}
+      {amount && a.type === "MANUAL_SETTLEMENT" ? <ReceiptViewer approval={a} open={dialog === "receipt"} onClose={() => setDialog(null)} /> : null}
       <ActionDialog
         open={dialog === "reject"}
         onClose={() => setDialog(null)}
@@ -231,8 +238,16 @@ function facts(a: Approval, waiting: boolean, now: Standing | null): [string, Re
         [r.amountLimit, d.currentMaxAmount ? r.change(money(d.currentMaxAmount), money(d.maxAmount)) : money(d.maxAmount)],
       ];
     }
+    case "REWARD_START":
+      return [[r.programme, a.target.label], ...kindOf(d), [r.budget, money(d.amount)]];
+    case "REWARD_BUDGET":
+      return [[r.programme, a.target.label], ...kindOf(d), [r.budget, r.change(money(d.previousAmount), money(d.amount))]];
+    case "REWARD_REVERSAL":
+      return [[r.person, a.target.label], ...kindOf(d), [r.amount, takenBack(a)]];
   }
 }
+
+const kindOf = ({ programmeKind }: Approval["details"]): [string, ReactNode][] => (programmeKind ? [[r.programmeKind, t.rewards.kind[programmeKind]]] : []);
 
 /** The reason, and how it ended or until when it waits. */
 function closing(a: Approval, waiting: boolean): [string, ReactNode][] {

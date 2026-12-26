@@ -127,6 +127,8 @@ class CommissionPayments {
 	enum SourceType {
 
 		PREPAID_BALANCE,
+		/** The driver used what Condo Ride owes them, such as a reward. */
+		EARNINGS_BALANCE,
 		/** A verified online payment (M6). */
 		DIRECT_PAYMENT,
 		/** Earnings of a digitally paid ride (M6). */

@@ -163,10 +163,9 @@ Route alerts are managed through `/v1/me/saved-routes` (§2.1). When a matching 
 | GET | `/v1/recurring-seat-bookings` | A plain array: active and paused, oldest first; ended ones are left out |
 | GET/PATCH | `/v1/recurring-seat-bookings/{id}` | View; change days or end, pause, resume, end. `If-Match` with `version` |
 | PUT/DELETE | `/v1/recurring-seat-bookings/{id}/skips/{date}` | Skip one day (`YYYY-MM-DD`), or take the skip back → RecurringSeatBooking |
-| GET | `/v1/wallet` | Promotional balance and lots (plus the deposited balance if enabled) |
-| GET | `/v1/wallet/transactions` | History |
+| GET | `/v1/wallet` | → RideCredit: ride credit, how to earn it, the own invitation code (§3.17) |
 | POST | `/v1/wallet/top-ups` **(I)** | *Flag-gated* (`D-05`) |
-| GET | `/v1/referrals/me` | Referral code and status |
+| POST | `/v1/referrals` | `{code}`: I was invited by somebody → RideCredit (§3.17). 10 per hour |
 
 **Rating** = `{stars, tags, comment?, createdAt}`. `stars` 1–5; up to 4 `tags` of `ON_TIME`, `SAFE_DRIVING`, `CLEAN_CAR`, `FRIENDLY`, `LATE`, `UNSAFE_DRIVING`, `DIRTY_CAR`, `RUDE` (repeated ones count once); `comment` up to 500 characters.
 
@@ -218,7 +217,8 @@ Route alerts are managed through `/v1/me/saved-routes` (§2.1). When a matching 
 | GET/PUT | `/v1/driver/payout-destination` | View or change (OTP step-up; 48 h cooling-off) |
 | POST | `/v1/driver/payouts` **(I)** | On-request payout (≥ minimum) |
 | GET | `/v1/driver/payouts` | Payout history |
-| GET | `/v1/driver/rewards` | Programmes, progress, awards, waivers |
+| GET | `/v1/driver/rewards` | → DriverRewards: free journeys, goals with progress, what was received (§3.17) |
+| POST | `/v1/driver/wallet/pay-from-earnings` **(I)** | Pays the commission owed from the earnings balance, as much as possible, the oldest first → Wallet. `INVALID_STATE` with nothing to pay or to pay with |
 
 **Driver onboarding (M2)**
 
@@ -311,7 +311,7 @@ Route alerts are managed through `/v1/me/saved-routes` (§2.1). When a matching 
 - **Rides:** reading: §2.9.6. `rides` (cancel, complete-on-behalf with evidence), `bookings` (including segment allocations and en-route participation tracking).
 - **Finance:** cash commission: §2.9.8. `payments`, `refunds` (create, approve, record manual), `payouts` (batches, approve), `ledger/journals` (read; manual journal via approval), `reconciliation` (runs, exceptions, resolve).
 - **Finance checks (M4):** `GET /admin/v1/finance/checks` (FINANCE_OFFICER, FINANCE_APPROVER, PLATFORM_ADMIN) → `{ "lastRun"?: { "at", "ok", "findings": [{ "check", "count", "repaired" }] } }`; `POST /admin/v1/finance/checks/run` (FINANCE_OFFICER, FINANCE_APPROVER) runs them now, returns the same and is audited. Only failed checks are listed: `JOURNALS_BALANCE`, `BALANCES_MATCH_POSTINGS`, `LIABILITIES_MATCH_ALLOCATIONS`, `RECEIVABLES_MATCH_LIABILITIES`, `POSITIONS_MATCH_LIABILITIES`, `RIDES_SETTLED` (payments document §10). `repaired` is above zero for cash positions only.
-- **Rewards:** `reward-programmes`, `campaigns`, `awards`, `waivers`, promotion/reward spend versus commission and contribution margin.
+- **Rewards:** §2.9.12.
 - **Support and safety:** calls for help: §2.9.10. Requests and reports: §2.9.11.
 - **Reporting and audit:** `reports/*`, `regulatory-exports/*`, `audit-logs`. Demand and supply in peak hours, unmet alerts: §2.9.9. Approvals: §2.9.7.
 
@@ -458,7 +458,7 @@ Roles: `PLATFORM_ADMIN` or `OPERATIONS_MANAGER`. Read only. Nothing about passen
 
 #### 2.9.7 Approvals (M4)
 
-Changes that need two people. A finance officer asks (§2.9.8), somebody else decides, and approving carries the change out in the same transaction.
+Changes that need two people. A finance officer asks (§2.9.8, §2.9.12), somebody else decides, and approving carries the change out in the same transaction.
 
 | Method | Path | Role | Body → response |
 |---|---|---|---|
@@ -468,7 +468,7 @@ Changes that need two people. A finance officer asks (§2.9.8), somebody else de
 | POST | `/admin/v1/approvals/{id}/reject` **(I)** | `FINANCE_APPROVER` | `{version, reason}` (5–500 characters) → Approval (`REJECTED`) |
 | POST | `/admin/v1/approvals/{id}/withdraw` **(I)** | the requester | `{version}` → Approval (`WITHDRAWN`) |
 
-- **Approval** = `{id, type, status: PENDING|EXECUTED|REJECTED|WITHDRAWN|EXPIRED, target:{type: DRIVER|LIABILITY|GENERAL, id, label}, details, reason, requestedBy:{id, name}, requestedAt, expiresAt, decidedBy?:{id, name}, decidedAt?, decisionReason?, version, mine}`. `label` is the driver's name, also for a liability; the general limits have the target id `GENERAL`. `mine`: the caller asked for it.
+- **Approval** = `{id, type, status: PENDING|EXECUTED|REJECTED|WITHDRAWN|EXPIRED, target:{type: DRIVER|LIABILITY|GENERAL|REWARD_PROGRAMME|REWARD_GIVEN, id, label}, details, reason, requestedBy:{id, name}, requestedAt, expiresAt, decidedBy?:{id, name}, decidedAt?, decisionReason?, version, mine}`. `label` is the driver's name, also for a liability; the general limits have the target id `GENERAL`. For a programme it is its English name, for a given reward the person. `mine`: the caller asked for it.
 - **details**, as things were when the request was made; which members are there depends on `type`:
 
 | `type` | `details` |
@@ -477,6 +477,9 @@ Changes that need two people. A finance officer asks (§2.9.8), somebody else de
 | `LIABILITY_REVERSAL`, `LIABILITY_WRITE_OFF` | `rideId, routeCode, amount, outstanding` (of the liability) |
 | `CASH_OVERRIDE` | `until?` (absent: end the override), `currentMaxRides, currentMaxAmount, outstanding` |
 | `CASH_LIMITS` | `maxRides?, maxAmount?` (absent: back to the general limits), `currentMaxRides, currentMaxAmount, outstanding?` (not for the general limits) |
+| `REWARD_START` | `programmeId, programmeKind, amount` (the budget) |
+| `REWARD_BUDGET` | `programmeId, programmeKind, amount` (the new budget), `previousAmount` |
+| `REWARD_REVERSAL` | `programmeId, programmeKind, amount?, journeys?` (what is left of free journeys) |
 
 - **Two people:** the requester gets `403 OWN_REQUEST` when approving or rejecting, whatever roles they hold. Withdrawing somebody else's request is `403 NOT_OWNER`.
 - **One decision:** of two people deciding at once, one wins and the other gets `409 INVALID_STATE`. So does any decision on a closed or overdue request. A wrong `version` on an open one is `412 PRECONDITION_FAILED`.
@@ -565,6 +568,39 @@ Two desks: `SUPPORT_AGENT` sees the topics of the support desk, `SAFETY_OFFICER`
 - **AdminSupportCaseDetail** = `{supportCase, mine, reporterPhoneMasked, ride?, trip?, entries: [{id, type: MESSAGE|NOTE|TAKEN|MOVED|CLOSED, byStaff, by, text?, at}]}`; `ride` as in §2.9.6, `trip` as in §2.9.10. `text` of `MOVED` is the new topic.
 - Everything but a note is `INVALID_STATE` once closed. Only the user can open a case again.
 - Audited: `SUPPORT_CASE_TAKEN`, `_ANSWERED`, `_NOTE_ADDED` (both without the text), `_MOVED`, `_CLOSED`.
+
+#### 2.9.12 Rewards (M7c)
+
+Read: `FINANCE_OFFICER`, `FINANCE_APPROVER`, `OPERATIONS_MANAGER`. Write and change: `FINANCE_OFFICER`, `OPERATIONS_MANAGER`. Everything that costs money or takes something away needs a `FINANCE_OFFICER` to ask and a `FINANCE_APPROVER` to agree (§2.9.7).
+
+| Method | Path | Body → response |
+|---|---|---|
+| GET | `/admin/v1/rewards/summary?month=YYYY-MM` | `{month, commission, driverRewards, passengerCredit, left}` |
+| GET | `/admin/v1/rewards/programmes?audience=DRIVERS\|PASSENGERS` | A plain array of RewardProgramme |
+| GET | `/admin/v1/rewards/programmes/{id}` | `{programme, createdBy, approvedBy?, activatedAt?, endedAt?, waitingForBudget, openRequests}` |
+| GET | `/admin/v1/rewards/programmes/{id}/given?cursor=&limit=` | `{items: [GivenReward], nextCursor?}`: who received what, newest first |
+| POST | `/admin/v1/rewards/programmes` **(I)** | RewardProgrammeInput → 201 detail: a draft |
+| PUT / DELETE | `/admin/v1/rewards/programmes/{id}` (`?version=` for PUT) | Drafts only, and not while somebody has asked to start it |
+| POST | `/admin/v1/rewards/programmes/{id}/start-requests` **(I)** | `{version, reason}` → 202 Approval |
+| POST | `/admin/v1/rewards/programmes/{id}/budget-requests` **(I)** | `{budget, reason}` → 202 Approval. Only upwards |
+| POST | `/admin/v1/rewards/programmes/{id}/{pause\|resume\|end}` | `{reason}` → detail, at once. `resume` needs a budget for one more reward. What was given stays |
+| POST | `/admin/v1/rewards/given/{id}/take-back-requests` **(I)** | `{reason}` → 202 Approval |
+
+- **RewardProgrammeInput** = `{kind, nameEn, nameAm, startsOn, endsOn?, budget, peakOnly, …}`. A member that does not belong to the kind is `VALIDATION_FAILED`:
+
+| `kind` | Members |
+|---|---|
+| `CASH_REWARD` (drivers) | `metric: COMPLETED_RIDES\|OCCUPIED_SEATS\|ON_TIME_RIDES, threshold, period: WEEKLY\|MONTHLY\|WHOLE, minRiders, stackable, routeIds, vehicleCategories, amount` |
+| `COMMISSION_FREE_JOURNEY` (drivers) | the same with `freeJourneys, maxAmount` (per journey)`, validDays` instead of `amount` |
+| `CASHBACK` (passengers) | `amount`, or `percent` with `maxAmount`; `routeIds, validDays?, perPersonCap?` |
+| `REFERRAL` (passengers) | `threshold` (paid rides of the friend)`, amount` (who invited)`, friendAmount, validDays?, perPersonCap?` |
+
+- Limits: budget at most ETB 5,000,000 and at least one reward; one amount ETB 1 to 20,000; `threshold` up to 1,000 (`REFERRAL` 50), `minRiders` 60, `freeJourneys` 100, `validDays` 730. Empty `routeIds` or `vehicleCategories`: all. A reason has 5 to 500 characters.
+- **RewardProgramme** has the terms, `status: DRAFT|ACTIVE|PAUSED|ENDED`, `outOfBudget` (paused by itself), `waitingForApproval`, `budgetUsed` (free journeys count with the most they can cost until they are used), `onTheWay` and `rewarded` (people).
+- **GivenReward** = `{id, personId, person, phoneMasked, periodStart?, source?, amount?, freeJourneys?, journeysLeft?, status: PAID|ACTIVE|USED|EXPIRED|TAKEN_BACK, at, expiresAt?, takeBackRequested}`.
+- **Taking back:** money only while the driver still has it on the earnings balance, otherwise approving fails with `INVALID_STATE`; of free journeys and credit, what is left.
+- **Summary:** `commission` of the rides completed in the month, including what free journeys took off; `driverRewards` is money plus that; `left` may be below zero.
+- Audited: `REWARD_PROGRAMME_{CREATED|CHANGED|DISCARDED|STARTED|PAUSED|RESUMED|ENDED|OUT_OF_BUDGET}`, `REWARD_BUDGET_RAISED`, `REWARD_TAKEN_BACK`.
 
 ## 3. Critical contracts
 
@@ -879,6 +915,7 @@ Request: `{ "deviceRecordedAt"? }`. An implausible time (§3.7) is replaced by t
     "net":          { "amountMinor": 16200, "currency": "ETB" }
   },
   "commissionStatus": {
+    "waived":          { "amountMinor": 0,    "currency": "ETB" },
     "owedForThisRide": { "amountMinor": 1300, "currency": "ETB" },
     "paidFromPrepaid": { "amountMinor": 500,  "currency": "ETB" },
     "totalOwed":       { "amountMinor": 7200, "currency": "ETB" },
@@ -890,7 +927,7 @@ Request: `{ "deviceRecordedAt"? }`. An implausible time (§3.7) is replaced by t
 - Only from `IN_PROGRESS`, otherwise `INVALID_STATE`. `BOARDED` bookings with recorded cash become `COMPLETED`; requests to join that nobody answered expire.
 - `BOOKINGS_UNRESOLVED` with `bookingIds` while a booking is `CONFIRMED`, or on board without a word about the cash. Nothing has changed then.
 - `passengers` and `noShows` count travellers, one per seat. Cash that was not collected counts neither as a fare nor for the commission.
-- The ride is settled in the same transaction (payments document §8.3): if that fails, the ride is not completed. `earnings` and `commissionStatus` come from the amounts stored with the bookings. `owedForThisRide` is what is left after `paidFromPrepaid`, which is everything the prepaid balance paid at once.
+- The ride is settled in the same transaction (payments document §8.3): if that fails, the ride is not completed. `earnings` and `commissionStatus` come from the amounts stored with the bookings. `waived` is the commission that a free journey took off; `earnings.commission` and `net` are already without it. `owedForThisRide` is what is left after that and `paidFromPrepaid`, which is everything the prepaid balance paid at once.
 
 ### 3.9 Driver wallet — `GET /v1/driver/wallet`
 
@@ -915,7 +952,7 @@ All endpoints of this section need the role `DRIVER` and only show the caller's 
 
 - `cashEligibility`: reaching either limit ends new cash bookings (`eligible: false`, with `reason` `MAX_RIDES`, `MAX_AMOUNT` or `BOTH`). `warning` is true from `warningAtPercent` of either limit on, also after it was reached. `overrideUntil` is present while finance allows cash in spite of the limits.
 - `payTo` are Condo Ride's own accounts (`condoride.settlement.pay-to`). Empty: tell the driver to get in touch. `oldestOwedSince` is absent when nothing is owed.
-- `earningsBalance` is always 0 until rides can be paid digitally (M6). Payouts, deposits by gateway and rewards come with their milestones.
+- `earningsBalance` holds cash rewards (§3.17); fares follow when rides can be paid digitally (M6). Payouts and deposits by gateway come with M6; until then `pay-from-earnings` is the only use.
 
 **Commission by ride — `GET /v1/driver/liabilities`:** `{ "items": [{ "id", "rideId", "route": { "code", "nameEn", "nameAm" }, "completedAt", "cashFares", "amount", "outstanding", "status" }], "nextCursor"? }`. `OPEN` lists `OPEN` and `PARTIALLY_SETTLED`, in the order in which they are paid; `CLOSED` lists `SETTLED`, `REVERSED` and `WRITTEN_OFF`.
 
@@ -929,6 +966,10 @@ All endpoints of this section need the role `DRIVER` and only show the caller's 
 | `TO_PREPAID` (the rest of a payment, or what a correction gave back) | | + |
 | `CORRECTION` (the ride should not have cost commission) | − | |
 | `WRITE_OFF` | − | |
+| `FROM_EARNINGS` (paid from the earnings balance) | − | |
+| `REWARD`, `REWARD_TAKEN_BACK` | | |
+
+The last two change only the earnings balance (+ and −).
 
 **Earnings — `GET /v1/driver/earnings?period=DAY|WEEK|MONTH&date=YYYY-MM-DD`:** `{ "period", "from", "to", "net", "previousNet", "fares", "cashFares", "digitalFares", "commission", "trips", "riders", "seatFillPercent"?, "days": [{ "date", "net", "trips" }] }`.
 
@@ -1049,14 +1090,14 @@ STOMP 1.2 over WebSocket at `/ws`, text frames. The `CONNECT` frame carries `Aut
 |---|---|---|
 | `BOOKING` | `BOOKING_CONFIRMED`, `JOIN_ACCEPTED`, `JOIN_DECLINED`, `JOIN_EXPIRED`, `RIDE_CANCELLED`, `RIDE_NOT_OPERATED` | no |
 | `DRIVING` | `JOIN_REQUESTED`, `SEAT_BOOKED`, `SEAT_CANCELLED`, `RIDE_NOT_OPERATED_DRIVER` | no |
-| `ACCOUNT` | `DRIVER_APPROVED`, `DRIVER_CHANGES_REQUESTED`, `DRIVER_REJECTED`, `DRIVER_SUSPENDED`, `DOCUMENT_REJECTED`, `DOCUMENT_EXPIRING`, `DOCUMENT_EXPIRED`, `CASH_PAUSED`, `CASH_RESTORED`, `SUPPORT_ANSWERED`, `SUPPORT_CLOSED` (with the code of the case only) | no |
+| `ACCOUNT` | `DRIVER_APPROVED`, `DRIVER_CHANGES_REQUESTED`, `DRIVER_REJECTED`, `DRIVER_SUSPENDED`, `DOCUMENT_REJECTED`, `DOCUMENT_EXPIRING`, `DOCUMENT_EXPIRED`, `CASH_PAUSED`, `CASH_RESTORED`, `SUPPORT_ANSWERED`, `SUPPORT_CLOSED` (with the code of the case only), `REWARD_MONEY`, `REWARD_FREE_JOURNEYS`, `CREDIT_FOR_RIDE`, `CREDIT_FOR_INVITATION` | no |
 | `ROUTE_ALERT` | `ROUTE_ALERT_MATCHED` | `routeAlerts` |
 | `BOOKING` (repeating, §3.14) | `REPEAT_STARTED`, `REPEAT_DAYS_MISSED`, `REPEAT_PAUSED_NO_SHOWS`, `REPEAT_PAUSED_CHANGED`, `REPEAT_ENDED` | no |
 | `DRIVING` (repeating, §3.14) | `REPEAT_SEAT_BOOKED`, `REPEAT_SEAT_ENDED` | no |
 | `REMINDER` (§3.15) | `RIDES_TOMORROW`, `LEAVE_NOW`, `TRIPS_TOMORROW` | `reminders` |
 | `NEWS` | later; off unless turned on | `news` |
 
-- `target` = `{kind, id, query?}` says what a tap opens: `BOOKING`, `RIDE` (with `query.pickup`, `query.dropoff`, `query.seats`), `SAVED_ROUTE` (with `query.day`), `RECURRING_BOOKING`, `DRIVER_RIDE`, `DRIVER_APPLICATION`, `DRIVER_WALLET`, `SUPPORT_CASE`. A target that is gone answers `NOT_FOUND`; the message stays.
+- `target` = `{kind, id, query?}` says what a tap opens: `BOOKING`, `RIDE` (with `query.pickup`, `query.dropoff`, `query.seats`), `SAVED_ROUTE` (with `query.day`), `RECURRING_BOOKING`, `DRIVER_RIDE`, `DRIVER_APPLICATION`, `DRIVER_WALLET`, `DRIVER_REWARDS`, `RIDE_CREDIT`, `SUPPORT_CASE`. A target that is gone answers `NOT_FOUND`; the message stays.
 - A category that is off sends nothing to the phone; its messages still appear in the inbox.
 - **Push** = `{title, body, data: {type, messageId, target}}`. Its text is general ("A ride for your alert is available"), without stop names, people, amounts or booking codes: it passes through Google's and Apple's servers and shows on a locked screen. The app reads the message itself after the tap.
 - Users see messages for 12 months.
@@ -1125,6 +1166,24 @@ Peak hours belong to a route, and so to one direction (§2.9.1). None of these e
 - `suggestedDepartureAt`: the start of the window, or 45 minutes from now (`prompt-lead`) if that is later.
 - `estimate`: the fares of `riders` over the whole route less commission, with `riders` the smaller of `seatsShort` and the seats of the vehicle. The app labels it as an estimate. Absent when the route has no fare for the vehicle.
 - An invitation, not a dispatch: the driver opens the publishing form with route and time filled in, and decides. There is no message or push for it.
+
+### 3.17 Rewards and ride credit
+
+**DriverRewards — `GET /v1/driver/rewards`** (role `DRIVER`) = `{freeJourneys, programmes, awards}`:
+
+- `freeJourneys`: `[{awardId, nameEn, nameAm, left, granted, maxPerJourney, expiresAt}]`. The next completed rides use them by themselves, those that end first first; commission above `maxPerJourney` is owed as usual.
+- `programmes`: `[{id, nameEn, nameAm, metric, threshold, value, period, periodEndsOn?, reached, waiting, minRiders, peakOnly, routes, vehicleCategories, reward: {amount?, freeJourneys?, maxPerJourney?, validDays?}}]`. `value` is that of the period that runs now. `waiting`: reached, but the budget is used up; the reward comes when it is raised.
+- `awards`: the latest, newest first: `[{id, nameEn, nameAm, amount?, freeJourneys?, status, at}]`.
+
+**RideCredit — `GET /v1/wallet`** = `{balance, usable, offers, invitation?, canEnterCode, enteredCode?, history}`:
+
+- `usable` is `false` until rides can be paid in the app (M6): the app says so instead of promising a discount.
+- `offers` are the cashback campaigns that run now. A paid booking gets credit from one of them at most.
+- `invitation` = `{code, amount, friendAmount, rides, invited, rewarded}`, absent while no campaign runs. Codes look like `CONDO-7KQ2M`; upper and lower case, spaces and the prefix do not matter when one is entered.
+- `enteredCode` = `{amount, rides, ridesMade, rewarded}`.
+- `history`: `[{id, type: CASHBACK|INVITED_SOMEBODY|WAS_INVITED|USED|EXPIRED|TAKEN_BACK, amount, at, expiresAt?}]`; the last three lower the balance.
+
+**`POST /v1/referrals`:** within 30 days of signing up (`condoride.rewards.claim-within`), before the first ride, one code per person for good. Unknown code: `NOT_FOUND`. The own code, that of somebody one has invited, or of an account used on the same phone, a second code, somebody who is not new, or no campaign: `INVALID_STATE` with the reason in `detail`.
 
 ## 4. Error code catalogue (core)
 

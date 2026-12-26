@@ -29,6 +29,8 @@ const SCENARIOS = [
   'allowed',
   /** Nothing owed, some paid ahead. */
   'prepaid',
+  /** Money from rewards, less than the commission owed. */
+  'rewards',
   /** Every kind of change, and more than one page of trips. */
   'long',
   /** No trip driven yet. */
@@ -53,6 +55,7 @@ const BACK = { code: 'R-12B', nameEn: 'Meskel Square → Ayat', nameAm: 'መስ�
 
 let scenario: Scenario | null = null;
 let maxRides = 10;
+let earned = 0;
 let unpaid: Liability[] = [];
 let changes: WalletTransaction[] = [];
 let prepaid = 0;
@@ -105,6 +108,7 @@ function reset(name: Scenario): void {
   unpaid = [];
   changes = [];
   prepaid = 0;
+  earned = 0;
   extraNet = 0;
   serial = 0;
   if (name === 'none' || name === 'down') return;
@@ -115,6 +119,12 @@ function reset(name: Scenario): void {
     change('COMMISSION', 11_600, new Date(Date.now() - DAY).toISOString(), 'R-12B');
     change('FROM_PREPAID', 11_600, new Date(Date.now() - DAY).toISOString());
     prepaid = 16_000;
+    return;
+  }
+  if (name === 'rewards') {
+    owe([10_800, 11_200, 10_800, 11_200, 10_800, 11_200, 10_800, 5_200]);
+    earned = 30_000;
+    change('REWARD', earned, now());
     return;
   }
   if (name === 'trips') return owe(Array(10).fill(6_200));
@@ -175,7 +185,7 @@ function pageOf<T>(items: T[], params: URLSearchParams): Response {
 export async function answerEarnings(request: Request): Promise<Response | null> {
   if (!scenario) return null;
   const { pathname, searchParams } = new URL(request.url);
-  if (!['/v1/driver/wallet', '/v1/driver/wallet/transactions', '/v1/driver/liabilities', '/v1/driver/earnings'].includes(pathname)) return null;
+  if (!['/v1/driver/wallet', '/v1/driver/wallet/transactions', '/v1/driver/wallet/pay-from-earnings', '/v1/driver/liabilities', '/v1/driver/earnings'].includes(pathname)) return null;
   await new Promise((resolve) => setTimeout(resolve, 400));
   if (scenario === 'down') throw new TypeError('Network request failed');
   if (pathname === '/v1/driver/liabilities') return pageOf(searchParams.get('status') === 'CLOSED' ? [] : unpaid, searchParams);
@@ -186,10 +196,21 @@ export async function answerEarnings(request: Request): Promise<Response | null>
     if (date > today || date < oldestDate(today)) return json({ status: 400, code: 'VALIDATION_FAILED' }, 400);
     return json(earnings((searchParams.get('period') ?? 'DAY') as EarningsPeriod, date, today));
   }
+  if (pathname === '/v1/driver/wallet/pay-from-earnings') {
+    let rest = Math.min(earned, owed());
+    earned -= rest;
+    change('FROM_EARNINGS', rest, now());
+    while (rest > 0) {
+      const paid = Math.min(rest, unpaid[0].outstanding.amountMinor);
+      rest -= paid;
+      if (paid === unpaid[0].outstanding.amountMinor) unpaid.shift();
+      else unpaid[0] = { ...unpaid[0], outstanding: etb(unpaid[0].outstanding.amountMinor - paid), status: 'PARTIALLY_SETTLED' };
+    }
+  }
   const wallet: DriverWallet = {
     commissionOwed: etb(owed()),
     prepaidBalance: etb(prepaid),
-    earningsBalance: etb(0),
+    earningsBalance: etb(earned),
     cashEligibility: eligibility(),
     payTo: scenario === 'noaccount' ? [] : scenario === 'accounts' ? [...SAMPLE, SECOND] : SAMPLE,
     ...(unpaid[0] ? { oldestOwedSince: unpaid[0].completedAt } : {}),
@@ -198,8 +219,11 @@ export async function answerEarnings(request: Request): Promise<Response | null>
 }
 
 /** The commission of a trip just completed, as the server settles it. Undefined: no scenario, like a server before M4. */
-export function settleTrip(fares: number, commission: number): CommissionStatus | undefined {
+export function settleTrip(fares: number, charged: number): CommissionStatus | undefined {
   if (!scenario || scenario === 'down') return undefined;
+  // With rewards there is a free journey, up to ETB 20.
+  const waived = scenario === 'rewards' ? Math.min(charged, 2000) : 0;
+  const commission = charged - waived;
   const fromPrepaid = Math.min(prepaid, commission);
   const rest = commission - fromPrepaid;
   prepaid -= fromPrepaid;
@@ -209,7 +233,7 @@ export function settleTrip(fares: number, commission: number): CommissionStatus 
   if (rest > 0) {
     unpaid.push({ id: id(), rideId: id(), route: OUT, completedAt: now(), cashFares: etb(fares), amount: etb(commission), outstanding: etb(rest), status: fromPrepaid ? 'PARTIALLY_SETTLED' : 'OPEN' });
   }
-  return { owedForThisRide: etb(rest), paidFromPrepaid: etb(fromPrepaid), totalOwed: etb(owed()), cashEligibility: eligibility() };
+  return { waived: etb(waived), owedForThisRide: etb(rest), paidFromPrepaid: etb(fromPrepaid), totalOwed: etb(owed()), cashEligibility: eligibility() };
 }
 
 export function chooseEarnings(name: string): boolean {

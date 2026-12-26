@@ -4,12 +4,14 @@
  *
  * - `rides=<scenario>` with a name from SCENARIOS (riding-answers.ts); `rides=off` goes back to the server.
  * - `lang=am|en`, `clock=ethiopian|international`, `calendar=ethiopian|gregorian`: on this phone only.
- * - `tab=home|rides` goes to a tab. `keep=clear` forgets recent searches and an unanswered booking.
+ * - `tab=home|rides|account` goes to a tab. `keep=clear` forgets recent searches and an unanswered booking.
  * - `open`, `press`, `scroll` are read by the screens (src/trips/dev-params.ts): search `open=from|to|date|time&q=ayat`,
  *   results `open=ON_THE_WAY|DEPARTING_SOON|SCHEDULED|NEW`, ride `open=stops`, confirm `press=book|twice`, booking
  *   `open=cancel&press=cancel`, My rides `open=past`. `n=<anything>` starts again.
  * - `repeats=<scenario>` for repeating bookings: repeat-answers.ts, where its links are. It chooses `rides=busy` when nothing is
  *   chosen.
+ * - `credit=<some|new|entered|cashback|none|down|off>` for ride credit (reward-answers.ts): `…/--/riding/credit` (`press=send`) and
+ *   `…/--/riding/code?credit=new&press=use&open=CONDO-22222`; `tab=account` shows the way in.
  * - Route alerts and messages have their own: messages-fixture.ts.
  *
  * Riding (M3c): the rides `joinable` and `joinlate` are on their way; ask from `ride/joinable?pickup=p-cmc&dropoff=p-meskel`
@@ -28,11 +30,13 @@ import { useGlobalSearchParams, useRouter } from 'expo-router';
 import { bookingKeys } from '@/api/bookings';
 import { setDevInterceptor } from '@/api/client';
 import { queryClient } from '@/api/queries';
+import { rewardKeys } from '@/api/rewards';
 import { useI18n } from '@/i18n/i18n';
 import { rideSearchStore } from '@/storage/ride-search';
 
 import { answer } from './driver-fixture';
 import { answerPassenger, chooseRepeats } from './repeat-answers';
+import { chooseRideCredit } from './reward-answers';
 import { chooseRiding } from './riding-answers';
 
 export function RidingFixture(): null {
@@ -41,7 +45,7 @@ export function RidingFixture(): null {
   const router = useRouter();
 
   const apply = useEffectEvent(() => {
-    const { rides, repeats, lang, clock, calendar, tab, keep, open } = params;
+    const { rides, repeats, lang, clock, calendar, tab, keep, open, credit } = params;
     if (lang === 'am' || lang === 'en') setLanguage(lang);
     if (clock === 'ethiopian' || clock === 'international') setClock(clock);
     if (calendar === 'ethiopian' || calendar === 'gregorian') setCalendar(calendar);
@@ -55,6 +59,11 @@ export function RidingFixture(): null {
       void read({ queryKey: bookingKeys.all });
       void queryClient.resetQueries({ queryKey: ['driver', 'routes'] });
     }
+    if (credit && chooseRideCredit(credit)) {
+      setDevInterceptor(async (request) => (await answerPassenger(request)) ?? answer(request));
+      void queryClient.resetQueries({ queryKey: rewardKeys.credit });
+    }
+    if (tab === 'account') router.dismissTo('/account');
     if (tab === 'home') router.dismissTo('/');
     if (tab === 'rides') router.dismissTo({ pathname: '/rides', params: open ? { open } : {} });
   });

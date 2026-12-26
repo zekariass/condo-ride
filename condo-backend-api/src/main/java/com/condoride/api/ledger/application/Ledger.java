@@ -129,7 +129,18 @@ public class Ledger {
 		return store.statement(ownerId, sides, before, limit);
 	}
 
-	public record Side(LedgerAccount account, Direction direction) {
+	/** What an account of the platform grew by in this time, less what was taken back, in ETB. */
+	public Money turnover(LedgerAccount account, Instant from, Instant to) {
+		return Money.etb(store.turnover(account, from, to));
+	}
+
+	/** @param journalType only postings of journals of this type; {@code null}: of all */
+	public record Side(LedgerAccount account, Direction direction, String journalType) {
+
+		public Side(LedgerAccount account, Direction direction) {
+			this(account, direction, null);
+		}
+
 	}
 
 	/**

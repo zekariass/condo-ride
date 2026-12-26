@@ -13,6 +13,9 @@ import com.condoride.jooq.fleet.tables.Vehicles.VehiclesPath;
 import com.condoride.jooq.geo.tables.Places.PlacesPath;
 import com.condoride.jooq.geo.tables.RouteVersions.RouteVersionsPath;
 import com.condoride.jooq.passenger.tables.SavedRoutes.SavedRoutesPath;
+import com.condoride.jooq.reward.tables.CommissionWaivers.CommissionWaiversPath;
+import com.condoride.jooq.reward.tables.Programmes.ProgrammesPath;
+import com.condoride.jooq.reward.tables.QualifyingRides.QualifyingRidesPath;
 import com.condoride.jooq.ride.Indexes;
 import com.condoride.jooq.ride.Keys;
 import com.condoride.jooq.ride.Ride;
@@ -439,6 +442,32 @@ public class Rides extends TableImpl<RidesRecord> {
         return _routeAlertMatches;
     }
 
+    private transient CommissionWaiversPath _commissionWaivers;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>reward.commission_waivers</code> table
+     */
+    public CommissionWaiversPath commissionWaivers() {
+        if (_commissionWaivers == null)
+            _commissionWaivers = new CommissionWaiversPath(this, null, com.condoride.jooq.reward.Keys.COMMISSION_WAIVERS__COMMISSION_WAIVERS_RIDE_FKEY.getInverseKey());
+
+        return _commissionWaivers;
+    }
+
+    private transient QualifyingRidesPath _qualifyingRides;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>reward.qualifying_rides</code> table
+     */
+    public QualifyingRidesPath qualifyingRides() {
+        if (_qualifyingRides == null)
+            _qualifyingRides = new QualifyingRidesPath(this, null, com.condoride.jooq.reward.Keys.QUALIFYING_RIDES__QUALIFYING_RIDES_RIDE_FKEY.getInverseKey());
+
+        return _qualifyingRides;
+    }
+
     private transient RideServiceLocationsPath _rideServiceLocations;
 
     /**
@@ -549,6 +578,14 @@ public class Rides extends TableImpl<RidesRecord> {
      */
     public SavedRoutesPath savedRoutes() {
         return routeAlertMatches().savedRoutes();
+    }
+
+    /**
+     * Get the implicit many-to-many join path to the
+     * <code>reward.programmes</code> table
+     */
+    public ProgrammesPath programmes() {
+        return qualifyingRides().programmes();
     }
 
     /**

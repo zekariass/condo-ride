@@ -43,6 +43,7 @@ import { handleM4 } from "./m4";
 import { handleM5 } from "./m5";
 import { handleM7 } from "./m7";
 import { handleM7b } from "./m7b";
+import { handleM7c } from "./m7c";
 import { empty, invalid, ok, problem } from "./util";
 
 const CODE = "123456";
@@ -502,6 +503,8 @@ export async function handleMock(method: string, path: string, body: unknown, to
   if (safety) return safety;
   const support = handleM7b({ method, p, q, b, me, routes: state.routes });
   if (support) return support;
+  const rewards = handleM7c({ method, p, q, b, me, routes: state.routes }, idempotencyKey);
+  if (rewards) return rewards;
   // Finance roles read routes and nothing else here. (The API refuses every role but Platform admin and Operations
   // manager; the mock is looser for the other roles.)
   const mine = me.roles.map((r) => r.role);

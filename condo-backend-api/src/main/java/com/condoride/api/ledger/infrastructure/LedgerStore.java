@@ -1,5 +1,6 @@
 package com.condoride.api.ledger.infrastructure;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -138,7 +139,9 @@ public class LedgerStore {
 	public List<Entry> statement(UUID ownerId, Collection<Side> sides, Long before, int limit) {
 		Condition wanted = DSL.or(sides.stream()
 			.map(side -> LEDGER_ACCOUNTS.CODE.eq(side.account().code())
-				.and(LEDGER_POSTINGS.DIRECTION.eq(side.direction().name())))
+				.and(LEDGER_POSTINGS.DIRECTION.eq(side.direction().name()))
+				.and(side.journalType() == null ? DSL.noCondition()
+						: LEDGER_JOURNALS.JOURNAL_TYPE.eq(side.journalType())))
 			.toList());
 		return db
 			.select(LEDGER_POSTINGS.ID, LEDGER_JOURNALS.ID, LEDGER_JOURNALS.JOURNAL_TYPE, LEDGER_JOURNALS.POSTED_AT,
@@ -156,6 +159,24 @@ public class LedgerStore {
 			.orderBy(LEDGER_POSTINGS.ID.desc())
 			.limit(limit)
 			.fetch(LedgerStore::entry);
+	}
+
+	/**
+	 * Of an account of the platform, on its normal side.
+	 * @param to excluded
+	 */
+	public long turnover(LedgerAccount account, Instant from, Instant to) {
+		return db.select(DSL.coalesce(signed(DSL.val(account.normalBalance().name())), 0L))
+			.from(LEDGER_POSTINGS)
+			.join(LEDGER_ACCOUNTS)
+			.on(LEDGER_ACCOUNTS.ID.eq(LEDGER_POSTINGS.ACCOUNT_ID))
+			.join(LEDGER_JOURNALS)
+			.on(LEDGER_JOURNALS.ID.eq(LEDGER_POSTINGS.JOURNAL_ID))
+			.where(LEDGER_ACCOUNTS.CODE.eq(account.code()))
+			.and(LEDGER_JOURNALS.OCCURRED_AT.ge(from))
+			.and(LEDGER_JOURNALS.OCCURRED_AT.lt(to))
+			.fetchSingle()
+			.value1();
 	}
 
 	private static Entry entry(Record row) {

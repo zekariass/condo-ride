@@ -19,16 +19,22 @@ import com.condoride.api.settlement.application.WalletViews.TransactionType;
 import org.springframework.stereotype.Service;
 
 /**
- * What changed the commission a driver owes and their prepaid balance, from the ledger. Every line changes exactly one
- * of the two, except FROM_PREPAID, which lowers both; so the lines add up to the balances.
+ * What changed the commission a driver owes, their prepaid and their earnings balance, from the ledger. Every line
+ * changes exactly one of the three, except FROM_PREPAID and FROM_EARNINGS, which lower the commission as well; so the
+ * lines add up to the balances.
  */
 @Service
 public class DriverStatements {
 
+	/** Posted by the reward module. */
+	private static final String REWARD_REVERSAL = "CASH_REWARD_REVERSAL";
+
 	private static final List<Side> SIDES = List.of(
 			new Side(LedgerAccount.DRIVER_COMMISSION_RECEIVABLE, Direction.DEBIT),
 			new Side(LedgerAccount.DRIVER_COMMISSION_RECEIVABLE, Direction.CREDIT),
-			new Side(LedgerAccount.DRIVER_PREPAID_BALANCE, Direction.CREDIT));
+			new Side(LedgerAccount.DRIVER_PREPAID_BALANCE, Direction.CREDIT),
+			new Side(LedgerAccount.DRIVER_EARNINGS_PAYABLE, Direction.CREDIT),
+			new Side(LedgerAccount.DRIVER_EARNINGS_PAYABLE, Direction.DEBIT, REWARD_REVERSAL));
 
 	private final Ledger ledger;
 
@@ -54,9 +60,14 @@ public class DriverStatements {
 		if (entry.side().account() == LedgerAccount.DRIVER_PREPAID_BALANCE) {
 			return TransactionType.TO_PREPAID;
 		}
+		if (entry.side().account() == LedgerAccount.DRIVER_EARNINGS_PAYABLE) {
+			return entry.side().direction() == Direction.CREDIT ? TransactionType.REWARD
+					: TransactionType.REWARD_TAKEN_BACK;
+		}
 		return switch (JournalType.valueOf(entry.journalType())) {
 			case CASH_COMMISSION -> TransactionType.COMMISSION;
 			case PREPAID_APPLIED -> TransactionType.FROM_PREPAID;
+			case EARNINGS_APPLIED -> TransactionType.FROM_EARNINGS;
 			case PROCEEDS_APPLIED, DIRECT_SETTLEMENT, MANUAL_SETTLEMENT -> TransactionType.PAYMENT;
 			case COMMISSION_REVERSAL -> TransactionType.CORRECTION;
 			case COMMISSION_WRITE_OFF -> TransactionType.WRITE_OFF;

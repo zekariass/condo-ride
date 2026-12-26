@@ -39,12 +39,12 @@ const f = t.payments.form;
 type Errors = Record<string, string | undefined>;
 type DialogProps = { onClose: () => void; onSent: () => void };
 
-const invalid = (errors: Errors): ActionError | null => {
+export const invalid = (errors: Errors): ActionError | null => {
   const found = Object.entries(errors).filter((e): e is [string, string] => !!e[1]);
   return found.length ? { ok: false, code: "VALIDATION_FAILED", message: found[0][1], fieldErrors: Object.fromEntries(found) } : null;
 };
 
-const reasonError = (text: string, optional = false): string | undefined => {
+export const reasonError = (text: string, optional = false): string | undefined => {
   const length = text.trim().length;
   return (optional && !length) || (length >= REASON_MIN && length <= REASON_MAX) ? undefined : f.reasonLength;
 };
@@ -53,7 +53,7 @@ const rangeError = (minor: number | null, min: number, max: number): string | un
   minor === null ? f.pay.amountInvalid : minor < min || minor > max ? f.pay.amountRange(formatBirr(min), formatBirr(max)) : undefined;
 
 /** Frame of the A08 request dialogs. `fields` are the names that show their own error; anything else goes in the banner. */
-function RequestForm({
+export function RequestForm({
   id,
   title,
   body,
@@ -108,7 +108,7 @@ function RequestForm({
   );
 }
 
-function TextArea({ id, label, value, onChange, error, placeholder }: { id: string; label: string; value: string; onChange: (v: string) => void; error?: string; placeholder?: string }) {
+export function TextArea({ id, label, value, onChange, error, placeholder }: { id: string; label: string; value: string; onChange: (v: string) => void; error?: string; placeholder?: string }) {
   return (
     <Field id={id} label={label} error={error}>
       <textarea

@@ -36,6 +36,7 @@ const ICONS = {
   minus: { ios: 'minus', android: 'remove', web: 'remove' },
   repeat: { ios: 'repeat', android: 'repeat', web: 'repeat' },
   route: { ios: 'point.topleft.down.to.point.bottomright.curvepath', android: 'route', web: 'route' },
+  gift: { ios: 'gift', android: 'redeem', web: 'redeem' },
   cash: { ios: 'banknote', android: 'payments', web: 'payments' },
   swap: { ios: 'arrow.up.arrow.down', android: 'swap_vert', web: 'swap_vert' },
   walk: { ios: 'figure.walk', android: 'directions_walk', web: 'directions_walk' },

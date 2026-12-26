@@ -41,7 +41,11 @@ export type Ability =
   /** Approve or reject what somebody else asked for. */
   | "payments.approve"
   | "payments.checks"
-  | "payments.runChecks";
+  | "payments.runChecks"
+  /** Programmes for drivers and passengers, and what they cost. Starting one, more budget and taking back are payments.request. */
+  | "rewards.read"
+  /** Write, change and discard drafts; pause, resume and end programmes. */
+  | "rewards.manage";
 
 const NEEDS: Record<Ability, StaffRoleName[]> = {
   "verification.read": ["VERIFICATION_OFFICER", "OPERATIONS_MANAGER"],
@@ -62,6 +66,8 @@ const NEEDS: Record<Ability, StaffRoleName[]> = {
   "payments.approve": ["FINANCE_APPROVER"],
   "payments.checks": ["FINANCE_OFFICER", "FINANCE_APPROVER", "PLATFORM_ADMIN"],
   "payments.runChecks": ["FINANCE_OFFICER", "FINANCE_APPROVER"],
+  "rewards.read": ["FINANCE_OFFICER", "FINANCE_APPROVER", "OPERATIONS_MANAGER"],
+  "rewards.manage": ["FINANCE_OFFICER", "OPERATIONS_MANAGER"],
 };
 
 export function can(roles: readonly StaffRole[] | undefined, ability: Ability): boolean {
@@ -101,8 +107,8 @@ export const ROLE_DESCRIPTION: Record<StaffRoleName, string> = {
   PLATFORM_ADMIN: "Staff accounts, roles and console settings",
   OPERATIONS_MANAGER: "Routes, places and schedules; reads prices, drivers and vehicles; suspends and reinstates drivers and vehicles",
   VERIFICATION_OFFICER: "Reviews documents; approves, rejects or asks drivers and vehicles for changes",
-  FINANCE_OFFICER: "Payments, refunds and payouts; drafts and submits fares and commission",
-  FINANCE_APPROVER: "Approves payouts, large refunds, fares and commission made by others",
+  FINANCE_OFFICER: "Payments, refunds and payouts; drafts and submits fares, commission and rewards",
+  FINANCE_APPROVER: "Approves payouts, large refunds, fares, commission and rewards made by others",
   SUPPORT_AGENT: "Rider and driver help requests",
   SAFETY_OFFICER: "Calls for help, and reports of accidents, harassment and unsafe driving",
   ANALYST: "Read-only reports",
@@ -151,5 +157,18 @@ export function paymentAccess(roles: readonly StaffRole[] | undefined): PaymentA
     needsRequest: `Needs the ${rolesNeeded("payments.request")} role`,
     needsRunChecks: `Needs the ${rolesNeeded("payments.runChecks")} role`,
     myRoles: describeRoles(roles),
+  };
+}
+
+/** What the signed-in person may do on the rewards screens. `finance`: may open the approvals. */
+export type RewardAccess = { manage: boolean; request: boolean; finance: boolean; needsManage: string; needsRequest: string };
+
+export function rewardAccess(roles: readonly StaffRole[] | undefined): RewardAccess {
+  return {
+    manage: can(roles, "rewards.manage"),
+    request: can(roles, "payments.request"),
+    finance: can(roles, "payments.finance"),
+    needsManage: `Needs the ${rolesNeeded("rewards.manage")} role`,
+    needsRequest: `Needs the ${rolesNeeded("payments.request")} role`,
   };
 }

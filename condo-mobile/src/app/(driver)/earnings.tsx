@@ -2,10 +2,12 @@ import { useState } from 'react';
 import { RefreshControl, StyleSheet, View } from 'react-native';
 
 import { useEarnings, useWallet } from '@/api/earnings';
+import { useDriverRewards } from '@/api/rewards';
 import type { DriverEarnings, EarningsPeriod } from '@/api/earnings-types';
 import { Loading, Notice } from '@/components/driver/parts';
 import { EarningsChart } from '@/components/earnings/chart';
 import { CommissionCard, Segments, Tile } from '@/components/earnings/parts';
+import { DriverRewardsCard } from '@/components/rewards/parts';
 import { Divider, KeyValue, LoadFailed, RoundButton } from '@/components/trips/parts';
 import { AppText, Card, Screen, StatusPill } from '@/components/ui';
 import { changePercent, earlier, isCurrent, later, rangeOf } from '@/earnings/period';
@@ -40,9 +42,11 @@ function Earnings({ open }: { open?: string }) {
   const shown = date ?? today;
   const earnings = useEarnings(period, rangeOf(period, shown).from, date);
   const wallet = useWallet();
+  const rewards = useDriverRewards();
   useFresh(earnings.refetch);
   useFresh(wallet.refetch);
-  const pull = usePull(() => Promise.all([earnings.refetch(), wallet.refetch()]));
+  useFresh(rewards.refetch);
+  const pull = usePull(() => Promise.all([earnings.refetch(), wallet.refetch(), rewards.refetch()]));
 
   const move = (to: string | null) => to && setShown([period, isCurrent(period, to, today) ? null : to]);
   const [before, after] = [earlier(period, shown, today), later(period, shown, today)];
@@ -79,6 +83,7 @@ function Earnings({ open }: { open?: string }) {
       ) : wallet.isError && !earnings.isError ? (
         <LoadFailed title={m.money.walletFailed} error={wallet.error} busy={wallet.isFetching} onRetry={() => void wallet.refetch()} />
       ) : null}
+      <DriverRewardsCard />
     </Screen>
   );
 }

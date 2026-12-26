@@ -18,6 +18,8 @@ it.each([
   // Several at once: the list.
   [null, 'RIDES_TOMORROW', { side: 'passenger', pathname: '/rides' }],
   [null, 'TRIPS_TOMORROW', { side: 'driver', pathname: '/trips' }],
+  [{ kind: 'DRIVER_REWARDS', id: 'u' }, 'REWARD_MONEY', { side: 'driver', pathname: '/driving/rewards' }],
+  [{ kind: 'RIDE_CREDIT', id: 'u' }, 'CREDIT_FOR_RIDE', { side: 'passenger', pathname: '/riding/credit' }],
   [{ kind: 'SUPPORT_CASE', id: 'c' }, 'SUPPORT_ANSWERED', { side: 'any', pathname: '/help/[id]', params: { id: 'c' } }],
   [{ kind: 'DRIVER_WALLET', id: 'w' }, undefined, { side: 'driver', pathname: '/driving/commission' }],
 ])('%j opens its screen', (target, type, to) => {

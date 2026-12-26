@@ -44,7 +44,8 @@ class NoticeTextsTest {
 	private static final Pattern PLACEHOLDER = Pattern.compile("\\{[^}]*}");
 
 	/** What the modules send, and for ROUTE_ALERT_MATCHED what the demand module agreed to send. */
-	private static final Map<String, Param> PARAMS = Map.of("from", new Name("Jemo 1", "ጀሞ 1"), "to",
+	private static final Map<String, Param> PARAMS = Map.of("name",
+			new Name("Weekly commuter", "የሳምንቱ ተጓዥ"), "from", new Name("Jemo 1", "ጀሞ 1"), "to",
 			new Name("Megenagna", "መገናኛ"), "at", new At(Instant.parse("2026-12-28T04:30:00Z")), "count", new Count(2),
 			"code", new Code("K7P2QX"), "amount", new Amount(Money.birr(1000)), "document", new Word("LIBRE"), "reason",
 			new Word("NOT_STARTED"));

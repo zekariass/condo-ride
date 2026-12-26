@@ -22,7 +22,8 @@ const limits = (rides: number | null | undefined, amount: { amountMinor: number 
 
 /** "Payment · Bank transfer" over "600 ETB · FT26359ABC1". */
 export function describe(a: Approval): { title: string; sub: string } {
-  const { amount, reference, routeCode, until, maxRides, maxAmount } = a.details;
+  const { amount, reference, routeCode, until, maxRides, maxAmount, programmeKind } = a.details;
+  const kind = programmeKind ? t.rewards.kind[programmeKind] : "";
   const join = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(" · ");
   const money = amount ? formatBirr(amount.amountMinor) : undefined;
   switch (a.type) {
@@ -38,13 +39,19 @@ export function describe(a: Approval): { title: string; sub: string } {
       const next = limits(maxRides, maxAmount);
       return { title: isGeneral(a) ? r.generalLimits : r.ownLimits, sub: next ?? r.backToGeneral };
     }
+    case "REWARD_START":
+      return { title: r.rewardStart, sub: kind };
+    case "REWARD_BUDGET":
+      return { title: r.rewardBudget, sub: kind };
+    case "REWARD_REVERSAL":
+      return { title: r.rewardReversal, sub: kind };
   }
 }
 
 /** What approving would change, with the amounts from when it was asked. */
 export function effect(a: Approval): string {
   const e = r.effect;
-  const { amount, outstanding, currentMaxRides, currentMaxAmount } = a.details;
+  const { amount, outstanding, currentMaxRides, currentMaxAmount, previousAmount } = a.details;
   switch (a.type) {
     case "MANUAL_SETTLEMENT": {
       if (!amount || !outstanding) return "—";
@@ -63,8 +70,17 @@ export function effect(a: Approval): string {
       const was = limits(currentMaxRides, currentMaxAmount);
       return was ? e.was(was) : "—";
     }
+    case "REWARD_START":
+      return amount ? e.budget(formatBirr(amount.amountMinor)) : "—";
+    case "REWARD_BUDGET":
+      return amount && previousAmount ? e.moreBudget(formatBirr(previousAmount.amountMinor), formatBirr(amount.amountMinor)) : "—";
+    case "REWARD_REVERSAL":
+      return e.takenBack(takenBack(a));
   }
 }
+
+/** "300 ETB" or "3 free journeys". */
+export const takenBack = ({ details: { amount, journeys } }: Approval): string => (amount ? formatBirr(amount.amountMinor) : r.journeys(journeys ?? 0));
 
 export const personName = (a: Approval): string => (a.mine ? t.payments.you : a.requestedBy.name);
 export const expiresText = (a: Approval): string => formatAddisDate(a.expiresAt);

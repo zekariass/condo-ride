@@ -27,12 +27,14 @@ export function limitsOf(e: Limits): [rides: Limit, amount: Limit] {
   return [limit(e.unsettledRides, e.maxRides), limit(e.outstanding.amountMinor, e.maxOutstanding.amountMinor)];
 }
 
-/** What it does to the commission owed: more, less, or nothing (the rest of a payment is kept for later). */
+/** What it does to the commission owed: more, less, or nothing (the rest of a payment, and rewards, are kept for later). */
 export function effectOf(type: TransactionType): 1 | -1 | 0 {
   switch (type) {
     case 'COMMISSION':
       return 1;
     case 'TO_PREPAID':
+    case 'REWARD':
+    case 'REWARD_TAKEN_BACK':
       return 0;
     default:
       return -1;

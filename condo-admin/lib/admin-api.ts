@@ -92,6 +92,7 @@ import type {
   SupportSummary,
   SupportTopic,
 } from "./api-types-m7";
+import type { GivenPage, RewardAudience, RewardProgramme, RewardProgrammeDetail, RewardProgrammeInput, RewardSummary } from "./api-types-m7c";
 import type { PeakDemandReport, PeakHoursInput, RoutePeakHours, UnmetDemand } from "./api-types-m5";
 
 const A = "/admin/v1";
@@ -479,4 +480,49 @@ export function moveSupportCase(caseId: string, topic: SupportTopic) {
 
 export function closeSupportCase(caseId: string, body: SupportClosing) {
   return api<SupportCase>("POST", `${A}/support-cases/${id(caseId)}/close`, { body });
+}
+
+// ---------- Rewards (FINANCE_OFFICER, FINANCE_APPROVER, OPERATIONS_MANAGER) ----------
+
+const programmePath = (programmeId: string) => `${A}/rewards/programmes/${id(programmeId)}`;
+
+/** The current month in Addis Ababa. */
+export const getRewardSummary = cache(() => api<RewardSummary>("GET", `${A}/rewards/summary`));
+
+/** Newest first. */
+export const listRewardProgrammes = cache((audience: RewardAudience) => api<RewardProgramme[]>("GET", `${A}/rewards/programmes`, { query: { audience } }));
+
+export const getRewardProgramme = cache((programmeId: string) => api<RewardProgrammeDetail>("GET", programmePath(programmeId)));
+
+/** Who received something, newest first. */
+export function listGivenRewards(programmeId: string, cursor?: string) {
+  return api<GivenPage>("GET", `${programmePath(programmeId)}/given`, { query: { cursor } });
+}
+
+export function createRewardProgramme(body: RewardProgrammeInput, idempotencyKey: string) {
+  return api<RewardProgrammeDetail>("POST", `${A}/rewards/programmes`, { body, idempotencyKey });
+}
+
+/** 412 when the draft is no longer at this version. */
+export function updateRewardProgramme(programmeId: string, version: number, body: RewardProgrammeInput) {
+  return api<RewardProgrammeDetail>("PUT", programmePath(programmeId), { query: { version: String(version) }, body });
+}
+
+export const discardRewardProgramme = (programmeId: string) => api<void>("DELETE", programmePath(programmeId));
+
+export function changeRewardProgramme(programmeId: string, change: "pause" | "resume" | "end", reason: string) {
+  return api<RewardProgrammeDetail>("POST", `${programmePath(programmeId)}/${change}`, { body: { reason } });
+}
+
+export function requestRewardStart(programmeId: string, version: number, reason: string, idempotencyKey: string) {
+  return api<Approval>("POST", `${programmePath(programmeId)}/start-requests`, { body: { version, reason }, idempotencyKey });
+}
+
+/** `budgetMinor`: the whole new budget. */
+export function requestRewardBudget(programmeId: string, budgetMinor: number, reason: string, idempotencyKey: string) {
+  return api<Approval>("POST", `${programmePath(programmeId)}/budget-requests`, { body: { budget: { amountMinor: budgetMinor, currency: "ETB" }, reason }, idempotencyKey });
+}
+
+export function requestRewardTakeBack(givenId: string, reason: string, idempotencyKey: string) {
+  return api<Approval>("POST", `${A}/rewards/given/${id(givenId)}/take-back-requests`, { body: { reason }, idempotencyKey });
 }

@@ -14,7 +14,9 @@ import org.jooq.DSLContext;
 import org.springframework.stereotype.Repository;
 
 import static com.condoride.jooq.identity.Tables.STAFF_USERS;
+import static com.condoride.jooq.identity.Tables.REFRESH_TOKENS;
 import static com.condoride.jooq.identity.Tables.USERS;
+import static com.condoride.jooq.identity.Tables.USER_DEVICES;
 import static com.condoride.jooq.identity.Tables.USER_ROLES;
 
 /** Lookups behind {@link com.condoride.api.identity.application.AccountDirectory}. */
@@ -40,6 +42,23 @@ public class AccountDirectoryStore {
 
 	public Set<UUID> userIdsByPhoneEnding(String digits) {
 		return db.select(USERS.ID).from(USERS).where(USERS.PHONE_E164.endsWith(digits)).fetchSet(USERS.ID);
+	}
+
+	public Optional<Instant> createdAt(UUID userId) {
+		return db.select(USERS.CREATED_AT).from(USERS).where(USERS.ID.eq(userId)).fetchOptional(USERS.CREATED_AT);
+	}
+
+	public boolean shareDevice(UUID one, UUID other) {
+		return db.fetchExists(db.select(USER_DEVICES.DEVICE_ID)
+			.from(USER_DEVICES)
+			.where(USER_DEVICES.USER_ID.eq(one))
+			.intersect(db.select(USER_DEVICES.DEVICE_ID).from(USER_DEVICES).where(USER_DEVICES.USER_ID.eq(other))))
+				|| db.fetchExists(db.select(REFRESH_TOKENS.DEVICE_ID)
+					.from(REFRESH_TOKENS)
+					.where(REFRESH_TOKENS.USER_ID.eq(one))
+					.intersect(db.select(REFRESH_TOKENS.DEVICE_ID)
+						.from(REFRESH_TOKENS)
+						.where(REFRESH_TOKENS.USER_ID.eq(other))));
 	}
 
 	public Map<UUID, String> staffNames(Collection<UUID> ids) {

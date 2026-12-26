@@ -287,7 +287,7 @@ condoride:
     searches-per-user: { max: 60, window: 1m }
     search-retention: 90d
     # Ranking (technical design §9.5). Raise the version with every change: it is stored with each search.
-    weights: { version: 2, time: 0.25, origin-walk: 0.15, destination-walk: 0.10, fare: 0.15, reliability: 0.10, fill: 0.10 }
+    weights: { version: 3, time: 0.25, origin-walk: 0.15, destination-walk: 0.10, fare: 0.15, reliability: 0.10, fill: 0.10 }
     # Route alerts (technical design §9.6): days ahead like condoride.ride.generation-days, or the last rides of a
     # schedule are never looked at; and how long a found ride waits for others, to become one message with them.
     alert-days-ahead: 14
@@ -329,6 +329,10 @@ condoride:
     messages-per-user: { max: 20, window: 10m }
     # Later the user starts a new one.
     reopen-within: 14d
+  rewards:
+    # Driver programmes, cashback and invitations (technical design §14). Who signed up longer ago is not new any more.
+    claim-within: 30d
+    claims-per-user: { max: 10, window: 1h }
   sms:
     # none (default until D-24 picks an aggregator) | dev-inbox (local and tests only)
     provider: ${CONDO_SMS_PROVIDER:none}

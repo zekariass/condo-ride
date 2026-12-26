@@ -264,13 +264,15 @@ Any transfer fee is posted as Dr gateway fee expense, Cr gateway clearing (who b
 | Driver incentive expense | 300.00 | |
 | Driver earnings payable (X) | | 300.00 |
 
-The driver can opt in to having earnings payable applied automatically to commission liabilities (`settlement.auto_apply_earnings`, default off). Otherwise J3 handles liabilities only when the earnings come from rides.
+The driver can pay commission with it at any time ("Pay from earnings"): Dr 2310, Cr 1310, the oldest liability first (`EARNINGS_APPLIED`). Nothing is applied by itself; J3 handles liabilities only when the earnings come from rides. Taking a reward back reverses J10, and only while the balance covers it.
 
-**`COMMISSION_FREE_JOURNEY` waiver.** No revenue is posted for the waived commission. The waiver is recorded in `reward.commission_waivers (award_id, ride_id UNIQUE, waived_minor)` and reported as incentive cost. Booking fictitious revenue and then expensing it is not used.
+**Journal types (M7c):** `CASH_REWARD`, `CASH_REWARD_REVERSAL` (5210 / 2310); `CREDIT_GRANTED`, `CREDIT_EXPIRED`, `CREDIT_TAKEN_BACK` (5220 / 2220); `EARNINGS_APPLIED`.
+
+**`COMMISSION_FREE_JOURNEY` waiver.** No revenue is posted for the waived commission. The waiver is recorded in `reward.commission_waivers` (one per ride) and reported as incentive cost. Booking fictitious revenue and then expensing it is not used.
 
 **Directional campaigns.** Campaigns may target a route, direction and time period, but they use only the two approved driver reward types (`CASH_REWARD` and `COMMISSION_FREE_JOURNEY`) and the approved passenger promotion mechanisms. Eligibility scope is stored in the campaign/programme rules and copied into award/redemption records so expenditure can be attributed by route, direction and period.
 
-**Contribution-margin monitoring.** Finance reporting must compare, by route, direction and period: commission revenue, gateway fees, driver incentive expense, passenger promotion expense, refunds/goodwill, bad-debt write-offs and contribution margin. Programme budgets are necessary but not sufficient; operations must see when directional promotions or rewards consume the commission they are intended to generate.
+**Contribution-margin monitoring.** Finance reporting must compare, by route, direction and period: commission revenue, gateway fees, driver incentive expense, passenger promotion expense, refunds/goodwill, bad-debt write-offs and contribution margin. Programme budgets are necessary but not sufficient; operations must see when directional promotions or rewards consume the commission they are intended to generate. Built in M7c: the month's commission, driver rewards, passenger credit and what is left, for the whole service (API §2.9.12); by route and direction with the reports (M7d).
 
 **J11 — passenger promotional credit granted** (cashback 20 ETB)
 
@@ -413,7 +415,7 @@ A driver may publish rides while ineligible. Such a ride takes no cash until the
 7. Recompute eligibility. If it changed, write history and an outbox event (`DriverCashEligibilityChanged`).
 8. Write reward-progress and cashback events to the outbox (processed asynchronously, idempotently).
 
-Built in M4: steps 1, 2, J4 of step 4, 5, J6 of step 6, and 7. Waivers come with rewards (M7), digital fares with M6; until then a digitally paid booking makes the completion fail instead of dropping the driver's money.
+Built in M4: steps 1, 2, J4 of step 4, 5, J6 of step 6, and 7. Step 3 and step 8 since M7c (the reward module gives rewards after the ride, in its own transaction). Digital fares come with M6; until then a digitally paid booking makes the completion fail instead of dropping the driver's money.
 
 ### 8.4 FIFO allocation algorithm
 
@@ -489,7 +491,7 @@ Reconciliation runs and exceptions with providers are stored (`payment.reconcili
 ## 11. Controls
 
 - **Dual approval** (requester ≠ approver): manual journals, write-offs, refunds above the threshold, payout batches above the threshold, cash-limit overrides, changes to commission rules or cash thresholds, and changes to a driver's payout destination initiated by staff.
-- Cash commission (M4) uses this for manual settlements, reversals, write-offs, overrides and limits: API specification §2.9.7 and §2.9.8.
+- Cash commission (M4) uses this for manual settlements, reversals, write-offs, overrides and limits: API specification §2.9.7 and §2.9.8. Rewards (M7c) use it to start a programme, to raise its budget and to take a reward back (§2.9.12).
 - **No balance edits.** Admins create adjustment journals with a reason code; they cannot edit balances.
 - **Daily close:** a report of journals by type, revenue, expenses and clearing balances, exportable for accounting.
 - **Commercial spend control:** promotion and reward expenditure is reported daily against commission revenue and contribution margin by route, direction and campaign; configurable alerts require finance review when spend exceeds approved ratios.

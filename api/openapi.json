@@ -2798,6 +2798,500 @@
         "tags" : [ "Admin: geography" ]
       }
     },
+    "/admin/v1/rewards/given/{id}/take-back-requests" : {
+      "post" : {
+        "operationId" : "adminRequestRewardTakeBack",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "One key per intended action; send the same key when repeating a request.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 16,
+            "pattern" : "^[A-Za-z0-9-]+$"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RewardReason"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "202" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Approval"
+                }
+              }
+            },
+            "description" : "Accepted"
+          }
+        },
+        "summary" : "Asks to take back what somebody received and has not used",
+        "tags" : [ "Admin: rewards" ]
+      }
+    },
+    "/admin/v1/rewards/programmes" : {
+      "get" : {
+        "operationId" : "adminListRewardProgrammes",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "audience",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "DRIVERS", "PASSENGERS" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/RewardProgramme"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Newest first; discarded drafts are left out",
+        "tags" : [ "Admin: rewards" ]
+      },
+      "post" : {
+        "operationId" : "adminCreateRewardProgramme",
+        "parameters" : [ {
+          "description" : "One key per intended action; send the same key when repeating a request.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 16,
+            "pattern" : "^[A-Za-z0-9-]+$"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RewardProgrammeInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RewardProgrammeDetail"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Writes a draft; nothing is given yet",
+        "tags" : [ "Admin: rewards" ]
+      }
+    },
+    "/admin/v1/rewards/programmes/{id}" : {
+      "delete" : {
+        "operationId" : "adminDiscardRewardProgramme",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "Throws a draft away",
+        "tags" : [ "Admin: rewards" ]
+      },
+      "get" : {
+        "operationId" : "adminGetRewardProgramme",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RewardProgrammeDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "One programme with its state and open requests",
+        "tags" : [ "Admin: rewards" ]
+      },
+      "put" : {
+        "operationId" : "adminUpdateRewardProgramme",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "The version that was read",
+          "in" : "query",
+          "name" : "version",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RewardProgrammeInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RewardProgrammeDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Replaces a draft that nobody was asked to approve",
+        "tags" : [ "Admin: rewards" ]
+      }
+    },
+    "/admin/v1/rewards/programmes/{id}/budget-requests" : {
+      "post" : {
+        "operationId" : "adminRequestRewardBudget",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "One key per intended action; send the same key when repeating a request.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 16,
+            "pattern" : "^[A-Za-z0-9-]+$"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RewardBudgetRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "202" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Approval"
+                }
+              }
+            },
+            "description" : "Accepted"
+          }
+        },
+        "summary" : "Asks for a higher budget; a programme that had used up its budget then goes on",
+        "tags" : [ "Admin: rewards" ]
+      }
+    },
+    "/admin/v1/rewards/programmes/{id}/end" : {
+      "post" : {
+        "operationId" : "adminEndRewardProgramme",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RewardReason"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RewardProgrammeDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Ends a programme for good; what was given stays",
+        "tags" : [ "Admin: rewards" ]
+      }
+    },
+    "/admin/v1/rewards/programmes/{id}/given" : {
+      "get" : {
+        "operationId" : "adminListGivenRewards",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CursorPageGivenReward"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Who received something from a programme, newest first",
+        "tags" : [ "Admin: rewards" ]
+      }
+    },
+    "/admin/v1/rewards/programmes/{id}/pause" : {
+      "post" : {
+        "operationId" : "adminPauseRewardProgramme",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RewardReason"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RewardProgrammeDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Rides in the meantime do not count",
+        "tags" : [ "Admin: rewards" ]
+      }
+    },
+    "/admin/v1/rewards/programmes/{id}/resume" : {
+      "post" : {
+        "operationId" : "adminResumeRewardProgramme",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RewardReason"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RewardProgrammeDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Goes on with a paused programme",
+        "tags" : [ "Admin: rewards" ]
+      }
+    },
+    "/admin/v1/rewards/programmes/{id}/start-requests" : {
+      "post" : {
+        "operationId" : "adminRequestRewardStart",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "One key per intended action; send the same key when repeating a request.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 16,
+            "pattern" : "^[A-Za-z0-9-]+$"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RewardStartRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "202" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Approval"
+                }
+              }
+            },
+            "description" : "Accepted"
+          }
+        },
+        "summary" : "Asks a finance approver to start a draft",
+        "tags" : [ "Admin: rewards" ]
+      }
+    },
+    "/admin/v1/rewards/summary" : {
+      "get" : {
+        "operationId" : "adminRewardSummary",
+        "parameters" : [ {
+          "description" : "2026-12; default the current month in Addis Ababa",
+          "in" : "query",
+          "name" : "month",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RewardSummary"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "What rewards cost in a month, against the commission",
+        "tags" : [ "Admin: rewards" ]
+      }
+    },
     "/admin/v1/rides" : {
       "get" : {
         "operationId" : "adminListRides",
@@ -5206,6 +5700,25 @@
         "tags" : [ "Driver rides" ]
       }
     },
+    "/v1/driver/rewards" : {
+      "get" : {
+        "operationId" : "getMyRewards",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DriverRewards"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Free journeys, goals with my progress, and what I received",
+        "tags" : [ "Driver wallet" ]
+      }
+    },
     "/v1/driver/rides" : {
       "get" : {
         "operationId" : "listMyRides",
@@ -5737,6 +6250,37 @@
           }
         },
         "summary" : "Commission owed, prepaid and earnings balance, and whether passengers can book with cash",
+        "tags" : [ "Driver wallet" ]
+      }
+    },
+    "/v1/driver/wallet/pay-from-earnings" : {
+      "post" : {
+        "operationId" : "payCommissionFromEarnings",
+        "parameters" : [ {
+          "description" : "One key per intended action; send the same key when repeating a request.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 16,
+            "pattern" : "^[A-Za-z0-9-]+$"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DriverWallet"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Pays as much of the commission owed as the earnings balance allows, the oldest first",
         "tags" : [ "Driver wallet" ]
       }
     },
@@ -6573,6 +7117,35 @@
         "tags" : [ "Repeating bookings" ]
       }
     },
+    "/v1/referrals" : {
+      "post" : {
+        "operationId" : "enterInvitationCode",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/InvitationCode"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RideCredit"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Says who invited me; once, before the first ride. Returns my ride credit as it is then",
+        "tags" : [ "Ride credit" ]
+      }
+    },
     "/v1/rides/search" : {
       "post" : {
         "operationId" : "searchRides",
@@ -7223,6 +7796,25 @@
         "summary" : "Active vehicle categories (ETag)",
         "tags" : [ "Reference data" ]
       }
+    },
+    "/v1/wallet" : {
+      "get" : {
+        "operationId" : "getRideCredit",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RideCredit"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "My ride credit, how to get more, and my invitation code",
+        "tags" : [ "Ride credit" ]
+      }
     }
   },
   "components" : {
@@ -7602,7 +8194,7 @@
           },
           "type" : {
             "type" : "string",
-            "enum" : [ "COMMISSION", "PAYMENT", "FROM_PREPAID", "TO_PREPAID", "CORRECTION", "WRITE_OFF" ]
+            "enum" : [ "COMMISSION", "PAYMENT", "FROM_PREPAID", "FROM_EARNINGS", "REWARD", "REWARD_TAKEN_BACK", "TO_PREPAID", "CORRECTION", "WRITE_OFF" ]
           }
         },
         "required" : [ "amount", "at", "id", "type" ]
@@ -7693,7 +8285,7 @@
           },
           "type" : {
             "type" : "string",
-            "enum" : [ "MANUAL_SETTLEMENT", "LIABILITY_REVERSAL", "LIABILITY_WRITE_OFF", "CASH_OVERRIDE", "CASH_LIMITS" ]
+            "enum" : [ "MANUAL_SETTLEMENT", "LIABILITY_REVERSAL", "LIABILITY_WRITE_OFF", "CASH_OVERRIDE", "CASH_LIMITS", "REWARD_START", "REWARD_BUDGET", "REWARD_REVERSAL" ]
           },
           "version" : {
             "type" : "integer",
@@ -7726,6 +8318,11 @@
           "evidenceUrlAvailable" : {
             "type" : [ "boolean", "null" ]
           },
+          "journeys" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "REWARD_REVERSAL: free journeys that are left"
+          },
           "maxAmount" : {
             "anyOf" : [ {
               "$ref" : "#/components/schemas/Money"
@@ -7752,6 +8349,22 @@
           "paidOn" : {
             "type" : [ "string", "null" ],
             "format" : "date"
+          },
+          "previousAmount" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/Money"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "REWARD_BUDGET: the budget until now"
+          },
+          "programmeId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "programmeKind" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "CASH_REWARD", "COMMISSION_FREE_JOURNEY", "CASHBACK", "REFERRAL" ]
           },
           "reference" : {
             "type" : [ "string", "null" ]
@@ -7793,11 +8406,11 @@
           },
           "label" : {
             "type" : "string",
-            "description" : "The driver's name, or \"All drivers\""
+            "description" : "The driver's name, \"All drivers\", or the name of the programme"
           },
           "type" : {
             "type" : "string",
-            "enum" : [ "DRIVER", "LIABILITY", "GENERAL" ]
+            "enum" : [ "DRIVER", "LIABILITY", "GENERAL", "REWARD_PROGRAMME", "REWARD_GIVEN" ]
           }
         },
         "required" : [ "id", "label", "type" ]
@@ -8342,6 +8955,53 @@
         },
         "required" : [ "id", "name", "phoneMasked" ]
       },
+      "CashbackOffer" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/Money"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "endsOn" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "maxAmount" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/Money"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "nameAm" : {
+            "type" : "string"
+          },
+          "nameEn" : {
+            "type" : "string"
+          },
+          "peakOnly" : {
+            "type" : "boolean"
+          },
+          "percent" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "routes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RewardRoute"
+            }
+          }
+        },
+        "required" : [ "id", "nameAm", "nameEn", "peakOnly", "routes" ]
+      },
       "CodeSent" : {
         "type" : "object",
         "properties" : {
@@ -8788,6 +9448,21 @@
         },
         "required" : [ "items", "nextCursor" ]
       },
+      "CursorPageGivenReward" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/GivenReward"
+            }
+          },
+          "nextCursor" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "items", "nextCursor" ]
+      },
       "CursorPageIncidentItem" : {
         "type" : "object",
         "properties" : {
@@ -9071,6 +9746,41 @@
           }
         },
         "required" : [ "operatorType" ]
+      },
+      "DriverAward" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/Money"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "freeJourneys" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "nameAm" : {
+            "type" : "string"
+          },
+          "nameEn" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PAID", "ACTIVE", "USED", "EXPIRED", "TAKEN_BACK" ]
+          }
+        },
+        "required" : [ "at", "id", "nameAm", "nameEn", "status" ]
       },
       "DriverCashLimitsRequest" : {
         "type" : "object",
@@ -9522,6 +10232,121 @@
         },
         "required" : [ "categoryCode", "plate" ]
       },
+      "DriverRewardGoal" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "metric" : {
+            "type" : "string",
+            "enum" : [ "COMPLETED_RIDES", "OCCUPIED_SEATS", "ON_TIME_RIDES" ]
+          },
+          "minRiders" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "nameAm" : {
+            "type" : "string"
+          },
+          "nameEn" : {
+            "type" : "string"
+          },
+          "peakOnly" : {
+            "type" : "boolean"
+          },
+          "period" : {
+            "type" : "string",
+            "enum" : [ "WEEKLY", "MONTHLY", "WHOLE" ]
+          },
+          "periodEndsOn" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "reached" : {
+            "type" : "boolean"
+          },
+          "reward" : {
+            "$ref" : "#/components/schemas/DriverRewardOffer"
+          },
+          "routes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RewardRoute"
+            }
+          },
+          "threshold" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "value" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "vehicleCategories" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "waiting" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "id", "metric", "minRiders", "nameAm", "nameEn", "peakOnly", "period", "reached", "reward", "routes", "threshold", "value", "vehicleCategories", "waiting" ]
+      },
+      "DriverRewardOffer" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/Money"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "freeJourneys" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "maxPerJourney" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/Money"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "validDays" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          }
+        }
+      },
+      "DriverRewards" : {
+        "type" : "object",
+        "properties" : {
+          "awards" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DriverAward"
+            }
+          },
+          "freeJourneys" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FreeJourneys"
+            }
+          },
+          "programmes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DriverRewardGoal"
+            }
+          }
+        },
+        "required" : [ "awards", "freeJourneys", "programmes" ]
+      },
       "DriverRide" : {
         "type" : "object",
         "properties" : {
@@ -9738,7 +10563,7 @@
           },
           "type" : {
             "type" : "string",
-            "enum" : [ "COMMISSION", "PAYMENT", "FROM_PREPAID", "TO_PREPAID", "CORRECTION", "WRITE_OFF" ]
+            "enum" : [ "COMMISSION", "PAYMENT", "FROM_PREPAID", "FROM_EARNINGS", "REWARD", "REWARD_TAKEN_BACK", "TO_PREPAID", "CORRECTION", "WRITE_OFF" ]
           }
         },
         "required" : [ "amount", "at", "id", "type" ]
@@ -9756,6 +10581,26 @@
           }
         },
         "required" : [ "key", "number" ]
+      },
+      "EnteredInvitationCode" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "rewarded" : {
+            "type" : "boolean"
+          },
+          "rides" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "ridesMade" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "amount", "rewarded", "rides", "ridesMade" ]
       },
       "EvidenceLink" : {
         "type" : "object",
@@ -10225,6 +11070,37 @@
         },
         "required" : [ "commissionThisMonth", "driversNearLimit", "driversOwing", "driversRestricted", "outstanding", "pendingApprovals", "settledThisMonth" ]
       },
+      "FreeJourneys" : {
+        "type" : "object",
+        "properties" : {
+          "awardId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "granted" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "left" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "maxPerJourney" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "nameAm" : {
+            "type" : "string"
+          },
+          "nameEn" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "awardId", "expiresAt", "granted", "left", "maxPerJourney", "nameAm", "nameEn" ]
+      },
       "GeneralCashLimitsRequest" : {
         "type" : "object",
         "properties" : {
@@ -10257,6 +11133,64 @@
           }
         },
         "required" : [ "stars" ]
+      },
+      "GivenReward" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/Money"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "expiresAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "freeJourneys" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "journeysLeft" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "periodStart" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "person" : {
+            "type" : "string"
+          },
+          "personId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "phoneMasked" : {
+            "type" : "string"
+          },
+          "source" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "CASHBACK", "INVITED_SOMEBODY", "WAS_INVITED" ]
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PAID", "ACTIVE", "USED", "EXPIRED", "TAKEN_BACK" ]
+          },
+          "takeBackRequested" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "at", "id", "person", "personId", "phoneMasked", "status", "takeBackRequested" ]
       },
       "Incident" : {
         "type" : "object",
@@ -10514,6 +11448,44 @@
           }
         },
         "required" : [ "bookingId", "code", "dropoffAt", "fromEn", "pickupAt", "seats", "status", "toEn" ]
+      },
+      "Invitation" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "friendAmount" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "invited" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "rewarded" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "rides" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "amount", "code", "friendAmount", "invited", "rewarded", "rides" ]
+      },
+      "InvitationCode" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "maxLength" : 40,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "code" ]
       },
       "JoinDecision" : {
         "type" : "object",
@@ -10924,7 +11896,7 @@
           },
           "type" : {
             "type" : "string",
-            "enum" : [ "BOOKING_CONFIRMED", "JOIN_ACCEPTED", "JOIN_DECLINED", "JOIN_EXPIRED", "RIDE_CANCELLED", "RIDE_NOT_OPERATED", "JOIN_REQUESTED", "SEAT_BOOKED", "SEAT_CANCELLED", "RIDE_NOT_OPERATED_DRIVER", "REPEAT_STARTED", "REPEAT_DAYS_MISSED", "REPEAT_PAUSED_NO_SHOWS", "REPEAT_PAUSED_CHANGED", "REPEAT_ENDED", "REPEAT_SEAT_BOOKED", "REPEAT_SEAT_ENDED", "DRIVER_APPROVED", "DRIVER_CHANGES_REQUESTED", "DRIVER_REJECTED", "DRIVER_SUSPENDED", "DOCUMENT_REJECTED", "DOCUMENT_EXPIRING", "DOCUMENT_EXPIRED", "CASH_PAUSED", "CASH_RESTORED", "SUPPORT_ANSWERED", "SUPPORT_CLOSED", "ROUTE_ALERT_MATCHED", "RIDES_TOMORROW", "LEAVE_NOW", "TRIPS_TOMORROW" ]
+            "enum" : [ "BOOKING_CONFIRMED", "JOIN_ACCEPTED", "JOIN_DECLINED", "JOIN_EXPIRED", "RIDE_CANCELLED", "RIDE_NOT_OPERATED", "JOIN_REQUESTED", "SEAT_BOOKED", "SEAT_CANCELLED", "RIDE_NOT_OPERATED_DRIVER", "REPEAT_STARTED", "REPEAT_DAYS_MISSED", "REPEAT_PAUSED_NO_SHOWS", "REPEAT_PAUSED_CHANGED", "REPEAT_ENDED", "REPEAT_SEAT_BOOKED", "REPEAT_SEAT_ENDED", "DRIVER_APPROVED", "DRIVER_CHANGES_REQUESTED", "DRIVER_REJECTED", "DRIVER_SUSPENDED", "DOCUMENT_REJECTED", "DOCUMENT_EXPIRING", "DOCUMENT_EXPIRED", "CASH_PAUSED", "CASH_RESTORED", "SUPPORT_ANSWERED", "SUPPORT_CLOSED", "REWARD_MONEY", "REWARD_FREE_JOURNEYS", "CREDIT_FOR_RIDE", "CREDIT_FOR_INVITATION", "ROUTE_ALERT_MATCHED", "RIDES_TOMORROW", "LEAVE_NOW", "TRIPS_TOMORROW" ]
           }
         },
         "required" : [ "body", "category", "createdAt", "id", "read", "title", "type" ]
@@ -10986,7 +11958,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "BOOKING", "RIDE", "SAVED_ROUTE", "RECURRING_BOOKING", "DRIVER_RIDE", "DRIVER_APPLICATION", "DRIVER_WALLET", "SUPPORT_CASE" ]
+            "enum" : [ "BOOKING", "RIDE", "SAVED_ROUTE", "RECURRING_BOOKING", "DRIVER_RIDE", "DRIVER_APPLICATION", "DRIVER_WALLET", "SUPPORT_CASE", "DRIVER_REWARDS", "RIDE_CREDIT" ]
           },
           "query" : {
             "type" : [ "object", "null" ],
@@ -12841,6 +13813,366 @@
         },
         "required" : [ "reason" ]
       },
+      "RewardBudgetRequest" : {
+        "type" : "object",
+        "properties" : {
+          "budget" : {
+            "$ref" : "#/components/schemas/Money",
+            "description" : "The whole new budget"
+          },
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "budget", "reason" ]
+      },
+      "RewardProgramme" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/Money"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "audience" : {
+            "type" : "string",
+            "enum" : [ "DRIVERS", "PASSENGERS" ]
+          },
+          "budget" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "budgetUsed" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "endsOn" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "freeJourneys" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "friendAmount" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/Money"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "CASH_REWARD", "COMMISSION_FREE_JOURNEY", "CASHBACK", "REFERRAL" ]
+          },
+          "maxAmount" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/Money"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "metric" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "COMPLETED_RIDES", "OCCUPIED_SEATS", "ON_TIME_RIDES" ]
+          },
+          "minRiders" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "nameAm" : {
+            "type" : "string"
+          },
+          "nameEn" : {
+            "type" : "string"
+          },
+          "onTheWay" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "outOfBudget" : {
+            "type" : "boolean"
+          },
+          "peakOnly" : {
+            "type" : "boolean"
+          },
+          "perPersonCap" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/Money"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "percent" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "period" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "WEEKLY", "MONTHLY", "WHOLE" ]
+          },
+          "rewarded" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "routes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RewardRoute"
+            }
+          },
+          "stackable" : {
+            "type" : "boolean"
+          },
+          "startsOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "DRAFT", "ACTIVE", "PAUSED", "ENDED" ]
+          },
+          "threshold" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "validDays" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "vehicleCategories" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "waitingForApproval" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "audience", "budget", "budgetUsed", "id", "kind", "nameAm", "nameEn", "onTheWay", "outOfBudget", "peakOnly", "rewarded", "routes", "stackable", "startsOn", "status", "vehicleCategories", "version", "waitingForApproval" ]
+      },
+      "RewardProgrammeDetail" : {
+        "type" : "object",
+        "properties" : {
+          "activatedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "approvedBy" : {
+            "type" : [ "string", "null" ]
+          },
+          "createdBy" : {
+            "type" : "string"
+          },
+          "endedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "openRequests" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "programme" : {
+            "$ref" : "#/components/schemas/RewardProgramme"
+          },
+          "waitingForBudget" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "createdBy", "openRequests", "programme", "waitingForBudget" ]
+      },
+      "RewardProgrammeInput" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/Money"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "budget" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "endsOn" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "freeJourneys" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "friendAmount" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/Money"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "CASH_REWARD", "COMMISSION_FREE_JOURNEY", "CASHBACK", "REFERRAL" ]
+          },
+          "maxAmount" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/Money"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "metric" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "COMPLETED_RIDES", "OCCUPIED_SEATS", "ON_TIME_RIDES" ]
+          },
+          "minRiders" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "nameAm" : {
+            "type" : "string",
+            "maxLength" : 60,
+            "minLength" : 0
+          },
+          "nameEn" : {
+            "type" : "string",
+            "maxLength" : 60,
+            "minLength" : 0
+          },
+          "peakOnly" : {
+            "type" : "boolean"
+          },
+          "perPersonCap" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/Money"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "percent" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "period" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "WEEKLY", "MONTHLY", "WHOLE" ]
+          },
+          "routeIds" : {
+            "type" : [ "array", "null" ],
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 100,
+            "minItems" : 0
+          },
+          "stackable" : {
+            "type" : [ "boolean", "null" ],
+            "description" : "Drivers; default true"
+          },
+          "startsOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "threshold" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "validDays" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "vehicleCategories" : {
+            "type" : [ "array", "null" ],
+            "items" : {
+              "type" : "string"
+            },
+            "maxItems" : 10,
+            "minItems" : 0
+          }
+        },
+        "required" : [ "budget", "kind", "nameAm", "nameEn", "peakOnly", "startsOn" ]
+      },
+      "RewardReason" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "reason" ]
+      },
+      "RewardRoute" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "nameAm" : {
+            "type" : "string"
+          },
+          "nameEn" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "id", "nameAm", "nameEn" ]
+      },
+      "RewardStartRequest" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "reason", "version" ]
+      },
+      "RewardSummary" : {
+        "type" : "object",
+        "properties" : {
+          "commission" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "driverRewards" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "left" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "month" : {
+            "type" : "string",
+            "example" : "2026-12"
+          },
+          "passengerCredit" : {
+            "$ref" : "#/components/schemas/Money"
+          }
+        },
+        "required" : [ "commission", "driverRewards", "left", "month", "passengerCredit" ]
+      },
       "RideCancellation" : {
         "type" : "object",
         "properties" : {
@@ -12888,9 +14220,12 @@
           },
           "totalOwed" : {
             "$ref" : "#/components/schemas/Money"
+          },
+          "waived" : {
+            "$ref" : "#/components/schemas/Money"
           }
         },
-        "required" : [ "cashEligibility", "owedForThisRide", "paidFromPrepaid", "totalOwed" ]
+        "required" : [ "cashEligibility", "owedForThisRide", "paidFromPrepaid", "totalOwed", "waived" ]
       },
       "RideCompletion" : {
         "type" : "object",
@@ -12960,6 +14295,72 @@
           }
         },
         "required" : [ "committedRevenue", "confirmedPassengers", "decisionDeadlineAt" ]
+      },
+      "RideCredit" : {
+        "type" : "object",
+        "properties" : {
+          "balance" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "canEnterCode" : {
+            "type" : "boolean"
+          },
+          "enteredCode" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/EnteredInvitationCode"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "history" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RideCreditEntry"
+            }
+          },
+          "invitation" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/Invitation"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "offers" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CashbackOffer"
+            }
+          },
+          "usable" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "balance", "canEnterCode", "history", "offers", "usable" ]
+      },
+      "RideCreditEntry" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "expiresAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "CASHBACK", "INVITED_SOMEBODY", "WAS_INVITED", "USED", "EXPIRED", "TAKEN_BACK" ]
+          }
+        },
+        "required" : [ "amount", "at", "id", "type" ]
       },
       "RideDetails" : {
         "type" : "object",

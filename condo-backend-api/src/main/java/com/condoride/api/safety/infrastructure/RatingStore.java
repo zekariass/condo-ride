@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import com.condoride.api.safety.application.RatingTypes.Rating;
+import com.condoride.api.safety.application.Ratings;
 import com.condoride.jooq.safety.tables.records.RatingsRecord;
 import org.jooq.DSLContext;
 import org.jooq.Field;
@@ -46,6 +47,16 @@ public class RatingStore {
 			.from(RATINGS)
 			.where(RATINGS.BOOKING_ID.in(bookingIds))
 			.fetchMap(RATINGS.BOOKING_ID, row -> row.value2().intValue());
+	}
+
+	/** By the rated person, of visible ratings; without any they are left out. */
+	public Map<UUID, Ratings.Tally> tallies(Collection<UUID> rateeIds) {
+		return db.select(RATINGS.RATEE_USER_ID, DSL.count(), DSL.sum(RATINGS.STARS))
+			.from(RATINGS)
+			.where(RATINGS.RATEE_USER_ID.in(rateeIds))
+			.and(RATINGS.MODERATION_STATUS.eq(DSL.inline("VISIBLE")))
+			.groupBy(RATINGS.RATEE_USER_ID)
+			.fetchMap(RATINGS.RATEE_USER_ID, row -> new Ratings.Tally(row.value2(), row.value3().intValueExact()));
 	}
 
 	/** By the rated person, rounded to one decimal, only from {@code atLeast} visible ratings on. */

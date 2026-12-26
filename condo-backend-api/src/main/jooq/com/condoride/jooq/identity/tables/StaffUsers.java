@@ -19,6 +19,7 @@ import com.condoride.jooq.pricing.tables.CommissionRules.CommissionRulesPath;
 import com.condoride.jooq.pricing.tables.DirectionalPricingRules.DirectionalPricingRulesPath;
 import com.condoride.jooq.pricing.tables.DistanceFareRules.DistanceFareRulesPath;
 import com.condoride.jooq.pricing.tables.FareTables.FareTablesPath;
+import com.condoride.jooq.reward.tables.Programmes.ProgrammesPath;
 import com.condoride.jooq.safety.tables.Incidents.IncidentsPath;
 import com.condoride.jooq.safety.tables.SupportCases.SupportCasesPath;
 import com.condoride.jooq.settlement.tables.TransferEvidence.TransferEvidencePath;
@@ -469,6 +470,32 @@ public class StaffUsers extends TableImpl<StaffUsersRecord> {
             _fareTablesSubmittedByFkey = new FareTablesPath(this, null, com.condoride.jooq.pricing.Keys.FARE_TABLES__FARE_TABLES_SUBMITTED_BY_FKEY.getInverseKey());
 
         return _fareTablesSubmittedByFkey;
+    }
+
+    private transient ProgrammesPath _programmesApprovedByFkey;
+
+    /**
+     * Get the implicit to-many join path to the <code>reward.programmes</code>
+     * table, via the <code>programmes_approved_by_fkey</code> key
+     */
+    public ProgrammesPath programmesApprovedByFkey() {
+        if (_programmesApprovedByFkey == null)
+            _programmesApprovedByFkey = new ProgrammesPath(this, null, com.condoride.jooq.reward.Keys.PROGRAMMES__PROGRAMMES_APPROVED_BY_FKEY.getInverseKey());
+
+        return _programmesApprovedByFkey;
+    }
+
+    private transient ProgrammesPath _programmesCreatedByFkey;
+
+    /**
+     * Get the implicit to-many join path to the <code>reward.programmes</code>
+     * table, via the <code>programmes_created_by_fkey</code> key
+     */
+    public ProgrammesPath programmesCreatedByFkey() {
+        if (_programmesCreatedByFkey == null)
+            _programmesCreatedByFkey = new ProgrammesPath(this, null, com.condoride.jooq.reward.Keys.PROGRAMMES__PROGRAMMES_CREATED_BY_FKEY.getInverseKey());
+
+        return _programmesCreatedByFkey;
     }
 
     private transient IncidentsPath _incidentsClosedByFkey;

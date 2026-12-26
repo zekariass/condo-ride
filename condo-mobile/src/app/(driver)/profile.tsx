@@ -1,5 +1,6 @@
 import { AccountActions } from '@/components/account-actions';
 import { DocumentsRow, PublishNotice } from '@/components/driver/entry';
+import { DriverRewardsRow } from '@/components/rewards/parts';
 import { MessageSettingsRow } from '@/components/messages/parts';
 import { TrustedContactsRow } from '@/components/safety/parts';
 import { HelpRow } from '@/components/support/parts';
@@ -14,6 +15,7 @@ export default function DriverProfile() {
     <Screen title={m.driver.profileTitle}>
       <PublishNotice />
       <DocumentsRow />
+      <DriverRewardsRow />
       <TrustedContactsRow />
       <MessageSettingsRow />
       <HelpRow />

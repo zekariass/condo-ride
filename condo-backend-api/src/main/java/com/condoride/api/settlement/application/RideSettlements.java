@@ -31,7 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * A completed ride in money (payments document §6.3, §8.3): its earnings, and for collected cash the commission the
- * driver now owes, less what the prepaid balance pays at once.
+ * driver now owes, less a free journey and what the prepaid balance pays at once.
  */
 @Service
 class RideSettlements implements RideSettlement {
@@ -46,15 +46,18 @@ class RideSettlements implements RideSettlement {
 
 	private final Ledger ledger;
 
+	private final CommissionWaivers waivers;
+
 	private final Clock clock;
 
 	RideSettlements(CashPositions positions, CommissionPayments payments, LiabilityStore liabilities,
-			EarningsStore earnings, Ledger ledger, Clock clock) {
+			EarningsStore earnings, Ledger ledger, CommissionWaivers waivers, Clock clock) {
 		this.positions = positions;
 		this.payments = payments;
 		this.liabilities = liabilities;
 		this.earnings = earnings;
 		this.ledger = ledger;
+		this.waivers = waivers;
 		this.clock = clock;
 	}
 
@@ -76,27 +79,30 @@ class RideSettlements implements RideSettlement {
 		List<UUID> journals = new ArrayList<>();
 		Money owed = Money.etb(0);
 		Money fromPrepaid = Money.etb(0);
-		if (!commission.isZero()) {
+		Money waived = commission.isZero() ? commission
+				: waivers.waive(ride.driverId(), ride.rideId(), commission, ride.completedAt());
+		Money due = commission.minus(waived);
+		if (!due.isZero()) {
 			UUID journal = ledger.post(new Journal(JournalType.CASH_COMMISSION.name(), key + ":COMMISSION", about, null,
 					ride.completedAt(), driver, null,
-					new Lines(ride.driverId()).debit(LedgerAccount.DRIVER_COMMISSION_RECEIVABLE, commission)
-						.credit(LedgerAccount.COMMISSION_REVENUE, commission)
+					new Lines(ride.driverId()).debit(LedgerAccount.DRIVER_COMMISSION_RECEIVABLE, due)
+						.credit(LedgerAccount.COMMISSION_REVENUE, due)
 						.list()));
 			journals.add(journal);
 			UUID liability = Ids.newId();
 			liabilities.insert(new CommissionLiabilitiesRecord().setId(liability)
 				.setDriverId(ride.driverId())
 				.setRideId(ride.rideId())
-				.setCommissionMinor(commission.amountMinor())
+				.setCommissionMinor(due.amountMinor())
 				.setTaxMinor(0L)
-				.setAmountMinor(commission.amountMinor())
-				.setOutstandingMinor(commission.amountMinor())
+				.setAmountMinor(due.amountMinor())
+				.setOutstandingMinor(due.amountMinor())
 				.setReducedMinor(0L)
 				.setStatus(LiabilityStatus.OPEN.name())
 				.setJournalId(journal)
 				.setCreatedAt(now));
 			position.setUnsettledRidesCount(position.getUnsettledRidesCount() + 1)
-				.setOutstandingMinor(position.getOutstandingMinor() + commission.amountMinor());
+				.setOutstandingMinor(position.getOutstandingMinor() + due.amountMinor());
 			CommissionPayments.Paid prepaid = payments.payFromPrepaid(position, key, about, driver, null);
 			if (prepaid.journal() != null) {
 				journals.add(prepaid.journal());
@@ -114,12 +120,12 @@ class RideSettlements implements RideSettlement {
 			.setCashFaresMinor(fares.amountMinor())
 			.setCommissionDigitalMinor(0L)
 			.setCommissionCashMinor(commission.amountMinor())
-			.setWaivedMinor(0L)
+			.setWaivedMinor(waived.amountMinor())
 			.setTaxMinor(0L)
 			.setNetToEarningsMinor(0L)
 			.setJournalIds(journals.toArray(UUID[]::new))
 			.setComputedAt(now));
-		return new Settled(owed, fromPrepaid, Money.etb(position.getOutstandingMinor()), positions.standing(position));
+		return new Settled(waived, owed, fromPrepaid, Money.etb(position.getOutstandingMinor()), positions.standing(position));
 	}
 
 	/** Of cash that was collected; {@link Money#plus} refuses anything but ETB. */

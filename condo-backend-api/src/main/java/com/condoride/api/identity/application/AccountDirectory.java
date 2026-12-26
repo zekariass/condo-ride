@@ -1,6 +1,7 @@
 package com.condoride.api.identity.application;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.Map;
 import java.util.Objects;
@@ -91,6 +92,16 @@ public class AccountDirectory {
 			digits = digits.substring(1);
 		}
 		return digits.length() < MIN_PHONE_DIGITS ? Set.of() : store.userIdsByPhoneEnding(digits);
+	}
+
+	/** Empty for an unknown account. */
+	public Optional<Instant> signedUpAt(UUID userId) {
+		return store.createdAt(userId);
+	}
+
+	/** Both have signed in on the same phone at some time. */
+	public boolean shareDevice(UUID one, UUID other) {
+		return store.shareDevice(one, other);
 	}
 
 	/** Full names by staff id; unknown ids are left out. */

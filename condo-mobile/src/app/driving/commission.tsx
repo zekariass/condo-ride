@@ -7,6 +7,7 @@ import type { Liability, WalletTransaction } from '@/api/earnings-types';
 import { Loading, Notice } from '@/components/driver/parts';
 import { StepScreen } from '@/components/driver/step-screen';
 import { Limits, StandingNotice } from '@/components/earnings/parts';
+import { RewardBalance } from '@/components/rewards/parts';
 import { Divider, KeyValue, LoadFailed, Overline } from '@/components/trips/parts';
 import { AppText, Button, Card } from '@/components/ui';
 import { standingOf } from '@/earnings/standing';
@@ -17,7 +18,7 @@ import { colors, spacing } from '@/theme/tokens';
 import { useFresh, usePull } from '@/trips/hooks';
 import { nameOf } from '@/trips/texts';
 
-/** D07b, D07c The commission owed, against both limits, for which trips, and how it changed (Figma 82:122, 82:272). */
+/** D07b, D07c, D07e The commission owed, against both limits, for which trips, and how it changed (Figma 82:122, 82:272, 105:226). */
 export default function CommissionScreen() {
   const { m, language } = useI18n();
   const router = useRouter();
@@ -62,6 +63,7 @@ export default function CommissionScreen() {
         <Limits eligibility={cashEligibility} />
       </Card>
       {paused ? null : <StandingNotice eligibility={cashEligibility} />}
+      <RewardBalance wallet={wallet.data} />
       {prepaidBalance.amountMinor > 0 ? (
         <Card style={styles.card}>
           <KeyValue label={m.money.prepaid} value={formatMoney(prepaidBalance, language)} />

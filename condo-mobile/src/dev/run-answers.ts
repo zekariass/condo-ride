@@ -241,11 +241,13 @@ function command(action: string): Response {
   if (action !== 'complete') return json(rideNow());
   ride.status = 'COMPLETED';
   const paid = riders.filter((r) => r.cashCollectionStatus === 'COLLECTED').reduce((sum, r) => sum + r.payable.amountMinor, 0);
+  const settled = settleTrip(paid, paid / 10);
+  const commission = paid / 10 - (settled?.waived.amountMinor ?? 0);
   const seats = (...of: string[]) => riders.filter((r) => of.includes(r.status)).reduce((sum, r) => sum + r.seats, 0);
   return json({
     rideId: ride.id, status: 'COMPLETED', completedAt: iso(Date.now()), passengers: seats('BOARDED', 'COMPLETED'), noShows: seats('NO_SHOW'),
-    earnings: { cashFares: etb(paid), digitalFares: etb(0), commission: etb(paid / 10), net: etb(paid * 0.9) },
-    commissionStatus: settleTrip(paid, paid / 10),
+    earnings: { cashFares: etb(paid), digitalFares: etb(0), commission: etb(commission), net: etb(paid - commission) },
+    commissionStatus: settled,
   });
 }
 
