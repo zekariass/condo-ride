@@ -142,6 +142,21 @@ public class MatchSearchesRecord extends UpdatableRecordImpl<MatchSearchesRecord
         return (Instant) get(7);
     }
 
+    /**
+     * Setter for <code>demand.match_searches.route_count</code>.
+     */
+    public MatchSearchesRecord setRouteCount(Short value) {
+        set(8, value);
+        return this;
+    }
+
+    /**
+     * Getter for <code>demand.match_searches.route_count</code>.
+     */
+    public Short getRouteCount() {
+        return (Short) get(8);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -165,7 +180,7 @@ public class MatchSearchesRecord extends UpdatableRecordImpl<MatchSearchesRecord
     /**
      * Create a detached, initialised MatchSearchesRecord
      */
-    public MatchSearchesRecord(UUID id, UUID passengerUserId, String path, JSONB criteria, Integer weightsVersion, Integer resultCount, JSONB topResults, Instant createdAt) {
+    public MatchSearchesRecord(UUID id, UUID passengerUserId, String path, JSONB criteria, Integer weightsVersion, Integer resultCount, JSONB topResults, Instant createdAt, Short routeCount) {
         super(MatchSearches.MATCH_SEARCHES);
 
         setId(id);
@@ -176,6 +191,7 @@ public class MatchSearchesRecord extends UpdatableRecordImpl<MatchSearchesRecord
         setResultCount(resultCount);
         setTopResults(topResults);
         setCreatedAt(createdAt);
+        setRouteCount(routeCount);
         resetTouchedOnNotNull();
     }
 }

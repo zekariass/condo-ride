@@ -16,6 +16,7 @@ import com.condoride.api.booking.application.BookingTypes.CashCollectionStatus;
 import com.condoride.api.booking.application.BookingTypes.ParticipationType;
 import com.condoride.api.booking.application.RideBookings.Confirmed;
 import com.condoride.api.booking.application.RideBookings.Journey;
+import com.condoride.api.booking.application.RideBookings.PastTrip;
 import com.condoride.jooq.booking.tables.records.BookingSegmentAllocationsRecord;
 import com.condoride.jooq.booking.tables.records.BookingStatusHistoryRecord;
 import com.condoride.jooq.booking.tables.records.BookingsRecord;
@@ -38,6 +39,8 @@ public class BookingStore {
 
 	/** Written into the statement, so that the partial index is used. */
 	private static final Condition CONFIRMED = BOOKINGS.STATUS.eq(DSL.inline(BookingStatus.CONFIRMED.name()));
+
+	private static final Condition COMPLETED = BOOKINGS.STATUS.eq(BookingStatus.COMPLETED.name());
 
 	private static final Condition ASKED_TO_JOIN = BOOKINGS.PARTICIPATION_TYPE.eq(ParticipationType.EN_ROUTE.name());
 
@@ -130,10 +133,35 @@ public class BookingStore {
 
 	/** Active bookings at any moment between the two, by passenger id. */
 	public Map<UUID, List<Journey>> journeys(Collection<UUID> passengerIds, Instant from, Instant to) {
+		return journeys(passengerIds, ACTIVE, from, to);
+	}
+
+	/** Active and completed bookings at any moment between the two, by passenger id. */
+	public Map<UUID, List<Journey>> journeysMade(Collection<UUID> passengerIds, Instant from, Instant to) {
+		return journeys(passengerIds, ACTIVE.or(COMPLETED), from, to);
+	}
+
+	/** Completed bookings, the latest first. */
+	public List<PastTrip> pastTrips(UUID passengerId, Instant since, int limit) {
+		return db
+			.select(BOOKINGS.RIDE_ID, BOOKINGS.PICKUP_PLACE_ID, BOOKINGS.DROPOFF_PLACE_ID, BOOKINGS.PICKUP_AT,
+					BOOKINGS.DROPOFF_AT, BOOKINGS.SEATS)
+			.from(BOOKINGS)
+			.where(BOOKINGS.BOOKER_USER_ID.eq(passengerId))
+			.and(COMPLETED)
+			.and(BOOKINGS.PICKUP_AT.ge(since))
+			.orderBy(BOOKINGS.PICKUP_AT.desc(), BOOKINGS.ID.desc())
+			.limit(limit)
+			.fetch(row -> new PastTrip(row.value1(), row.value2(), row.value3(), row.value4(), row.value5(),
+					row.value6().intValue()));
+	}
+
+	private Map<UUID, List<Journey>> journeys(Collection<UUID> passengerIds, Condition statuses, Instant from,
+			Instant to) {
 		return db.select(BOOKINGS.BOOKER_USER_ID, BOOKINGS.PICKUP_AT, BOOKINGS.DROPOFF_AT)
 			.from(BOOKINGS)
 			.where(BOOKINGS.BOOKER_USER_ID.in(passengerIds))
-			.and(ACTIVE)
+			.and(statuses)
 			.and(BOOKINGS.PICKUP_AT.lt(to))
 			.and(BOOKINGS.DROPOFF_AT.gt(from))
 			.fetchGroups(BOOKINGS.BOOKER_USER_ID, row -> new Journey(row.value2(), row.value3()));

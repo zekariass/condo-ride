@@ -46,6 +46,9 @@ export const bookingApi = {
     unwrap(api.POST('/v1/rides/smart-search', { body: { criteria, limit: RESULTS, ...(cursor ? { cursor } : {}) } })),
   ride: (rideId: string, section: Section) => unwrap(api.GET('/v1/rides/{rideId}', { params: { path: { rideId }, query: section } })),
   timeline: (id: string) => unwrap(api.GET('/v1/routes/{id}/timeline', { params: { path: { id }, query: { days: 2 } } })),
+  peak: (id: string) => unwrap(api.GET('/v1/routes/{id}/peak', { params: { path: { id } } })),
+  /** A ride like the last ones; nothing is booked. */
+  usualRide: () => unwrap(api.GET('/v1/me/usual-ride')),
 
   quote: (body: QuoteRequest): Promise<HeldQuote> => timed(api.POST('/v1/fare-quotes', { body })),
   book: (body: NewBooking, key: string) => unwrap(api.POST('/v1/bookings', { params: { header: idempotent(key) }, body })),
@@ -82,9 +85,12 @@ export const bookingKeys = {
   ride: (id: string, section: Section) => ['passenger', 'ride', id, section] as const,
   timelines: ['passenger', 'timeline'] as const,
   timeline: (routeId?: string) => ['passenger', 'timeline', routeId] as const,
+  peak: (routeId?: string) => ['passenger', 'timeline', routeId, 'peak'] as const,
   bookings: ['passenger', 'bookings'] as const,
   upcoming: ['passenger', 'bookings', 'upcoming'] as const,
   past: ['passenger', 'bookings', 'past'] as const,
+  /** With the bookings: a new one for that time leaves nothing to offer. */
+  usual: ['passenger', 'bookings', 'usual'] as const,
   booking: (id: string) => ['passenger', 'bookings', 'one', id] as const,
   saved: ['passenger', 'saved'] as const,
   /** Everything about repeating ones (repeats.ts). */
@@ -153,6 +159,21 @@ export function useTimelines(routeIds: string[]) {
       staleTime: STALE,
     })),
   });
+}
+
+/** The peak hours of a route going on, or coming until the end of tomorrow. */
+export function usePeak(routeId: string | undefined) {
+  return useQuery({
+    queryKey: bookingKeys.peak(routeId),
+    queryFn: () => bookingApi.peak(routeId as string),
+    enabled: routeId !== undefined,
+    staleTime: STALE,
+  });
+}
+
+export function useUsualRide() {
+  const userId = useUserId();
+  return useQuery({ queryKey: bookingKeys.usual, queryFn: bookingApi.usualRide, enabled: userId !== null, staleTime: STALE });
 }
 
 /** Between 10 and 15 seconds (API specification §3.7). */

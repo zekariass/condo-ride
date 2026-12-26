@@ -194,6 +194,12 @@ final class DemandFixtures {
 			.andExpect(status().isOk());
 	}
 
+	/** Boarded, paid and dropped off, as the driver's phone reports it. */
+	void completed(UUID booking) {
+		db.execute("UPDATE booking.bookings SET status = 'COMPLETED', boarded_at = now(), boarding_method = 'PIN', "
+				+ "dropped_off_at = now(), cash_collection_status = 'COLLECTED' WHERE id = ?", booking);
+	}
+
 	private static MockHttpServletRequestBuilder keyed(String path) {
 		return post(path).header("Idempotency-Key", UUID.randomUUID().toString());
 	}

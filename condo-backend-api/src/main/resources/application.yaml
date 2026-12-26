@@ -268,6 +268,11 @@ condoride:
     upload-url-ttl: 15m
     view-url-ttl: 5m
     uploads-per-staff: { max: 60, window: 1h }
+  peak-hours:
+    # Of every route without peak hours of its own (product requirements §10.8). Weekdays: Monday = 1. Addis Ababa time.
+    usual:
+      - { weekdays: [1, 2, 3, 4, 5], start: "06:30", end: "09:00" }
+      - { weekdays: [1, 2, 3, 4, 5], start: "17:00", end: "19:30" }
   demand:
     # Search (technical design §9). What counts as newly published and as departing soon:
     newly-published: 12h
@@ -285,6 +290,12 @@ condoride:
     # schedule are never looked at; and how long a found ride waits for others, to become one message with them.
     alert-days-ahead: 14
     alert-settle: 20s
+    # Demand in peak hours (technical design §9.7): how old the numbers may be that apps see, and from how many people
+    # on they are shown at all, so that nobody can be made out.
+    board-age: 60s
+    fewest-shown: 3
+    # Drivers are asked for trips that they can still publish in time.
+    prompt-lead: 45m
   settlement:
     # Commission on cash rides (payments §8). Reaching either limit ends new cash bookings of a driver. Values open: D-28.
     # They count until finance sets general limits in the console; drivers can also have limits of their own.

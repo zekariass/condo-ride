@@ -38,6 +38,9 @@ export const rideApi = {
       api.POST('/v1/driver/rides/{id}/cancel', { params: { path: { id }, header: idempotent(key) }, body: { reason } }),
     ),
 
+  /** Peak hours that lack seats and at which the driver is free, the best one first. */
+  demand: () => unwrap(api.GET('/v1/driver/demand')),
+
   schedules: () => unwrap(api.GET('/v1/driver/recurring-schedules')),
   schedule: (id: string) => unwrap(api.GET('/v1/driver/recurring-schedules/{id}', { params: { path: { id } } })),
   createSchedule: (body: NewSchedule, key: string) =>
@@ -52,6 +55,8 @@ export const rideKeys = {
   rides: ['driver', 'rides'] as const,
   upcoming: ['driver', 'rides', 'upcoming'] as const,
   past: ['driver', 'rides', 'past'] as const,
+  /** With the trips: a new one at that time answers it. */
+  demand: ['driver', 'rides', 'demand'] as const,
   ride: (id: string) => ['driver', 'rides', 'one', id] as const,
   schedules: ['driver', 'schedules'] as const,
   scheduleList: ['driver', 'schedules', 'list'] as const,
@@ -67,6 +72,10 @@ export function useRoutes() {
 
 export function useUpcomingRides() {
   return useQuery({ queryKey: rideKeys.upcoming, queryFn: rideApi.upcoming, staleTime: STALE });
+}
+
+export function useDemand() {
+  return useQuery({ queryKey: rideKeys.demand, queryFn: rideApi.demand, staleTime: STALE });
 }
 
 export function usePastRides(enabled: boolean) {

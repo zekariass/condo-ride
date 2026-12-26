@@ -11,6 +11,7 @@ import com.condoride.jooq.geo.tables.PickupZones;
 import com.condoride.jooq.geo.tables.PlaceAliases;
 import com.condoride.jooq.geo.tables.Places;
 import com.condoride.jooq.geo.tables.RouteLocations;
+import com.condoride.jooq.geo.tables.RoutePeakWindows;
 import com.condoride.jooq.geo.tables.RouteServiceWindows;
 import com.condoride.jooq.geo.tables.RouteVersions;
 import com.condoride.jooq.geo.tables.Routes;
@@ -57,6 +58,11 @@ public class Tables {
      * The table <code>geo.route_locations</code>.
      */
     public static final RouteLocations ROUTE_LOCATIONS = RouteLocations.ROUTE_LOCATIONS;
+
+    /**
+     * The table <code>geo.route_peak_windows</code>.
+     */
+    public static final RoutePeakWindows ROUTE_PEAK_WINDOWS = RoutePeakWindows.ROUTE_PEAK_WINDOWS;
 
     /**
      * The table <code>geo.route_service_windows</code>.

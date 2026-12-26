@@ -77,6 +77,11 @@ class RideMatcher {
 					.toList();
 	}
 
+	/** What each of these finds for nobody in particular, in their order: two queries for each, the others once for all. */
+	List<List<Offered>> offers(List<Ask> asks) {
+		return asks.isEmpty() ? List.of() : offered(null, asks);
+	}
+
 	/**
 	 * Everything these rides offer until {@code until}, to nobody in particular: whether it is somebody's own ride, or
 	 * one they booked, is for the caller to check.

@@ -61,7 +61,7 @@ export const NAV: NavSection[] = [
   {
     title: "System",
     items: [
-      { href: "/peak-hours", label: "Peak hours & alerts", icon: Zap, milestone: "M5", summary: "Peak windows, demand alerts and driver invitations." },
+      { href: "/peak-hours", label: "Peak hours & alerts", icon: Zap, frame: "A09", milestone: "M5", summary: "People waiting and free seats in peak hours, unmet alerts, and when peak hours are." },
       { href: "/settings", label: "Settings", icon: Settings, frame: "A06", milestone: "M2", summary: "Staff accounts, roles, feature flags and audit log." },
     ],
   },

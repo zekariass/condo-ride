@@ -4,11 +4,12 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { Route } from '@/api/ride-types';
-import { bookingKeys, useTimelines, useUpcomingBookings, useUserId } from '@/api/bookings';
+import { bookingKeys, usePeak, useTimelines, useUpcomingBookings, useUserId, useUsualRide } from '@/api/bookings';
 import { queryClient } from '@/api/queries';
 import { useRoutes } from '@/api/rides';
 import { Loading } from '@/components/driver/parts';
 import { BookingCard, DepartureRow } from '@/components/riding/parts';
+import { PeakRow, UsualRideCard } from '@/components/riding/usual-ride';
 import { Divider, LinkCard, LoadFailed } from '@/components/trips/parts';
 import { AppText, Card, Chip, EmptyState, Icon } from '@/components/ui';
 import { useI18n } from '@/i18n/i18n';
@@ -27,9 +28,8 @@ const LATE_MS = 3 * 3_600_000;
 const rereadTimelines = () => queryClient.invalidateQueries({ queryKey: bookingKeys.timelines });
 
 /**
- * P03 Home (Figma 15:4, 77:50): where to, the next ride booked and what leaves soon on the passenger's usual route.
- * Rides already on their way are in
- * the same list, marked. The live map waits for a map library (W-9).
+ * P03 Home (Figma 15:4, 77:50, 94:2): where to, the next ride booked, the usual one to book again and what leaves soon on
+ * the passenger's usual route, with its peak hours. Rides already on their way are in the same list, marked. The live map waits for a map library (W-9).
  */
 export default function Home() {
   const { m, language } = useI18n();
@@ -58,10 +58,16 @@ export default function Home() {
   const shown = usual ? order.indexOf(usual) : -1;
   const timeline = timelines[shown];
   const departures = (ahead[shown] ?? []).slice(0, DEPARTURES);
+  const { data: peaks } = usePeak(usual);
+  // It may have ended since it was read.
+  const peak = peaks?.next && Date.parse(peaks.next.end) > now.getTime() ? peaks.next : null;
+  const again = useUsualRide();
+  const offer = again.data?.offer && Date.parse(again.data.offer.ride.pickup.at) > now.getTime() ? again.data.offer : null;
   useFresh(upcoming.query.refetch);
+  useFresh(again.refetch);
   // Positions and seats change: read again when the screen comes back to the front.
   useFresh(rereadTimelines);
-  const pull = usePull(() => Promise.all([upcoming.query.refetch(), routes.refetch(), rereadTimelines()]));
+  const pull = usePull(() => Promise.all([upcoming.query.refetch(), again.refetch(), routes.refetch(), rereadTimelines()]));
 
   const greeting = { morning: m.home.greetingMorning, afternoon: m.home.greetingAfternoon, evening: m.home.greetingEvening }[greetingPeriod(now)];
   const name = session.status === 'signedIn' ? (session.user.firstName ?? '') : '';
@@ -116,6 +122,13 @@ export default function Home() {
           </View>
         ) : null}
 
+        {offer ? (
+          <View style={styles.group}>
+            <AppText variant="heading">{m.home.usualRide}</AppText>
+            <UsualRideCard offer={offer} now={now} />
+          </View>
+        ) : null}
+
         <View style={styles.group}>
           <AppText variant="heading">{m.riding.departures}</AppText>
           {active.length > 1 ? (
@@ -129,6 +142,7 @@ export default function Home() {
               {nameOf(active[0], language)}
             </AppText>
           ) : null}
+          {peak ? <PeakRow peak={peak} now={now} /> : null}
           {failed ? (
             <LoadFailed title={m.riding.resultsFailed} error={failed.error} busy={failed.isFetching} onRetry={() => void failed.refetch()} />
           ) : routes.isPending || waiting || timeline?.isPending ? (

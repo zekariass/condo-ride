@@ -268,13 +268,29 @@ function isAhead(ride: DriverRide): boolean {
   return ['PUBLISHED', 'READY_TO_DEPART', 'IN_PROGRESS'].includes(ride.status);
 }
 
+/** Tomorrow morning on the first route. */
+function demand() {
+  const { id, code, nameEn, nameAm, directionType } = ROUTES[0];
+  const tomorrow = addDays(isoDateInAddis(new Date()), 1);
+  const at = (time: string) => addisInstant(tomorrow, time).toISOString();
+  return {
+    route: { id, code, nameEn, nameAm, directionType },
+    start: at('06:30'),
+    end: at('09:00'),
+    peopleWaiting: 21,
+    seatsShort: 17,
+    suggestedDepartureAt: at('06:30'),
+    estimate: { riders: 4, driverNet: etb(4 * FARE - (4 * FARE * COMMISSION_BPS) / 10_000) },
+  };
+}
+
 /** Null: not a request about trips, or no scenario chosen. */
 export async function answerTrips(request: Request): Promise<Response | null> {
   if (!scenario) return null;
   const { pathname, searchParams } = new URL(request.url);
   const body = <T>() => request.clone().json() as Promise<T>;
   const [, resource, id, action] = /^\/v1\/driver\/(rides|recurring-schedules)(?:\/([^/]+))?(?:\/(cancel))?$/.exec(pathname) ?? [];
-  if (!resource && pathname !== '/v1/routes' && pathname !== '/v1/driver/earnings/estimate') return null;
+  if (!resource && pathname !== '/v1/routes' && pathname !== '/v1/driver/earnings/estimate' && pathname !== '/v1/driver/demand') return null;
   // Long enough to see the waiting states.
   await new Promise((resolve) => setTimeout(resolve, 400));
   if (scenario === 'down') throw new TypeError('Network request failed');
@@ -284,6 +300,8 @@ export async function answerTrips(request: Request): Promise<Response | null> {
     if (scenario === 'nofare') return problem(409, 'FARE_NOT_AVAILABLE');
     return json(estimate(await body<RideDraft>()));
   }
+
+  if (pathname === '/v1/driver/demand') return json(scenario === 'busy' || scenario === 'none' ? [demand()] : []);
 
   if (resource === 'rides') {
     if (!id && request.method === 'GET') {

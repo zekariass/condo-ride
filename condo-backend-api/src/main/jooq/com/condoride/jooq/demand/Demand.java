@@ -7,6 +7,7 @@ package com.condoride.jooq.demand;
 import com.condoride.jooq.DefaultCatalog;
 import com.condoride.jooq.demand.tables.MatchSearches;
 import com.condoride.jooq.demand.tables.RouteAlertMatches;
+import com.condoride.jooq.demand.tables.SearchRoutes;
 
 import java.util.Arrays;
 import java.util.List;
@@ -41,6 +42,11 @@ public class Demand extends SchemaImpl {
     public final RouteAlertMatches ROUTE_ALERT_MATCHES = RouteAlertMatches.ROUTE_ALERT_MATCHES;
 
     /**
+     * The table <code>demand.search_routes</code>.
+     */
+    public final SearchRoutes SEARCH_ROUTES = SearchRoutes.SEARCH_ROUTES;
+
+    /**
      * No further instances allowed
      */
     private Demand() {
@@ -57,7 +63,8 @@ public class Demand extends SchemaImpl {
     public final List<Table<?>> getTables() {
         return Arrays.asList(
             MatchSearches.MATCH_SEARCHES,
-            RouteAlertMatches.ROUTE_ALERT_MATCHES
+            RouteAlertMatches.ROUTE_ALERT_MATCHES,
+            SearchRoutes.SEARCH_ROUTES
         );
     }
 }

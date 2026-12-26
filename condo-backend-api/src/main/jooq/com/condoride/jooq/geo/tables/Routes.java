@@ -4,10 +4,13 @@
 package com.condoride.jooq.geo.tables;
 
 
+import com.condoride.jooq.demand.tables.MatchSearches.MatchSearchesPath;
+import com.condoride.jooq.demand.tables.SearchRoutes.SearchRoutesPath;
 import com.condoride.jooq.geo.Geo;
 import com.condoride.jooq.geo.Indexes;
 import com.condoride.jooq.geo.Keys;
 import com.condoride.jooq.geo.tables.Communities.CommunitiesPath;
+import com.condoride.jooq.geo.tables.RoutePeakWindows.RoutePeakWindowsPath;
 import com.condoride.jooq.geo.tables.RouteServiceWindows.RouteServiceWindowsPath;
 import com.condoride.jooq.geo.tables.RouteVersions.RouteVersionsPath;
 import com.condoride.jooq.geo.tables.records.RoutesRecord;
@@ -115,6 +118,11 @@ public class Routes extends TableImpl<RoutesRecord> {
      * The column <code>geo.routes.updated_at</code>.
      */
     public final TableField<RoutesRecord, Instant> UPDATED_AT = createField(DSL.name("updated_at"), SQLDataType.INSTANT.nullable(false).defaultValue(DSL.field(DSL.raw("now()"), SQLDataType.INSTANT)), this, "");
+
+    /**
+     * The column <code>geo.routes.own_peak_hours</code>.
+     */
+    public final TableField<RoutesRecord, Boolean> OWN_PEAK_HOURS = createField(DSL.name("own_peak_hours"), SQLDataType.BOOLEAN.nullable(false).defaultValue(DSL.field(DSL.raw("false"), SQLDataType.BOOLEAN)), this, "");
 
     private Routes(Name alias, Table<RoutesRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
@@ -227,6 +235,32 @@ public class Routes extends TableImpl<RoutesRecord> {
         return _routes;
     }
 
+    private transient SearchRoutesPath _searchRoutes;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>demand.search_routes</code> table
+     */
+    public SearchRoutesPath searchRoutes() {
+        if (_searchRoutes == null)
+            _searchRoutes = new SearchRoutesPath(this, null, com.condoride.jooq.demand.Keys.SEARCH_ROUTES__SEARCH_ROUTES_ROUTE_FKEY.getInverseKey());
+
+        return _searchRoutes;
+    }
+
+    private transient RoutePeakWindowsPath _routePeakWindows;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>geo.route_peak_windows</code> table
+     */
+    public RoutePeakWindowsPath routePeakWindows() {
+        if (_routePeakWindows == null)
+            _routePeakWindows = new RoutePeakWindowsPath(this, null, Keys.ROUTE_PEAK_WINDOWS__ROUTE_PEAK_WINDOWS_ROUTE_FKEY.getInverseKey());
+
+        return _routePeakWindows;
+    }
+
     private transient RouteServiceWindowsPath _routeServiceWindows;
 
     /**
@@ -277,6 +311,14 @@ public class Routes extends TableImpl<RoutesRecord> {
             _fareTables = new FareTablesPath(this, null, com.condoride.jooq.pricing.Keys.FARE_TABLES__FARE_TABLES_ROUTE_FKEY.getInverseKey());
 
         return _fareTables;
+    }
+
+    /**
+     * Get the implicit many-to-many join path to the
+     * <code>demand.match_searches</code> table
+     */
+    public MatchSearchesPath matchSearches() {
+        return searchRoutes().matchSearches();
     }
 
     @Override

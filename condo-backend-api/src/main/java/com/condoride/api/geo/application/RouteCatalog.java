@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalTime;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -49,6 +50,29 @@ public class RouteCatalog {
 	public Optional<RouteVersion> current(UUID routeId) {
 		RouteVersionsRecord version = routes.currentVersions(List.of(routeId), clock.instant()).get(routeId);
 		return version == null ? Optional.empty() : Optional.of(load(List.of(version)).get(version.getId()));
+	}
+
+	/** The version in effect of every ACTIVE route that has one, in the order of the codes. */
+	public List<RouteVersion> active() {
+		List<UUID> ids = routes.findAll(null, List.of(RouteStatus.ACTIVE)).stream().map(RoutesRecord::getId).toList();
+		return load(List.copyOf(routes.currentVersions(ids, clock.instant()).values())).values()
+			.stream()
+			.sorted(Comparator.comparing(version -> version.route().code()))
+			.toList();
+	}
+
+	/**
+	 * The ACTIVE routes that go from one of these places to another: collecting at an origin, and dropping off at a
+	 * destination after it.
+	 */
+	public Set<UUID> between(Collection<UUID> origins, Collection<UUID> destinations) {
+		return origins.isEmpty() || destinations.isEmpty() ? Set.of()
+				: routes.activeBetween(origins, destinations, clock.instant());
+	}
+
+	/** The route of every version of these routes, past ones included, by version id. */
+	public Map<UUID, UUID> versionsOf(Collection<UUID> routeIds) {
+		return routeIds.isEmpty() ? Map.of() : routes.versionRoutes(routeIds);
 	}
 
 	/** Every version of an ACTIVE route, past ones included; empty for any other route. */

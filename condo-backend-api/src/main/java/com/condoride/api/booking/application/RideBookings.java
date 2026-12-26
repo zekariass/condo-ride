@@ -25,6 +25,17 @@ public interface RideBookings {
 	 */
 	Map<UUID, List<Journey>> journeys(Collection<UUID> passengerIds, Instant from, Instant to);
 
+	/** {@link #journeys}, with the ones that have been completed. */
+	Map<UUID, List<Journey>> journeysMade(Collection<UUID> passengerIds, Instant from, Instant to);
+
+	/** The passenger's completed bookings since then, the latest first. */
+	List<PastTrip> pastTrips(UUID passengerId, Instant since, int limit);
+
+	/** The times are the planned ones. */
+	record PastTrip(UUID rideId, UUID pickupPlaceId, UUID dropoffPlaceId, Instant pickupAt, Instant dropoffAt,
+			int seats) {
+	}
+
 	record Journey(Instant pickupAt, Instant dropoffAt) {
 
 		/** Getting off at the moment the other one collects is fine. */

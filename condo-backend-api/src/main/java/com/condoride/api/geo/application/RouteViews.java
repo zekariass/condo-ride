@@ -86,6 +86,15 @@ public final class RouteViews {
 	public record ServiceWindow(int weekday, String start, String end) {
 	}
 
+	/**
+	 * @param own whether the route has peak hours of its own; otherwise {@code windows} are the usual ones
+	 * @param windows in the order of the week, in Addis Ababa wall-clock time; empty: no peak hours
+	 */
+	@Schema(name = "RoutePeakHours")
+	public record RoutePeakHours(UUID id, String code, String nameEn, String nameAm, DirectionType directionType,
+			RouteStatus status, boolean own, List<ServiceWindow> windows) {
+	}
+
 	/** {@code POST /admin/v1/routes/preview}: the routed line and offsets, nothing saved. */
 	@Schema(name = "RoutePreview")
 	public record Preview(LineGeometry geometry, int distanceM, int typicalDurationS, Source routingSource,

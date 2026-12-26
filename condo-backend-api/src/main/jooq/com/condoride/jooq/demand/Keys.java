@@ -6,8 +6,12 @@ package com.condoride.jooq.demand;
 
 import com.condoride.jooq.demand.tables.MatchSearches;
 import com.condoride.jooq.demand.tables.RouteAlertMatches;
+import com.condoride.jooq.demand.tables.SearchRoutes;
 import com.condoride.jooq.demand.tables.records.MatchSearchesRecord;
 import com.condoride.jooq.demand.tables.records.RouteAlertMatchesRecord;
+import com.condoride.jooq.demand.tables.records.SearchRoutesRecord;
+import com.condoride.jooq.geo.tables.Routes;
+import com.condoride.jooq.geo.tables.records.RoutesRecord;
 import com.condoride.jooq.identity.tables.Users;
 import com.condoride.jooq.identity.tables.records.UsersRecord;
 import com.condoride.jooq.passenger.tables.SavedRoutes;
@@ -37,6 +41,7 @@ public class Keys {
     public static final UniqueKey<MatchSearchesRecord> MATCH_SEARCHES_PKEY = Internal.createUniqueKey(MatchSearches.MATCH_SEARCHES, DSL.name("match_searches_pkey"), new TableField[] { MatchSearches.MATCH_SEARCHES.ID }, true);
     public static final UniqueKey<RouteAlertMatchesRecord> ROUTE_ALERT_MATCHES_PKEY = Internal.createUniqueKey(RouteAlertMatches.ROUTE_ALERT_MATCHES, DSL.name("route_alert_matches_pkey"), new TableField[] { RouteAlertMatches.ROUTE_ALERT_MATCHES.ID }, true);
     public static final UniqueKey<RouteAlertMatchesRecord> ROUTE_ALERT_MATCHES_RIDE_KEY = Internal.createUniqueKey(RouteAlertMatches.ROUTE_ALERT_MATCHES, DSL.name("route_alert_matches_ride_key"), new TableField[] { RouteAlertMatches.ROUTE_ALERT_MATCHES.SAVED_ROUTE_ID, RouteAlertMatches.ROUTE_ALERT_MATCHES.RIDE_ID }, true);
+    public static final UniqueKey<SearchRoutesRecord> SEARCH_ROUTES_PKEY = Internal.createUniqueKey(SearchRoutes.SEARCH_ROUTES, DSL.name("search_routes_pkey"), new TableField[] { SearchRoutes.SEARCH_ROUTES.SEARCH_ID, SearchRoutes.SEARCH_ROUTES.ROUTE_ID }, true);
 
     // -------------------------------------------------------------------------
     // FOREIGN KEY definitions
@@ -45,4 +50,7 @@ public class Keys {
     public static final ForeignKey<MatchSearchesRecord, UsersRecord> MATCH_SEARCHES__MATCH_SEARCHES_PASSENGER_FKEY = Internal.createForeignKey(MatchSearches.MATCH_SEARCHES, DSL.name("match_searches_passenger_fkey"), new TableField[] { MatchSearches.MATCH_SEARCHES.PASSENGER_USER_ID }, com.condoride.jooq.identity.Keys.USERS_PKEY, new TableField[] { Users.USERS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<RouteAlertMatchesRecord, RidesRecord> ROUTE_ALERT_MATCHES__ROUTE_ALERT_MATCHES_RIDE_FKEY = Internal.createForeignKey(RouteAlertMatches.ROUTE_ALERT_MATCHES, DSL.name("route_alert_matches_ride_fkey"), new TableField[] { RouteAlertMatches.ROUTE_ALERT_MATCHES.RIDE_ID }, com.condoride.jooq.ride.Keys.RIDES_PKEY, new TableField[] { Rides.RIDES.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<RouteAlertMatchesRecord, SavedRoutesRecord> ROUTE_ALERT_MATCHES__ROUTE_ALERT_MATCHES_SAVED_ROUTE_FKEY = Internal.createForeignKey(RouteAlertMatches.ROUTE_ALERT_MATCHES, DSL.name("route_alert_matches_saved_route_fkey"), new TableField[] { RouteAlertMatches.ROUTE_ALERT_MATCHES.SAVED_ROUTE_ID }, com.condoride.jooq.passenger.Keys.SAVED_ROUTES_PKEY, new TableField[] { SavedRoutes.SAVED_ROUTES.ID }, true, ForeignKeyRule.CASCADE, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<SearchRoutesRecord, UsersRecord> SEARCH_ROUTES__SEARCH_ROUTES_PASSENGER_FKEY = Internal.createForeignKey(SearchRoutes.SEARCH_ROUTES, DSL.name("search_routes_passenger_fkey"), new TableField[] { SearchRoutes.SEARCH_ROUTES.PASSENGER_USER_ID }, com.condoride.jooq.identity.Keys.USERS_PKEY, new TableField[] { Users.USERS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<SearchRoutesRecord, RoutesRecord> SEARCH_ROUTES__SEARCH_ROUTES_ROUTE_FKEY = Internal.createForeignKey(SearchRoutes.SEARCH_ROUTES, DSL.name("search_routes_route_fkey"), new TableField[] { SearchRoutes.SEARCH_ROUTES.ROUTE_ID }, com.condoride.jooq.geo.Keys.ROUTES_PKEY, new TableField[] { Routes.ROUTES.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<SearchRoutesRecord, MatchSearchesRecord> SEARCH_ROUTES__SEARCH_ROUTES_SEARCH_FKEY = Internal.createForeignKey(SearchRoutes.SEARCH_ROUTES, DSL.name("search_routes_search_fkey"), new TableField[] { SearchRoutes.SEARCH_ROUTES.SEARCH_ID }, Keys.MATCH_SEARCHES_PKEY, new TableField[] { MatchSearches.MATCH_SEARCHES.ID }, true, ForeignKeyRule.CASCADE, ForeignKeyRule.NO_ACTION);
 }

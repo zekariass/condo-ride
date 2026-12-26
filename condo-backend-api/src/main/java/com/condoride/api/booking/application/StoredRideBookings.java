@@ -42,6 +42,16 @@ class StoredRideBookings implements RideBookings {
 	}
 
 	@Override
+	public Map<UUID, List<Journey>> journeysMade(Collection<UUID> passengerIds, Instant from, Instant to) {
+		return passengerIds.isEmpty() ? Map.of() : bookings.journeysMade(passengerIds, from, to);
+	}
+
+	@Override
+	public List<PastTrip> pastTrips(UUID passengerId, Instant since, int limit) {
+		return bookings.pastTrips(passengerId, since, limit);
+	}
+
+	@Override
 	public Map<UUID, List<Journey>> journeys(Collection<UUID> passengerIds, Instant from, Instant to) {
 		return passengerIds.isEmpty() ? Map.of() : bookings.journeys(passengerIds, from, to);
 	}

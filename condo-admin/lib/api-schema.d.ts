@@ -449,6 +449,40 @@ export interface paths {
         patch: operations["adminUpdateCommunity"];
         trace?: never;
     };
+    "/admin/v1/demand/peak": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** People waiting and seats in the peak hours of one day, by route and direction; most seats short first */
+        get: operations["adminGetPeakDemand"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/demand/unmet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Route alerts that no ride of the next 7 days suits, and searches between places that no route joins */
+        get: operations["adminGetUnmetDemand"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/v1/distance-rules": {
         parameters: {
             query?: never;
@@ -1153,6 +1187,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/v1/routes/peak-hours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The peak hours of every route that is not retired, by code */
+        get: operations["adminListPeakHours"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/v1/routes/preview": {
         parameters: {
             query?: never;
@@ -1186,6 +1237,23 @@ export interface paths {
         head?: never;
         /** Rename, change direction or status (DRAFT→ACTIVE needs a version; ACTIVE↔PAUSED; any→RETIRED) */
         patch: operations["adminUpdateRoute"];
+        trace?: never;
+    };
+    "/admin/v1/routes/{id}/peak-hours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Give a route its own peak hours, or with windows null the usual ones again */
+        put: operations["adminReplacePeakHours"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/admin/v1/routes/{id}/reverse": {
@@ -1786,6 +1854,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/driver/demand": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Peak hours of today and tomorrow that lack seats and at which the driver is free, at most 3 */
+        get: operations["listDemandPrompts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/driver/documents": {
         parameters: {
             query?: never;
@@ -2357,6 +2442,23 @@ export interface paths {
         patch: operations["updateSavedRoute"];
         trace?: never;
     };
+    "/v1/me/usual-ride": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A ride like the caller's last ones, on the next day that fits; books nothing */
+        get: operations["getUsualRide"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/pickup-zones": {
         parameters: {
             query?: never;
@@ -2590,6 +2692,23 @@ export interface paths {
         };
         /** Ordered locations of an active route with pickup/drop-off permissions and offsets */
         get: operations["listRouteLocations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/routes/{id}/peak": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The peak hours of an active route that are going on or come next, today or tomorrow */
+        get: operations["getRoutePeak"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3163,6 +3282,31 @@ export interface components {
         CursorPagePlace: {
             items: components["schemas"]["Place"][];
             nextCursor: string;
+        };
+        DemandEarningsEstimate: {
+            driverNet: components["schemas"]["Money"];
+            /** Format: int32 */
+            riders: number;
+        };
+        DemandPlace: {
+            nameAm: string;
+            nameEn: string;
+            /** Format: uuid */
+            placeId: string;
+        };
+        DemandPrompt: {
+            /** Format: date-time */
+            end: string;
+            estimate?: components["schemas"]["DemandEarningsEstimate"] | null;
+            /** Format: int32 */
+            peopleWaiting: number;
+            route: components["schemas"]["RideResultRoute"];
+            /** Format: int32 */
+            seatsShort: number;
+            /** Format: date-time */
+            start: string;
+            /** Format: date-time */
+            suggestedDepartureAt: string;
         };
         DeviceRequest: {
             appVersion?: string | null;
@@ -4149,6 +4293,51 @@ export interface components {
             /** Format: int32 */
             seq: number;
         };
+        PeakDemandReport: {
+            /** Format: date */
+            date: string;
+            items: components["schemas"]["PeakDemandRow"][];
+            /** Format: int32 */
+            peopleWaiting: number;
+            /** Format: int32 */
+            seatsFree: number;
+            /** Format: int32 */
+            seatsOffered: number;
+            /** Format: int32 */
+            shortWindows: number;
+            /** Format: int32 */
+            trips: number;
+        };
+        PeakDemandRow: {
+            /** Format: date-time */
+            end: string;
+            /** Format: int32 */
+            peopleWaiting: number;
+            route: components["schemas"]["RideResultRoute"];
+            /** Format: int32 */
+            seatsFree: number;
+            /** Format: int32 */
+            seatsOffered: number;
+            /** Format: int32 */
+            seatsShort: number;
+            /** Format: int32 */
+            seatsWanted: number;
+            /** Format: date-time */
+            start: string;
+            /** Format: int32 */
+            trips: number;
+        };
+        PeakHoursInput: {
+            windows?: components["schemas"]["ServiceWindowInput"][] | null;
+        };
+        PeakWindow: {
+            /** Format: date-time */
+            end: string;
+            /** Format: int32 */
+            peopleLooking?: number | null;
+            /** Format: date-time */
+            start: string;
+        };
         PickupZone: {
             centroid: components["schemas"]["LatLng"];
             /** Format: uuid */
@@ -4934,6 +5123,22 @@ export interface components {
             /** @enum {string|null} */
             status?: "DRAFT" | "ACTIVE" | "PAUSED" | "RETIRED" | null;
         };
+        RoutePeak: {
+            next?: components["schemas"]["PeakWindow"] | null;
+        };
+        RoutePeakHours: {
+            code: string;
+            /** @enum {string} */
+            directionType: "OUTBOUND" | "RETURN" | "OTHER";
+            /** Format: uuid */
+            id: string;
+            nameAm: string;
+            nameEn: string;
+            own: boolean;
+            /** @enum {string} */
+            status: "DRAFT" | "ACTIVE" | "PAUSED" | "RETIRED";
+            windows: components["schemas"]["ServiceWindow"][];
+        };
         RoutePreview: {
             /** Format: int32 */
             distanceM: number;
@@ -5199,6 +5404,31 @@ export interface components {
             /** Format: date-time */
             refreshTokenExpiresAt: string;
         };
+        UnmetAlerts: {
+            /** Format: int32 */
+            daysOfWeek: number;
+            destination: components["schemas"]["DemandPlace"];
+            origin: components["schemas"]["DemandPlace"];
+            /** Format: int32 */
+            people: number;
+            routes: components["schemas"]["RideResultRoute"][];
+            /** Format: int32 */
+            seats: number;
+            windowEnd: string;
+            windowStart: string;
+        };
+        UnmetDemand: {
+            alerts: components["schemas"]["UnmetAlerts"][];
+            searches: components["schemas"]["UnservedSearches"][];
+        };
+        UnservedSearches: {
+            destination: components["schemas"]["DemandPlace"];
+            /** Format: date-time */
+            lastSearchedAt: string;
+            origin: components["schemas"]["DemandPlace"];
+            /** Format: int32 */
+            people: number;
+        };
         UploadTarget: {
             /** Format: date-time */
             expiresAt: string;
@@ -5209,6 +5439,16 @@ export interface components {
             method: "PUT";
             /** Format: uri */
             url: string;
+        };
+        UsualRide: {
+            offer?: components["schemas"]["UsualRideOffer"] | null;
+        };
+        UsualRideOffer: {
+            /** Format: date-time */
+            lastRodeAt: string;
+            ride: components["schemas"]["RideResult"];
+            /** Format: int32 */
+            seats: number;
         };
         Vehicle: {
             /** Format: int32 */
@@ -6001,6 +6241,49 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Community"];
+                };
+            };
+        };
+    };
+    adminGetPeakDemand: {
+        parameters: {
+            query?: {
+                /** @description In Addis Ababa, 30 days back to 14 ahead; default today */
+                date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeakDemandReport"];
+                };
+            };
+        };
+    };
+    adminGetUnmetDemand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnmetDemand"];
                 };
             };
         };
@@ -7156,6 +7439,26 @@ export interface operations {
             };
         };
     };
+    adminListPeakHours: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutePeakHours"][];
+                };
+            };
+        };
+    };
     adminPreviewRoute: {
         parameters: {
             query?: never;
@@ -7224,6 +7527,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RouteSummary"];
+                };
+            };
+        };
+    };
+    adminReplacePeakHours: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PeakHoursInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutePeakHours"];
                 };
             };
         };
@@ -8139,6 +8468,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JoinDecision"];
+                };
+            };
+        };
+    };
+    listDemandPrompts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemandPrompt"][];
                 };
             };
         };
@@ -9153,6 +9502,26 @@ export interface operations {
             };
         };
     };
+    getUsualRide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsualRide"];
+                };
+            };
+        };
+    };
     listPickupZones: {
         parameters: {
             query?: {
@@ -9556,6 +9925,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RouteLocation"][];
+                };
+            };
+        };
+    };
+    getRoutePeak: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutePeak"];
                 };
             };
         };

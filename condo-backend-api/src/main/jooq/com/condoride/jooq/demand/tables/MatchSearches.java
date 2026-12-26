@@ -7,7 +7,9 @@ package com.condoride.jooq.demand.tables;
 import com.condoride.jooq.demand.Demand;
 import com.condoride.jooq.demand.Indexes;
 import com.condoride.jooq.demand.Keys;
+import com.condoride.jooq.demand.tables.SearchRoutes.SearchRoutesPath;
 import com.condoride.jooq.demand.tables.records.MatchSearchesRecord;
+import com.condoride.jooq.geo.tables.Routes.RoutesPath;
 import com.condoride.jooq.identity.tables.Users.UsersPath;
 
 import java.time.Instant;
@@ -103,6 +105,11 @@ public class MatchSearches extends TableImpl<MatchSearchesRecord> {
      */
     public final TableField<MatchSearchesRecord, Instant> CREATED_AT = createField(DSL.name("created_at"), SQLDataType.INSTANT.nullable(false).defaultValue(DSL.field(DSL.raw("now()"), SQLDataType.INSTANT)), this, "");
 
+    /**
+     * The column <code>demand.match_searches.route_count</code>.
+     */
+    public final TableField<MatchSearchesRecord, Short> ROUTE_COUNT = createField(DSL.name("route_count"), SQLDataType.SMALLINT, this, "");
+
     private MatchSearches(Name alias, Table<MatchSearchesRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }
@@ -172,7 +179,7 @@ public class MatchSearches extends TableImpl<MatchSearchesRecord> {
 
     @Override
     public List<Index> getIndexes() {
-        return Arrays.asList(Indexes.MATCH_SEARCHES_CREATED_IDX, Indexes.MATCH_SEARCHES_PASSENGER_IDX);
+        return Arrays.asList(Indexes.MATCH_SEARCHES_CREATED_IDX, Indexes.MATCH_SEARCHES_NO_ROUTE_IDX, Indexes.MATCH_SEARCHES_PASSENGER_IDX);
     }
 
     @Override
@@ -195,6 +202,27 @@ public class MatchSearches extends TableImpl<MatchSearchesRecord> {
             _users = new UsersPath(this, Keys.MATCH_SEARCHES__MATCH_SEARCHES_PASSENGER_FKEY, null);
 
         return _users;
+    }
+
+    private transient SearchRoutesPath _searchRoutes;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>demand.search_routes</code> table
+     */
+    public SearchRoutesPath searchRoutes() {
+        if (_searchRoutes == null)
+            _searchRoutes = new SearchRoutesPath(this, null, Keys.SEARCH_ROUTES__SEARCH_ROUTES_SEARCH_FKEY.getInverseKey());
+
+        return _searchRoutes;
+    }
+
+    /**
+     * Get the implicit many-to-many join path to the <code>geo.routes</code>
+     * table
+     */
+    public RoutesPath routes() {
+        return searchRoutes().routes();
     }
 
     @Override

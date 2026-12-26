@@ -163,4 +163,10 @@ public final class GeoCommands {
 			@NotBlank @Pattern(regexp = HH_MM) String end) {
 	}
 
+	/** @param windows {@code null}: the usual peak hours; empty: none at all */
+	@Schema(name = "PeakHoursInput")
+	public record PeakHoursInput(@Schema(types = { "array", "null" }) @Size(
+			max = 70) List<@NotNull @Valid ServiceWindowInput> windows) {
+	}
+
 }

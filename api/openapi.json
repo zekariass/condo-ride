@@ -1049,6 +1049,54 @@
         "tags" : [ "Admin: geography" ]
       }
     },
+    "/admin/v1/demand/peak" : {
+      "get" : {
+        "operationId" : "adminGetPeakDemand",
+        "parameters" : [ {
+          "description" : "In Addis Ababa, 30 days back to 14 ahead; default today",
+          "in" : "query",
+          "name" : "date",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PeakDemandReport"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "People waiting and seats in the peak hours of one day, by route and direction; most seats short first",
+        "tags" : [ "Admin: demand" ]
+      }
+    },
+    "/admin/v1/demand/unmet" : {
+      "get" : {
+        "operationId" : "adminGetUnmetDemand",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UnmetDemand"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Route alerts that no ride of the next 7 days suits, and searches between places that no route joins",
+        "tags" : [ "Admin: demand" ]
+      }
+    },
     "/admin/v1/distance-rules" : {
       "get" : {
         "operationId" : "adminListDistanceRules",
@@ -2680,6 +2728,28 @@
         "tags" : [ "Admin: routes" ]
       }
     },
+    "/admin/v1/routes/peak-hours" : {
+      "get" : {
+        "operationId" : "adminListPeakHours",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/RoutePeakHours"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "The peak hours of every route that is not retired, by code",
+        "tags" : [ "Admin: routes" ]
+      }
+    },
     "/admin/v1/routes/preview" : {
       "post" : {
         "operationId" : "adminPreviewRoute",
@@ -2770,6 +2840,44 @@
           }
         },
         "summary" : "Rename, change direction or status (DRAFT→ACTIVE needs a version; ACTIVE↔PAUSED; any→RETIRED)",
+        "tags" : [ "Admin: routes" ]
+      }
+    },
+    "/admin/v1/routes/{id}/peak-hours" : {
+      "put" : {
+        "operationId" : "adminReplacePeakHours",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PeakHoursInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RoutePeakHours"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Give a route its own peak hours, or with windows null the usual ones again",
         "tags" : [ "Admin: routes" ]
       }
     },
@@ -4054,6 +4162,28 @@
         },
         "summary" : "Decline; the passenger is not told the reason",
         "tags" : [ "Driver bookings" ]
+      }
+    },
+    "/v1/driver/demand" : {
+      "get" : {
+        "operationId" : "listDemandPrompts",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/DemandPrompt"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Peak hours of today and tomorrow that lack seats and at which the driver is free, at most 3",
+        "tags" : [ "Driver: demand" ]
       }
     },
     "/v1/driver/documents" : {
@@ -5386,6 +5516,25 @@
         "tags" : [ "Saved routes" ]
       }
     },
+    "/v1/me/usual-ride" : {
+      "get" : {
+        "operationId" : "getUsualRide",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UsualRide"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "A ride like the caller's last ones, on the next day that fits; books nothing",
+        "tags" : [ "Ride discovery" ]
+      }
+    },
     "/v1/pickup-zones" : {
       "get" : {
         "operationId" : "listPickupZones",
@@ -5996,6 +6145,34 @@
         },
         "summary" : "Ordered locations of an active route with pickup/drop-off permissions and offsets",
         "tags" : [ "Reference data" ]
+      }
+    },
+    "/v1/routes/{id}/peak" : {
+      "get" : {
+        "operationId" : "getRoutePeak",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RoutePeak"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "The peak hours of an active route that are going on or come next, today or tomorrow",
+        "tags" : [ "Ride discovery" ]
       }
     },
     "/v1/routes/{id}/timeline" : {
@@ -7525,6 +7702,71 @@
           }
         },
         "required" : [ "items", "nextCursor" ]
+      },
+      "DemandEarningsEstimate" : {
+        "type" : "object",
+        "properties" : {
+          "driverNet" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "riders" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "driverNet", "riders" ]
+      },
+      "DemandPlace" : {
+        "type" : "object",
+        "properties" : {
+          "nameAm" : {
+            "type" : "string"
+          },
+          "nameEn" : {
+            "type" : "string"
+          },
+          "placeId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "nameAm", "nameEn", "placeId" ]
+      },
+      "DemandPrompt" : {
+        "type" : "object",
+        "properties" : {
+          "end" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "estimate" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/DemandEarningsEstimate"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "peopleWaiting" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "route" : {
+            "$ref" : "#/components/schemas/RideResultRoute"
+          },
+          "seatsShort" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "start" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "suggestedDepartureAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "end", "peopleWaiting", "route", "seatsShort", "start", "suggestedDepartureAt" ]
       },
       "DeviceRequest" : {
         "type" : "object",
@@ -10110,6 +10352,114 @@
         },
         "required" : [ "dropoff", "location", "nameAm", "nameEn", "pickup", "placeId", "plannedArrivalAt", "plannedDepartureAt", "seq" ]
       },
+      "PeakDemandReport" : {
+        "type" : "object",
+        "properties" : {
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PeakDemandRow"
+            }
+          },
+          "peopleWaiting" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "seatsFree" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "seatsOffered" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "shortWindows" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "trips" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "date", "items", "peopleWaiting", "seatsFree", "seatsOffered", "shortWindows", "trips" ]
+      },
+      "PeakDemandRow" : {
+        "type" : "object",
+        "properties" : {
+          "end" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "peopleWaiting" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "route" : {
+            "$ref" : "#/components/schemas/RideResultRoute"
+          },
+          "seatsFree" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "seatsOffered" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "seatsShort" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "seatsWanted" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "start" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "trips" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "end", "peopleWaiting", "route", "seatsFree", "seatsOffered", "seatsShort", "seatsWanted", "start", "trips" ]
+      },
+      "PeakHoursInput" : {
+        "type" : "object",
+        "properties" : {
+          "windows" : {
+            "type" : [ "array", "null" ],
+            "items" : {
+              "$ref" : "#/components/schemas/ServiceWindowInput"
+            },
+            "maxItems" : 70,
+            "minItems" : 0
+          }
+        }
+      },
+      "PeakWindow" : {
+        "type" : "object",
+        "properties" : {
+          "end" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "peopleLooking" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "start" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "end", "start" ]
+      },
       "PickupZone" : {
         "type" : "object",
         "properties" : {
@@ -12249,6 +12599,54 @@
           }
         }
       },
+      "RoutePeak" : {
+        "type" : "object",
+        "properties" : {
+          "next" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/PeakWindow"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        }
+      },
+      "RoutePeakHours" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "directionType" : {
+            "type" : "string",
+            "enum" : [ "OUTBOUND", "RETURN", "OTHER" ]
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "nameAm" : {
+            "type" : "string"
+          },
+          "nameEn" : {
+            "type" : "string"
+          },
+          "own" : {
+            "type" : "boolean"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "DRAFT", "ACTIVE", "PAUSED", "RETIRED" ]
+          },
+          "windows" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ServiceWindow"
+            }
+          }
+        },
+        "required" : [ "code", "directionType", "id", "nameAm", "nameEn", "own", "status", "windows" ]
+      },
       "RoutePreview" : {
         "type" : "object",
         "properties" : {
@@ -12926,6 +13324,80 @@
         },
         "required" : [ "accessToken", "accessTokenExpiresAt", "refreshToken", "refreshTokenExpiresAt" ]
       },
+      "UnmetAlerts" : {
+        "type" : "object",
+        "properties" : {
+          "daysOfWeek" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "destination" : {
+            "$ref" : "#/components/schemas/DemandPlace"
+          },
+          "origin" : {
+            "$ref" : "#/components/schemas/DemandPlace"
+          },
+          "people" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "routes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RideResultRoute"
+            }
+          },
+          "seats" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "windowEnd" : {
+            "type" : "string"
+          },
+          "windowStart" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "daysOfWeek", "destination", "origin", "people", "routes", "seats", "windowEnd", "windowStart" ]
+      },
+      "UnmetDemand" : {
+        "type" : "object",
+        "properties" : {
+          "alerts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/UnmetAlerts"
+            }
+          },
+          "searches" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/UnservedSearches"
+            }
+          }
+        },
+        "required" : [ "alerts", "searches" ]
+      },
+      "UnservedSearches" : {
+        "type" : "object",
+        "properties" : {
+          "destination" : {
+            "$ref" : "#/components/schemas/DemandPlace"
+          },
+          "lastSearchedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "origin" : {
+            "$ref" : "#/components/schemas/DemandPlace"
+          },
+          "people" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "destination", "lastSearchedAt", "origin", "people" ]
+      },
       "UploadTarget" : {
         "type" : "object",
         "properties" : {
@@ -12949,6 +13421,35 @@
           }
         },
         "required" : [ "expiresAt", "headers", "method", "url" ]
+      },
+      "UsualRide" : {
+        "type" : "object",
+        "properties" : {
+          "offer" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/UsualRideOffer"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        }
+      },
+      "UsualRideOffer" : {
+        "type" : "object",
+        "properties" : {
+          "lastRodeAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "ride" : {
+            "$ref" : "#/components/schemas/RideResult"
+          },
+          "seats" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "lastRodeAt", "ride", "seats" ]
       },
       "Vehicle" : {
         "type" : "object",

@@ -1,11 +1,12 @@
 /** Trips and repeating trips in words: places, days, times, statuses, reasons and refusals. */
+import { windowText } from '@/alerts/window';
 import { ApiError, NETWORK_ERROR } from '@/api/client';
 import type { DriverRide, RideStatus, Schedule } from '@/api/ride-types';
 import type { IconName } from '@/components/ui';
 import { driverErrorMessage, listOf } from '@/driver/texts';
 import { interpolate } from '@/i18n/i18n';
 import type { Messages } from '@/i18n/en';
-import { addDays, parseTime } from '@/lib/addis-time';
+import { addDays, parseTime, timeInAddis } from '@/lib/addis-time';
 import { addisParts } from '@/lib/ethiopian';
 import { clockParts, formatClock, formatDate, formatTime, isoDateInAddis, weekdayName, type DisplayPrefs, type Language } from '@/lib/format';
 
@@ -22,6 +23,13 @@ export function dayText(isoDate: string, now: Date, m: Messages, prefs: DisplayP
   if (isoDate === today) return m.trips.today;
   if (isoDate === addDays(today, 1)) return m.trips.tomorrow;
   return fullDay(isoDate, prefs);
+}
+
+/** The peak hours of a route: until when, once they have begun. */
+export function peakText({ start, end }: { start: string; end: string }, now: Date, m: Messages, prefs: DisplayPrefs): string {
+  if (Date.parse(start) <= now.getTime()) return interpolate(m.home.peakUntil, { time: formatTime(end, prefs) });
+  const times = windowText(timeInAddis(start), timeInAddis(end), prefs);
+  return interpolate(m.home.peakNext, { when: `${dayText(isoDateInAddis(start), now, m, prefs)} ${times}` });
 }
 
 /** With weekday; noon in Addis Ababa is the same calendar day in UTC. */

@@ -407,9 +407,17 @@ An alert is matched by the search engine itself, so a message never promises wha
 
 There is no separate catch-up: the outbox delivers an event again until its listener succeeds (§11.1). Matching runs after commit, at most two rides at a time per instance, and never delays publishing.
 
-### 9.7 Route overlap for route alerts and admin demand analysis (MVP)
+### 9.7 Demand and supply in peak hours (MVP)
 
-For demand analysis (not for messages, §9.6), an alert belongs to a route if both ends lie within a buffer (default 800 m) of the route geometry and `ST_LineLocatePoint(origin) < ST_LineLocatePoint(destination)`. This powers the admin demand views and directional demand analysis.
+Peak hours belong to a route, which is one direction: its own (`geo.route_peak_windows`) or the usual ones (`condoride.peak-hours.usual`). For each ACTIVE route and peak window of a day, `demand.application.PeakDemand` compares:
+
+- **Demand:** people who searched (the first page of Browse or Smart search) or have an enabled route alert for that time. A search stores every ACTIVE route that goes its way within its walk, whether or not there was a ride (`demand.search_routes`); alerts are compared in memory by the same rule. A search or alert belongs to the first peak window it touches, so "any time today" is not counted twice. A person counts once per route and window with the most seats they asked for, and not at all once they have a booking, active or completed, that overlaps the window. Where several routes serve a way, each of them counts the person.
+- **Supply:** rides of the route, on any of its versions, that depart in the window and are not cancelled. Free seats are those of the fullest segment, so a seat free only on a part of the way does not hide a shortage.
+- **Short** = seats wanted − seats free, at least 0.
+
+**In the apps** the numbers of today and tomorrow come from a board that each instance keeps for `board-age` (60 s); the caller is left out of them, and below `fewest-shown` (3) people nothing is shown. **In the console** they are read afresh, for 30 days back to 14 ahead, and only as numbers. Drivers are shown a shortage on Today and may publish; no message is sent and no driver is assigned (product requirements §10.8). An earnings estimate uses the pricing engine with the riders that are short, at most the seats of the vehicle.
+
+**Unmet alerts** are enabled alerts that no ride of the next 7 days suits, compared with the search engine's offers as in §9.6. **Searches without a route** are those with `route_count = 0` in the last 30 days, unless a route has been opened since.
 
 ### 9.8 Revalidation at booking
 

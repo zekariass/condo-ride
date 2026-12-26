@@ -51,3 +51,7 @@ export type CancellationPreview = Schemas['CancellationPreview'];
 /** At most 4 tags and 500 characters. */
 export type NewRating = Schemas['NewRating'];
 export type RatingTag = NonNullable<NewRating['tags']>[number];
+
+/** `peopleLooking`: others without a ride at that time; absent while they are few. */
+export type PeakWindow = Schemas['PeakWindow'];
+export type UsualRideOffer = Schemas['UsualRideOffer'];

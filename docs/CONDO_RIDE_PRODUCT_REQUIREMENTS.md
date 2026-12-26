@@ -420,18 +420,18 @@ En-route bookings are recorded distinctly from advance bookings so operations an
 
 ### 10.8 Peak-hour features
 
-Peak hours (defaults: 06:30–09:00 morning, 17:00–19:30 evening; configurable per community and direction) are the primary use case.
+Peak hours (defaults: 06:30–09:00 morning, 17:00–19:30 evening; configurable per route, and so per direction) are the primary use case.
 
 **For passengers:**
 
-- **Peak-hour banner** on the home screen showing upcoming rides on popular routes in their community.
-- **Morning/evening quick book** — one-tap rebooking for the same route and time as yesterday.
-- **Peak demand indicator** — shows how many passengers are looking at rides on a route in the current peak window.
+- **Peak hours on the home screen**: when the chosen route is busiest next, above its upcoming rides.
+- **Quick rebook** — the usual ride of the last two weeks, offered on the next day that fits. One tap opens the confirmation with everything filled in; the passenger still sees the fare and confirms (AC-06, AC-33).
+- **Peak demand indicator** — shows how many others still look for a ride on the route in that peak window, never who, and nothing below three people.
 
 **For drivers:**
 
 - **Peak-hour earnings estimate** — show expected earnings for publishing a ride during peak hours on underserved routes.
-- **Peak-hour suggestions** — notify drivers of high-demand routes and times where their vehicle can earn well.
+- **Peak-hour suggestions** — show drivers in the app the routes and times that lack seats and where their vehicle can earn well. The driver decides; nobody is dispatched. No push messages for it in the MVP.
 
 **For operations:**
 

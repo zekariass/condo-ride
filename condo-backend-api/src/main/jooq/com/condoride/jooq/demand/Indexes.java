@@ -6,6 +6,7 @@ package com.condoride.jooq.demand;
 
 import com.condoride.jooq.demand.tables.MatchSearches;
 import com.condoride.jooq.demand.tables.RouteAlertMatches;
+import com.condoride.jooq.demand.tables.SearchRoutes;
 
 import org.jooq.Index;
 import org.jooq.OrderField;
@@ -24,8 +25,10 @@ public class Indexes {
     // -------------------------------------------------------------------------
 
     public static final Index MATCH_SEARCHES_CREATED_IDX = Internal.createIndex(DSL.name("match_searches_created_idx"), MatchSearches.MATCH_SEARCHES, new OrderField[] { MatchSearches.MATCH_SEARCHES.CREATED_AT }, false);
+    public static final Index MATCH_SEARCHES_NO_ROUTE_IDX = Internal.createIndex(DSL.name("match_searches_no_route_idx"), MatchSearches.MATCH_SEARCHES, new OrderField[] { MatchSearches.MATCH_SEARCHES.CREATED_AT }, false);
     public static final Index MATCH_SEARCHES_PASSENGER_IDX = Internal.createIndex(DSL.name("match_searches_passenger_idx"), MatchSearches.MATCH_SEARCHES, new OrderField[] { MatchSearches.MATCH_SEARCHES.PASSENGER_USER_ID }, false);
     public static final Index ROUTE_ALERT_MATCHES_PENDING_IDX = Internal.createIndex(DSL.name("route_alert_matches_pending_idx"), RouteAlertMatches.ROUTE_ALERT_MATCHES, new OrderField[] { RouteAlertMatches.ROUTE_ALERT_MATCHES.MATCHED_AT }, false);
     public static final Index ROUTE_ALERT_MATCHES_RIDE_IDX = Internal.createIndex(DSL.name("route_alert_matches_ride_idx"), RouteAlertMatches.ROUTE_ALERT_MATCHES, new OrderField[] { RouteAlertMatches.ROUTE_ALERT_MATCHES.RIDE_ID }, false);
     public static final Index ROUTE_ALERT_MATCHES_SCHEDULE_IDX = Internal.createIndex(DSL.name("route_alert_matches_schedule_idx"), RouteAlertMatches.ROUTE_ALERT_MATCHES, new OrderField[] { RouteAlertMatches.ROUTE_ALERT_MATCHES.SAVED_ROUTE_ID, RouteAlertMatches.ROUTE_ALERT_MATCHES.SCHEDULE_ID }, false);
+    public static final Index SEARCH_ROUTES_WANTED_IDX = Internal.createIndex(DSL.name("search_routes_wanted_idx"), SearchRoutes.SEARCH_ROUTES, new OrderField[] { SearchRoutes.SEARCH_ROUTES.WANTED_TO, SearchRoutes.SEARCH_ROUTES.ROUTE_ID }, false);
 }

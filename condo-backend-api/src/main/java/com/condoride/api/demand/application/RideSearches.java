@@ -9,9 +9,12 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -33,6 +36,7 @@ import com.condoride.api.demand.application.SearchCommands.SmartSearchRequest;
 import com.condoride.api.demand.application.SearchCommands.Spot;
 import com.condoride.api.demand.application.SearchCommands.Tab;
 import com.condoride.api.demand.application.SearchCommands.Window;
+import com.condoride.api.demand.application.WalkableStops.Ends;
 import com.condoride.api.demand.domain.Ranking;
 import com.condoride.api.demand.domain.Ranking.Entry;
 import com.condoride.api.demand.domain.Ranking.Ranked;
@@ -42,6 +46,7 @@ import com.condoride.api.demand.infrastructure.SearchStore.SearchPath;
 import com.condoride.api.geo.application.LatLng;
 import com.condoride.api.geo.application.PlaceCatalog;
 import com.condoride.api.geo.application.PlaceCatalog.StopPlace;
+import com.condoride.api.geo.application.RouteCatalog;
 import com.condoride.api.platform.id.Ids;
 import com.condoride.api.platform.money.Money;
 import com.condoride.api.platform.ratelimit.RateLimiter;
@@ -86,6 +91,8 @@ public class RideSearches {
 
 	private final PlaceCatalog places;
 
+	private final RouteCatalog routes;
+
 	private final SearchStore searches;
 
 	private final RateLimiter rateLimiter;
@@ -97,7 +104,7 @@ public class RideSearches {
 	private final Clock clock;
 
 	RideSearches(RideMatcher matcher, Punctuality punctuality, Ratings ratings, OfferedSections sections,
-			WalkableStops stops, PlaceCatalog places, SearchStore searches, RateLimiter rateLimiter,
+			WalkableStops stops, PlaceCatalog places, RouteCatalog routes, SearchStore searches, RateLimiter rateLimiter,
 			DemandProperties properties, JsonMapper json, Clock clock) {
 		this.matcher = matcher;
 		this.punctuality = punctuality;
@@ -105,6 +112,7 @@ public class RideSearches {
 		this.sections = sections;
 		this.stops = stops;
 		this.places = places;
+		this.routes = routes;
 		this.searches = searches;
 		this.rateLimiter = rateLimiter;
 		this.properties = properties;
@@ -156,9 +164,32 @@ public class RideSearches {
 		return cursor == null || cursor.isBlank() ? firstPage(asked) : nextPage(asked, cursor);
 	}
 
+	/**
+	 * The ride between exactly these stops that comes nearest to {@code target}; nothing is logged as a search.
+	 *
+	 * @param driverId whose rides go before any others
+	 */
+	Optional<RideResult> nearest(UUID passengerId, UUID pickupPlaceId, UUID dropoffPlaceId, Window window, int seats,
+			UUID driverId) {
+		Instant target = RideMatcher.target(window);
+		Map<UUID, Match> matches = matcher.matches(passengerId,
+				new Ask(new Ends(Map.of(pickupPlaceId, 0), Map.of(dropoffPlaceId, 0)), window, seats, null, false, null,
+						null, null, null, properties.maxSections()));
+		return matches.values()
+			.stream()
+			.filter(match -> !match.offered().onTheWay())
+			.min(Comparator.comparing((Match match) -> !match.ride().driverId().equals(driverId))
+				.thenComparing(match -> Duration.between(target, match.offered().pickupAt()).abs())
+				.thenComparing(match -> match.offered().rideId()))
+			.map(match -> results(List.of(new Ranked(match.offered().rideId(), 0)), matches,
+					new Explanations(window, seats, matches.values(), Map.of(), null), false)
+				.getFirst());
+	}
+
 	private SearchPage firstPage(Asked asked) {
 		Window window = window(asked.criteria().window());
-		Map<UUID, Match> matches = matches(asked, window, asked.tab(), null);
+		Ends ends = stops.of(asked.criteria(), maxWalk(asked.criteria()));
+		Map<UUID, Match> matches = matches(asked, ends, window, asked.tab(), null);
 		Map<UUID, Tally> starts = starts(matches.values());
 		UUID searchId = Ids.newId();
 		Wish wish = new Wish(RideMatcher.target(window), Duration.between(window.start(), window.end()).dividedBy(2),
@@ -169,9 +200,13 @@ public class RideSearches {
 			.stream()
 			.limit(properties.maxResults())
 			.toList();
+		Set<UUID> served = routes.between(ends.origins().keySet(), ends.destinations().keySet());
 		searches.insert(searchId, asked.passengerId(), asked.path(),
 				json.writeValueAsString(new Logged(asked.tab(), coarse(asked.criteria(), window))),
-				properties.weights().version(), matches.size(), json.writeValueAsString(order), clock.instant());
+				properties.weights().version(), matches.size(), json.writeValueAsString(order), served.size(),
+				clock.instant());
+		searches.insertRoutes(searchId, asked.passengerId(), served, asked.criteria().seats(), window.start(),
+				window.end());
 		return page(searchId, asked, window, order, 0, matches, starts);
 	}
 
@@ -195,17 +230,18 @@ public class RideSearches {
 		List<Ranked> order = List.of(json.readValue(search.results(), Ranked[].class));
 		// All of them, not only this page: CHEAPEST is about the whole search. The tab was applied on the first page, but
 		// a ride may have started since: then it stays only in a tab that shows rides on their way.
-		Map<UUID, Match> matches = matches(asked, logged.criteria().window(), null,
+		Map<UUID, Match> matches = matches(asked, stops.of(asked.criteria(), maxWalk(asked.criteria())),
+				logged.criteria().window(), null,
 				order.stream().map(Ranked::rideId).toList());
 		return page(searchId, asked, logged.criteria().window(), order, offset, matches,
 				asked.explained() ? starts(matches.values()) : Map.of());
 	}
 
 	/** @param limits the tab whose limits on publishing and departure apply, or {@code null} */
-	private Map<UUID, Match> matches(Asked asked, Window window, Tab limits, List<UUID> rideIds) {
+	private Map<UUID, Match> matches(Asked asked, Ends ends, Window window, Tab limits, List<UUID> rideIds) {
 		Criteria criteria = asked.criteria();
 		return matcher.matches(asked.passengerId(),
-				new Ask(stops.of(criteria, maxWalk(criteria)), window, criteria.seats(), criteria.vehicleCategory(),
+				new Ask(ends, window, criteria.seats(), criteria.vehicleCategory(),
 						criteria.paymentPreference() == PaymentPreference.CASH, criteria.maxFarePerSeat(), asked.tab(),
 						limits, rideIds, properties.maxSections()));
 	}

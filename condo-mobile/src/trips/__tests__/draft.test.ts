@@ -3,6 +3,7 @@ import type { DriverRide, Route } from '@/api/ride-types';
 import { addDays, addisInstant, stepTime, weekdayOf } from '@/lib/addis-time';
 
 import {
+  askedDraft,
   estimateRequest,
   firstOccurrence,
   lastTripOf,
@@ -110,6 +111,22 @@ describe('defaults', () => {
     expect(wayBackDraft(ride, ROUTES, NOW)).toMatchObject({ routeId: 'back', date: '2026-12-26', time: '17:30' });
     expect(wayBackDraft({ ...ride, arrivalAt: '2026-12-26T14:20:00Z' }, ROUTES, NOW)?.date).toBe('2026-12-27');
     expect(wayBackDraft(ride, [route('out')], NOW)).toBeNull();
+  });
+});
+
+describe('a trip that riders need', () => {
+  const ask = { routeId: 'back', departureAt: '2026-12-26T14:00:00.000Z' };
+
+  it('starts with that route and time, and nothing else chosen', () => {
+    expect(askedDraft(ask, ROUTES, NOW)).toMatchObject({ routeId: 'back', date: '2026-12-26', time: '17:00', days: [], seats: null, vehicleId: null });
+    // The same day, although a trip so soon would not be suggested.
+    expect(askedDraft({ ...ask, departureAt: '2026-12-25T05:15:00Z' }, ROUTES, NOW)).toMatchObject({ date: '2026-12-25', time: '08:15' });
+  });
+
+  it('moves on when the time has passed and is nothing without the route', () => {
+    expect(askedDraft({ ...ask, departureAt: '2026-12-25T04:00:00Z' }, ROUTES, NOW)).toMatchObject({ date: '2026-12-26', time: '07:00' });
+    expect(askedDraft({ ...ask, routeId: 'gone' }, ROUTES, NOW)).toBeNull();
+    expect(askedDraft({ ...ask, departureAt: 'soon' }, ROUTES, NOW)).toBeNull();
   });
 });
 

@@ -4,14 +4,18 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
+import com.condoride.api.demand.application.DemandViews.RoutePeak;
+import com.condoride.api.demand.application.DemandViews.UsualRide;
 import com.condoride.api.demand.application.DiscoveryViews.Departure;
 import com.condoride.api.demand.application.DiscoveryViews.PassengerStop;
 import com.condoride.api.demand.application.DiscoveryViews.RideDetails;
 import com.condoride.api.demand.application.DiscoveryViews.SearchPage;
+import com.condoride.api.demand.application.PeakReads;
 import com.condoride.api.demand.application.RideReads;
 import com.condoride.api.demand.application.RideSearches;
 import com.condoride.api.demand.application.SearchCommands.SearchRequest;
 import com.condoride.api.demand.application.SearchCommands.SmartSearchRequest;
+import com.condoride.api.demand.application.UsualRides;
 import com.condoride.api.platform.security.CurrentUser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -41,9 +45,15 @@ class RideDiscoveryController {
 
 	private final RideReads rides;
 
-	RideDiscoveryController(RideSearches searches, RideReads rides) {
+	private final PeakReads peaks;
+
+	private final UsualRides usualRides;
+
+	RideDiscoveryController(RideSearches searches, RideReads rides, PeakReads peaks, UsualRides usualRides) {
 		this.searches = searches;
 		this.rides = rides;
+		this.peaks = peaks;
+		this.usualRides = usualRides;
 	}
 
 	@Operation(operationId = "searchRides",
@@ -90,6 +100,20 @@ class RideDiscoveryController {
 					required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
 			@RequestParam(defaultValue = "2") @Min(1) @Max(7) int days) {
 		return rides.timeline(CurrentUser.id(), id, from, days);
+	}
+
+	@Operation(operationId = "getRoutePeak",
+			summary = "The peak hours of an active route that are going on or come next, today or tomorrow")
+	@GetMapping("/routes/{id}/peak")
+	RoutePeak peak(@PathVariable UUID id) {
+		return peaks.next(CurrentUser.id(), id);
+	}
+
+	@Operation(operationId = "getUsualRide",
+			summary = "A ride like the caller's last ones, on the next day that fits; books nothing")
+	@GetMapping("/me/usual-ride")
+	UsualRide usualRide() {
+		return usualRides.next(CurrentUser.id());
 	}
 
 }

@@ -15,16 +15,17 @@ import { useI18n } from '@/i18n/i18n';
 import { useSession } from '@/session/session';
 import { tripDraftStore } from '@/storage/trip-draft';
 import { useDevParams } from '@/trips/dev-params';
-import { approvedVehicles, lastTripOf, newDraft, restoreDraft, usableRoutes, wayBackDraft } from '@/trips/draft';
+import { approvedVehicles, askedDraft, lastTripOf, newDraft, restoreDraft, usableRoutes, wayBackDraft } from '@/trips/draft';
 
 /**
  * D03 Publish a trip: loads what the form needs, then fills it with what was left unfinished, or with sensible
- * defaults. `wayBackOf` is a trip just published whose return is wanted.
+ * defaults. `wayBackOf` is a trip just published whose return is wanted; `routeId` and `departureAt` are of a trip that
+ * riders need.
  */
 export default function Publish() {
   const { m } = useI18n();
   const { session, canPublish } = useSession();
-  const params = useLocalSearchParams<{ wayBackOf?: string }>();
+  const params = useLocalSearchParams<{ wayBackOf?: string; routeId?: string; departureAt?: string }>();
   const dev = useDevParams();
   const profile = useDriverProfile();
   const routes = useRoutes();
@@ -44,9 +45,10 @@ export default function Publish() {
   }
 
   const props = { userId, routes: routes.data, profile: profile.data, rides: rides.data ?? [] };
+  const ask = params.routeId && params.departureAt ? { routeId: params.routeId, departureAt: params.departureAt } : undefined;
   // In development a link with other parameters starts the form again.
   const key = dev.link;
-  return params.wayBackOf ? <WayBack key={key} id={params.wayBackOf} {...props} /> : <Prepared key={key} {...props} />;
+  return params.wayBackOf ? <WayBack key={key} id={params.wayBackOf} {...props} /> : <Prepared key={key} {...props} ask={ask} />;
 }
 
 interface Ready {
@@ -69,13 +71,13 @@ function WayBack({ id, ...props }: Ready & { id: string }) {
   return <Prepared {...props} ride={ride.data} />;
 }
 
-function Prepared({ userId, routes, profile, rides, ride }: Ready & { ride?: DriverRide }) {
+function Prepared({ userId, routes, profile, rides, ride, ask }: Ready & { ride?: DriverRide; ask?: { routeId: string; departureAt: string } }) {
   // Once per visit: refetches in the background must not touch what the driver is entering.
   const [start] = useState(() => {
     const now = new Date();
     const stored = tripDraftStore.load(userId);
-    const back = ride && !stored?.attempt ? wayBackDraft(ride, routes, now) : null;
-    if (back) return { initial: back, pending: null };
+    const wanted = stored?.attempt ? null : ride ? wayBackDraft(ride, routes, now) : ask ? askedDraft(ask, routes, now) : null;
+    if (wanted) return { initial: wanted, pending: null };
     // An unanswered request is kept exactly as it was sent, so that it can be repeated.
     if (stored?.attempt) return { initial: stored.draft, pending: stored.attempt };
     if (stored) return { initial: restoreDraft(stored.draft, routes, profile.vehicles, now), pending: null };

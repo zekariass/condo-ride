@@ -118,6 +118,11 @@ public class SavedRoutes {
 				: store.alerts(originPlaceIds, destinationPlaceIds, from, to, after, limit);
 	}
 
+	/** Every enabled alert, in the order of the ids. @param after the last id of the previous page, or {@code null} */
+	public List<SavedRoute> allAlerts(UUID after, int limit) {
+		return store.allAlerts(after, limit);
+	}
+
 	/** Those that still exist and are enabled. They cannot be deleted before the transaction ends. */
 	@Transactional(propagation = Propagation.MANDATORY)
 	public Set<UUID> keepEnabled(Collection<UUID> ids) {

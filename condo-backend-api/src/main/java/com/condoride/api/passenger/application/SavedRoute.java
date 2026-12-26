@@ -41,7 +41,8 @@ public record SavedRoute(UUID id, UUID userId, UUID originPlaceId, UUID destinat
 		return day.atTime(windowEnd).atZone(TimeConfig.ADDIS_ABABA).toInstant();
 	}
 
-	private boolean on(LocalDate day) {
+	/** Whether the weekday is one of the chosen ones. */
+	public boolean on(LocalDate day) {
 		return (daysOfWeek & bit(day)) != 0;
 	}
 

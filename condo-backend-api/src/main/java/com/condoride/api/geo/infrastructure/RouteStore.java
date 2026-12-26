@@ -1,20 +1,26 @@
 package com.condoride.api.geo.infrastructure;
 
+import java.time.DayOfWeek;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
 import com.condoride.api.geo.application.LatLng;
+import com.condoride.api.geo.application.RouteCatalog.Window;
 import com.condoride.api.geo.application.RouteViews.Location;
 import com.condoride.api.geo.application.RouteViews.PlaceBrief;
 import com.condoride.api.geo.domain.GeoTypes.PlaceType;
 import com.condoride.api.geo.domain.RouteStatus;
+import com.condoride.jooq.geo.tables.RouteLocations;
+import com.condoride.jooq.geo.tables.RouteVersions;
 import com.condoride.jooq.geo.tables.records.RouteLocationsRecord;
+import com.condoride.jooq.geo.tables.records.RoutePeakWindowsRecord;
 import com.condoride.jooq.geo.tables.records.RouteServiceWindowsRecord;
 import com.condoride.jooq.geo.tables.records.RouteVersionsRecord;
 import com.condoride.jooq.geo.tables.records.RoutesRecord;
@@ -29,6 +35,7 @@ import org.springframework.stereotype.Repository;
 import static com.condoride.jooq.geo.Tables.PLACES;
 import static com.condoride.jooq.geo.Tables.ROUTES;
 import static com.condoride.jooq.geo.Tables.ROUTE_LOCATIONS;
+import static com.condoride.jooq.geo.Tables.ROUTE_PEAK_WINDOWS;
 import static com.condoride.jooq.geo.Tables.ROUTE_SERVICE_WINDOWS;
 import static com.condoride.jooq.geo.Tables.ROUTE_VERSIONS;
 
@@ -252,6 +259,70 @@ public class RouteStore {
 
 	public RouteServiceWindowsRecord newServiceWindowRecord() {
 		return db.newRecord(ROUTE_SERVICE_WINDOWS);
+	}
+
+	/** The routes' own ones, in the order of the week; routes without any are left out. */
+	public Map<UUID, List<Window>> peakWindows(Collection<UUID> routeIds) {
+		return routeIds.isEmpty() ? Map.of()
+				: db.selectFrom(ROUTE_PEAK_WINDOWS)
+					.where(ROUTE_PEAK_WINDOWS.ROUTE_ID.in(routeIds))
+					.orderBy(ROUTE_PEAK_WINDOWS.WEEKDAY, ROUTE_PEAK_WINDOWS.STARTS_AT)
+					.fetchGroups(ROUTE_PEAK_WINDOWS.ROUTE_ID,
+							row -> new Window(DayOfWeek.of(row.getWeekday()), row.getStartsAt(), row.getEndsAt()));
+	}
+
+	public void replacePeakWindows(UUID routeId, boolean own, List<Window> windows, Instant now) {
+		db.deleteFrom(ROUTE_PEAK_WINDOWS).where(ROUTE_PEAK_WINDOWS.ROUTE_ID.eq(routeId)).execute();
+		if (!windows.isEmpty()) {
+			db.batchInsert(windows.stream()
+				.map(window -> new RoutePeakWindowsRecord().setRouteId(routeId)
+					.setWeekday((short) window.day().getValue())
+					.setStartsAt(window.start())
+					.setEndsAt(window.end()))
+				.toList()).execute();
+		}
+		db.update(ROUTES)
+			.set(ROUTES.OWN_PEAK_HOURS, own)
+			.set(ROUTES.UPDATED_AT, now)
+			.where(ROUTES.ID.eq(routeId))
+			.execute();
+	}
+
+	/** ACTIVE routes whose current version collects at one of the origins and later drops off at a destination. */
+	public Set<UUID> activeBetween(Collection<UUID> origins, Collection<UUID> destinations, Instant now) {
+		RouteLocations pickup = ROUTE_LOCATIONS.as("pickup");
+		RouteLocations dropoff = ROUTE_LOCATIONS.as("dropoff");
+		RouteVersions newer = ROUTE_VERSIONS.as("newer");
+		return db.selectDistinct(ROUTES.ID)
+			.from(pickup)
+			.join(dropoff)
+			.on(dropoff.ROUTE_VERSION_ID.eq(pickup.ROUTE_VERSION_ID))
+			.and(dropoff.SEQ.gt(pickup.SEQ))
+			.join(ROUTE_VERSIONS)
+			.on(ROUTE_VERSIONS.ID.eq(pickup.ROUTE_VERSION_ID))
+			.join(ROUTES)
+			.on(ROUTES.ID.eq(ROUTE_VERSIONS.ROUTE_ID))
+			.where(pickup.PLACE_ID.eq(DSL.any(origins.toArray(UUID[]::new))))
+			.and(pickup.PICKUP_ALLOWED.isTrue())
+			.and(dropoff.PLACE_ID.eq(DSL.any(destinations.toArray(UUID[]::new))))
+			.and(dropoff.DROPOFF_ALLOWED.isTrue())
+			.and(ROUTES.STATUS.eq(RouteStatus.ACTIVE.name()))
+			// The current version, as in currentVersions.
+			.and(ROUTE_VERSIONS.ID.eq(DSL.select(newer.ID)
+				.from(newer)
+				.where(newer.ROUTE_ID.eq(ROUTES.ID))
+				.and(newer.EFFECTIVE_FROM.le(now))
+				.orderBy(newer.EFFECTIVE_FROM.desc(), newer.VERSION.desc())
+				.limit(1)))
+			.fetchSet(ROUTES.ID);
+	}
+
+	/** The route of every version of these routes, by version id. */
+	public Map<UUID, UUID> versionRoutes(Collection<UUID> routeIds) {
+		return db.select(ROUTE_VERSIONS.ID, ROUTE_VERSIONS.ROUTE_ID)
+			.from(ROUTE_VERSIONS)
+			.where(ROUTE_VERSIONS.ROUTE_ID.in(routeIds))
+			.fetchMap(ROUTE_VERSIONS.ID, ROUTE_VERSIONS.ROUTE_ID);
 	}
 
 	/**

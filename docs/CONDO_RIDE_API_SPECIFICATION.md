@@ -113,6 +113,7 @@ Shapes: bilingual names are `nameEn` / `nameAm`; points are `{lat, lng}`; route 
 | GET | `/v1/routes?communityId=` | ACTIVE routes that have a version in effect, as `RouteDetail` (see §2.9): direction, reverse-route link, current version, geometry, ordered locations and service windows |
 | GET | `/v1/routes/{id}/locations` | Ordered locations of the current version of an ACTIVE route: `[{seq, placeId, place:{nameEn, nameAm, type, location}, offsetM, typicalOffsetS, pickupAllowed, dropoffAllowed}]`; `NOT_FOUND` for other routes |
 | GET | `/v1/routes/{id}/timeline` | **Route timeline view**: departures of an ACTIVE route that can be booked, and rides on their way that can be joined, with seats and full-route fare (§3.2.1) |
+| GET | `/v1/routes/{id}/peak` | The peak hours of an ACTIVE route that are going on or come next, and how many people look for a ride then (§3.16) |
 | GET | `/v1/vehicle-categories` | Active categories `[{code, nameEn, nameAm, defaultMaxSeats}]`, smallest first (ETag). `defaultMaxSeats` is a default only; each vehicle's capacity comes from verification |
 | POST | `/v1/communities/{id}/membership` | Join a community |
 
@@ -126,6 +127,7 @@ Shapes: bilingual names are `nameEn` / `nameAm`; points are `{lat, lng}`; route 
 | GET | `/v1/rides/{rideId}` | Ride details for a passenger: route, section, fare, seats, whether and why not it can be booked; for rides on their way also waiting time and ETA (§3.2.1) |
 | GET | `/v1/rides/{rideId}/stops` | Planned stops with this ride's pickups and drop-offs and free seats (§3.2.1). Planned times only; estimates are in `live` |
 | GET | `/v1/rides/{rideId}/live` | **Follow a ride** → RideLive. For its driver and for passengers with an active booking on it; `NOT_FOUND` for everybody else. 60 per user and minute |
+| GET | `/v1/me/usual-ride` | **Quick rebook**: a ride like the passenger's last ones, on the next day that fits (§3.16). Books nothing |
 
 **RideLive** = `{rideId, status, startedAt?, position?: {lat, lng, headingDeg?, recordedAt, stale}, stops:[{seq, placeId, nameEn, nameAm, location, plannedAt, eta?, approximate, arrivedAt?, departedAt?, passed, waitsUntil?}], serverTime}`.
 
@@ -190,6 +192,7 @@ Route alerts are managed through `/v1/me/saved-routes` (§2.1). When a matching 
 | GET | `/v1/driver/recurring-schedules` | → `[Schedule]`, oldest first |
 | GET/PATCH | `/v1/driver/recurring-schedules/{id}` | → Schedule. PATCH: change, pause, resume or end |
 | GET | `/v1/driver/rides?scope=upcoming\|past&cursor=&limit=` | → `{items:[DriverRide], nextCursor?}`. `upcoming` (default), soonest first: under way, or published and not past the planned arrival. `past`, newest first: everything else, cancelled future rides included |
+| GET | `/v1/driver/demand` | Peak hours that lack seats and at which the driver is free, at most 3 (§3.16) |
 | GET | `/v1/driver/rides/{id}` | → DriverRide |
 | GET | `/v1/driver/rides/{id}/manifest` | Stops and passengers, with what is needed to check codes offline (§3.7) |
 | POST | `/v1/driver/rides/{id}/ready` **(I)** | Opens boarding → DriverRide (`READY_TO_DEPART`). From 60 minutes before the departure, otherwise `INVALID_STATE`; repeating it returns the ride. Happens by itself 15 minutes before |
@@ -277,13 +280,13 @@ Route alerts are managed through `/v1/me/saved-routes` (§2.1). When a matching 
 - **Finance checks (M4):** `GET /admin/v1/finance/checks` (FINANCE_OFFICER, FINANCE_APPROVER, PLATFORM_ADMIN) → `{ "lastRun"?: { "at", "ok", "findings": [{ "check", "count", "repaired" }] } }`; `POST /admin/v1/finance/checks/run` (FINANCE_OFFICER, FINANCE_APPROVER) runs them now, returns the same and is audited. Only failed checks are listed: `JOURNALS_BALANCE`, `BALANCES_MATCH_POSTINGS`, `LIABILITIES_MATCH_ALLOCATIONS`, `RECEIVABLES_MATCH_LIABILITIES`, `POSITIONS_MATCH_LIABILITIES`, `RIDES_SETTLED` (payments document §10). `repaired` is above zero for cash positions only.
 - **Rewards:** `reward-programmes`, `campaigns`, `awards`, `waivers`, promotion/reward spend versus commission and contribution margin.
 - **Support and safety:** `support-cases`, `incidents`, `sos-events`.
-- **Reporting and audit:** `reports/*` including directional demand/supply, peak-hour demand heatmaps, unfulfilled route alerts, `regulatory-exports/*`, `audit-logs`. Approvals: §2.9.7.
+- **Reporting and audit:** `reports/*`, `regulatory-exports/*`, `audit-logs`. Demand and supply in peak hours, unmet alerts: §2.9.9. Approvals: §2.9.7.
 
 Every admin mutation writes to `admin.audit_logs`. Endpoints that need a second person change nothing: they create an approval request and return it with `202` (§2.9.7).
 
 #### 2.9.1 Geography and routes (M1)
 
-Roles: `PLATFORM_ADMIN` or `OPERATIONS_MANAGER` (others get `403 FORBIDDEN`). `FINANCE_OFFICER` and `FINANCE_APPROVER` may also read `GET /admin/v1/routes`, `/routes/{id}` and `/routes/{id}/versions`, and nothing else here. Community-scoped assignments are not yet enforced. Each mutation runs in one transaction with one audit row (`GEO_COMMUNITY_CREATED|UPDATED`, `GEO_PLACE_CREATED|UPDATED|ALIASES_REPLACED|COMPLIANCE_CHECKED`, `GEO_PICKUP_ZONE_CREATED|UPDATED|PLACES_REPLACED`, `GEO_ROUTE_CREATED|UPDATED|VERSION_CREATED|REVERSE_LINKED|SERVICE_WINDOWS_REPLACED`) holding before/after views. POSTs that create return `201`. In PATCH bodies an absent or `null` member leaves the value unchanged. Rule failures are `VALIDATION_FAILED` with `errors[{field, message}]`; a taken route `code` or community `slug` is `409 INVALID_STATE` with `errors[{field}]`.
+Roles: `PLATFORM_ADMIN` or `OPERATIONS_MANAGER` (others get `403 FORBIDDEN`). `FINANCE_OFFICER` and `FINANCE_APPROVER` may also read `GET /admin/v1/routes`, `/routes/{id}` and `/routes/{id}/versions`, and nothing else here; `ANALYST` may read `GET /admin/v1/routes/peak-hours`. Community-scoped assignments are not yet enforced. Each mutation runs in one transaction with one audit row (`GEO_COMMUNITY_CREATED|UPDATED`, `GEO_PLACE_CREATED|UPDATED|ALIASES_REPLACED|COMPLIANCE_CHECKED`, `GEO_PICKUP_ZONE_CREATED|UPDATED|PLACES_REPLACED`, `GEO_ROUTE_CREATED|UPDATED|VERSION_CREATED|REVERSE_LINKED|SERVICE_WINDOWS_REPLACED|PEAK_HOURS_REPLACED`) holding before/after views. POSTs that create return `201`. In PATCH bodies an absent or `null` member leaves the value unchanged. Rule failures are `VALIDATION_FAILED` with `errors[{field, message}]`; a taken route `code` or community `slug` is `409 INVALID_STATE` with `errors[{field}]`.
 
 Shapes:
 
@@ -317,6 +320,8 @@ Shapes:
 | POST | `/admin/v1/routes/preview` | `{locations:[…]}` → `{geometry, distanceM, typicalDurationS, routingSource, locations:[{seq, placeId, offsetM, typicalOffsetS}]}`. Nothing is saved; only the structural rules apply (≥ 2 known places, none repeated) so a draft can be drawn while its permissions are being fixed |
 | PUT | `/admin/v1/routes/{id}/reverse` | `{reverseRouteId: uuid \| null}` → RouteSummary. Sets the link on both routes and clears earlier links of either; never to itself or to a RETIRED route; `null` removes the link on both sides |
 | PUT | `/admin/v1/routes/{id}/service-windows` | `[{weekday 1–7, start "HH:mm", end "HH:mm"}]` (replaces the set; `end` after `start`, no overlap on one day) → `[{weekday, start, end}]` |
+| GET | `/admin/v1/routes/peak-hours` | → `[RoutePeakHours]`, every route that is not RETIRED, by code. **RoutePeakHours** = `{id, code, nameEn, nameAm, directionType, status, own, windows:[{weekday, start, end}]}`; with `own: false` the windows are the usual ones (`condoride.peak-hours.usual`: Monday–Friday 06:30–09:00 and 17:00–19:30) |
+| PUT | `/admin/v1/routes/{id}/peak-hours` | `{windows: [{weekday, start, end}] \| null}` → RoutePeakHours. Replaces the set, under the rules of the service windows; `[]`: no peak hours; `null` or absent: the usual ones again. The apps follow within a minute |
 
 #### 2.9.2 Driver verification (M2)
 
@@ -474,6 +479,21 @@ Reading the summary and drivers' positions needs `FINANCE_OFFICER`, `FINANCE_APP
 - **Evidence** belongs to the officer who uploaded it and to one request. Sending the request checks size and content: `400 VALIDATION_FAILED` on `evidenceId`, `409 INVALID_STATE` when the file has not arrived or was used before (also by a request that was turned down: upload it again). At most 60 uploads per person and hour.
 - **Limits:** 1 to 100 rides and ETB 100 to ETB 100,000. `reason` has 5–500 characters; for a transfer it is optional.
 
+#### 2.9.9 Demand in peak hours (M5c)
+
+Read by `PLATFORM_ADMIN`, `OPERATIONS_MANAGER` and `ANALYST`. Only numbers: no answer says who is waiting. How it is counted: technical design §9.7.
+
+| Method | Path | Response |
+|---|---|---|
+| GET | `/admin/v1/demand/peak?date=` | → `{date, peopleWaiting, seatsOffered, seatsFree, trips, shortWindows, items:[{route:{id, code, nameEn, nameAm, directionType}, start, end, peopleWaiting, seatsWanted, trips, seatsOffered, seatsFree, seatsShort}]}`: every peak window of every ACTIVE route on that day in Addis Ababa (default today), most seats short first |
+| GET | `/admin/v1/demand/unmet` | → `{alerts:[{origin, destination, people, seats, daysOfWeek, windowStart, windowEnd, routes:[…]}], searches:[{origin, destination, people, lastSearchedAt}]}`; `origin` and `destination` are `{placeId, nameEn, nameAm}` |
+
+- `date`: 30 days back to 14 days ahead, otherwise `VALIDATION_FAILED`.
+- `peopleWaiting` at the top counts each person once; the other totals are sums over `items`. Somebody who fits several routes or windows is in each of them.
+- `seatsFree` counts the fullest section of each trip, so a seat that is free only on a part of the way does not count. `seatsShort` = `seatsWanted − seatsFree`, at least 0; `shortWindows` is how many items are short.
+- `alerts`: enabled route alerts that no ride of the next 7 days suits, by way, most people first. `daysOfWeek` and the window span all of them. `routes`: ACTIVE routes that go this way; empty when there is none yet. Looked at are the 100 ways with the most people.
+- `searches`: ways searched in the last 30 days that no ACTIVE route joined then or joins now, at most 100.
+
 ## 3. Critical contracts
 
 ### 3.1 Shared search criteria
@@ -627,7 +647,7 @@ A saved route is a pair of stops with days and a time of day; with `alertsEnable
 - A passenger who already has a booking that overlaps in time is not told about that ride.
 - Nothing is booked or held. The message opens the ride (one) or the search for that day (several).
 
-Operations sees unfulfilled alerts to find underserved routes and times (M5c).
+Operations sees which alerts no ride suits, to find underserved routes and times (§2.9.9).
 
 ### 3.5 Create a booking — `POST /v1/bookings` **(I)**
 
@@ -1011,6 +1031,28 @@ A passenger repeats a seat on a driver's recurring schedule. Every ride of the s
 - `LEAVE_NOW`: `walkMinutes` + 5 minutes before the pickup. For a ride on its way the estimate counts, not the plan, so it comes later when the vehicle is late (and earlier when it is early). Not sent when the passenger booked after that time. The target is the booking.
 - Booking has `walkMinutes?` (0–60; absent: no `LEAVE_NOW`). A new booking takes that of the passenger's newest booking, 10 for the first one; a day of a repeating booking takes that of its last booked day. A `walkMinutes` that is left out counts as `null`. Settable while the booking is `CONFIRMED` (otherwise `INVALID_STATE`), also after the time of the reminder: with a shorter walk it can still come, but never twice; on a booked day of a repeating booking it also applies to its later days, booked already or not.
 - Both belong to the category `REMINDER`.
+
+### 3.16 Peak hours in the app
+
+Peak hours belong to a route, and so to one direction (§2.9.1). None of these endpoints books, holds or publishes anything.
+
+**`GET /v1/routes/{id}/peak`** → `{next?: {start, end, peopleLooking?}}`
+
+- `next`: the peak window going on, or the next one until the end of tomorrow; absent without one. `NOT_FOUND` for a route that is not ACTIVE.
+- `peopleLooking`: others who looked for a ride or have a route alert for that time and have no booking then. Absent below 3 (`condoride.demand.fewest-shown`), so that nobody can be made out. The caller is never counted. The number can be a minute old (`board-age`).
+
+**`GET /v1/me/usual-ride`** → `{offer?: {ride: RideResult, seats, lastRodeAt}}`
+
+- Taken from the completed rides of the last 14 days: the same stops, seats and time of day (± 30 minutes) on the next day of the same kind within 3 days, a working day after a working day and a weekend day after a weekend day. The same driver goes first, then the nearest in time. Rides already on their way are not offered.
+- `ride` is as in Browse (§3.2), with the fare of now. The app opens the confirmation screen with it filled in; the passenger sees the fare and books with §3.5 like any other ride.
+- Absent when nothing fits or the passenger already has a booking around that time.
+
+**`GET /v1/driver/demand`** → `[{route, start, end, peopleWaiting, seatsShort, suggestedDepartureAt, estimate?: {riders, driverNet}}]`
+
+- Peak windows of today and tomorrow that are short of seats, at most 3: routes the driver drove in the last 60 days first, then most seats short. Only with 3 people or more waiting, within the service hours of the route, when the driver has no trip that overlaps and may publish with an approved vehicle that day. Empty for everybody else, `403` without the role `DRIVER`.
+- `suggestedDepartureAt`: the start of the window, or 45 minutes from now (`prompt-lead`) if that is later.
+- `estimate`: the fares of `riders` over the whole route less commission, with `riders` the smaller of `seatsShort` and the seats of the vehicle. The app labels it as an estimate. Absent when the route has no fare for the vehicle.
+- An invitation, not a dispatch: the driver opens the publishing form with route and time filled in, and decides. There is no message or push for it.
 
 ## 4. Error code catalogue (core)
 

@@ -29,6 +29,8 @@ import org.springframework.test.context.ActiveProfiles;
 		"condoride.sms.provider=dev-inbox", "condoride.push.provider=dev-inbox",
 		// Tests of the delivery say when it runs.
 		"condoride.notification.deliver-at-once=false", "condoride.routing.provider=straight-line",
+		// Counted again for every request, so that a test sees what it has just done.
+		"condoride.demand.board-age=0s",
 		// Files live in memory (platform.storage.InMemoryObjectStorage).
 		"condoride.storage.provider=in-memory-test",
 		// Test-only: the publicly known development key (FieldCipher.DEV_KEY_BASE64).

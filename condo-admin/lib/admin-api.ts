@@ -78,6 +78,7 @@ import type {
   SettlementRequest,
   Transaction,
 } from "./api-types-m4";
+import type { PeakDemandReport, PeakHoursInput, RoutePeakHours, UnmetDemand } from "./api-types-m5";
 
 const A = "/admin/v1";
 
@@ -384,3 +385,17 @@ export function requestCorrection(liabilityId: string, kind: "reversal" | "write
 export const getChecks = cache(() => api<FinanceChecks>("GET", `${A}/finance/checks`));
 
 export const runChecks = () => api<FinanceChecks>("POST", `${A}/finance/checks/run`);
+
+// ---------- Peak hours and demand (PLATFORM_ADMIN, OPERATIONS_MANAGER; ANALYST reads) ----------
+
+export const listPeakHours = cache(() => api<RoutePeakHours[]>("GET", `${A}/routes/peak-hours`));
+
+/** `windows` null goes back to the usual ones; an empty list means none. */
+export function replacePeakHours(routeId: string, body: PeakHoursInput) {
+  return api<RoutePeakHours>("PUT", `${A}/routes/${id(routeId)}/peak-hours`, { body });
+}
+
+/** `date` in Addis Ababa, 30 days back to 14 ahead. */
+export const getPeakDemand = cache((date: string) => api<PeakDemandReport>("GET", `${A}/demand/peak`, { query: { date } }));
+
+export const getUnmetDemand = cache(() => api<UnmetDemand>("GET", `${A}/demand/unmet`));

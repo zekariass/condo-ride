@@ -547,16 +547,32 @@ function preview(booking: Booking): CancellationPreview {
   };
 }
 
+/** The ride of tomorrow, unless its time is booked already. */
+function usualRide() {
+  const ride = rides.find((one) => one.id === 'tomorrow');
+  if (!ride || bookings.some((one) => one.ride.id === ride.id && ACTIVE_STATUSES.includes(one.status))) return {};
+  const [first, last] = [ride.route.locations[0], ride.route.locations[ride.route.locations.length - 1]];
+  return { offer: { ride: result(ride, first.placeId, last.placeId, 1), seats: 1, lastRodeAt: iso(ride.departureAt - 24 * 60 * MINUTE) } };
+}
+
+/** Going on for the first route; tomorrow, and with only a few people, for the others. */
+function peak(routeId: string) {
+  if (routeId === ROUTES[0].id) return { start: iso(Date.now() - 30 * MINUTE), end: iso(Date.now() + 65 * MINUTE), peopleLooking: 12 };
+  const tomorrow = addDays(isoDateInAddis(new Date()), 1);
+  return { start: addisInstant(tomorrow, '06:30').toISOString(), end: addisInstant(tomorrow, '09:00').toISOString() };
+}
+
 /** Null: not one of these requests, or no scenario chosen. */
 export async function answerRiding(request: Request): Promise<Response | null> {
   if (!scenario) return null;
   const { pathname, searchParams } = new URL(request.url);
   const body = <T>() => request.clone().json() as Promise<T>;
   const timeline = /^\/v1\/routes\/([^/]+)\/timeline$/.exec(pathname);
+  const peakOf = /^\/v1\/routes\/([^/]+)\/peak$/.exec(pathname)?.[1];
   const [, bookingId, action] = /^\/v1\/bookings\/([^/]+)(?:\/(cancel|cancellation-preview|rating|leave-reminder))?$/.exec(pathname) ?? [];
   const liveId = /^\/v1\/rides\/([^/]+)\/live$/.exec(pathname)?.[1];
   const rideId = /^\/v1\/rides\/([^/]+)$/.exec(pathname)?.[1];
-  if (!timeline && !bookingId && !rideId && !liveId && !['/v1/places', '/v1/routes', '/v1/fare-quotes', '/v1/bookings'].includes(pathname)) return null;
+  if (!timeline && !peakOf && !bookingId && !rideId && !liveId && !['/v1/me/usual-ride', '/v1/places', '/v1/routes', '/v1/fare-quotes', '/v1/bookings'].includes(pathname)) return null;
   // Long enough to see the waiting states.
   await new Promise((resolve) => setTimeout(resolve, 400));
   if (scenario === 'down') throw new TypeError('Network request failed');
@@ -568,6 +584,8 @@ export async function answerRiding(request: Request): Promise<Response | null> {
     return live ? json(live) : problem(404, 'NOT_FOUND');
   }
   if (pathname === '/v1/routes') return json(ROUTES);
+  if (pathname === '/v1/me/usual-ride') return json(usualRide());
+  if (peakOf) return json({ next: peak(peakOf) });
   if (pathname === '/v1/places') {
     const wanted = (searchParams.get('query') ?? '').trim().toLowerCase();
     return json(PLACES.filter((place) => place.nameEn.toLowerCase().includes(wanted) || place.nameAm.includes(wanted)));

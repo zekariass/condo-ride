@@ -8,6 +8,7 @@ import com.condoride.jooq.booking.tables.Bookings.BookingsPath;
 import com.condoride.jooq.booking.tables.DriverRideEvents.DriverRideEventsPath;
 import com.condoride.jooq.booking.tables.RecurringSeatBookings.RecurringSeatBookingsPath;
 import com.condoride.jooq.demand.tables.MatchSearches.MatchSearchesPath;
+import com.condoride.jooq.demand.tables.SearchRoutes.SearchRoutesPath;
 import com.condoride.jooq.driver.tables.DriverProfiles.DriverProfilesPath;
 import com.condoride.jooq.fleet.tables.DriverVehicleAuthorisations.DriverVehicleAuthorisationsPath;
 import com.condoride.jooq.fleet.tables.Vehicles.VehiclesPath;
@@ -270,6 +271,19 @@ public class Users extends TableImpl<UsersRecord> {
             _matchSearches = new MatchSearchesPath(this, null, com.condoride.jooq.demand.Keys.MATCH_SEARCHES__MATCH_SEARCHES_PASSENGER_FKEY.getInverseKey());
 
         return _matchSearches;
+    }
+
+    private transient SearchRoutesPath _searchRoutes;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>demand.search_routes</code> table
+     */
+    public SearchRoutesPath searchRoutes() {
+        if (_searchRoutes == null)
+            _searchRoutes = new SearchRoutesPath(this, null, com.condoride.jooq.demand.Keys.SEARCH_ROUTES__SEARCH_ROUTES_PASSENGER_FKEY.getInverseKey());
+
+        return _searchRoutes;
     }
 
     private transient DriverProfilesPath _driverProfiles;

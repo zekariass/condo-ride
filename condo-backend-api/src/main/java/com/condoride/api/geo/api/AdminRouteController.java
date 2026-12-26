@@ -5,13 +5,16 @@ import java.util.UUID;
 
 import com.condoride.api.geo.application.GeoCommands.NewRoute;
 import com.condoride.api.geo.application.GeoCommands.NewVersion;
+import com.condoride.api.geo.application.GeoCommands.PeakHoursInput;
 import com.condoride.api.geo.application.GeoCommands.PreviewRequest;
 import com.condoride.api.geo.application.GeoCommands.ReverseLink;
 import com.condoride.api.geo.application.GeoCommands.RouteChanges;
 import com.condoride.api.geo.application.GeoCommands.ServiceWindowInput;
+import com.condoride.api.geo.application.PeakHours;
 import com.condoride.api.geo.application.RouteService;
 import com.condoride.api.geo.application.RouteViews.Preview;
 import com.condoride.api.geo.application.RouteViews.RouteDetail;
+import com.condoride.api.geo.application.RouteViews.RoutePeakHours;
 import com.condoride.api.geo.application.RouteViews.RouteSummary;
 import com.condoride.api.geo.application.RouteViews.ServiceWindow;
 import com.condoride.api.geo.application.RouteViews.Version;
@@ -47,8 +50,11 @@ class AdminRouteController {
 
 	private final RouteService routes;
 
-	AdminRouteController(RouteService routes) {
+	private final PeakHours peakHours;
+
+	AdminRouteController(RouteService routes, PeakHours peakHours) {
 		this.routes = routes;
+		this.peakHours = peakHours;
 	}
 
 	@Operation(operationId = "adminListRoutes", summary = "Routes with their current version")
@@ -117,6 +123,20 @@ class AdminRouteController {
 	List<ServiceWindow> replaceServiceWindows(@PathVariable UUID id,
 			@RequestBody @NotNull @Size(max = 70) List<@NotNull @Valid ServiceWindowInput> windows) {
 		return routes.replaceServiceWindows(StaffActor.current(), id, windows);
+	}
+
+	@Operation(operationId = "adminListPeakHours", summary = "The peak hours of every route that is not retired, by code")
+	@GetMapping("/peak-hours")
+	@PreAuthorize(StaffActor.DEMAND_READER)
+	List<RoutePeakHours> peakHours() {
+		return peakHours.list();
+	}
+
+	@Operation(operationId = "adminReplacePeakHours",
+			summary = "Give a route its own peak hours, or with windows null the usual ones again")
+	@PutMapping("/{id}/peak-hours")
+	RoutePeakHours replacePeakHours(@PathVariable UUID id, @Valid @RequestBody PeakHoursInput request) {
+		return peakHours.replace(StaffActor.current(), id, request);
 	}
 
 }

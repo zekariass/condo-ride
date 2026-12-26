@@ -39,7 +39,7 @@ ride.rides ─< ride.ride_stops ; ride.rides ─< ride.ride_segments
 ride.rides ─< booking.bookings ─< booking.booking_travellers
 booking.bookings ─< booking.booking_segment_allocations >─ ride.ride_segments
 booking.recurring_seat_bookings ─< booking.bookings ; booking.recurring_seat_booking_days
-demand.match_searches ; demand.route_alert_matches
+demand.match_searches 1─* demand.search_routes ; demand.route_alert_matches
 passenger.saved_routes ─> geo.places (origin, destination)             -- route alerts
 pricing.fare_tables ─< pricing.fare_table_entries ; pricing.distance_fare_rules ; pricing.directional_pricing_rules ; pricing.commission_rules ; pricing.fare_quotes
 payment.payment_intents ─< payment.payment_intent_targets ; payment.provider_events ; payment.refunds ; payment.payouts
@@ -482,6 +482,7 @@ CREATE TABLE geo.routes (                          -- platform-defined registere
   direction_type text NOT NULL DEFAULT 'OTHER' CHECK (direction_type IN ('OUTBOUND','RETURN','OTHER')),
   reverse_route_id uuid REFERENCES geo.routes(id),
   status text NOT NULL CHECK (status IN ('DRAFT','ACTIVE','PAUSED','RETIRED')),   -- DRAFT→ACTIVE needs a version; ACTIVE↔PAUSED; any→RETIRED
+  own_peak_hours boolean NOT NULL DEFAULT false,       -- V26; false: the usual ones count (condoride.peak-hours.usual); true without rows below: none
   CHECK (code ~ '^[A-Z0-9][A-Z0-9-]{1,19}$'),
   created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
   CHECK (reverse_route_id IS NULL OR reverse_route_id <> id)   -- the application sets the link on both routes
@@ -522,6 +523,15 @@ CREATE INDEX ON geo.route_locations (place_id, route_version_id);
 
 -- Weekly service hours, Africa/Addis_Ababa wall-clock time (ISO weekday, Monday = 1). Overlaps are refused by the application.
 CREATE TABLE geo.route_service_windows (
+  route_id uuid NOT NULL REFERENCES geo.routes(id) ON DELETE CASCADE,
+  weekday smallint NOT NULL CHECK (weekday BETWEEN 1 AND 7),
+  starts_at time NOT NULL, ends_at time NOT NULL,
+  PRIMARY KEY (route_id, weekday, starts_at),
+  CHECK (ends_at > starts_at)
+);
+
+-- V26; weekly peak hours of a route that has its own, same clock and rules as the service windows.
+CREATE TABLE geo.route_peak_windows (
   route_id uuid NOT NULL REFERENCES geo.routes(id) ON DELETE CASCADE,
   weekday smallint NOT NULL CHECK (weekday BETWEEN 1 AND 7),
   starts_at time NOT NULL, ends_at time NOT NULL,
@@ -864,10 +874,22 @@ CREATE TABLE demand.match_searches (            -- V15; analytics + paging; purg
   criteria jsonb NOT NULL,                       -- {tab, criteria} with the window used; exact points rounded to 3 decimals (about 100 m)
   weights_version int, result_count int NOT NULL CHECK (result_count >= 0),
   top_results jsonb,                             -- [{rideId, score}], best first (at most 100): the order and scores every page follows
+  route_count smallint,                          -- V26; ACTIVE routes that went this way when it was made; NULL before V26
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX ON demand.match_searches (created_at);
 CREATE INDEX ON demand.match_searches (passenger_user_id);
+CREATE INDEX ON demand.match_searches (created_at) WHERE route_count = 0;   -- ways that no route joins
+
+CREATE TABLE demand.search_routes (             -- V26; routes that went the way of a search, with or without a ride: demand (technical design §9.7)
+  search_id uuid NOT NULL REFERENCES demand.match_searches(id) ON DELETE CASCADE,   -- purged with it
+  route_id uuid NOT NULL REFERENCES geo.routes(id),
+  passenger_user_id uuid NOT NULL REFERENCES identity.users(id),
+  seats smallint NOT NULL CHECK (seats > 0),
+  wanted_from timestamptz NOT NULL, wanted_to timestamptz NOT NULL CHECK (wanted_to > wanted_from),   -- the window of the search
+  PRIMARY KEY (search_id, route_id)
+);
+CREATE INDEX ON demand.search_routes (wanted_to, route_id);
 
 CREATE TABLE demand.route_alert_matches (        -- V23; a ride found for a route alert, whether or not a message was due
   id uuid PRIMARY KEY,
@@ -1472,7 +1494,7 @@ CREATE INDEX ON platform.idempotency_records (expires_at);
 |---|---|
 | `ride_location_points` | 90 days (partition drop) |
 | `ride_positions` | Until the ride ends |
-| `match_searches` | 90 days |
+| `match_searches`, `search_routes` | 90 days |
 | `route_alert_matches` | 12 months |
 | OTP challenges | 30 days |
 | `notification.messages` | 12 months |

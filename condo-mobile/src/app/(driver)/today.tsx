@@ -2,12 +2,14 @@ import { RefreshControl } from 'react-native';
 import { useRouter } from 'expo-router';
 
 import { useWallet } from '@/api/earnings';
-import { useUpcomingRides } from '@/api/rides';
+import { queryClient } from '@/api/queries';
+import { rideKeys, useUpcomingRides } from '@/api/rides';
 import { Notice, Loading } from '@/components/driver/parts';
 import { PublishNotice } from '@/components/driver/entry';
 import { CashNotice } from '@/components/earnings/parts';
 import { LoadFailed } from '@/components/trips/parts';
 import { MessagesBell, PushNotice } from '@/components/messages/parts';
+import { DemandCard } from '@/components/trips/demand-card';
 import { NextTripCard, TripsByDay } from '@/components/trips/ride-cards';
 import { AppText, Button, EmptyState, Screen } from '@/components/ui';
 import { useFreshDriverProfile } from '@/driver/use-application';
@@ -20,10 +22,11 @@ import { isTimeToRun, tripsAhead } from '@/trips/view';
 import { useSharing } from '@/running/hooks';
 
 const LATER = 4;
+const rereadDemand = () => queryClient.invalidateQueries({ queryKey: rideKeys.demand });
 
 /**
- * D02 Driver home (Figma 23:124, 72:1697, 72:1740, 87:680): the next trip, the ones after it and publishing. From an hour
- * before departure the way to running it. The map comes with W-9, the peak-hour prompt with M5.
+ * D02 Driver home (Figma 23:124, 72:1697, 72:1740, 87:680, 94:1182): the next trip, the ones after it, publishing and where riders
+ * need seats. From an hour before departure the way to running it. The map comes with W-9.
  */
 export default function DriverToday() {
   const { m } = useI18n();
@@ -37,7 +40,7 @@ export default function DriverToday() {
   const wallet = useWallet();
   useFresh(query.refetch);
   useFresh(wallet.refetch);
-  const pull = usePull(() => Promise.all([query.refetch(), profile.refetch(), wallet.refetch()]));
+  const pull = usePull(() => Promise.all([query.refetch(), profile.refetch(), wallet.refetch(), rereadDemand()]));
 
   const greeting = { morning: m.home.greetingMorning, afternoon: m.home.greetingAfternoon, evening: m.home.greetingEvening }[greetingPeriod(now)];
   const name = session.status === 'signedIn' ? session.user.firstName : null;
@@ -76,6 +79,7 @@ export default function DriverToday() {
         <Loading />
       )}
       {canPublish ? <Button variant="secondary" icon="plus" label={m.trips.publish} onPress={() => router.push('/driving/publish')} /> : null}
+      {canPublish ? <DemandCard now={now} /> : null}
       {others.length > 0 ? (
         <>
           <AppText variant="heading" accessibilityRole="header">

@@ -78,6 +78,13 @@ export function newDraft(routes: Route[], last: LastTrip | null, now: Date): Tri
   };
 }
 
+/** The trip that riders need (D02e), otherwise as the driver would start it. */
+export function askedDraft(ask: { routeId: string; departureAt: string }, routes: Route[], now: Date): TripDraft | null {
+  if (!usableRoutes(routes).some((route) => route.id === ask.routeId) || Number.isNaN(Date.parse(ask.departureAt))) return null;
+  const draft = newDraft(routes, { routeId: ask.routeId, time: timeInAddis(ask.departureAt) }, now);
+  return Date.parse(ask.departureAt) > now.getTime() ? { ...draft, date: isoDateInAddis(ask.departureAt) } : draft;
+}
+
 /** The way back of a trip just published: the reverse route on the same day, once the driver has arrived. */
 export function wayBackDraft(ride: DriverRide, routes: Route[], now: Date): TripDraft | null {
   const reverse = reverseOf(routes.find((route) => route.id === ride.route.id), routes);

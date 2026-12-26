@@ -91,6 +91,15 @@ public class SavedRouteStore {
 			.fetch(SavedRouteStore::view);
 	}
 
+	public List<SavedRoute> allAlerts(UUID after, int limit) {
+		return db.selectFrom(SAVED_ROUTES)
+			.where(DSL.condition(SAVED_ROUTES.ALERTS_ENABLED))
+			.and(after == null ? DSL.noCondition() : SAVED_ROUTES.ID.gt(after))
+			.orderBy(SAVED_ROUTES.ID)
+			.limit(limit)
+			.fetch(SavedRouteStore::view);
+	}
+
 	private static Condition possible(Instant from, Instant to) {
 		LocalDate first = LocalDate.ofInstant(from, TimeConfig.ADDIS_ABABA);
 		LocalDate last = LocalDate.ofInstant(to, TimeConfig.ADDIS_ABABA);

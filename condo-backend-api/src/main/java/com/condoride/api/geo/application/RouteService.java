@@ -1,6 +1,7 @@
 package com.condoride.api.geo.application;
 
 import java.time.Clock;
+import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalTime;
@@ -322,7 +323,7 @@ public class RouteService {
 
 	/** Replaces the weekly service windows (Addis Ababa wall-clock time). */
 	public List<ServiceWindow> replaceServiceWindows(Actor actor, UUID id, List<ServiceWindowInput> input) {
-		List<Window> windows = parseWindows(input);
+		List<RouteCatalog.Window> windows = windows(input, "");
 		Instant now = clock.instant();
 		return tx.execute(status -> {
 			routes.lock(id).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
@@ -330,7 +331,7 @@ public class RouteService {
 			List<RouteServiceWindowsRecord> rows = windows.stream()
 				.map(w -> routes.newServiceWindowRecord()
 					.setRouteId(id)
-					.setWeekday((short) w.weekday())
+					.setWeekday((short) w.day().getValue())
 					.setStartsAt(w.start())
 					.setEndsAt(w.end()))
 				.toList();
@@ -421,19 +422,24 @@ public class RouteService {
 		}
 	}
 
-	private static List<Window> parseWindows(List<ServiceWindowInput> input) {
+	/**
+	 * Times of the week in order, none overlapping another on its day.
+	 *
+	 * @param field where the list is in the request; empty when it is the request
+	 */
+	static List<RouteCatalog.Window> windows(List<ServiceWindowInput> input, String field) {
 		FieldErrors errors = new FieldErrors();
 		List<Window> windows = new ArrayList<>();
 		for (int i = 0; i < input.size(); i++) {
 			ServiceWindowInput window = input.get(i);
 			if (window == null) {
-				errors.add("[" + i + "]", "must not be null");
+				errors.add(field + "[" + i + "]", "must not be null");
 				continue;
 			}
 			LocalTime start = LocalTime.parse(window.start(), HH_MM);
 			LocalTime end = LocalTime.parse(window.end(), HH_MM);
 			if (!end.isAfter(start)) {
-				errors.add("[" + i + "].end", "must be after start");
+				errors.add(field + "[" + i + "].end", "must be after start");
 				continue;
 			}
 			windows.add(new Window(i, window.weekday(), start, end));
@@ -443,11 +449,13 @@ public class RouteService {
 			Window previous = windows.get(i - 1);
 			Window current = windows.get(i);
 			if (current.weekday() == previous.weekday() && current.start().isBefore(previous.end())) {
-				errors.add("[" + current.index() + "]", "overlaps another window on the same day");
+				errors.add(field + "[" + current.index() + "]", "overlaps another window on the same day");
 			}
 		}
 		errors.throwIfAny();
-		return List.copyOf(windows);
+		return windows.stream()
+			.map(window -> new RouteCatalog.Window(DayOfWeek.of(window.weekday()), window.start(), window.end()))
+			.toList();
 	}
 
 	private static void requireNotRetired(RoutesRecord route) {

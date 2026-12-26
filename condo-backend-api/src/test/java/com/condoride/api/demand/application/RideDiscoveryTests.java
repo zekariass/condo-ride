@@ -462,7 +462,7 @@ class RideDiscoveryTests {
 		}
 		int ten = queries.of(() -> ids(search(between(0, 4, 1)), 10));
 		int tenDepartures = queries.of(() -> timeline("").andExpect(jsonPath("$.length()").value(10)));
-		assertThat(ten).isEqualTo(one).isLessThanOrEqualTo(28);
+		assertThat(ten).isEqualTo(one).isLessThanOrEqualTo(30);
 		assertThat(tenDepartures).isEqualTo(oneDeparture).isLessThanOrEqualTo(21);
 	}
 
@@ -646,7 +646,7 @@ class RideDiscoveryTests {
 		assertThat(details.conditionalDeparture().committedRevenue().amountMinor()).isEqualTo(4200);
 		RideMatcher matcher = new RideMatcher(rideSearch, two, joinableRides, sections, properties, clock);
 		RideSearches withBookings = new RideSearches(matcher, punctuality, ratings, sections, walkableStops, places,
-				searches, rateLimiter, properties, json, clock);
+				routes, searches, rateLimiter, properties, json, clock);
 		var request = json.readValue("{\"criteria\":" + between(0, 4, 1) + "}", SearchCommands.SearchRequest.class);
 		assertThat(withBookings.search(passenger, request).items().getFirst().reasons()).contains("FILLS_MINIMUM");
 	}
@@ -809,6 +809,16 @@ class RideDiscoveryTests {
 		@Override
 		public Map<UUID, List<Journey>> journeys(Collection<UUID> passengerIds, Instant from, Instant to) {
 			return Map.of();
+		}
+
+		@Override
+		public Map<UUID, List<Journey>> journeysMade(Collection<UUID> passengerIds, Instant from, Instant to) {
+			return Map.of();
+		}
+
+		@Override
+		public List<PastTrip> pastTrips(UUID passengerId, Instant since, int limit) {
+			return List.of();
 		}
 
 	}

@@ -171,6 +171,21 @@ public class RoutesRecord extends UpdatableRecordImpl<RoutesRecord> {
         return (Instant) get(9);
     }
 
+    /**
+     * Setter for <code>geo.routes.own_peak_hours</code>.
+     */
+    public RoutesRecord setOwnPeakHours(Boolean value) {
+        set(10, value);
+        return this;
+    }
+
+    /**
+     * Getter for <code>geo.routes.own_peak_hours</code>.
+     */
+    public Boolean getOwnPeakHours() {
+        return (Boolean) get(10);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -194,7 +209,7 @@ public class RoutesRecord extends UpdatableRecordImpl<RoutesRecord> {
     /**
      * Create a detached, initialised RoutesRecord
      */
-    public RoutesRecord(UUID id, String code, String nameEn, String nameAm, UUID originCommunityId, String directionType, UUID reverseRouteId, String status, Instant createdAt, Instant updatedAt) {
+    public RoutesRecord(UUID id, String code, String nameEn, String nameAm, UUID originCommunityId, String directionType, UUID reverseRouteId, String status, Instant createdAt, Instant updatedAt, Boolean ownPeakHours) {
         super(Routes.ROUTES);
 
         setId(id);
@@ -207,6 +222,7 @@ public class RoutesRecord extends UpdatableRecordImpl<RoutesRecord> {
         setStatus(status);
         setCreatedAt(createdAt);
         setUpdatedAt(updatedAt);
+        setOwnPeakHours(ownPeakHours);
         resetTouchedOnNotNull();
     }
 }
