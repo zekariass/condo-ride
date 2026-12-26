@@ -5,9 +5,11 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import com.condoride.api.IntegrationTest;
+import com.condoride.api.RuleChanges;
 import com.condoride.api.demand.QueryCount;
 import com.condoride.api.demand.application.DemandFixtures.Passenger;
 import com.condoride.api.platform.security.AccessTokens;
@@ -79,6 +81,26 @@ class SmartSearchTests {
 		assertThat(path(smart)).isEqualTo("SMART_SEARCH");
 		assertThat(db.fetchValue("SELECT weights_version FROM demand.match_searches WHERE id = ?::uuid", searchId(smart)))
 			.isEqualTo(3);
+	}
+
+	@Test
+	void staffDecideWhatCountsInTheOrder() throws Exception {
+		Driver other = driver();
+		UUID onTime = demand.publish(other, ride(other, demand.route, morning(1), 3)
+			.replace(demand.route.versionId().toString(), longer().toString()));
+		UUID cheaper = demand.published(driver(), morning(1).plusSeconds(3000), 3);
+		assertThat(ids(body(demand.smart(hana, criteria, null)))).first().isEqualTo(onTime.toString());
+		try {
+			new RuleChanges(mvc, db, tokens).change("ranking", 3, Map.of("time", 5, "originWalk", 0, "destinationWalk", 0,
+					"fare", 100, "reliability", 0, "fill", 0));
+			String smart = body(demand.smart(hana, criteria, null));
+			assertThat(ids(smart)).first().isEqualTo(cheaper.toString());
+			assertThat(db.fetchValue("SELECT weights_version FROM demand.match_searches WHERE id = ?::uuid",
+					searchId(smart))).isEqualTo(4);
+		}
+		finally {
+			RuleChanges.forget(db);
+		}
 	}
 
 	@Test
@@ -281,7 +303,7 @@ class SmartSearchTests {
 			demand.published(driver(), morning(1).plusSeconds(i * 420), 3);
 		}
 		int six = queries.of(() -> demand.smart(hana, criteria, null).andExpect(jsonPath("$.items.length()").value(6)));
-		assertThat(six).isEqualTo(one).isLessThanOrEqualTo(31);
+		assertThat(six).isEqualTo(one).isLessThanOrEqualTo(32);
 	}
 
 	// ------------------------------------------------------------------------------------------------ helpers

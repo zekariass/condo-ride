@@ -162,7 +162,7 @@ public class AuditLogs extends TableImpl<AuditLogsRecord> {
 
     @Override
     public List<Index> getIndexes() {
-        return Arrays.asList(Indexes.AUDIT_LOGS_ACTOR_IDX, Indexes.AUDIT_LOGS_TARGET_IDX);
+        return Arrays.asList(Indexes.AUDIT_LOGS_ACTOR_IDX, Indexes.AUDIT_LOGS_AT_IDX, Indexes.AUDIT_LOGS_TARGET_IDX);
     }
 
     @Override

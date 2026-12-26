@@ -176,6 +176,7 @@ condoride:
     # Limits of publishing (technical design §8.1).
     publish-horizon: 30d
     turnaround-buffer: 15m
+    # The usual value; staff change it in the console.
     booking-cutoff-minutes: 10
     max-booking-cutoff-minutes: 720
     conditional-decision-before: 30m
@@ -233,6 +234,8 @@ condoride:
   booking:
     # Passenger cancellations (product requirements §13.7, values open: D-10). Every booking keeps a copy of the policy
     # it was made under; raise the version with any change. The fee applies to digital payments only.
+    # What the terms of use promise (condo-website/lib/legal; its test compares them). Staff can make it kinder in the
+    # console, never stricter: for that the terms change first. The same goes for ride.run.grace-periods.
     cancellation-policy:
       version: 1
       free-until-minutes: 60
@@ -257,6 +260,7 @@ condoride:
       code-tries: 5
       # The ride module's setting; the default only counts while it has none.
       min-pickup-lead: ${condoride.ride.en-route.min-pickup-lead:180s}
+      # The usual value, like the lead above; staff change both in the console.
       driver-response: 120s
       answer-lead: 60s
     # "Leave now" (technical design §16): so long before the pickup, besides the walk; later than "latest" it is not sent.
@@ -264,6 +268,12 @@ condoride:
       leave-buffer: 5m
       latest: 10m
       look-ahead: 3h
+  data-protection:
+    # The console shows until when a person's request about their data has to be answered, and until when the authority
+    # and the people have to know of a breach. 72 hours is the law (Proclamation 1321/2024, Arts. 43–44); the days for
+    # answering are our own choice until a lawyer confirms them (D-21).
+    answer-within-days: 30
+    tell-within: 72h
   approvals:
     # Changes that need a second person (payments §11) are given up when nobody decides in this time.
     open-for: 14d
@@ -288,7 +298,8 @@ condoride:
     max-results: 100
     searches-per-user: { max: 60, window: 1m }
     search-retention: 90d
-    # Ranking (technical design §9.5). Raise the version with every change: it is stored with each search.
+    # Ranking (technical design §9.5): the usual weights, in whole hundredths; staff change them in the console. Raise
+    # the version with every change here: it is stored with each search.
     weights: { version: 3, time: 0.25, origin-walk: 0.15, destination-walk: 0.10, fare: 0.15, reliability: 0.10, fill: 0.10 }
     # Route alerts (technical design §9.6): days ahead like condoride.ride.generation-days, or the last rides of a
     # schedule are never looked at; and how long a found ride waits for others, to become one message with them.

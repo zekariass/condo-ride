@@ -306,7 +306,7 @@ function liveOf(ride: Ride): RideLive {
   const next = Math.max(1, stops.findIndex((stop) => !stop.passed));
   const [a, b] = [stops[next - 1].location, stops[next].location];
   return {
-    rideId: ride.id, status: 'IN_PROGRESS', serverTime: iso(Date.now()), stops,
+    rideId: ride.id, status: 'IN_PROGRESS', waitMinutes: 3, serverTime: iso(Date.now()), stops,
     position: { lat: (a.lat + b.lat) / 2, lng: (a.lng + b.lng) / 2, recordedAt: iso(Date.now() - 4_000), stale: false },
   };
 }

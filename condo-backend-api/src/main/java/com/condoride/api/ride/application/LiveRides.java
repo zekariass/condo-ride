@@ -77,11 +77,13 @@ public class LiveRides implements RideTopicAccess {
 
 	private final RideRunProperties run;
 
+	private final RideRules rules;
+
 	private final Clock clock;
 
 	LiveRides(RideStore rides, RunningRides running, RidePassengers passengers, RouteCatalog routes,
 			PlaceCatalog places, Vehicles vehicles, DriverNames drivers, RateLimiter limiter, RideRunProperties run,
-			Clock clock) {
+			RideRules rules, Clock clock) {
 		this.rides = rides;
 		this.running = running;
 		this.passengers = passengers;
@@ -91,6 +93,7 @@ public class LiveRides implements RideTopicAccess {
 		this.drivers = drivers;
 		this.limiter = limiter;
 		this.run = run;
+		this.rules = rules;
 		this.clock = clock;
 	}
 
@@ -110,13 +113,14 @@ public class LiveRides implements RideTopicAccess {
 			.filter(row -> mayFollow(row, userId))
 			.orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
 		RideStatus status = RideStatus.valueOf(ride.getStatus());
+		int waitMinutes = (int) rules.waiting().apply(ride.getVehicleCategoryCode()).toMinutes();
 		if (ENDED.contains(status)) {
-			return new RideLive(rideId, status, ride.getStartedAt(), null, List.of(), clock.instant());
+			return new RideLive(rideId, status, ride.getStartedAt(), null, List.of(), waitMinutes, clock.instant());
 		}
 		Progress progress = running.estimates(List.of(ride)).get(rideId).progress();
 		return new RideLive(rideId, status, ride.getStartedAt(), LivePosition.of(progress.position()),
 				stops(progress, rides.stops(List.of(rideId)).get(rideId), stopPlaces(List.of(progress))),
-				clock.instant());
+				waitMinutes, clock.instant());
 	}
 
 	/** @param routeId with all its versions; {@code null} like the other filters for any */

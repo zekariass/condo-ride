@@ -280,6 +280,7 @@ export async function answerRun(request: Request): Promise<Response | null> {
     return json({
       rideId: ride.id,
       status: ride.status,
+      waitMinutes: GRACE / MINUTE,
       serverTime: iso(Date.now()),
       stops: stops.map((s, i) => ({
         seq: s.seq, placeId: s.placeId, nameEn: s.nameEn, nameAm: s.nameAm, plannedAt: s.plannedDepartureAt, location: { lat: PLACES[i][4], lng: PLACES[i][5] },

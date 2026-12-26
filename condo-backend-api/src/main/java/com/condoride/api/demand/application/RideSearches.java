@@ -19,6 +19,8 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import com.condoride.api.admin.application.Rules.Values;
+import com.condoride.api.admin.application.Rules;
 import com.condoride.api.demand.application.DiscoveryViews.CandidateType;
 import com.condoride.api.demand.application.DiscoveryViews.EmptyAction;
 import com.condoride.api.demand.application.DiscoveryViews.EmptyState;
@@ -37,6 +39,7 @@ import com.condoride.api.demand.application.SearchCommands.Spot;
 import com.condoride.api.demand.application.SearchCommands.Tab;
 import com.condoride.api.demand.application.SearchCommands.Window;
 import com.condoride.api.demand.application.WalkableStops.Ends;
+import com.condoride.api.demand.domain.Ranking.Weights;
 import com.condoride.api.demand.domain.Ranking;
 import com.condoride.api.demand.domain.Ranking.Entry;
 import com.condoride.api.demand.domain.Ranking.Ranked;
@@ -73,6 +76,9 @@ import org.springframework.stereotype.Service;
 @Service
 public class RideSearches {
 
+	/** The {@link com.condoride.api.admin.application.Rule} with the weights of {@link Ranking}. */
+	static final String RANKING = "ranking";
+
 	static final int DEFAULT_LIMIT = 20;
 
 	static final Duration MAX_WINDOW = Duration.ofDays(7);
@@ -99,13 +105,15 @@ public class RideSearches {
 
 	private final DemandProperties properties;
 
+	private final Rules rules;
+
 	private final JsonMapper json;
 
 	private final Clock clock;
 
 	RideSearches(RideMatcher matcher, Punctuality punctuality, Ratings ratings, OfferedSections sections,
 			WalkableStops stops, PlaceCatalog places, RouteCatalog routes, SearchStore searches, RateLimiter rateLimiter,
-			DemandProperties properties, JsonMapper json, Clock clock) {
+			DemandProperties properties, Rules rules, JsonMapper json, Clock clock) {
 		this.matcher = matcher;
 		this.punctuality = punctuality;
 		this.ratings = ratings;
@@ -116,6 +124,7 @@ public class RideSearches {
 		this.searches = searches;
 		this.rateLimiter = rateLimiter;
 		this.properties = properties;
+		this.rules = rules;
 		this.json = json;
 		this.clock = clock;
 	}
@@ -195,20 +204,27 @@ public class RideSearches {
 		Wish wish = new Wish(RideMatcher.target(window), Duration.between(window.start(), window.end()).dividedBy(2),
 				maxWalk(asked.criteria()));
 		Map<UUID, Ratings.Tally> rated = ratings.tallies(drivers(matches.values()));
+		Weights weights = weights();
 		List<Ranked> order = Ranking
 			.order(matches.values().stream().map(match -> entry(match, window, starts, rated)).toList(), wish,
-					properties.weights(), searchId)
+					weights, searchId)
 			.stream()
 			.limit(properties.maxResults())
 			.toList();
 		Set<UUID> served = routes.between(ends.origins().keySet(), ends.destinations().keySet());
 		searches.insert(searchId, asked.passengerId(), asked.path(),
 				json.writeValueAsString(new Logged(asked.tab(), coarse(asked.criteria(), window))),
-				properties.weights().version(), matches.size(), json.writeValueAsString(order), served.size(),
+				weights.version(), matches.size(), json.writeValueAsString(order), served.size(),
 				clock.instant());
 		searches.insertRoutes(searchId, asked.passengerId(), served, asked.criteria().seats(), window.start(),
 				window.end());
 		return page(searchId, asked, window, order, 0, matches, starts);
+	}
+
+	private Weights weights() {
+		Values now = rules.current(RANKING);
+		return new Weights(now.version(), now.get("time"), now.get("originWalk"), now.get("destinationWalk"),
+				now.get("fare"), now.get("reliability"), now.get("fill"));
 	}
 
 	private SearchPage nextPage(Asked asked, String cursor) {

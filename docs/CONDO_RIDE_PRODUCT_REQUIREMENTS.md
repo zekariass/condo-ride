@@ -812,8 +812,8 @@ A web console with role-based, audited access:
 12. **Rewards and campaigns** — programmes, budgets, progress, awards, waivers, directional campaigns and expenditure against contribution margin.
 13. **Support and safety** — questions and reports with the conversation, notes for colleagues and who takes care of them; calls for help (SOS).
 14. **Analytics** — directional demand, supply, occupancy (overall and peak-hour), repeat usage, driver supply, revenue, incentive cost and unmatched demand.
-15. **Configuration** — feature flags, platform limits, fare tables, matching weights, departure policies, providers and notification templates.
-16. **Regulatory reporting** — exports for the Transport Bureau and Ministry data-sharing obligations; driver earnings exports; data-protection request log and breach register (REG-08). *The exports are built (M7d); the log and the register are not yet.*
+15. **Configuration** — feature flags, platform limits, fare tables, matching weights, departure policies, providers and notification templates. *Staff can change prices, commission, limits, rewards, and the rules for cancelling, waiting, joining, booking times and ranking (M7f); what the terms of use promise can only become kinder. Providers and message texts still need a deployment.*
+16. **Regulatory reporting** — exports for the Transport Bureau and Ministry data-sharing obligations; driver earnings exports; data-protection request log and breach register (REG-08). *Built (M7d, M7f).*
 
 Manual financial changes require a reason and, above a configured amount, dual approval. Admins can never overwrite a balance; all changes are ledger entries. **[AGREED]**
 

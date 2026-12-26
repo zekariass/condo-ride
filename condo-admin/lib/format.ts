@@ -47,6 +47,14 @@ export function formatAddisTime(iso: string): string {
   return Number.isNaN(d.getTime()) ? iso : timeOnly.format(d);
 }
 
+const timeWithSeconds = new Intl.DateTimeFormat("en-GB", { timeZone: ADDIS_TZ, hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+
+/** "09:30:14" in Addis Ababa time. */
+export function formatAddisSeconds(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : timeWithSeconds.format(d);
+}
+
 export function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase() || "?";

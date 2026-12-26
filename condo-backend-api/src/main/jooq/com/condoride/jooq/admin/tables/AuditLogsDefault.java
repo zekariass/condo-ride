@@ -162,7 +162,7 @@ public class AuditLogsDefault extends TableImpl<AuditLogsDefaultRecord> {
 
     @Override
     public List<Index> getIndexes() {
-        return Arrays.asList(Indexes.AUDIT_LOGS_DEFAULT_ACTOR_ID_AT_IDX, Indexes.AUDIT_LOGS_DEFAULT_TARGET_TYPE_TARGET_ID_AT_IDX);
+        return Arrays.asList(Indexes.AUDIT_LOGS_DEFAULT_ACTOR_ID_AT_IDX, Indexes.AUDIT_LOGS_DEFAULT_AT_ID_IDX, Indexes.AUDIT_LOGS_DEFAULT_TARGET_TYPE_TARGET_ID_AT_IDX);
     }
 
     @Override

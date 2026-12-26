@@ -274,6 +274,95 @@
         "tags" : [ "Admin: approvals" ]
       }
     },
+    "/admin/v1/audit-logs" : {
+      "get" : {
+        "operationId" : "adminListAuditLogs",
+        "parameters" : [ {
+          "description" : "An action, or the words it starts with: DRIVER, DRIVER_DOCUMENT",
+          "in" : "query",
+          "name" : "action",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0,
+            "pattern" : "[A-Z]+(_[A-Z]+)*"
+          }
+        }, {
+          "in" : "query",
+          "name" : "actorId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "targetType",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        }, {
+          "in" : "query",
+          "name" : "targetId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        }, {
+          "description" : "Days in Addis Ababa, both included",
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CursorPageAuditEntry"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "The audit log, newest first",
+        "tags" : [ "Admin: settings" ]
+      }
+    },
     "/admin/v1/auth/login" : {
       "post" : {
         "operationId" : "staffLogin",
@@ -1047,6 +1136,249 @@
         },
         "summary" : "Change a community; absent fields stay as they are",
         "tags" : [ "Admin: geography" ]
+      }
+    },
+    "/admin/v1/data-breaches" : {
+      "get" : {
+        "operationId" : "adminListDataBreaches",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CursorPageDataBreach"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "The register of breaches, newest first",
+        "tags" : [ "Admin: data protection" ]
+      },
+      "post" : {
+        "operationId" : "adminAddDataBreach",
+        "parameters" : [ {
+          "description" : "One key per intended action; send the same key when repeating a request.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 16,
+            "pattern" : "^[A-Za-z0-9-]+$"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DataBreachEntry"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DataBreach"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Writes a breach down",
+        "tags" : [ "Admin: data protection" ]
+      }
+    },
+    "/admin/v1/data-breaches/{id}" : {
+      "put" : {
+        "operationId" : "adminChangeDataBreach",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DataBreachChange"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DataBreach"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Replaces the entry; close: for good, and only when measures, authority and people are filled in. INVALID_STATE when it was changed since version",
+        "tags" : [ "Admin: data protection" ]
+      }
+    },
+    "/admin/v1/data-requests" : {
+      "get" : {
+        "operationId" : "adminListDataRequests",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "open",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : true
+          }
+        }, {
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CursorPageDataRequest"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "What people asked about their data. open: the most urgent first; otherwise those answered, newest first",
+        "tags" : [ "Admin: data protection" ]
+      },
+      "post" : {
+        "operationId" : "adminAddDataRequest",
+        "parameters" : [ {
+          "description" : "One key per intended action; send the same key when repeating a request.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 16,
+            "pattern" : "^[A-Za-z0-9-]+$"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewDataRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DataRequest"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Writes a request down",
+        "tags" : [ "Admin: data protection" ]
+      }
+    },
+    "/admin/v1/data-requests/{id}/answer" : {
+      "post" : {
+        "operationId" : "adminAnswerDataRequest",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "One key per intended action; send the same key when repeating a request.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 16,
+            "pattern" : "^[A-Za-z0-9-]+$"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DataRequestAnswer"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DataRequest"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "OPEN → DONE or REFUSED, for good",
+        "tags" : [ "Admin: data protection" ]
       }
     },
     "/admin/v1/demand/peak" : {
@@ -3920,6 +4252,95 @@
         },
         "summary" : "New immutable version from ordered locations; routed, with offsets along the line",
         "tags" : [ "Admin: routes" ]
+      }
+    },
+    "/admin/v1/rules" : {
+      "get" : {
+        "operationId" : "adminListRules",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Rule"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "All rules with what counts now, the usual values and the limits",
+        "tags" : [ "Admin: settings" ]
+      }
+    },
+    "/admin/v1/rules/{key}" : {
+      "put" : {
+        "operationId" : "adminChangeRule",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "key",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RuleChange"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Rule"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Counts at once. Bookings already made keep their cancellation policy. INVALID_STATE when somebody else changed the rule since version",
+        "tags" : [ "Admin: settings" ]
+      }
+    },
+    "/admin/v1/rules/{key}/versions" : {
+      "get" : {
+        "operationId" : "adminListRuleVersions",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "key",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/RuleVersion"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Changes of one rule, newest first, at most 50",
+        "tags" : [ "Admin: settings" ]
       }
     },
     "/admin/v1/staff" : {
@@ -8628,6 +9049,65 @@
         },
         "required" : [ "version" ]
       },
+      "AuditEntry" : {
+        "type" : "object",
+        "properties" : {
+          "action" : {
+            "type" : "string"
+          },
+          "actor" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/StaffReference"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "actorRole" : {
+            "type" : [ "string", "null" ]
+          },
+          "actorType" : {
+            "type" : "string",
+            "enum" : [ "STAFF", "USER", "SYSTEM" ]
+          },
+          "after" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/JsonNode"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "before" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/JsonNode"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "correlationId" : {
+            "type" : [ "string", "null" ]
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "ip" : {
+            "type" : [ "string", "null" ]
+          },
+          "reason" : {
+            "type" : [ "string", "null" ]
+          },
+          "targetId" : {
+            "type" : [ "string", "null" ]
+          },
+          "targetType" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "action", "actorType", "at", "id" ]
+      },
       "BoardingCode" : {
         "type" : "object",
         "properties" : {
@@ -9561,6 +10041,21 @@
         },
         "required" : [ "items", "nextCursor" ]
       },
+      "CursorPageAuditEntry" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AuditEntry"
+            }
+          },
+          "nextCursor" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "items", "nextCursor" ]
+      },
       "CursorPageBooking" : {
         "type" : "object",
         "properties" : {
@@ -9583,6 +10078,36 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/CashPosition"
+            }
+          },
+          "nextCursor" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "items", "nextCursor" ]
+      },
+      "CursorPageDataBreach" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DataBreach"
+            }
+          },
+          "nextCursor" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "items", "nextCursor" ]
+      },
+      "CursorPageDataRequest" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DataRequest"
             }
           },
           "nextCursor" : {
@@ -9807,6 +10332,199 @@
           }
         },
         "required" : [ "at", "before", "comparedWith", "date", "now" ]
+      },
+      "DataBreach" : {
+        "type" : "object",
+        "properties" : {
+          "affected" : {
+            "type" : "string"
+          },
+          "authorityNotTold" : {
+            "type" : [ "string", "null" ]
+          },
+          "authorityToldAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "closedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "closedBy" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/StaffReference"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "createdBy" : {
+            "$ref" : "#/components/schemas/StaffReference"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "knownSince" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "measures" : {
+            "type" : [ "string", "null" ]
+          },
+          "peopleNotTold" : {
+            "type" : [ "string", "null" ]
+          },
+          "peopleToldAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "tellBy" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "whatHappened" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "affected", "createdAt", "createdBy", "id", "knownSince", "tellBy", "version", "whatHappened" ]
+      },
+      "DataBreachChange" : {
+        "type" : "object",
+        "properties" : {
+          "close" : {
+            "type" : "boolean"
+          },
+          "entry" : {
+            "$ref" : "#/components/schemas/DataBreachEntry"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "close", "entry", "version" ]
+      },
+      "DataBreachEntry" : {
+        "type" : "object",
+        "properties" : {
+          "affected" : {
+            "type" : "string",
+            "description" : "Which data, and of how many people",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
+          "authorityNotTold" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "authorityToldAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "knownSince" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "measures" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 2000,
+            "minLength" : 0
+          },
+          "peopleNotTold" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "peopleToldAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "whatHappened" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "affected", "knownSince", "whatHappened" ]
+      },
+      "DataRequest" : {
+        "type" : "object",
+        "properties" : {
+          "caseCode" : {
+            "type" : [ "string", "null" ]
+          },
+          "closedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "closedBy" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/StaffReference"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "createdBy" : {
+            "$ref" : "#/components/schemas/StaffReference"
+          },
+          "dueOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "COPY", "CORRECTION", "DELETION", "OBJECTION", "OTHER" ]
+          },
+          "outcome" : {
+            "type" : [ "string", "null" ],
+            "description" : "What was done, or why not"
+          },
+          "receivedOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "OPEN", "DONE", "REFUSED" ]
+          },
+          "summary" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "createdAt", "createdBy", "dueOn", "id", "kind", "receivedOn", "status", "summary" ]
+      },
+      "DataRequestAnswer" : {
+        "type" : "object",
+        "properties" : {
+          "outcome" : {
+            "type" : "string",
+            "description" : "What was done, or why not",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "DONE", "REFUSED" ]
+          }
+        },
+        "required" : [ "outcome", "status" ]
       },
       "DemandEarningsEstimate" : {
         "type" : "object",
@@ -11978,6 +12696,7 @@
         },
         "required" : [ "items", "serverTime" ]
       },
+      "JsonNode" : { },
       "LatLng" : {
         "type" : "object",
         "description" : "WGS 84 point",
@@ -12446,6 +13165,33 @@
           }
         },
         "required" : [ "centroid", "nameAm", "nameEn", "slug" ]
+      },
+      "NewDataRequest" : {
+        "type" : "object",
+        "properties" : {
+          "caseCode" : {
+            "type" : [ "string", "null" ],
+            "description" : "Of the support request, when it came that way",
+            "example" : "SC-7F2KD",
+            "pattern" : "SC-[A-Z0-9]{5}"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "COPY", "CORRECTION", "DELETION", "OBJECTION", "OTHER" ]
+          },
+          "receivedOn" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "A day in Addis Ababa, not in the future"
+          },
+          "summary" : {
+            "type" : "string",
+            "description" : "Without phone and ID numbers",
+            "maxLength" : 500,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "kind", "receivedOn", "summary" ]
       },
       "NewFareQuote" : {
         "type" : "object",
@@ -15280,9 +16026,13 @@
             "items" : {
               "$ref" : "#/components/schemas/LiveStop"
             }
+          },
+          "waitMinutes" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         },
-        "required" : [ "rideId", "serverTime", "status", "stops" ]
+        "required" : [ "rideId", "serverTime", "status", "stops", "waitMinutes" ]
       },
       "RideManifest" : {
         "type" : "object",
@@ -16376,6 +17126,118 @@
           }
         },
         "required" : [ "distanceM", "effectiveFrom", "id", "routingSource", "typicalDurationS", "version" ]
+      },
+      "Rule" : {
+        "type" : "object",
+        "properties" : {
+          "changedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "changedBy" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/StaffReference"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "key" : {
+            "type" : "string",
+            "description" : "cancellation, waiting, booking_times, joining or ranking; more can follow"
+          },
+          "reason" : {
+            "type" : [ "string", "null" ]
+          },
+          "values" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RuleValue"
+            }
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "key", "values", "version" ]
+      },
+      "RuleChange" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 5
+          },
+          "values" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "reason", "values", "version" ]
+      },
+      "RuleValue" : {
+        "type" : "object",
+        "properties" : {
+          "max" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "min" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "unit" : {
+            "type" : "string",
+            "enum" : [ "MINUTES", "SECONDS", "PERCENT", "POINTS", "SWITCH" ]
+          },
+          "usual" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "value" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "max", "min", "name", "unit", "usual", "value" ]
+      },
+      "RuleVersion" : {
+        "type" : "object",
+        "properties" : {
+          "changedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "changedBy" : {
+            "$ref" : "#/components/schemas/StaffReference"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "values" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "changedAt", "changedBy", "reason", "values", "version" ]
       },
       "SavedRoute" : {
         "type" : "object",

@@ -34,6 +34,8 @@ final class RunEstimates {
 
 	private final RideRunProperties run;
 
+	private final Duration wait;
+
 	private final Instant now;
 
 	private final boolean fresh;
@@ -45,15 +47,17 @@ final class RunEstimates {
 	 * @param served the stops where this ride collects or drops off
 	 * @param firstPickupSeq where the ride starts
 	 * @param position {@code null} when none is known
+	 * @param wait how long the driver waits at a stop for missing passengers
 	 */
 	RunEstimates(RidesRecord ride, List<RideStopsRecord> stops, Set<Integer> served, int firstPickupSeq,
-			RidePositionsRecord position, RideRunProperties run, EnRouteProperties enRoute, Instant now) {
+			RidePositionsRecord position, RideRunProperties run, Duration wait, EnRouteProperties enRoute, Instant now) {
 		this.ride = ride;
 		this.status = RideStatus.valueOf(ride.getStatus());
 		this.stops = stops;
 		this.served = served;
 		this.position = position;
 		this.run = run;
+		this.wait = wait;
 		this.now = now;
 		this.fresh = position != null && !position.getRecordedAt().isBefore(now.minus(enRoute.maxLocationAge()));
 		this.firstPickup = stops.stream().filter(stop -> stop.getSeq() == firstPickupSeq).findFirst().orElseThrow();
@@ -111,7 +115,7 @@ final class RunEstimates {
 	private Instant waitsUntil(RideStopsRecord stop) {
 		return stop.getArrivedAt() == null ? null
 				: notBefore(stop.getPlannedDepartureAt(), stop.getArrivedAt())
-					.plus(run.gracePeriod(ride.getVehicleCategoryCode()));
+					.plus(wait);
 	}
 
 	/** Arrival times by stop from the last driving times; empty when there is no fresh position to go by. */

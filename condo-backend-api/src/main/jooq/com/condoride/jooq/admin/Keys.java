@@ -7,11 +7,17 @@ package com.condoride.jooq.admin;
 import com.condoride.jooq.admin.tables.ApprovalRequests;
 import com.condoride.jooq.admin.tables.AuditLogs;
 import com.condoride.jooq.admin.tables.AuditLogsDefault;
+import com.condoride.jooq.admin.tables.DataBreaches;
+import com.condoride.jooq.admin.tables.DataRequests;
 import com.condoride.jooq.admin.tables.FeatureFlags;
+import com.condoride.jooq.admin.tables.PolicySettings;
 import com.condoride.jooq.admin.tables.records.ApprovalRequestsRecord;
 import com.condoride.jooq.admin.tables.records.AuditLogsDefaultRecord;
 import com.condoride.jooq.admin.tables.records.AuditLogsRecord;
+import com.condoride.jooq.admin.tables.records.DataBreachesRecord;
+import com.condoride.jooq.admin.tables.records.DataRequestsRecord;
 import com.condoride.jooq.admin.tables.records.FeatureFlagsRecord;
+import com.condoride.jooq.admin.tables.records.PolicySettingsRecord;
 import com.condoride.jooq.identity.tables.StaffUsers;
 import com.condoride.jooq.identity.tables.records.StaffUsersRecord;
 
@@ -37,7 +43,11 @@ public class Keys {
     public static final UniqueKey<ApprovalRequestsRecord> APPROVAL_REQUESTS_PKEY = Internal.createUniqueKey(ApprovalRequests.APPROVAL_REQUESTS, DSL.name("approval_requests_pkey"), new TableField[] { ApprovalRequests.APPROVAL_REQUESTS.ID }, true);
     public static final UniqueKey<AuditLogsRecord> AUDIT_LOGS_PKEY = Internal.createUniqueKey(AuditLogs.AUDIT_LOGS, DSL.name("audit_logs_pkey"), new TableField[] { AuditLogs.AUDIT_LOGS.ID, AuditLogs.AUDIT_LOGS.AT }, true);
     public static final UniqueKey<AuditLogsDefaultRecord> AUDIT_LOGS_DEFAULT_PKEY = Internal.createUniqueKey(AuditLogsDefault.AUDIT_LOGS_DEFAULT, DSL.name("audit_logs_default_pkey"), new TableField[] { AuditLogsDefault.AUDIT_LOGS_DEFAULT.ID, AuditLogsDefault.AUDIT_LOGS_DEFAULT.AT }, true);
+    public static final UniqueKey<DataBreachesRecord> DATA_BREACHES_PKEY = Internal.createUniqueKey(DataBreaches.DATA_BREACHES, DSL.name("data_breaches_pkey"), new TableField[] { DataBreaches.DATA_BREACHES.ID }, true);
+    public static final UniqueKey<DataRequestsRecord> DATA_REQUESTS_PKEY = Internal.createUniqueKey(DataRequests.DATA_REQUESTS, DSL.name("data_requests_pkey"), new TableField[] { DataRequests.DATA_REQUESTS.ID }, true);
     public static final UniqueKey<FeatureFlagsRecord> FEATURE_FLAGS_PKEY = Internal.createUniqueKey(FeatureFlags.FEATURE_FLAGS, DSL.name("feature_flags_pkey"), new TableField[] { FeatureFlags.FEATURE_FLAGS.KEY }, true);
+    public static final UniqueKey<PolicySettingsRecord> POLICY_SETTINGS_PKEY = Internal.createUniqueKey(PolicySettings.POLICY_SETTINGS, DSL.name("policy_settings_pkey"), new TableField[] { PolicySettings.POLICY_SETTINGS.ID }, true);
+    public static final UniqueKey<PolicySettingsRecord> POLICY_SETTINGS_VERSION_KEY = Internal.createUniqueKey(PolicySettings.POLICY_SETTINGS, DSL.name("policy_settings_version_key"), new TableField[] { PolicySettings.POLICY_SETTINGS.KEY, PolicySettings.POLICY_SETTINGS.VERSION }, true);
 
     // -------------------------------------------------------------------------
     // FOREIGN KEY definitions
@@ -45,4 +55,9 @@ public class Keys {
 
     public static final ForeignKey<ApprovalRequestsRecord, StaffUsersRecord> APPROVAL_REQUESTS__APPROVAL_REQUESTS_DECIDED_BY_FKEY = Internal.createForeignKey(ApprovalRequests.APPROVAL_REQUESTS, DSL.name("approval_requests_decided_by_fkey"), new TableField[] { ApprovalRequests.APPROVAL_REQUESTS.DECIDED_BY }, com.condoride.jooq.identity.Keys.STAFF_USERS_PKEY, new TableField[] { StaffUsers.STAFF_USERS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<ApprovalRequestsRecord, StaffUsersRecord> APPROVAL_REQUESTS__APPROVAL_REQUESTS_REQUESTED_BY_FKEY = Internal.createForeignKey(ApprovalRequests.APPROVAL_REQUESTS, DSL.name("approval_requests_requested_by_fkey"), new TableField[] { ApprovalRequests.APPROVAL_REQUESTS.REQUESTED_BY }, com.condoride.jooq.identity.Keys.STAFF_USERS_PKEY, new TableField[] { StaffUsers.STAFF_USERS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<DataBreachesRecord, StaffUsersRecord> DATA_BREACHES__DATA_BREACHES_CLOSED_BY_FKEY = Internal.createForeignKey(DataBreaches.DATA_BREACHES, DSL.name("data_breaches_closed_by_fkey"), new TableField[] { DataBreaches.DATA_BREACHES.CLOSED_BY }, com.condoride.jooq.identity.Keys.STAFF_USERS_PKEY, new TableField[] { StaffUsers.STAFF_USERS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<DataBreachesRecord, StaffUsersRecord> DATA_BREACHES__DATA_BREACHES_CREATED_BY_FKEY = Internal.createForeignKey(DataBreaches.DATA_BREACHES, DSL.name("data_breaches_created_by_fkey"), new TableField[] { DataBreaches.DATA_BREACHES.CREATED_BY }, com.condoride.jooq.identity.Keys.STAFF_USERS_PKEY, new TableField[] { StaffUsers.STAFF_USERS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<DataRequestsRecord, StaffUsersRecord> DATA_REQUESTS__DATA_REQUESTS_CLOSED_BY_FKEY = Internal.createForeignKey(DataRequests.DATA_REQUESTS, DSL.name("data_requests_closed_by_fkey"), new TableField[] { DataRequests.DATA_REQUESTS.CLOSED_BY }, com.condoride.jooq.identity.Keys.STAFF_USERS_PKEY, new TableField[] { StaffUsers.STAFF_USERS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<DataRequestsRecord, StaffUsersRecord> DATA_REQUESTS__DATA_REQUESTS_CREATED_BY_FKEY = Internal.createForeignKey(DataRequests.DATA_REQUESTS, DSL.name("data_requests_created_by_fkey"), new TableField[] { DataRequests.DATA_REQUESTS.CREATED_BY }, com.condoride.jooq.identity.Keys.STAFF_USERS_PKEY, new TableField[] { StaffUsers.STAFF_USERS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<PolicySettingsRecord, StaffUsersRecord> POLICY_SETTINGS__POLICY_SETTINGS_STAFF_FKEY = Internal.createForeignKey(PolicySettings.POLICY_SETTINGS, DSL.name("policy_settings_staff_fkey"), new TableField[] { PolicySettings.POLICY_SETTINGS.CREATED_BY }, com.condoride.jooq.identity.Keys.STAFF_USERS_PKEY, new TableField[] { StaffUsers.STAFF_USERS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
 }

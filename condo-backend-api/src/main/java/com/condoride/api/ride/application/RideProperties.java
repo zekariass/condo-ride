@@ -14,7 +14,8 @@ import org.springframework.validation.annotation.Validated;
  *
  * @param publishHorizon how far ahead a ride may depart
  * @param turnaroundBuffer free time a driver and a vehicle need between a planned arrival and the next departure
- * @param bookingCutoffMinutes default: advance booking closes this long before departure
+ * @param bookingCutoffMinutes usual default, which staff can change ({@link RideRules}): advance booking closes this long
+ * before departure
  * @param maxBookingCutoffMinutes the longest cutoff a driver may choose
  * @param conditionalDecisionBefore default: a conditional departure is decided this long before departure
  * @param generationDays recurring schedules get their rides this many days ahead

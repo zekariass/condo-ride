@@ -1,7 +1,12 @@
 package com.condoride.api.booking.application;
 
+import java.util.List;
 import java.util.TimeZone;
 
+import com.condoride.api.admin.application.Rule.Field;
+import com.condoride.api.admin.application.Rule.Unit;
+import com.condoride.api.admin.application.Rule;
+import com.condoride.api.booking.application.BookingProperties.CancellationPolicy;
 import com.condoride.api.platform.time.TimeConfig;
 import com.condoride.api.platform.time.Tomorrow;
 import org.quartz.CronScheduleBuilder;
@@ -16,6 +21,26 @@ import org.springframework.context.annotation.Configuration;
 
 @Configuration(proxyBeanMethods = false)
 class BookingConfig {
+
+	/** The usual policy is what the terms of use promise, so a change can only be kinder. */
+	@Bean
+	Rule cancellationRule(BookingProperties properties) {
+		CancellationPolicy usual = properties.cancellationPolicy();
+		return new Rule(CancellationTerms.RULE, usual.version(),
+				List.of(new Field("freeUntilMinutes", Unit.MINUTES, usual.freeUntilMinutes(), 0, usual.freeUntilMinutes()),
+						new Field("feePercent", Unit.PERCENT, usual.feePercent(), 0, usual.feePercent())));
+	}
+
+	/** The driver answers {@code answer-lead} before the pickup, so the pickup has to be further away than that. */
+	@Bean
+	Rule joiningRule(RunProperties run) {
+		int answerLead = (int) run.answerLead().toSeconds();
+		return new Rule(JoiningRules.RULE, 1,
+				List.of(Field.onOff("allowed", true),
+						new Field("driverResponseSeconds", Unit.SECONDS, (int) run.driverResponse().toSeconds(), 30, 300),
+						new Field("minPickupLeadSeconds", Unit.SECONDS, (int) run.minPickupLead().toSeconds(),
+								answerLead + 60, 1800)));
+	}
 
 	@Bean
 	JobDetail holdExpiryJob() {

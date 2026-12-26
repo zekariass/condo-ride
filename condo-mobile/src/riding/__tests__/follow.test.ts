@@ -36,7 +36,7 @@ function live({ gone = 1, here, eta = 0, seen = 0, status = 'IN_PROGRESS', answe
     };
   });
   return {
-    rideId: 'r', status, serverTime: at(-answered), stops,
+    rideId: 'r', status, waitMinutes: 3, serverTime: at(-answered), stops,
     ...(seen === null ? {} : { position: { lat: 9, lng: 38 + (gone + position) / 100, recordedAt: at(-seen), stale: seen > 1 } }),
   };
 }
@@ -83,6 +83,11 @@ it('knows when it should have come and nothing says where it is', () => {
 it('waits at the stop until the time the server says', () => {
   const view = followRide(booking(), live({ gone: 2, here: 3 }), NOW);
   expect(view).toMatchObject({ phase: 'waiting', waitsUntil: at(2), stopsAway: null, approximate: false, vehicle: { afterSeq: 3, share: 0, old: false } });
+});
+
+it('says how long the driver waits, as staff have decided', () => {
+  expect(followRide(booking(), { ...live(), waitMinutes: 7 }, NOW).graceMinutes).toBe(7);
+  expect(followRide(booking(), undefined, NOW).graceMinutes).toBe(3);
 });
 
 it('does not take a departure without a check-in for being on board', () => {

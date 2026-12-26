@@ -97,7 +97,7 @@ Every state-changing endpoint marked **(I)** requires the `Idempotency-Key: <uui
 | GET/POST/DELETE | `/v1/me/saved-places` | Saved places |
 | GET/POST | `/v1/me/saved-routes`, GET/PATCH/DELETE `/v1/me/saved-routes/{id}` | Saved routes and **route alerts** (§3.4) |
 | POST | `/v1/me/consents` | Record consent grants and withdrawals. A `TERMS` or `PRIVACY` grant must name the current document version (`/v1/app-config` `policies`), else `VALIDATION_FAILED` with `errors[{field: "grants[i].documentVersion"}]` |
-| POST | `/v1/me/data-export`, `/v1/me/deletion-request` | Data subject rights |
+| POST | `/v1/me/data-export`, `/v1/me/deletion-request` | Data subject rights. **Not built yet**: people ask through support, and staff keep the log (§2.9.16) |
 | GET | `/dev/v1/sms-inbox?phone=` | **Local and test only** (`condoride.sms.provider=dev-inbox`; the application refuses to start with it unless the `local` or `test` profile is active, and the path is public only while the inbox exists). The last SMS sent to a number, so sign-in can be exercised without an SMS aggregator. Not in the OpenAPI document |
 | GET | `/v1/app-config` | Public, cacheable for 5 minutes. `minSupportedVersion`, `latestVersion`, `languages` (`am`, `en`), `defaultLanguage` (`am`), `features` (client-visible flags only, `{key: boolean}`), `policies` (`termsVersion`, `privacyVersion`), `websiteUrl` (where the terms and the privacy policy are: `{websiteUrl}/{am\|en}/terms` and `/privacy`), `emergencyNumbers` (`[{key, number}]`) |
 
@@ -131,7 +131,7 @@ Shapes: bilingual names are `nameEn` / `nameAm`; points are `{lat, lng}`; route 
 | GET | `/v1/rides/{rideId}/live` | **Follow a ride** → RideLive. For its driver and for passengers with an active booking on it; `NOT_FOUND` for everybody else. 60 per user and minute |
 | GET | `/v1/me/usual-ride` | **Quick rebook**: a ride like the passenger's last ones, on the next day that fits (§3.16). Books nothing |
 
-**RideLive** = `{rideId, status, startedAt?, position?: {lat, lng, headingDeg?, recordedAt, stale}, stops:[{seq, placeId, nameEn, nameAm, location, plannedAt, eta?, approximate, arrivedAt?, departedAt?, passed, waitsUntil?}], serverTime}`.
+**RideLive** = `{rideId, status, startedAt?, position?: {lat, lng, headingDeg?, recordedAt, stale}, stops:[{seq, placeId, nameEn, nameAm, location, plannedAt, eta?, approximate, arrivedAt?, departedAt?, passed, waitsUntil?}], waitMinutes, serverTime}`. `waitMinutes`: how long the driver waits at a pickup, as staff have set it for the vehicle category (§2.9.14); the driver's phone counts with it while it has no network.
 
 - `position` is there from `READY_TO_DEPART` until the ride ends. `stale`: older than 60 seconds.
 - `eta` is absent once the vehicle has arrived or passed. `approximate`: the planned time (shifted by the known delay) or straight lines instead of roads.
@@ -308,14 +308,14 @@ There is no endpoint for the way back from a payment: the website's page `/payme
 
 **Resources** (later milestones):
 
-- **Operations:** `communities`, `places` (including the hub compliance check), `pickup-zones`, `routes` and versions/locations, reverse-route links, `directional-pricing-rules`, `policies`, `feature-flags`, `notification-templates`.
+- **Operations:** `communities`, `places` (including the hub compliance check), `pickup-zones`, `routes` and versions/locations, reverse-route links, `directional-pricing-rules`, `feature-flags`, `notification-templates`. Rules such as cancellation and waiting times: §2.9.14.
 - **Passengers:** `passengers` (restrict, unrestrict). Drivers: §2.9.2. Staff: §2.9.3. Vehicles: §2.9.4. Fares and commission: §2.9.5.
 - **Rides:** reading: §2.9.6. `rides` (cancel, complete-on-behalf with evidence), `bookings` (including segment allocations and en-route participation tracking).
 - **Finance:** cash commission: §2.9.8. `payments`, `refunds` (create, approve, record manual), `payouts` (batches, approve), `ledger/journals` (read; manual journal via approval), `reconciliation` (runs, exceptions, resolve).
 - **Finance checks (M4):** `GET /admin/v1/finance/checks` (FINANCE_OFFICER, FINANCE_APPROVER, PLATFORM_ADMIN) → `{ "lastRun"?: { "at", "ok", "findings": [{ "check", "count", "repaired" }] } }`; `POST /admin/v1/finance/checks/run` (FINANCE_OFFICER, FINANCE_APPROVER) runs them now, returns the same and is audited. Only failed checks are listed: `JOURNALS_BALANCE`, `BALANCES_MATCH_POSTINGS`, `LIABILITIES_MATCH_ALLOCATIONS`, `RECEIVABLES_MATCH_LIABILITIES`, `POSITIONS_MATCH_LIABILITIES`, `RIDES_SETTLED` (payments document §10). `repaired` is above zero for cash positions only.
 - **Rewards:** §2.9.12.
 - **Support and safety:** calls for help: §2.9.10. Requests and reports: §2.9.11.
-- **Reporting and audit:** reports and files for the authorities: §2.9.13. `audit-logs` (later). Demand and supply in peak hours, unmet alerts: §2.9.9. Approvals: §2.9.7.
+- **Reporting and audit:** reports and files for the authorities: §2.9.13. Audit log: §2.9.15. Data protection: §2.9.16. Demand and supply in peak hours, unmet alerts: §2.9.9. Approvals: §2.9.7.
 
 Every admin mutation writes to `admin.audit_logs`. Endpoints that need a second person change nothing: they create an approval request and return it with `202` (§2.9.7).
 
@@ -647,6 +647,56 @@ Reports hold numbers only, never who travelled. A trip belongs to the day and ho
 - No file holds who the passengers were, a driver's phone number or a licence number. Files are UTF-8 with a byte order mark, times have `+03:00`, money is in ETB, and a cell that a spreadsheet would run as a formula starts with `'`.
 - Each file is recorded (with its SHA-256) and audited as `EXPORT_MADE` **before** it is sent. The file itself is not kept. The endpoint has no idempotency key: repeating it makes and records another file.
 - Which fields and which format the authorities want is not agreed yet (D-01).
+
+#### 2.9.14 Rules (M7f)
+
+What the app works with and staff may change without a deployment (technical design §22). A rule is a set of whole numbers by name.
+
+| Method | Path | Roles | Response |
+|---|---|---|---|
+| GET | `/admin/v1/rules` | `PLATFORM_ADMIN`, `OPERATIONS_MANAGER` | `[Rule]` |
+| GET | `/admin/v1/rules/{key}/versions` | same | `[{version, values: {name: number}, reason, changedBy: {id, name}, changedAt}]`, the 50 newest. The usual values, which counted before the first change, are not among them |
+| PUT | `/admin/v1/rules/{key}` | `PLATFORM_ADMIN` | `{version, values: {name: number}, reason (5–500)}` → `200 Rule`. Counts at once |
+
+- **Rule** = `{key, version, values: [{name, unit, value, usual, min, max}], changedBy?, changedAt?, reason?}`; the last three are absent while the usual values count. `unit` is `MINUTES`, `SECONDS`, `PERCENT`, `POINTS` or `SWITCH` (0 or 1).
+
+| `key` | Names | Limits |
+|---|---|---|
+| `cancellation` | `freeUntilMinutes`, `feePercent` | 0 to the usual value: the terms of use promise it, so only kinder |
+| `waiting` | One per vehicle category, minutes | The usual value to 15: only longer, for the same reason |
+| `joining` | `allowed`, `driverResponseSeconds`, `minPickupLeadSeconds` | Switch; 30–300; 120–1800 |
+| `booking_times` | `cutoffMinutes`: when the driver chooses nothing | 0–720 |
+| `ranking` | `time`, `originWalk`, `destinationWalk`, `fare`, `reliability`, `fill` | 0–100, `time` at least 5. Only the relation matters |
+
+- `PUT` names every value of the rule. `VALIDATION_FAILED` names `values.<name>`, or `values` when nothing is different or a name is unknown. `INVALID_STATE` (409) when somebody changed the rule since `version`. Audited as `RULES_CHANGED` with the values before and after.
+
+#### 2.9.15 Audit log (M7f)
+
+| Method | Path | Roles | Response |
+|---|---|---|---|
+| GET | `/admin/v1/audit-logs?action=&actorId=&targetType=&targetId=&from=&to=&cursor=&limit=` | `PLATFORM_ADMIN` | `{items: [AuditEntry], nextCursor?}`, newest first |
+
+- `action` is an action or the words it starts with: `DRIVER` finds `DRIVER_APPROVED` and `DRIVER_DOCUMENT_VIEWED`. `from` and `to` are days in Addis Ababa, both included.
+- **AuditEntry** = `{id, at, actorType: STAFF|USER|SYSTEM, actor?: {id, name}, actorRole?, action, targetType?, targetId?, before?, after?, reason?, ip?, correlationId?}`. `actor` names staff only; `before` and `after` are what the module wrote down.
+- Entries cannot be changed or deleted, by nobody.
+
+#### 2.9.16 Data protection (M7f)
+
+The log of what people ask about their data, and the register of breaches (REG-08). They record what staff did; they do not delete or send anything themselves.
+
+| Method | Path | Roles | Response |
+|---|---|---|---|
+| GET | `/admin/v1/data-requests?open=true\|false&cursor=&limit=` | `PLATFORM_ADMIN`, `SUPPORT_AGENT` | `{items: [DataRequest], nextCursor?}`. Open ones: oldest first (the default); answered ones: newest first |
+| POST (I) | `/admin/v1/data-requests` | same | `{kind, receivedOn, caseCode?, summary ≤500}` → `201 DataRequest` |
+| POST (I) | `/admin/v1/data-requests/{id}/answer` | same | `{status: DONE\|REFUSED, outcome ≤1000}` → DataRequest. For good |
+| GET | `/admin/v1/data-breaches?cursor=&limit=` | `PLATFORM_ADMIN` | `{items: [DataBreach], nextCursor?}`, newest first |
+| POST (I) | `/admin/v1/data-breaches` | same | BreachEntry → `201 DataBreach` |
+| PUT | `/admin/v1/data-breaches/{id}` | same | `{version, entry: BreachEntry, close}` → DataBreach. Replaces the entry |
+
+- **DataRequest** = `{id, kind: COPY|CORRECTION|DELETION|OBJECTION|OTHER, receivedOn, dueOn, caseCode?, summary, status: OPEN|DONE|REFUSED, outcome?, createdBy, createdAt, closedBy?, closedAt?}`. `dueOn` is 30 days after `receivedOn` (`condoride.data-protection.answer-within-days`; our own choice, D-21). `caseCode` is the support request it came with (`SC-7F2KD`).
+- **BreachEntry** = `{knownSince, whatHappened, affected, measures?, authorityToldAt? | authorityNotTold?, peopleToldAt? | peopleNotTold?}`. **DataBreach** adds `{id, tellBy, createdBy, createdAt, closedBy?, closedAt?, version}`; `tellBy` is 72 hours after `knownSince`.
+- `close: true` needs `measures`, and for the authority and the people when they were told or why not. A closed breach and an answered request cannot be changed (`INVALID_STATE`).
+- Texts must not contain a phone or ID number (nine digits or more): `VALIDATION_FAILED`. The audit entries of requests hold the kind, the day and the state, never the texts.
 
 ## 3. Critical contracts
 

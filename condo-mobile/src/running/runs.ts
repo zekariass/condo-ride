@@ -70,13 +70,15 @@ export async function fetchRun(rideId: string): Promise<number> {
     const [ride, manifest, live] = await Promise.all([
       runApi.ride(rideId),
       runApi.manifest(rideId),
-      // Only places and expected times come from here; the trip runs without them.
+      // Only places, expected times and how long to wait come from here; the trip runs without them.
       runApi.live(rideId).catch(() => null),
     ]);
     if (owner === null || runStore.owner !== owner) return requestedAt;
     learnServerTime(manifest.generatedAt);
-    const liveStops = live?.stops ?? runStore.run(rideId).snapshot?.liveStops;
-    runStore.setSnapshot(rideId, { requestedAt, offsetMs: clockOffsetMs(), ride, manifest, ...(liveStops ? { liveStops } : {}) });
+    const before = runStore.run(rideId).snapshot;
+    const liveStops = live?.stops ?? before?.liveStops;
+    const waitMinutes = live?.waitMinutes ?? before?.waitMinutes;
+    runStore.setSnapshot(rideId, { requestedAt, offsetMs: clockOffsetMs(), ride, manifest, ...(liveStops ? { liveStops } : {}), ...(waitMinutes ? { waitMinutes } : {}) });
     runQueue.networkSeen(true);
     return requestedAt;
   } catch (error) {

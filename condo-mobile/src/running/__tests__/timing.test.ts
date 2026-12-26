@@ -2,22 +2,22 @@ import type { JoinRequest } from '@/api/run-types';
 
 import { learnServerTime, restoreClock, serverNow } from '../clock';
 import { openRequests } from '../requests';
-import { clockText, graceShare, readyFrom, secondsLeft, startFrom, waitsUntil } from '../timing';
+import { clockText, graceShare, readyFrom, secondsLeft, startFrom, usualWait, waitsUntil } from '../timing';
 import { at, DEPARTURE } from './support';
 
 describe('waiting for a rider', () => {
   it('starts at the arrival, but not before the planned departure', () => {
-    expect(waitsUntil(at(-5), at(0), 'CAR')).toBe(Date.parse(at(3)));
-    expect(waitsUntil(at(4), at(0), 'CAR')).toBe(Date.parse(at(7)));
-    expect(waitsUntil(at(4), at(0), 'MINIVAN')).toBe(Date.parse(at(7)));
-    expect(waitsUntil(at(4), at(0), 'MINIBUS')).toBe(Date.parse(at(9)));
+    expect(waitsUntil(at(-5), at(0), 3)).toBe(Date.parse(at(3)));
+    expect(waitsUntil(at(4), at(0), 3)).toBe(Date.parse(at(7)));
+    expect(waitsUntil(at(4), at(0), usualWait('MINIVAN'))).toBe(Date.parse(at(7)));
+    expect(waitsUntil(at(4), at(0), usualWait('MINIBUS'))).toBe(Date.parse(at(9)));
   });
 
   it('fills the ring by the grace period and empties it', () => {
-    const until = waitsUntil(at(0), at(0), 'CAR');
-    expect(graceShare(until, Date.parse(at(-10)), 'CAR')).toBe(1);
-    expect(graceShare(until, Date.parse(at(1.5)), 'CAR')).toBe(0.5);
-    expect(graceShare(until, Date.parse(at(20)), 'CAR')).toBe(0);
+    const until = waitsUntil(at(0), at(0), 3);
+    expect(graceShare(until, Date.parse(at(-10)), 3)).toBe(1);
+    expect(graceShare(until, Date.parse(at(1.5)), 3)).toBe(0.5);
+    expect(graceShare(until, Date.parse(at(20)), 3)).toBe(0);
   });
 
   it('lets the driver set off an hour and leave ten minutes before departure', () => {

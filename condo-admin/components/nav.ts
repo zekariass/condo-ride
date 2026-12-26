@@ -68,7 +68,7 @@ export const NAV: NavSection[] = [
     items: [
       { href: "/reports", label: "Reports", icon: ChartColumn, frame: "A13", milestone: "M7", summary: "Trips, seats, demand and money by route and direction, and files for the authorities." },
       { href: "/peak-hours", label: "Peak hours & alerts", icon: Zap, frame: "A09", milestone: "M5", summary: "People waiting and free seats in peak hours, unmet alerts, and when peak hours are." },
-      { href: "/settings", label: "Settings", icon: Settings, frame: "A06", milestone: "M2", summary: "Staff accounts, roles, feature flags and audit log." },
+      { href: "/settings", label: "Settings", icon: Settings, frame: "A06", milestone: "M2", summary: "Staff accounts, the app's rules, the audit log and data protection." },
     ],
   },
 ];

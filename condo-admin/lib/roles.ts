@@ -51,7 +51,15 @@ export type Ability =
   /** Programmes for drivers and passengers, and what they cost. Starting one, more budget and taking back are payments.request. */
   | "rewards.read"
   /** Write, change and discard drafts; pause, resume and end programmes. */
-  | "rewards.manage";
+  | "rewards.manage"
+  /** What the app works with: cancellation, waiting, joining, booking times, order of results. */
+  | "rules.read"
+  | "rules.change"
+  | "audit.read"
+  /** Write down and answer what people ask about their data. */
+  | "dataRequests.handle"
+  /** The register of breaches of personal data. */
+  | "breaches.manage";
 
 const NEEDS: Record<Ability, StaffRoleName[]> = {
   "verification.read": ["VERIFICATION_OFFICER", "OPERATIONS_MANAGER"],
@@ -77,6 +85,11 @@ const NEEDS: Record<Ability, StaffRoleName[]> = {
   "payments.runChecks": ["FINANCE_OFFICER", "FINANCE_APPROVER"],
   "rewards.read": ["FINANCE_OFFICER", "FINANCE_APPROVER", "OPERATIONS_MANAGER"],
   "rewards.manage": ["FINANCE_OFFICER", "OPERATIONS_MANAGER"],
+  "rules.read": ["PLATFORM_ADMIN", "OPERATIONS_MANAGER"],
+  "rules.change": ["PLATFORM_ADMIN"],
+  "audit.read": ["PLATFORM_ADMIN"],
+  "dataRequests.handle": ["PLATFORM_ADMIN", "SUPPORT_AGENT"],
+  "breaches.manage": ["PLATFORM_ADMIN"],
 };
 
 export function can(roles: readonly StaffRole[] | undefined, ability: Ability): boolean {
@@ -113,12 +126,12 @@ export const ROLE_LABEL: Record<StaffRoleName, string> = {
 };
 
 export const ROLE_DESCRIPTION: Record<StaffRoleName, string> = {
-  PLATFORM_ADMIN: "Staff accounts, roles and console settings",
+  PLATFORM_ADMIN: "Staff accounts and roles; the app's rules, the audit log and data protection",
   OPERATIONS_MANAGER: "Routes, places and schedules; reads prices, drivers and vehicles; suspends and reinstates drivers and vehicles",
   VERIFICATION_OFFICER: "Reviews documents; approves, rejects or asks drivers and vehicles for changes",
   FINANCE_OFFICER: "Payments, refunds and payouts; drafts and submits fares, commission and rewards",
   FINANCE_APPROVER: "Approves payouts, large refunds, fares, commission and rewards made by others",
-  SUPPORT_AGENT: "Rider and driver help requests",
+  SUPPORT_AGENT: "Rider and driver help requests, and what people ask about their data",
   SAFETY_OFFICER: "Calls for help, and reports of accidents, harassment and unsafe driving",
   ANALYST: "Read-only reports",
 };

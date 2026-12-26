@@ -6,6 +6,9 @@ package com.condoride.jooq.identity.tables;
 
 import com.condoride.api.platform.persistence.CitextBinding;
 import com.condoride.jooq.admin.tables.ApprovalRequests.ApprovalRequestsPath;
+import com.condoride.jooq.admin.tables.DataBreaches.DataBreachesPath;
+import com.condoride.jooq.admin.tables.DataRequests.DataRequestsPath;
+import com.condoride.jooq.admin.tables.PolicySettings.PolicySettingsPath;
 import com.condoride.jooq.driver.tables.VerificationDocuments.VerificationDocumentsPath;
 import com.condoride.jooq.geo.tables.Places.PlacesPath;
 import com.condoride.jooq.geo.tables.RouteVersions.RouteVersionsPath;
@@ -240,6 +243,75 @@ public class StaffUsers extends TableImpl<StaffUsersRecord> {
             _approvalRequestsRequestedByFkey = new ApprovalRequestsPath(this, null, com.condoride.jooq.admin.Keys.APPROVAL_REQUESTS__APPROVAL_REQUESTS_REQUESTED_BY_FKEY.getInverseKey());
 
         return _approvalRequestsRequestedByFkey;
+    }
+
+    private transient DataBreachesPath _dataBreachesClosedByFkey;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>admin.data_breaches</code> table, via the
+     * <code>data_breaches_closed_by_fkey</code> key
+     */
+    public DataBreachesPath dataBreachesClosedByFkey() {
+        if (_dataBreachesClosedByFkey == null)
+            _dataBreachesClosedByFkey = new DataBreachesPath(this, null, com.condoride.jooq.admin.Keys.DATA_BREACHES__DATA_BREACHES_CLOSED_BY_FKEY.getInverseKey());
+
+        return _dataBreachesClosedByFkey;
+    }
+
+    private transient DataBreachesPath _dataBreachesCreatedByFkey;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>admin.data_breaches</code> table, via the
+     * <code>data_breaches_created_by_fkey</code> key
+     */
+    public DataBreachesPath dataBreachesCreatedByFkey() {
+        if (_dataBreachesCreatedByFkey == null)
+            _dataBreachesCreatedByFkey = new DataBreachesPath(this, null, com.condoride.jooq.admin.Keys.DATA_BREACHES__DATA_BREACHES_CREATED_BY_FKEY.getInverseKey());
+
+        return _dataBreachesCreatedByFkey;
+    }
+
+    private transient DataRequestsPath _dataRequestsClosedByFkey;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>admin.data_requests</code> table, via the
+     * <code>data_requests_closed_by_fkey</code> key
+     */
+    public DataRequestsPath dataRequestsClosedByFkey() {
+        if (_dataRequestsClosedByFkey == null)
+            _dataRequestsClosedByFkey = new DataRequestsPath(this, null, com.condoride.jooq.admin.Keys.DATA_REQUESTS__DATA_REQUESTS_CLOSED_BY_FKEY.getInverseKey());
+
+        return _dataRequestsClosedByFkey;
+    }
+
+    private transient DataRequestsPath _dataRequestsCreatedByFkey;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>admin.data_requests</code> table, via the
+     * <code>data_requests_created_by_fkey</code> key
+     */
+    public DataRequestsPath dataRequestsCreatedByFkey() {
+        if (_dataRequestsCreatedByFkey == null)
+            _dataRequestsCreatedByFkey = new DataRequestsPath(this, null, com.condoride.jooq.admin.Keys.DATA_REQUESTS__DATA_REQUESTS_CREATED_BY_FKEY.getInverseKey());
+
+        return _dataRequestsCreatedByFkey;
+    }
+
+    private transient PolicySettingsPath _policySettings;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>admin.policy_settings</code> table
+     */
+    public PolicySettingsPath policySettings() {
+        if (_policySettings == null)
+            _policySettings = new PolicySettingsPath(this, null, com.condoride.jooq.admin.Keys.POLICY_SETTINGS__POLICY_SETTINGS_STAFF_FKEY.getInverseKey());
+
+        return _policySettings;
     }
 
     private transient VerificationDocumentsPath _verificationDocuments;

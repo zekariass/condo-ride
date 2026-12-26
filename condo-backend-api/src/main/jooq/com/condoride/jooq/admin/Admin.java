@@ -8,7 +8,10 @@ import com.condoride.jooq.DefaultCatalog;
 import com.condoride.jooq.admin.tables.ApprovalRequests;
 import com.condoride.jooq.admin.tables.AuditLogs;
 import com.condoride.jooq.admin.tables.AuditLogsDefault;
+import com.condoride.jooq.admin.tables.DataBreaches;
+import com.condoride.jooq.admin.tables.DataRequests;
 import com.condoride.jooq.admin.tables.FeatureFlags;
+import com.condoride.jooq.admin.tables.PolicySettings;
 
 import java.util.Arrays;
 import java.util.List;
@@ -48,9 +51,24 @@ public class Admin extends SchemaImpl {
     public final AuditLogsDefault AUDIT_LOGS_DEFAULT = AuditLogsDefault.AUDIT_LOGS_DEFAULT;
 
     /**
+     * The table <code>admin.data_breaches</code>.
+     */
+    public final DataBreaches DATA_BREACHES = DataBreaches.DATA_BREACHES;
+
+    /**
+     * The table <code>admin.data_requests</code>.
+     */
+    public final DataRequests DATA_REQUESTS = DataRequests.DATA_REQUESTS;
+
+    /**
      * The table <code>admin.feature_flags</code>.
      */
     public final FeatureFlags FEATURE_FLAGS = FeatureFlags.FEATURE_FLAGS;
+
+    /**
+     * The table <code>admin.policy_settings</code>.
+     */
+    public final PolicySettings POLICY_SETTINGS = PolicySettings.POLICY_SETTINGS;
 
     /**
      * No further instances allowed
@@ -71,7 +89,10 @@ public class Admin extends SchemaImpl {
             ApprovalRequests.APPROVAL_REQUESTS,
             AuditLogs.AUDIT_LOGS,
             AuditLogsDefault.AUDIT_LOGS_DEFAULT,
-            FeatureFlags.FEATURE_FLAGS
+            DataBreaches.DATA_BREACHES,
+            DataRequests.DATA_REQUESTS,
+            FeatureFlags.FEATURE_FLAGS,
+            PolicySettings.POLICY_SETTINGS
         );
     }
 }

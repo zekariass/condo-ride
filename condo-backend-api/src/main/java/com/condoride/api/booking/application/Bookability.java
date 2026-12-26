@@ -7,6 +7,7 @@ import java.time.LocalTime;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.condoride.api.booking.application.JoiningRules.Joining;
 import com.condoride.api.booking.infrastructure.BookingStore;
 import com.condoride.api.driver.application.PublishEligibility;
 import com.condoride.api.driver.application.PublishEligibility.Eligibility;
@@ -45,10 +46,10 @@ class Bookability {
 
 	private final BookingStore bookings;
 
-	private final RunProperties run;
+	private final JoiningRules joining;
 
-	Bookability(PublishEligibility eligibility, RouteCatalog routes, BookingStore bookings, RunProperties run) {
-		this.run = run;
+	Bookability(PublishEligibility eligibility, RouteCatalog routes, BookingStore bookings, JoiningRules joining) {
+		this.joining = joining;
 		this.eligibility = eligibility;
 		this.routes = routes;
 		this.bookings = bookings;
@@ -64,7 +65,8 @@ class Bookability {
 		if (ownRide(ride, passengerId)) {
 			throw new ApiException(ErrorCode.RIDE_NOT_BOOKABLE, "problem.booking.ownRide");
 		}
-		boolean onItsWay = joinable(ride);
+		Joining rule = ride.status() == RideStatus.IN_PROGRESS ? joining.current() : null;
+		boolean onItsWay = rule != null && joinable(ride, rule);
 		if (!onItsWay && !RideStatus.NOT_STARTED.contains(ride.status())) {
 			throw new ApiException(ErrorCode.RIDE_NOT_BOOKABLE);
 		}
@@ -81,7 +83,7 @@ class Bookability {
 			throw new ApiException(ErrorCode.RIDE_NOT_BOOKABLE);
 		}
 		Approach approach = onItsWay
-				? approach(ride, progress, pickup.seq(), dropoff.seq(), run.minPickupLead(), now)
+				? approach(ride, progress, pickup.seq(), dropoff.seq(), rule.minPickupLead(), now)
 					.orElseThrow(() -> new ApiException(ErrorCode.PICKUP_NOT_REACHABLE))
 				: null;
 		return new Trip(ride, route, pickup, dropoff, approach);
@@ -92,8 +94,8 @@ class Bookability {
 	}
 
 	/** On its way, and taking requests: who books it asks the driver. */
-	static boolean joinable(Ride ride) {
-		return ride.status() == RideStatus.IN_PROGRESS && ride.enRouteBookingEnabled();
+	static boolean joinable(Ride ride, Joining rule) {
+		return rule.allowed() && ride.status() == RideStatus.IN_PROGRESS && ride.enRouteBookingEnabled();
 	}
 
 	static boolean serves(Stop pickup, Stop dropoff) {

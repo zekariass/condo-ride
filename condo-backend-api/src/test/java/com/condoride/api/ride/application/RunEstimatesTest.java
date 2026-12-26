@@ -39,6 +39,8 @@ class RunEstimatesTest {
 
 	private Set<Integer> served = Set.of(0, 1, 2, 3);
 
+	private Duration wait = Duration.ofMinutes(3);
+
 	private RidePositionsRecord position;
 
 	@BeforeEach
@@ -153,7 +155,7 @@ class RunEstimatesTest {
 		assertThat(at(DEPARTURE.plusSeconds(310)).get(1).waitsUntil()).isEqualTo(DEPARTURE.plusSeconds(600 + 180));
 		stops.get(1).setArrivedAt(DEPARTURE.plusSeconds(700));
 		assertThat(at(DEPARTURE.plusSeconds(710)).get(1).waitsUntil()).isEqualTo(DEPARTURE.plusSeconds(700 + 180));
-		ride.setVehicleCategoryCode("MINIBUS");
+		wait = Duration.ofMinutes(5);
 		assertThat(at(DEPARTURE.plusSeconds(710)).get(1).waitsUntil()).isEqualTo(DEPARTURE.plusSeconds(700 + 300));
 	}
 
@@ -182,7 +184,7 @@ class RunEstimatesTest {
 	}
 
 	private List<StopProgress> at(Instant now) {
-		return new RunEstimates(ride, stops, served, 0, position, RUN,
+		return new RunEstimates(ride, stops, served, 0, position, RUN, wait,
 				new EnRouteProperties(Duration.ofSeconds(180), Duration.ofSeconds(60)), now)
 			.progress()
 			.stops();

@@ -263,8 +263,8 @@ For a ride already in progress with `en_route_booking_enabled = true`:
 - `pickup_at` and `dropoff_at` hold the estimates at the time of the request and are what the overlap check uses. The fare is priced with the **planned** times: a late ride costs what it costs everybody else.
 - Create the booking as `PENDING_DRIVER_APPROVAL`. Driver acceptance is mandatory for en-route bookings.
 - Record participation type `EN_ROUTE`. A booking made before the ride starts is always `ADVANCE`.
-- Require pickup ETA ≥ `condoride.ride.en-route.min-pickup-lead` (default 180 s), else `PICKUP_NOT_REACHABLE`.
-- Driver deadline: `min(now + 120 s, pickupEta − 60 s)` (`condoride.booking.run`: `driver-response`, `answer-lead`).
+- Require pickup ETA ≥ `condoride.ride.en-route.min-pickup-lead` (default 180 s; staff can change it, §22), else `PICKUP_NOT_REACHABLE`.
+- Driver deadline: `min(now + 120 s, pickupEta − 60 s)` (`condoride.booking.run`: `driver-response`, `answer-lead`; staff can change the 120 s, §22). With the rule `joining` switched off, rides on their way are neither shown nor joinable; requests already sent can still be answered.
 - Acceptance checks again, under the ride's lock: own request, still pending, before its deadline, ride under way, position fresh, stop ahead, pickup ETA ≥ 60 s, cash eligibility. When the pickup can no longer be reached, the booking becomes `EXPIRED` and its seats are released (committed), and the call answers `PICKUP_NOT_REACHABLE`. Accepting, rejecting, expiring and withdrawing exclude each other: exactly one wins.
 - Payment hold after acceptance (digital/wallet): `min(now + 10 min, pickupEta − 60 s)`. Acceptance re-runs every check in this section. If less than 60 s would remain to pay, acceptance fails with `PICKUP_NOT_REACHABLE` and the seats are released.
 - When the vehicle passes the pickup while a booking is `PENDING_DRIVER_APPROVAL` or `HELD`, expire it at once and release the seats (`StopPassedListener` on `RideStopPassed`); do not wait for the deadline job. A payment that succeeds later is refunded automatically, not late-confirmed.
@@ -380,7 +380,7 @@ Time semantics: the pickup lies inside the window for *leave after* (target: its
 
 ### 9.5 Ranking (Smart Search; also the default Browse sort)
 
-`score = Σ wᵢ · sᵢ`, each `sᵢ ∈ [0,1]`. Weights live in configuration (`condoride.demand.weights`), are versioned, and the version is stored with each search for analysis.
+`score = Σ wᵢ · sᵢ`, each `sᵢ ∈ [0,1]`. Weights are the rule `ranking` (§22; usual values `condoride.demand.weights`), are versioned, and the version is stored with each search for analysis.
 
 | Factor | Signal `sᵢ` | Default weight |
 |---|---|---|
@@ -610,7 +610,7 @@ Built in M7c (module `reward`). A programme has a kind: `CASH_REWARD` or `COMMIS
 - **Trail:** `ride.ride_location_points`, monthly partitions, at most one point per 30 s. **[ASSUMPTION]** Deleted after 90 days (`D-21` data retention).
 - **Passing stops:** the position is projected onto the route line, forward only, at most 200 m from the line and no further than a vehicle can have come since it was last seen on it. A stop is passed when the vehicle is more than 100 m beyond it, or has arrived at or left a later one. Before the ride starts nothing is passed.
 - **ETA updates:** a new position asks the routing provider for the driving times to the stops ahead, at most every 30 s per ride, outside any transaction. ETA = time of that position + driving time + 60 s for every stop served in between. Without a fresh position it is the plan shifted by the last known delay. Such ETAs, and those from straight lines, are marked `approximate`.
-- **Waiting for passengers:** a driver waits from the arrival, and never before the planned time, for the grace period of the vehicle category (car and minivan 3 minutes, minibus 5).
+- **Waiting for passengers:** a driver waits from the arrival, and never before the planned time, for the grace period of the vehicle category (usually car and minivan 3 minutes, minibus 5; staff can make it longer, §22). The apps get it with the live ride (`waitMinutes`).
 - **Fan-out:** STOMP over WebSocket at `/ws`, with an in-memory broker on every instance and Redis pub/sub between them. Messages are sent after the commit; a slow or missing Redis costs messages, never a request.
 - **Who may listen:** a connection signs in with the user's access token in the `CONNECT` frame and is closed when that token expires. Only the exact destinations of API specification §3.12 can be subscribed to. A ride's topics are for its driver and for passengers the booking module confirms; for positions this is checked again every 30 s, because a subscription can outlive a booking. Clients cannot send. Whoever follows a shared trip on the website polls instead (§15.1).
 - **Fallback:** if the WebSocket connection fails, poll `GET /v1/rides/{id}/live` every 10–15 s. Push notifications carry important state changes. WebSocket delivery is never the source of truth.
@@ -744,6 +744,7 @@ One way for everything that is not an emergency: lost items, payments, trips, ac
   - a DPIA for location tracking;
   - a breach runbook with notification to the ECA and data subjects within 72 hours;
   - a register of access and erasure requests (product §20.1).
+  - Built in M7f: the log of requests with the day until which each has to be answered, and the register of breaches with the 72 hours (API §2.9.16). Copying and erasing the data of a person is still work by hand; the endpoints for it are not built.
 
 ### 20.4 Application security
 
@@ -770,10 +771,13 @@ One way for everything that is not an emergency: lost items, payments, trips, ac
 
 ## 22. Configuration and feature flags
 
-- `admin.policy_settings(key, scope_type, scope_id, value jsonb, version, effective_from, created_by, approved_by)`, resolved from the most specific scope (driver > route > category > community > global). Every booking or quote stores the policy versions it used.
-- Feature flags (`admin.feature_flags`) for: en-route booking (per route), exact-pin service, the passenger deposited wallet, promotion redemption on cash rides, waitlist, ArifPay availability, passenger credit (kill switch, off in every environment until `D-07` is approved). Segment inventory is core schema, not an optional flag.
+- **Rules that staff change in the console** (M7f, API §2.9.14): cancellation, waiting at the pickup, joining a ride on its way, booking cutoff, ranking weights. The module that a rule belongs to declares it as a bean (`admin.application.Rule`: key, and for each value its unit, usual value and limits) and reads it with `Rules.current(key)`; `admin` stores, checks, versions and audits it. A new rule is one bean and its texts in the console.
+  - The usual values stay in `application.yaml`. `admin.policy_settings` holds one row per change, append-only; the newest version counts, for everybody (no scopes per route or community, no start in the future: nothing needs them yet).
+  - Rules are read from the database when they are used, once per request, so a change counts at once on every server.
+  - What the terms of use promise is a limit, not only a usual value: cancellation can only become cheaper and waiting only longer. Something stricter needs new terms, and with them a new usual value in `application.yaml`; the website's test compares the two.
+  - What a rule did stays with what it did it to: a booking keeps the version and the values of its cancellation policy, a search the version of its weights, a join request its deadline.
+- Feature flags (`admin.feature_flags`) for: exact-pin service, the passenger deposited wallet, promotion redemption on cash rides, waitlist, ArifPay availability, passenger credit (kill switch, off in every environment until `D-07` is approved). Segment inventory is core schema, not an optional flag. None of these features is built yet, and no code reads the flags except `GET /v1/app-config`; whoever builds one makes the server ask for its flag. Joining rides on their way is the rule `joining`, and per ride `en_route_booking_enabled`.
 - Deployment configuration that is not a policy setting stays in `application.yaml` and the environment: operator types and required documents (`condoride.driver.*`) and object storage (`condoride.storage.*`, §20.3).
-- Until `admin.policy_settings` exists, the cancellation policy is `condoride.booking.cancellation-policy` (`version`, `free-until-minutes`, `fee-percent`). Raise the version with any change. Each booking stores all three, and other modules show the policy through `booking.application.CancellationTerms.current()`.
 - Configuration changes are audited; finance-relevant changes (commission, cash thresholds) require an approver.
 
 ## 23. Performance, scalability and resilience

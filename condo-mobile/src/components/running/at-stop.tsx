@@ -221,7 +221,7 @@ export function AtStop({ view, stop, now }: { view: RunView; stop: RunStop; now:
       <View style={styles.top}>
         {until && on.length > 0 ? (
           <WaitRing
-            share={graceShare(until, now, view.ride.vehicle.categoryCode)}
+            share={graceShare(until, now, view.waitMinutes)}
             value={clockText(left)}
             label={left > 0 ? m.run.grace : m.run.graceDone}
             spoken={left > 0 ? `${m.run.grace} ${clockText(left)}` : m.run.waitOver}

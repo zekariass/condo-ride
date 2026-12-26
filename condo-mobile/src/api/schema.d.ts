@@ -106,6 +106,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/v1/audit-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The audit log, newest first */
+        get: operations["adminListAuditLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/v1/auth/login": {
         parameters: {
             query?: never;
@@ -447,6 +464,76 @@ export interface paths {
         head?: never;
         /** Change a community; absent fields stay as they are */
         patch: operations["adminUpdateCommunity"];
+        trace?: never;
+    };
+    "/admin/v1/data-breaches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The register of breaches, newest first */
+        get: operations["adminListDataBreaches"];
+        put?: never;
+        /** Writes a breach down */
+        post: operations["adminAddDataBreach"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/data-breaches/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replaces the entry; close: for good, and only when measures, authority and people are filled in. INVALID_STATE when it was changed since version */
+        put: operations["adminChangeDataBreach"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/data-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What people asked about their data. open: the most urgent first; otherwise those answered, newest first */
+        get: operations["adminListDataRequests"];
+        put?: never;
+        /** Writes a request down */
+        post: operations["adminAddDataRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/data-requests/{id}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** OPEN → DONE or REFUSED, for good */
+        post: operations["adminAnswerDataRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/admin/v1/demand/peak": {
@@ -1663,6 +1750,57 @@ export interface paths {
         put?: never;
         /** New immutable version from ordered locations; routed, with offsets along the line */
         post: operations["adminCreateRouteVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** All rules with what counts now, the usual values and the limits */
+        get: operations["adminListRules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/rules/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Counts at once. Bookings already made keep their cancellation policy. INVALID_STATE when somebody else changed the rule since version */
+        put: operations["adminChangeRule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/rules/{key}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Changes of one rule, newest first, at most 50 */
+        get: operations["adminListRuleVersions"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3764,6 +3902,23 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
+        AuditEntry: {
+            action: string;
+            actor?: components["schemas"]["StaffReference"] | null;
+            actorRole?: string | null;
+            /** @enum {string} */
+            actorType: "STAFF" | "USER" | "SYSTEM";
+            after?: components["schemas"]["JsonNode"] | null;
+            /** Format: date-time */
+            at: string;
+            before?: components["schemas"]["JsonNode"] | null;
+            correlationId?: string | null;
+            id: string;
+            ip?: string | null;
+            reason?: string | null;
+            targetId?: string | null;
+            targetType?: string | null;
+        };
         BoardingCode: {
             pin: string;
             qrPayload: string;
@@ -4104,12 +4259,24 @@ export interface components {
             items: components["schemas"]["Approval"][];
             nextCursor: string;
         };
+        CursorPageAuditEntry: {
+            items: components["schemas"]["AuditEntry"][];
+            nextCursor: string;
+        };
         CursorPageBooking: {
             items: components["schemas"]["Booking"][];
             nextCursor: string;
         };
         CursorPageCashPosition: {
             items: components["schemas"]["CashPosition"][];
+            nextCursor: string;
+        };
+        CursorPageDataBreach: {
+            items: components["schemas"]["DataBreach"][];
+            nextCursor: string;
+        };
+        CursorPageDataRequest: {
+            items: components["schemas"]["DataRequest"][];
             nextCursor: string;
         };
         CursorPageDriverLiability: {
@@ -4197,6 +4364,79 @@ export interface components {
             /** Format: date */
             date: string;
             now: components["schemas"]["DashboardMoment"];
+        };
+        DataBreach: {
+            affected: string;
+            authorityNotTold?: string | null;
+            /** Format: date-time */
+            authorityToldAt?: string | null;
+            /** Format: date-time */
+            closedAt?: string | null;
+            closedBy?: components["schemas"]["StaffReference"] | null;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: components["schemas"]["StaffReference"];
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            knownSince: string;
+            measures?: string | null;
+            peopleNotTold?: string | null;
+            /** Format: date-time */
+            peopleToldAt?: string | null;
+            /** Format: date-time */
+            tellBy: string;
+            /** Format: int32 */
+            version: number;
+            whatHappened: string;
+        };
+        DataBreachChange: {
+            close: boolean;
+            entry: components["schemas"]["DataBreachEntry"];
+            /** Format: int32 */
+            version: number;
+        };
+        DataBreachEntry: {
+            /** @description Which data, and of how many people */
+            affected: string;
+            authorityNotTold?: string | null;
+            /** Format: date-time */
+            authorityToldAt?: string | null;
+            /** Format: date-time */
+            knownSince: string;
+            measures?: string | null;
+            peopleNotTold?: string | null;
+            /** Format: date-time */
+            peopleToldAt?: string | null;
+            whatHappened: string;
+        };
+        DataRequest: {
+            caseCode?: string | null;
+            /** Format: date-time */
+            closedAt?: string | null;
+            closedBy?: components["schemas"]["StaffReference"] | null;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: components["schemas"]["StaffReference"];
+            /** Format: date */
+            dueOn: string;
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "COPY" | "CORRECTION" | "DELETION" | "OBJECTION" | "OTHER";
+            /** @description What was done, or why not */
+            outcome?: string | null;
+            /** Format: date */
+            receivedOn: string;
+            /** @enum {string} */
+            status: "OPEN" | "DONE" | "REFUSED";
+            summary: string;
+        };
+        DataRequestAnswer: {
+            /** @description What was done, or why not */
+            outcome: string;
+            /** @enum {string} */
+            status: "DONE" | "REFUSED";
         };
         DemandEarningsEstimate: {
             driverNet: components["schemas"]["Money"];
@@ -5020,6 +5260,7 @@ export interface components {
             /** Format: date-time */
             serverTime: string;
         };
+        JsonNode: unknown;
         /** @description WGS 84 point */
         LatLng: {
             /** Format: double */
@@ -5201,6 +5442,22 @@ export interface components {
             status?: "PLANNED" | "PILOT" | "ACTIVE" | "PAUSED" | null;
             subcity?: string | null;
             woreda?: string | null;
+        };
+        NewDataRequest: {
+            /**
+             * @description Of the support request, when it came that way
+             * @example SC-7F2KD
+             */
+            caseCode?: string | null;
+            /** @enum {string} */
+            kind: "COPY" | "CORRECTION" | "DELETION" | "OBJECTION" | "OTHER";
+            /**
+             * Format: date
+             * @description A day in Addis Ababa, not in the future
+             */
+            receivedOn: string;
+            /** @description Without phone and ID numbers */
+            summary: string;
         };
         NewFareQuote: {
             /** Format: uuid */
@@ -6263,6 +6520,8 @@ export interface components {
             /** @enum {string} */
             status: "DRAFT" | "PUBLISHED" | "READY_TO_DEPART" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | "NOT_OPERATED";
             stops: components["schemas"]["LiveStop"][];
+            /** Format: int32 */
+            waitMinutes: number;
         };
         RideManifest: {
             /** Format: date-time */
@@ -6681,6 +6940,49 @@ export interface components {
             routingSource: "OSRM" | "STRAIGHT_LINE";
             /** Format: int32 */
             typicalDurationS: number;
+            /** Format: int32 */
+            version: number;
+        };
+        Rule: {
+            /** Format: date-time */
+            changedAt?: string | null;
+            changedBy?: components["schemas"]["StaffReference"] | null;
+            /** @description cancellation, waiting, booking_times, joining or ranking; more can follow */
+            key: string;
+            reason?: string | null;
+            values: components["schemas"]["RuleValue"][];
+            /** Format: int32 */
+            version: number;
+        };
+        RuleChange: {
+            reason: string;
+            values: {
+                [key: string]: number;
+            };
+            /** Format: int32 */
+            version: number;
+        };
+        RuleValue: {
+            /** Format: int32 */
+            max: number;
+            /** Format: int32 */
+            min: number;
+            name: string;
+            /** @enum {string} */
+            unit: "MINUTES" | "SECONDS" | "PERCENT" | "POINTS" | "SWITCH";
+            /** Format: int32 */
+            usual: number;
+            /** Format: int32 */
+            value: number;
+        };
+        RuleVersion: {
+            /** Format: date-time */
+            changedAt: string;
+            changedBy: components["schemas"]["StaffReference"];
+            reason: string;
+            values: {
+                [key: string]: number;
+            };
             /** Format: int32 */
             version: number;
         };
@@ -7297,6 +7599,37 @@ export interface operations {
             };
         };
     };
+    adminListAuditLogs: {
+        parameters: {
+            query?: {
+                /** @description An action, or the words it starts with: DRIVER, DRIVER_DOCUMENT */
+                action?: string;
+                actorId?: string;
+                targetType?: string;
+                targetId?: string;
+                /** @description Days in Addis Ababa, both included */
+                from?: string;
+                to?: string;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CursorPageAuditEntry"];
+                };
+            };
+        };
+    };
     staffLogin: {
         parameters: {
             query?: never;
@@ -7849,6 +8182,162 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Community"];
+                };
+            };
+        };
+    };
+    adminListDataBreaches: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CursorPageDataBreach"];
+                };
+            };
+        };
+    };
+    adminAddDataBreach: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description One key per intended action; send the same key when repeating a request. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DataBreachEntry"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataBreach"];
+                };
+            };
+        };
+    };
+    adminChangeDataBreach: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DataBreachChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataBreach"];
+                };
+            };
+        };
+    };
+    adminListDataRequests: {
+        parameters: {
+            query?: {
+                open?: boolean;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CursorPageDataRequest"];
+                };
+            };
+        };
+    };
+    adminAddDataRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description One key per intended action; send the same key when repeating a request. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewDataRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataRequest"];
+                };
+            };
+        };
+    };
+    adminAnswerDataRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description One key per intended action; send the same key when repeating a request. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DataRequestAnswer"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataRequest"];
                 };
             };
         };
@@ -9877,6 +10366,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RouteDetail"];
+                };
+            };
+        };
+    };
+    adminListRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rule"][];
+                };
+            };
+        };
+    };
+    adminChangeRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rule"];
+                };
+            };
+        };
+    };
+    adminListRuleVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleVersion"][];
                 };
             };
         };

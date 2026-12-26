@@ -5,7 +5,7 @@
  */
 import type { Booking } from '@/api/booking-types';
 import type { LiveStop, RideLive } from '@/api/run-types';
-import { graceMs } from '@/running/timing';
+import { usualWait } from '@/running/timing';
 
 const MINUTE = 60_000;
 /** As the server's `stale`. */
@@ -131,7 +131,7 @@ export function followRide(booking: Followed, live: RideLive | undefined, now: n
     overdue,
     lateMinutes: phase !== 'ahead' && late >= LATE_FROM_MINUTES ? late : phase === 'ahead' && overdue ? Math.max(late, 1) : 0,
     waitsUntil: (phase === 'waiting' && pickup?.waitsUntil) || null,
-    graceMinutes: graceMs(booking.ride.vehicle.categoryCode) / MINUTE,
+    graceMinutes: live?.waitMinutes ?? usualWait(booking.ride.vehicle.categoryCode),
     stopsAway: pickup && !behind(pickup) && !standing(pickup) ? all.filter((stop) => stop.seq < pickup.seq && !behind(stop)).length : null,
     next,
     stops: last < 0 ? [] : all.slice(from, last + 1),

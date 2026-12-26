@@ -33,9 +33,9 @@ export function SectionTitle({ title, body }: { title: string; body?: string }) 
 }
 
 /** The bordered table of the A08 frames. `head` is the first row; the last column is usually the action. */
-export function Table({ head, children, hiddenLast }: { head: string[]; children: ReactNode; /** The last heading is only for screen readers. */ hiddenLast?: boolean }) {
+export function Table({ head, children, hiddenLast, flush }: { head: string[]; children: ReactNode; /** The last heading is only for screen readers. */ hiddenLast?: boolean; /** Fills a card, which has the border. */ flush?: boolean }) {
   return (
-    <div className="relative overflow-x-auto rounded-control border border-line">
+    <div className={`relative overflow-x-auto ${flush ? "" : "rounded-control border border-line"}`}>
       <table className="w-full text-left text-[13px]">
         <thead className="bg-canvas/60 text-xs text-muted">
           <tr>

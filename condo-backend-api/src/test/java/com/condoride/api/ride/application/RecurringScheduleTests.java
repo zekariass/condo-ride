@@ -97,6 +97,9 @@ class RecurringScheduleTests {
 	RideProperties properties;
 
 	@Autowired
+	RideRules rideRules;
+
+	@Autowired
 	RideRunProperties run;
 
 	@Autowired
@@ -464,7 +467,7 @@ class RecurringScheduleTests {
 
 		At(RecurringScheduleTests test, Clock clock, Fares fares) {
 			this.test = test;
-			PublishRules rules = new PublishRules(test.properties, clock);
+			PublishRules rules = new PublishRules(test.properties, test.rideRules, clock);
 			RidePublisher publisher = new RidePublisher(test.rides, new JourneyFares(fares), test.history,
 					test.properties, clock);
 			this.generator = new ScheduleGenerator(test.schedules, test.rides, test.eligibility, test.routes, rules,

@@ -4,11 +4,13 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.function.BooleanSupplier;
 
 import com.condoride.api.IntegrationTest;
+import com.condoride.api.RuleChanges;
 import com.condoride.api.StaffTokens;
 import com.condoride.api.driver.application.DriverEvents.DriverStatusChanged;
 import com.condoride.api.driver.domain.DriverStatus;
@@ -255,6 +257,24 @@ class RidePublishingTests {
 		notPublished(ride(driver, route, morning(2), 3), 409, "ROUTE_INCOMPATIBLE")
 			.andExpect(jsonPath("$.detail").value(Matchers.containsString("have changed")));
 		published(ride(driver, new Route(route.id(), newer, route.places()), morning(2), 3));
+	}
+
+	@Test
+	void staffDecideWhenBookingsCloseUnlessTheDriverDoes() throws Exception {
+		try {
+			new RuleChanges(mvc, db, tokens).change("booking_times", 1, Map.of("cutoffMinutes", 45));
+			closes(published(ride(driver, route, morning(2), 3)), morning(2).minusSeconds(45 * 60));
+			closes(published(with(ride(driver, route, morning(3), 3), "\"bookingCutoffMinutes\":5")),
+					morning(3).minusSeconds(5 * 60));
+		}
+		finally {
+			RuleChanges.forget(db);
+		}
+	}
+
+	private void closes(UUID ride, Instant at) {
+		assertThat(db.resultQuery("SELECT booking_cutoff_at FROM ride.rides WHERE id = ?", ride).fetchOne(0, Instant.class))
+			.isEqualTo(at);
 	}
 
 	/** Windows are wall-clock time in Addis Ababa: 01:30 there is still the day before in UTC. */

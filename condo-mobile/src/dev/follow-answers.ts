@@ -71,7 +71,7 @@ export function roadLive(route: Route, name: string): RideLive | null {
   const spec = ROAD[name];
   if (!spec) return null;
   const { gone = 0, at, late = 0, seen, waits = 0 } = spec;
-  const head = { rideId: name, status: spec.ride, serverTime: iso(Date.now()) };
+  const head = { rideId: name, status: spec.ride, waitMinutes: 3, serverTime: iso(Date.now()) };
   if (['COMPLETED', 'CANCELLED', 'NOT_OPERATED'].includes(spec.ride)) return { ...head, stops: [] };
   const stops = route.locations.map((stop): LiveStop => {
     const planned = plannedAt(route, spec, stop.seq);

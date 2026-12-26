@@ -47,18 +47,18 @@ public class JoinableRides {
 
 	private final BookingStore bookings;
 
-	private final RunProperties run;
+	private final JoiningRules joining;
 
 	private final Clock clock;
 
 	JoinableRides(Rides rides, RideRuns runs, PublishEligibility eligibility, RouteCatalog routes,
-			BookingStore bookings, RunProperties run, Clock clock) {
+			BookingStore bookings, JoiningRules joining, Clock clock) {
 		this.rides = rides;
 		this.runs = runs;
 		this.eligibility = eligibility;
 		this.routes = routes;
 		this.bookings = bookings;
-		this.run = run;
+		this.joining = joining;
 		this.clock = clock;
 	}
 
@@ -73,7 +73,8 @@ public class JoinableRides {
 			return Map.of();
 		}
 		Map<UUID, Ride> byId = rides.findAll(sections.stream().map(Section::rideId).collect(Collectors.toSet()));
-		List<Ride> joinable = byId.values().stream().filter(Bookability::joinable).toList();
+		JoiningRules.Joining rule = joining.current();
+		List<Ride> joinable = byId.values().stream().filter(ride -> Bookability.joinable(ride, rule)).toList();
 		Set<UUID> joinableIds = joinable.stream().map(Ride::id).collect(Collectors.toSet());
 		Known known = joinable.isEmpty() ? new Known(Set.of(), Map.of(), Map.of(), Map.of())
 				: new Known(bookings.ridesTaken(joinableIds, passengerId),
@@ -84,11 +85,12 @@ public class JoinableRides {
 		Instant now = clock.instant();
 		Map<Section, Answer> answers = new HashMap<>();
 		sections.forEach(section -> answers.computeIfAbsent(section,
-				asked -> answer(byId.get(asked.rideId()), asked, passengerId, seats, known, now)));
+				asked -> answer(byId.get(asked.rideId()), asked, passengerId, seats, known, rule, now)));
 		return answers;
 	}
 
-	private Answer answer(Ride ride, Section section, UUID passengerId, int seats, Known known, Instant now) {
+	private Answer answer(Ride ride, Section section, UUID passengerId, int seats, Known known,
+			JoiningRules.Joining rule, Instant now) {
 		if (ride == null) {
 			return Answer.no(Refusal.NOT_AVAILABLE);
 		}
@@ -98,7 +100,7 @@ public class JoinableRides {
 		if (known.taken().contains(ride.id())) {
 			return Answer.no(Refusal.ALREADY_ASKED);
 		}
-		if (!Bookability.joinable(ride)
+		if (!Bookability.joinable(ride, rule)
 				|| !Bookability.serves(stop(ride, section.pickupSeq()), stop(ride, section.dropoffSeq()))
 				|| !Bookability.valid(known.versions().get(ride.routeVersionId()).route(),
 						known.standings().get(trip(ride)).eligibility())) {
@@ -106,7 +108,7 @@ public class JoinableRides {
 		}
 		Progress progress = known.progress().get(ride.id());
 		Approach approach = Bookability
-			.approach(ride, progress, section.pickupSeq(), section.dropoffSeq(), run.minPickupLead(), now)
+			.approach(ride, progress, section.pickupSeq(), section.dropoffSeq(), rule.minPickupLead(), now)
 			.orElse(null);
 		if (approach == null) {
 			return Answer.no(Refusal.NOT_REACHABLE);

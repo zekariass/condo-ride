@@ -4,10 +4,12 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 
 import com.condoride.api.IntegrationTest;
+import com.condoride.api.RuleChanges;
 import com.condoride.api.booking.application.BookingApi.Passenger;
 import com.condoride.api.booking.application.BookingEvents.BookingDriverAccepted;
 import com.condoride.api.booking.application.BookingEvents.BookingDriverRejected;
@@ -146,6 +148,31 @@ class JoinRideTests {
 		Instant deadline = db.resultQuery("SELECT driver_response_expires_at FROM booking.bookings WHERE id = ?", id)
 			.fetchOne(0, Instant.class);
 		assertThat(Duration.between(deadline, pickup)).isGreaterThanOrEqualTo(Duration.ofSeconds(60));
+	}
+
+	@Test
+	void staffDecideHowJoiningWorks() throws Exception {
+		RuleChanges rules = new RuleChanges(mvc, db, tokens);
+		String quoteId = api.quoted(hana, ride, 1, 4, 1);
+		Passenger waiting = api.passenger();
+		UUID asked = api.booked(waiting, ride, 2, 4, 1);
+		try {
+			rules.change("joining", 1, Map.of("allowed", 0, "driverResponseSeconds", 120, "minPickupLeadSeconds", 180));
+			refused(api.quote(api.passenger(), ride, 2, 4, 1), 409, "RIDE_NOT_BOOKABLE");
+			refused(api.book(hana, quoteId), 409, "RIDE_NOT_BOOKABLE");
+			// Who has already asked still gets an answer.
+			way.accept(ride, asked).andExpect(status().isOk());
+
+			rules.change("joining", 2, Map.of("allowed", 1, "driverResponseSeconds", 60, "minPickupLeadSeconds", 600));
+			refused(api.book(hana, quoteId), 409, "PICKUP_NOT_REACHABLE");
+			Instant before = Instant.now();
+			UUID id = api.booked(hana, ride, 2, 4, 1);
+			assertThat(db.resultQuery("SELECT driver_response_expires_at FROM booking.bookings WHERE id = ?", id)
+				.fetchOne(0, Instant.class)).isBetween(before.plusSeconds(59), Instant.now().plusSeconds(61));
+		}
+		finally {
+			RuleChanges.forget(db);
+		}
 	}
 
 	@Test

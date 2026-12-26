@@ -3,7 +3,7 @@ import type { CashStatus, Manifest, ManifestPassenger, PassengerStatus, RunRide 
 
 import { isCommand } from './queue';
 import { hasEnded, type LocalRun, type StoredAction } from './store';
-import { waitsUntil } from './timing';
+import { usualWait, waitsUntil } from './timing';
 
 export interface RunStop {
   seq: number;
@@ -45,6 +45,8 @@ export interface RunView {
   /** Travellers on board, and all who are or will be. */
   onBoard: number;
   expected: number;
+  /** At a stop, for missing riders. */
+  waitMinutes: number;
   /** Completing is waiting for the network. */
   completing: boolean;
 }
@@ -81,6 +83,7 @@ function effective(actions: StoredAction[]): StoredAction[] {
 export function runView({ snapshot, actions }: LocalRun): RunView | null {
   if (!snapshot) return null;
   const { ride, manifest, liveStops } = snapshot;
+  const waitMinutes = snapshot.waitMinutes ?? usualWait(ride.vehicle.categoryCode);
   let status = ride.status;
   let completing = false;
   const done = hasEnded(ride) ? [] : effective(actions);
@@ -133,7 +136,7 @@ export function runView({ snapshot, actions }: LocalRun): RunView | null {
   for (const stop of stops) {
     if (stop.arrivedAt) {
       const live = liveStops?.find((l) => l.seq === stop.seq)?.waitsUntil;
-      stop.waitsUntil = live ? Date.parse(live) : waitsUntil(stop.arrivedAt, stop.plannedAt, ride.vehicle.categoryCode);
+      stop.waitsUntil = live ? Date.parse(live) : waitsUntil(stop.arrivedAt, stop.plannedAt, waitMinutes);
     }
   }
   const running = status === 'READY_TO_DEPART' || status === 'IN_PROGRESS';
@@ -166,6 +169,7 @@ export function runView({ snapshot, actions }: LocalRun): RunView | null {
     next,
     onBoard: seats('BOARDED'),
     expected: seats('BOARDED', 'CONFIRMED'),
+    waitMinutes,
     completing,
   };
 }

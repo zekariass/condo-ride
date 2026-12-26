@@ -1,6 +1,6 @@
 import type { ManifestPassenger, RunEventDetail, RunRide } from '@/api/run-types';
 
-import type { StoredAction } from '../store';
+import type { Snapshot, StoredAction } from '../store';
 import { gettingOffAt, gettingOnAt, missingAt, noShowFrom, openPassengers, problemsOf, runView } from '../view';
 import { at, RIDE, rider, snapshot } from './support';
 
@@ -14,8 +14,8 @@ const command = (type: 'READY' | 'START' | 'COMPLETE', minutes: number, extra: P
   serial++;
   return { id: `c-${serial}`, rideId: RIDE, position: serial, type, at: at(minutes), state: 'pending', ...extra };
 };
-const viewOf = (passengers: ManifestPassenger[], actions: StoredAction[], ride: Partial<RunRide> = {}) => {
-  const view = runView({ snapshot: snapshot(passengers, ride), actions, completion: null });
+const viewOf = (passengers: ManifestPassenger[], actions: StoredAction[], ride: Partial<RunRide> = {}, extra: Partial<Snapshot> = {}) => {
+  const view = runView({ snapshot: snapshot(passengers, ride, extra), actions, completion: null });
   if (!view) throw new Error('no view');
   return view;
 };
@@ -46,6 +46,11 @@ it('runs a whole trip from the phone alone', () => {
   expect(openPassengers(view())).toEqual([]);
   actions.push(event({ type: 'DROPPED_OFF', bookingId: 'a' }, 42), command('COMPLETE', 42));
   expect(view()).toMatchObject({ phase: 'finished', completing: true, onBoard: 0 });
+});
+
+it('waits as long as staff have decided, also without a network', () => {
+  const longer = viewOf([rider('a', 1, 4)], [arrive(1, -5)], {}, { waitMinutes: 6 });
+  expect(longer).toMatchObject({ waitMinutes: 6, current: { waitsUntil: Date.parse(at(6)) } });
 });
 
 it('shows a refused action as not done', () => {

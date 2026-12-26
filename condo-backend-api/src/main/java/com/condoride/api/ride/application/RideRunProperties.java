@@ -14,7 +14,7 @@ import org.springframework.validation.annotation.Validated;
 /**
  * Settings of a ride that is getting ready or on its way ({@code condoride.ride.run}); application.yaml explains each.
  *
- * @param gracePeriods by vehicle category code
+ * @param gracePeriods by vehicle category code: the usual times, which staff can make longer ({@link RideRules})
  */
 @Validated
 @ConfigurationProperties("condoride.ride.run")
@@ -26,10 +26,6 @@ public record RideRunProperties(@NotNull Duration readyBefore, @NotNull Duration
 		@NotNull Duration positionTtl, @Min(1) int lineDistanceM, @Min(0) int passedBeyondM, @Min(1) int maxSpeedMps,
 		@NotNull Duration estimateInterval, @NotNull Duration stopDwell, @NotNull Duration lateStartAfter,
 		@NotNull Duration stalePositionAfter, @NotNull Limit locationsPerDriver, @NotNull Limit livePerUser) {
-
-	Duration gracePeriod(String vehicleCategoryCode) {
-		return gracePeriods.getOrDefault(vehicleCategoryCode, defaultGracePeriod);
-	}
 
 	boolean mayGetReady(RideStatus status, Instant departureAt, Instant now) {
 		return status == RideStatus.PUBLISHED && !now.isBefore(departureAt.minus(readyBefore));

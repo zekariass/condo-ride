@@ -2,8 +2,10 @@ package com.condoride.api.ride.application;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
+import com.condoride.api.RuleChanges;
 import com.condoride.api.StaffTokens;
 import com.jayway.jsonpath.JsonPath;
 import org.hamcrest.Matchers;
@@ -50,6 +52,23 @@ class LiveRideTests extends RunningRideTest {
 		live(ride, fixtures.driver().bearer()).andExpect(status().isNotFound());
 		live(UUID.randomUUID(), bearer(passenger)).andExpect(status().isNotFound());
 		mvc.perform(get("/v1/rides/" + ride + "/live")).andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void staffDecideHowLongDriversWait() throws Exception {
+		UUID ride = started(600);
+		reported(ride, point(3500, Instant.now()));
+		String usual = RideFixtures.body(live(ride, driver.bearer()).andExpect(jsonPath("$.waitMinutes").value(3)));
+		try {
+			new RuleChanges(mvc, db, tokens).change("waiting", 1, Map.of("CAR", 7, "MINIVAN", 3, "MINIBUS", 5));
+			String longer = RideFixtures.body(live(ride, driver.bearer()).andExpect(jsonPath("$.waitMinutes").value(7)));
+			String path = "$.stops[1].waitsUntil";
+			assertThat(Instant.parse(JsonPath.read(longer, path)))
+				.isEqualTo(Instant.parse(JsonPath.read(usual, path)).plusSeconds(4 * 60));
+		}
+		finally {
+			RuleChanges.forget(db);
+		}
 	}
 
 	@Test

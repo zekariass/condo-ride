@@ -7,7 +7,10 @@ package com.condoride.jooq.admin;
 import com.condoride.jooq.admin.tables.ApprovalRequests;
 import com.condoride.jooq.admin.tables.AuditLogs;
 import com.condoride.jooq.admin.tables.AuditLogsDefault;
+import com.condoride.jooq.admin.tables.DataBreaches;
+import com.condoride.jooq.admin.tables.DataRequests;
 import com.condoride.jooq.admin.tables.FeatureFlags;
+import com.condoride.jooq.admin.tables.PolicySettings;
 
 
 /**
@@ -32,7 +35,22 @@ public class Tables {
     public static final AuditLogsDefault AUDIT_LOGS_DEFAULT = AuditLogsDefault.AUDIT_LOGS_DEFAULT;
 
     /**
+     * The table <code>admin.data_breaches</code>.
+     */
+    public static final DataBreaches DATA_BREACHES = DataBreaches.DATA_BREACHES;
+
+    /**
+     * The table <code>admin.data_requests</code>.
+     */
+    public static final DataRequests DATA_REQUESTS = DataRequests.DATA_REQUESTS;
+
+    /**
      * The table <code>admin.feature_flags</code>.
      */
     public static final FeatureFlags FEATURE_FLAGS = FeatureFlags.FEATURE_FLAGS;
+
+    /**
+     * The table <code>admin.policy_settings</code>.
+     */
+    public static final PolicySettings POLICY_SETTINGS = PolicySettings.POLICY_SETTINGS;
 }

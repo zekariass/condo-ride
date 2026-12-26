@@ -2,6 +2,7 @@ package com.condoride.api.ride.application;
 
 import java.util.TimeZone;
 
+import com.condoride.api.admin.application.Rule;
 import com.condoride.api.platform.time.TimeConfig;
 import com.condoride.api.platform.time.Tomorrow;
 import org.quartz.CronScheduleBuilder;
@@ -16,6 +17,16 @@ import org.springframework.context.annotation.Configuration;
 
 @Configuration(proxyBeanMethods = false)
 class RideConfig {
+
+	@Bean
+	Rule waitingRule(RideRunProperties run) {
+		return RideRules.waiting(run);
+	}
+
+	@Bean
+	Rule bookingTimesRule(RideProperties properties) {
+		return RideRules.bookingTimes(properties);
+	}
 
 	@Bean
 	JobDetail scheduleGenerationJob() {

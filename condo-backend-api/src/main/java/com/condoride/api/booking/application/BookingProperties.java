@@ -14,7 +14,8 @@ import org.springframework.validation.annotation.Validated;
 /**
  * Booking settings ({@code condoride.booking}).
  *
- * @param cancellationPolicy the policy new bookings are made under; each booking keeps its own copy
+ * @param cancellationPolicy the usual policy for new bookings, as the terms of use promise it; staff can make it kinder in
+ * the console ({@link CancellationTerms}), and each booking keeps its own copy
  * @param cancellationPreviewTtl how long a passenger may take to agree to a cancellation preview
  * @param quotesPerPassenger fare quotes per passenger; every booking needs a new one, so this limits bookings too
  * @param boardingSigningKey base64 of the 32-byte Ed25519 private key that signs boarding QR codes, or blank

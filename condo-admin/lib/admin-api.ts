@@ -94,6 +94,21 @@ import type {
 } from "./api-types-m7";
 import type { GivenPage, RewardAudience, RewardProgramme, RewardProgrammeDetail, RewardProgrammeInput, RewardSummary } from "./api-types-m7c";
 import type { ExportPage, ExportRequest, Overview, RouteReport, RouteReportQuery, SeatsByHour } from "./api-types-m7d";
+import type {
+  AuditPage,
+  DataBreach,
+  DataBreachChange,
+  DataBreachEntry,
+  DataBreachPage,
+  DataRequest,
+  DataRequestAnswer,
+  DataRequestPage,
+  NewDataRequest,
+  Rule,
+  RuleChange,
+  RuleVersion,
+} from "./api-types-m7f";
+import type { AuditFilters } from "./settings";
 import type { PeakDemandReport, PeakHoursInput, RoutePeakHours, UnmetDemand } from "./api-types-m5";
 
 const A = "/admin/v1";
@@ -430,6 +445,33 @@ export function listExports(cursor?: string) {
 }
 
 export const makeExport = (request: ExportRequest) => apiFile(`${A}/reports/exports`, request);
+
+// ---------- Rules (PLATFORM_ADMIN changes, OPERATIONS_MANAGER reads), audit log (PLATFORM_ADMIN) ----------
+
+export const listRules = () => api<Rule[]>("GET", `${A}/rules`);
+
+export const listRuleVersions = (key: string) => api<RuleVersion[]>("GET", `${A}/rules/${id(key)}/versions`);
+
+/** `version` is the one that was on the screen: a change made meanwhile is not overwritten (409). */
+export const changeRule = (key: string, body: RuleChange) => api<Rule>("PUT", `${A}/rules/${id(key)}`, { body });
+
+export const listAuditLog = (filters: AuditFilters, cursor?: string) => api<AuditPage>("GET", `${A}/audit-logs`, { query: { ...filters, cursor } });
+
+// ---------- Data protection (requests: PLATFORM_ADMIN, SUPPORT_AGENT; breaches: PLATFORM_ADMIN) ----------
+
+export const listDataRequests = (open: boolean, cursor?: string) => api<DataRequestPage>("GET", `${A}/data-requests`, { query: { open: String(open), cursor } });
+
+export const addDataRequest = (body: NewDataRequest, idempotencyKey: string) => api<DataRequest>("POST", `${A}/data-requests`, { body, idempotencyKey });
+
+export function answerDataRequest(requestId: string, body: DataRequestAnswer, idempotencyKey: string) {
+  return api<DataRequest>("POST", `${A}/data-requests/${id(requestId)}/answer`, { body, idempotencyKey });
+}
+
+export const listDataBreaches = (cursor?: string) => api<DataBreachPage>("GET", `${A}/data-breaches`, { query: { cursor } });
+
+export const addDataBreach = (body: DataBreachEntry, idempotencyKey: string) => api<DataBreach>("POST", `${A}/data-breaches`, { body, idempotencyKey });
+
+export const changeDataBreach = (breachId: string, body: DataBreachChange) => api<DataBreach>("PUT", `${A}/data-breaches/${id(breachId)}`, { body });
 
 // ---------- Safety desk (PLATFORM_ADMIN, OPERATIONS_MANAGER, SAFETY_OFFICER) ----------
 

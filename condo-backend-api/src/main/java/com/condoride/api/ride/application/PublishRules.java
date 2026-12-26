@@ -38,10 +38,13 @@ class PublishRules {
 
 	private final RideProperties properties;
 
+	private final RideRules rules;
+
 	private final Clock clock;
 
-	PublishRules(RideProperties properties, Clock clock) {
+	PublishRules(RideProperties properties, RideRules rules, Clock clock) {
 		this.properties = properties;
+		this.rules = rules;
 		this.clock = clock;
 	}
 
@@ -171,7 +174,7 @@ class PublishRules {
 	}
 
 	int bookingCutoffMinutes(Integer requested) {
-		int minutes = requested == null ? properties.bookingCutoffMinutes() : requested;
+		int minutes = requested == null ? rules.bookingCutoffMinutes() : requested;
 		if (minutes < 0 || minutes > properties.maxBookingCutoffMinutes()) {
 			throw FieldErrors.of("bookingCutoffMinutes",
 					"must be between 0 and " + properties.maxBookingCutoffMinutes());

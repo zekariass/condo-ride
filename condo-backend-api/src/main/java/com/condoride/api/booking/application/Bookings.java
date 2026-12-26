@@ -94,16 +94,20 @@ public class Bookings {
 
 	private final RunProperties run;
 
+	private final JoiningRules joining;
+
 	private final TransactionTemplate tx;
 
 	private final Clock clock;
 
 	Bookings(Rides rides, RideRuns runs, Fares fares, Bookability bookability, CashEligibility cash,
 			CancellationTerms cancellation, BoardingCodes boarding, BookingTransitions transitions, BookingStore bookings,
-			RepeatedRides repeated, BookingAssembler views, RunProperties run, TransactionTemplate tx, Clock clock) {
+			RepeatedRides repeated, BookingAssembler views, RunProperties run, JoiningRules joining,
+			TransactionTemplate tx, Clock clock) {
 		this.rides = rides;
 		this.runs = runs;
 		this.run = run;
+		this.joining = joining;
 		this.fares = fares;
 		this.bookability = bookability;
 		this.cash = cash;
@@ -359,7 +363,7 @@ public class Bookings {
 
 	/** The driver gets a fixed time, but must answer before the vehicle is nearly there. */
 	private Instant answerBy(Approach approach, Instant now) {
-		Instant usual = now.plus(run.driverResponse());
+		Instant usual = now.plus(joining.current().driverResponse());
 		Instant latest = approach.pickupAt().minus(run.answerLead());
 		return latest.isBefore(usual) ? latest : usual;
 	}

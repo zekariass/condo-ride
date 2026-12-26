@@ -1,6 +1,7 @@
 package com.condoride.api.ride.application;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.HashMap;
@@ -9,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 
 import com.condoride.api.platform.id.Ids;
 import com.condoride.api.platform.realtime.Realtime;
@@ -52,10 +54,13 @@ class RunningRides implements RideRuns {
 
 	private final EnRouteProperties enRoute;
 
+	private final RideRules rules;
+
 	private final Clock clock;
 
 	RunningRides(RideStore rides, RunStore runs, RideHistory history, Realtime realtime,
-			ApplicationEventPublisher events, RideRunProperties run, EnRouteProperties enRoute, Clock clock) {
+			ApplicationEventPublisher events, RideRunProperties run, EnRouteProperties enRoute, RideRules rules,
+			Clock clock) {
 		this.rides = rides;
 		this.runs = runs;
 		this.history = history;
@@ -63,6 +68,7 @@ class RunningRides implements RideRuns {
 		this.events = events;
 		this.run = run;
 		this.enRoute = enRoute;
+		this.rules = rules;
 		this.clock = clock;
 	}
 
@@ -91,6 +97,7 @@ class RunningRides implements RideRuns {
 		Map<UUID, List<RideStopsRecord>> stops = rides.stops(ids);
 		Map<UUID, List<RideServiceLocationsRecord>> locations = rides.serviceLocations(ids);
 		Map<UUID, RidePositionsRecord> positions = runs.positions(ids, now.minus(run.positionTtl()));
+		Function<String, Duration> waiting = rules.waiting();
 		Map<UUID, RunEstimates> estimates = new HashMap<>();
 		for (RidesRecord ride : found) {
 			List<RideStopsRecord> rideStops = stops.get(ride.getId());
@@ -102,7 +109,8 @@ class RunningRides implements RideRuns {
 				.forEach(stop -> servedSeqs.add(stop.getSeq().intValue()));
 			estimates.put(ride.getId(),
 					new RunEstimates(ride, rideStops, servedSeqs, firstPickup(rideStops, locations.get(ride.getId())),
-							running(ride) ? positions.get(ride.getId()) : null, run, enRoute, now));
+							running(ride) ? positions.get(ride.getId()) : null, run,
+							waiting.apply(ride.getVehicleCategoryCode()), enRoute, now));
 		}
 		return estimates;
 	}

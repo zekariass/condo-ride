@@ -5,16 +5,17 @@ const MINUTE = 60_000;
 /** The server's defaults (`condoride.ride.run`); used while it cannot be asked. */
 export const READY_BEFORE_MS = 60 * MINUTE;
 export const START_BEFORE_MS = 10 * MINUTE;
-const GRACE_MS = 3 * MINUTE;
-const GRACE_MINIBUS_MS = 5 * MINUTE;
+const WAIT_MINUTES = 3;
+const WAIT_MINUTES_MINIBUS = 5;
 
-export function graceMs(categoryCode: string): number {
-  return categoryCode === 'MINIBUS' ? GRACE_MINIBUS_MS : GRACE_MS;
+/** Staff can change it, so it comes with the live ride (`waitMinutes`); this is for before that has been read. */
+export function usualWait(categoryCode: string): number {
+  return categoryCode === 'MINIBUS' ? WAIT_MINUTES_MINIBUS : WAIT_MINUTES;
 }
 
 /** From when a missing rider may be marked: after the grace period, never counted from before the planned departure. */
-export function waitsUntil(arrivedAt: string, plannedDepartureAt: string, categoryCode: string): number {
-  return Math.max(Date.parse(arrivedAt), Date.parse(plannedDepartureAt)) + graceMs(categoryCode);
+export function waitsUntil(arrivedAt: string, plannedDepartureAt: string, waitMinutes: number): number {
+  return Math.max(Date.parse(arrivedAt), Date.parse(plannedDepartureAt)) + waitMinutes * MINUTE;
 }
 
 export const readyFrom = (ride: Pick<RunRide, 'departureAt'>) => Date.parse(ride.departureAt) - READY_BEFORE_MS;
@@ -31,6 +32,6 @@ export function clockText(seconds: number): string {
 }
 
 /** 1 = the whole wait is ahead, 0 = over. More than the grace period (an early arrival) shows as full. */
-export function graceShare(until: number, now: number, categoryCode: string): number {
-  return Math.min(1, Math.max(0, (until - now) / graceMs(categoryCode)));
+export function graceShare(until: number, now: number, waitMinutes: number): number {
+  return Math.min(1, Math.max(0, (until - now) / (waitMinutes * MINUTE)));
 }

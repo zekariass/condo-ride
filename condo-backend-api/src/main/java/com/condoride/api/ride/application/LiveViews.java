@@ -16,11 +16,15 @@ public final class LiveViews {
 	private LiveViews() {
 	}
 
-	/** @param stops every stop in order; empty once the ride has ended */
+	/**
+	 * @param stops every stop in order; empty once the ride has ended
+	 * @param waitMinutes how long the driver waits at a stop for missing passengers
+	 */
 	@Schema(name = "RideLive")
 	public record RideLive(UUID rideId, RideStatus status,
 			@Schema(types = { "string", "null" }, format = "date-time") Instant startedAt,
-			@Schema(nullable = true) LivePosition position, List<LiveStop> stops, Instant serverTime) {
+			@Schema(nullable = true) LivePosition position, List<LiveStop> stops, int waitMinutes,
+			Instant serverTime) {
 	}
 
 	/** @param stale too old to tell what the vehicle can still reach */

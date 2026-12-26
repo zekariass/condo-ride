@@ -7,6 +7,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
+import com.condoride.api.admin.application.Rules.Values;
+import com.condoride.api.admin.application.Rules;
 import com.condoride.api.booking.application.BookingProperties.CancellationPolicy;
 import com.condoride.api.booking.application.BookingTypes.PaymentStatus;
 import com.condoride.api.booking.application.BookingViews.CancellationPreview;
@@ -30,7 +32,12 @@ public class CancellationTerms {
 
 	private static final String TOKEN_PURPOSE = "booking.cancellation-preview";
 
+	/** The {@link com.condoride.api.admin.application.Rule} with the policy for new bookings. */
+	static final String RULE = "cancellation";
+
 	private final BookingProperties properties;
+
+	private final Rules rules;
 
 	private final FieldCipher cipher;
 
@@ -38,8 +45,9 @@ public class CancellationTerms {
 
 	private final Clock clock;
 
-	CancellationTerms(BookingProperties properties, FieldCipher cipher, JsonMapper json, Clock clock) {
+	CancellationTerms(BookingProperties properties, Rules rules, FieldCipher cipher, JsonMapper json, Clock clock) {
 		this.properties = properties;
+		this.rules = rules;
 		this.cipher = cipher;
 		this.json = json;
 		this.clock = clock;
@@ -47,14 +55,19 @@ public class CancellationTerms {
 
 	/** The policy a booking made now gets. Whoever shows it before the booking reads it here. */
 	public Terms current() {
-		CancellationPolicy policy = properties.cancellationPolicy();
+		CancellationPolicy policy = policy();
 		// Not a setting: no cash passes through the platform, so there is nothing to keep back.
 		return new Terms(policy.version(), policy.freeUntilMinutes(), policy.feePercent(), true);
 	}
 
-	/** For {@code bookings.policy_versions}: values as well as the version, because configuration keeps no history. */
+	private CancellationPolicy policy() {
+		Values now = rules.current(RULE);
+		return new CancellationPolicy(now.version(), now.get("freeUntilMinutes"), now.get("feePercent"));
+	}
+
+	/** For {@code bookings.policy_versions}: with the values, so that a booking keeps what the passenger was shown. */
 	JSONB snapshot() {
-		return JSONB.valueOf(json.writeValueAsString(new Policies(properties.cancellationPolicy())));
+		return JSONB.valueOf(json.writeValueAsString(new Policies(policy())));
 	}
 
 	CancellationPreview preview(BookingsRecord booking, Instant departureAt) {

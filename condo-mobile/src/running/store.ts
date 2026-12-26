@@ -38,6 +38,8 @@ export interface Snapshot {
   manifest: Manifest;
   /** From `live`: places and expected times. The vehicle's position is not kept. */
   liveStops?: LiveStop[];
+  /** How long to wait for missing riders at a stop, as staff have set it. */
+  waitMinutes?: number;
 }
 
 export interface LocalRun {

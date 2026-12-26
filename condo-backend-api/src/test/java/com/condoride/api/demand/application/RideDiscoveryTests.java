@@ -12,6 +12,7 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 import com.condoride.api.IntegrationTest;
+import com.condoride.api.admin.application.Rules;
 import com.condoride.api.booking.application.CancellationTerms;
 import com.condoride.api.booking.application.JoinableRides;
 import com.condoride.api.booking.application.RepeatableRides;
@@ -140,6 +141,9 @@ class RideDiscoveryTests {
 
 	@Autowired
 	java.time.Clock clock;
+
+	@Autowired
+	Rules rules;
 
 	private RideFixtures fixtures;
 
@@ -462,7 +466,7 @@ class RideDiscoveryTests {
 		}
 		int ten = queries.of(() -> ids(search(between(0, 4, 1)), 10));
 		int tenDepartures = queries.of(() -> timeline("").andExpect(jsonPath("$.length()").value(10)));
-		assertThat(ten).isEqualTo(one).isLessThanOrEqualTo(31);
+		assertThat(ten).isEqualTo(one).isLessThanOrEqualTo(32);
 		assertThat(tenDepartures).isEqualTo(oneDeparture).isLessThanOrEqualTo(21);
 	}
 
@@ -476,8 +480,8 @@ class RideDiscoveryTests {
 		}
 		int six = queries.of(() -> ids(search(between(1, 4, 1)), 6));
 		int sixDepartures = queries.of(() -> timeline("").andExpect(jsonPath("$.length()").value(6)));
-		assertThat(six).isEqualTo(one).isLessThanOrEqualTo(49);
-		assertThat(sixDepartures).isEqualTo(oneDeparture).isLessThanOrEqualTo(48);
+		assertThat(six).isEqualTo(one).isLessThanOrEqualTo(52);
+		assertThat(sixDepartures).isEqualTo(oneDeparture).isLessThanOrEqualTo(50);
 	}
 
 	/** Started 5 minutes ago, 10 minutes away from stop 1, as the ride module stores it. */
@@ -646,7 +650,7 @@ class RideDiscoveryTests {
 		assertThat(details.conditionalDeparture().committedRevenue().amountMinor()).isEqualTo(4200);
 		RideMatcher matcher = new RideMatcher(rideSearch, two, joinableRides, sections, properties, clock);
 		RideSearches withBookings = new RideSearches(matcher, punctuality, ratings, sections, walkableStops, places,
-				routes, searches, rateLimiter, properties, json, clock);
+				routes, searches, rateLimiter, properties, rules, json, clock);
 		var request = json.readValue("{\"criteria\":" + between(0, 4, 1) + "}", SearchCommands.SearchRequest.class);
 		assertThat(withBookings.search(passenger, request).items().getFirst().reasons()).contains("FILLS_MINIMUM");
 	}

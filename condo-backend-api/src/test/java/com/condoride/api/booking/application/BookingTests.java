@@ -7,9 +7,11 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import com.condoride.api.IntegrationTest;
+import com.condoride.api.RuleChanges;
 import com.condoride.api.StaffTokens;
 import com.condoride.api.booking.application.BookingApi.Passenger;
 import com.condoride.api.booking.application.RideBookings.Confirmed;
@@ -439,6 +441,26 @@ class BookingTests {
 		refused(api.cancel(passenger, id, JsonPath.read(preview, "$.previewToken")), 409, "INVALID_STATE");
 		assertThat(api.seats(ride)).containsExactly(0, 0, 0, 0);
 		assertThat(rideBookings.hasBooking(ride.id(), passenger.id())).isTrue();
+	}
+
+	@Test
+	void aBookingKeepsThePolicyItWasMadeWith() throws Exception {
+		Published ride = api.rides.publish(morning(6), 3);
+		UUID before = api.booked(passenger, ride, 0, 4, 1);
+		Passenger other = api.passenger();
+		try {
+			new RuleChanges(mvc, db, tokens).change("cancellation", 1, Map.of("freeUntilMinutes", 20, "feePercent", 0));
+			UUID after = api.booked(other, ride, 0, 4, 1);
+			Instant pickup = morning(6);
+			api.preview(passenger, before)
+				.andExpect(jsonPath("$.freeUntil").value(pickup.minusSeconds(60 * 60).toString()));
+			api.preview(other, after).andExpect(jsonPath("$.freeUntil").value(pickup.minusSeconds(20 * 60).toString()));
+			assertThat(db.fetchValue("SELECT policy_versions -> 'cancellation' ->> 'version' FROM booking.bookings "
+					+ "WHERE id = ?", after)).isEqualTo("2");
+		}
+		finally {
+			RuleChanges.forget(db);
+		}
 	}
 
 	@Test

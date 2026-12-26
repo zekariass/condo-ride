@@ -1629,12 +1629,35 @@ CREATE INDEX ON admin.approval_requests (requested_at DESC, id DESC);
 CREATE INDEX ON admin.approval_requests (decided_at DESC, id DESC) WHERE status <> 'PENDING';
 CREATE INDEX ON admin.approval_requests (target_id, requested_at DESC, id DESC);
 CREATE INDEX ON admin.approval_requests (expires_at) WHERE status = 'PENDING';
+-- Rules that staff change in the console (V31). The newest version of a key counts; without a row, the usual values of
+-- application.yaml. Values are whole numbers by name.
 CREATE TABLE admin.policy_settings (
-  id uuid PRIMARY KEY, key text NOT NULL, scope_type text NOT NULL, scope_id text,
-  value jsonb NOT NULL, version int NOT NULL, effective_from timestamptz NOT NULL,
-  created_by uuid NOT NULL, approved_by uuid,
-  UNIQUE (key, scope_type, scope_id, version)
+  id uuid PRIMARY KEY, key text NOT NULL CHECK (key ~ '^[a-z][a-z_]*$'), version int NOT NULL CHECK (version > 0),
+  value jsonb NOT NULL CHECK (jsonb_typeof(value) = 'object'), reason text NOT NULL,
+  created_by uuid NOT NULL REFERENCES identity.staff_users(id), created_at timestamptz NOT NULL,
+  UNIQUE (key, version)                        -- ★ two people changing at once: the second is refused
+);                                             -- ★ append only: a trigger refuses UPDATE, DELETE and TRUNCATE
+-- What people asked about their data, and the register of breaches (V31, REG-08). No phone or ID numbers.
+CREATE TABLE admin.data_requests (
+  id uuid PRIMARY KEY, kind text NOT NULL CHECK (kind IN ('COPY','CORRECTION','DELETION','OBJECTION','OTHER')),
+  received_on date NOT NULL, due_on date NOT NULL CHECK (due_on >= received_on),
+  case_code text,                              -- safety.support_cases.code, by value
+  summary text NOT NULL, status text NOT NULL CHECK (status IN ('OPEN','DONE','REFUSED')), outcome text,
+  created_by uuid NOT NULL REFERENCES identity.staff_users(id), created_at timestamptz NOT NULL,
+  closed_by uuid REFERENCES identity.staff_users(id), closed_at timestamptz
+  -- outcome, closed_by and closed_at are set exactly when status is not OPEN
 );
+CREATE INDEX ON admin.data_requests (received_on, id) WHERE status = 'OPEN';
+CREATE INDEX ON admin.data_requests (received_on DESC, id DESC) WHERE status <> 'OPEN';
+CREATE TABLE admin.data_breaches (
+  id uuid PRIMARY KEY, known_since timestamptz NOT NULL, what_happened text NOT NULL, affected text NOT NULL, measures text,
+  authority_told_at timestamptz, authority_not_told text,   -- one of the two at most; the same for people
+  people_told_at timestamptz, people_not_told text,
+  created_by uuid NOT NULL REFERENCES identity.staff_users(id), created_at timestamptz NOT NULL,
+  closed_by uuid REFERENCES identity.staff_users(id), closed_at timestamptz, version int NOT NULL DEFAULT 0
+  -- ★ closed only with measures, and for the authority and the people when they were told or why not
+);
+CREATE INDEX ON admin.data_breaches (known_since DESC, id DESC);
 CREATE TABLE admin.feature_flags (
   key text PRIMARY KEY CHECK (key ~ '^[a-z][a-z0-9_]*$'), enabled boolean NOT NULL,
   client_visible boolean NOT NULL DEFAULT false,  -- returned to the apps by GET /v1/app-config; the server still enforces it
@@ -1725,7 +1748,8 @@ CREATE INDEX ON reporting.exports (made_at DESC, id DESC);
 | `incident_texts` (phone numbers of trusted contacts) | 90 days |
 | `incidents`, `incident_entries`, `support_cases`, `support_entries` | To be decided (`D-21`); not deleted yet |
 | `provider_events` | 24 months |
-| Audit logs, `reporting.exports` | 7 years (assumption) |
+| Audit logs, `reporting.exports`, `policy_settings` | 7 years (assumption) |
+| `data_requests`, `data_breaches` | To be decided (`D-21`); not deleted yet |
 | Ledger, payments and receipts | Statutory period (assume 10 years until confirmed) |
 | KYC documents | Duration of the relationship + the required period |
 | Receipts of recorded transfers | Like the ledger; upload objects and receipts that never became part of a request: 1 day |

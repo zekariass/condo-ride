@@ -4,10 +4,12 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 import com.condoride.api.IntegrationTest;
+import com.condoride.api.RuleChanges;
 import com.condoride.api.booking.application.BookingApi.Passenger;
 import com.condoride.api.platform.security.AccessTokens;
 import com.condoride.api.ride.application.PublishedRides.Published;
@@ -158,6 +160,14 @@ class RidesOnTheWayTests {
 		agree(hana, 1, 4, 1, "NOT_AVAILABLE", "409 RIDE_NOT_BOOKABLE");
 		db.execute("UPDATE ride.rides SET en_route_booking_enabled = true WHERE id = ?", ride.id());
 		agree(hana, 1, 4, 1, null, "201");
+		try {
+			new RuleChanges(mvc, db, tokens).change("joining", 1,
+					Map.of("allowed", 0, "driverResponseSeconds", 120, "minPickupLeadSeconds", 180));
+			agree(hana, 1, 4, 1, "NOT_AVAILABLE", "409 RIDE_NOT_BOOKABLE");
+		}
+		finally {
+			RuleChanges.forget(db);
+		}
 		db.execute("UPDATE driver.driver_profiles SET verification_status = 'SUSPENDED', suspension_reason = 'x' "
 				+ "WHERE user_id = ?", ride.driverId());
 		agree(hana, 1, 4, 1, "NOT_AVAILABLE", "409 RIDE_NOT_BOOKABLE");
