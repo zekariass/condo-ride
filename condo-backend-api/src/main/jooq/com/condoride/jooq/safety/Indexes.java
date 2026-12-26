@@ -8,6 +8,8 @@ import com.condoride.jooq.safety.tables.IncidentEntries;
 import com.condoride.jooq.safety.tables.IncidentTexts;
 import com.condoride.jooq.safety.tables.Incidents;
 import com.condoride.jooq.safety.tables.Ratings;
+import com.condoride.jooq.safety.tables.SupportCases;
+import com.condoride.jooq.safety.tables.SupportEntries;
 import com.condoride.jooq.safety.tables.TripShareLinks;
 
 import org.jooq.Index;
@@ -33,6 +35,10 @@ public class Indexes {
     public static final Index INCIDENTS_ONE_OPEN_SOS_IDX = Internal.createIndex(DSL.name("incidents_one_open_sos_idx"), Incidents.INCIDENTS, new OrderField[] { Incidents.INCIDENTS.REPORTER_USER_ID, Incidents.INCIDENTS.RIDE_ID }, true);
     public static final Index INCIDENTS_RIDE_IDX = Internal.createIndex(DSL.name("incidents_ride_idx"), Incidents.INCIDENTS, new OrderField[] { Incidents.INCIDENTS.RIDE_ID }, false);
     public static final Index RATINGS_RATER_IDX = Internal.createIndex(DSL.name("ratings_rater_idx"), Ratings.RATINGS, new OrderField[] { Ratings.RATINGS.RATER_USER_ID }, false);
+    public static final Index SUPPORT_CASES_RECENT_IDX = Internal.createIndex(DSL.name("support_cases_recent_idx"), SupportCases.SUPPORT_CASES, new OrderField[] { SupportCases.SUPPORT_CASES.STATUS, SupportCases.SUPPORT_CASES.LAST_MESSAGE_AT.desc(), SupportCases.SUPPORT_CASES.ID.desc() }, false);
+    public static final Index SUPPORT_CASES_USER_IDX = Internal.createIndex(DSL.name("support_cases_user_idx"), SupportCases.SUPPORT_CASES, new OrderField[] { SupportCases.SUPPORT_CASES.USER_ID, SupportCases.SUPPORT_CASES.LAST_MESSAGE_AT.desc() }, false);
+    public static final Index SUPPORT_CASES_WAITING_IDX = Internal.createIndex(DSL.name("support_cases_waiting_idx"), SupportCases.SUPPORT_CASES, new OrderField[] { SupportCases.SUPPORT_CASES.WAITING_SINCE, SupportCases.SUPPORT_CASES.ID }, false);
+    public static final Index SUPPORT_ENTRIES_CASE_IDX = Internal.createIndex(DSL.name("support_entries_case_idx"), SupportEntries.SUPPORT_ENTRIES, new OrderField[] { SupportEntries.SUPPORT_ENTRIES.CASE_ID, SupportEntries.SUPPORT_ENTRIES.AT, SupportEntries.SUPPORT_ENTRIES.ID }, false);
     public static final Index TRIP_SHARE_LINKS_BOOKING_IDX = Internal.createIndex(DSL.name("trip_share_links_booking_idx"), TripShareLinks.TRIP_SHARE_LINKS, new OrderField[] { TripShareLinks.TRIP_SHARE_LINKS.BOOKING_ID }, false);
     public static final Index TRIP_SHARE_LINKS_EXPIRY_IDX = Internal.createIndex(DSL.name("trip_share_links_expiry_idx"), TripShareLinks.TRIP_SHARE_LINKS, new OrderField[] { TripShareLinks.TRIP_SHARE_LINKS.EXPIRES_AT }, false);
     public static final Index TRIP_SHARE_LINKS_INCIDENT_IDX = Internal.createIndex(DSL.name("trip_share_links_incident_idx"), TripShareLinks.TRIP_SHARE_LINKS, new OrderField[] { TripShareLinks.TRIP_SHARE_LINKS.INCIDENT_ID }, false);

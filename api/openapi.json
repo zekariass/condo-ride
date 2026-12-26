@@ -3510,6 +3510,322 @@
         "tags" : [ "Admin: staff" ]
       }
     },
+    "/admin/v1/support-cases" : {
+      "get" : {
+        "operationId" : "adminListSupportCases",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "OPEN",
+            "enum" : [ "OPEN", "ANSWERED", "CLOSED" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "desk",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "SUPPORT", "SAFETY" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "mine",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "description" : "Code, or the end of a phone number; the other filters then do not count",
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CursorPageAdminSupportCase"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Who waits longest comes first; others: the latest first",
+        "tags" : [ "Admin: support" ]
+      }
+    },
+    "/admin/v1/support-cases/summary" : {
+      "get" : {
+        "operationId" : "adminSupportSummary",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SupportSummary"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "How many users wait for an answer, at the desks I work at",
+        "tags" : [ "Admin: support" ]
+      }
+    },
+    "/admin/v1/support-cases/{id}" : {
+      "get" : {
+        "operationId" : "adminGetSupportCase",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminSupportCaseDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Everything about one, with a masked phone number",
+        "tags" : [ "Admin: support" ]
+      }
+    },
+    "/admin/v1/support-cases/{id}/close" : {
+      "post" : {
+        "operationId" : "adminCloseSupportCase",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SupportClosing"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminSupportCaseDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Close it; the user is told and may still write for a while",
+        "tags" : [ "Admin: support" ]
+      }
+    },
+    "/admin/v1/support-cases/{id}/contacts" : {
+      "get" : {
+        "operationId" : "adminGetSupportCaseContacts",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SupportCaseContacts"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Full phone numbers of the user and of the driver of their trip; every reading is audited",
+        "tags" : [ "Admin: support" ]
+      }
+    },
+    "/admin/v1/support-cases/{id}/messages" : {
+      "post" : {
+        "operationId" : "adminAnswerSupportCase",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SupportText"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminSupportCaseDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Write to the user, who gets a message",
+        "tags" : [ "Admin: support" ]
+      }
+    },
+    "/admin/v1/support-cases/{id}/notes" : {
+      "post" : {
+        "operationId" : "adminAddSupportNote",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SupportText"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminSupportCaseDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "For colleagues only; also after closing",
+        "tags" : [ "Admin: support" ]
+      }
+    },
+    "/admin/v1/support-cases/{id}/take" : {
+      "post" : {
+        "operationId" : "adminTakeSupportCase",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminSupportCaseDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "I take care of it, also instead of a colleague",
+        "tags" : [ "Admin: support" ]
+      }
+    },
+    "/admin/v1/support-cases/{id}/topic" : {
+      "put" : {
+        "operationId" : "adminMoveSupportCase",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SupportMove"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "Another topic; it may leave my desk, so nothing is returned",
+        "tags" : [ "Admin: support" ]
+      }
+    },
     "/admin/v1/vehicles" : {
       "get" : {
         "operationId" : "adminListVehicles",
@@ -6740,6 +7056,144 @@
         "tags" : [ "Safety" ]
       }
     },
+    "/v1/support-cases" : {
+      "get" : {
+        "operationId" : "listSupportCases",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/SupportCase"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "My cases, the latest first, 50 at most",
+        "tags" : [ "Support" ]
+      },
+      "post" : {
+        "operationId" : "openSupportCase",
+        "parameters" : [ {
+          "description" : "One key per intended action; send the same key when repeating a request.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 16,
+            "pattern" : "^[A-Za-z0-9-]+$"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewSupportCase"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SupportConversation"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Ask for help or report something, also about one of my trips",
+        "tags" : [ "Support" ]
+      }
+    },
+    "/v1/support-cases/{id}" : {
+      "get" : {
+        "operationId" : "getSupportCase",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SupportConversation"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "One of my cases with what was said",
+        "tags" : [ "Support" ]
+      }
+    },
+    "/v1/support-cases/{id}/messages" : {
+      "post" : {
+        "operationId" : "writeToSupportCase",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "One key per intended action; send the same key when repeating a request.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 16,
+            "pattern" : "^[A-Za-z0-9-]+$"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SupportText"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SupportConversation"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Write to Condo Ride; opens a case again that was closed a short time ago",
+        "tags" : [ "Support" ]
+      }
+    },
     "/v1/vehicle-categories" : {
       "get" : {
         "operationId" : "listVehicleCategories",
@@ -6938,6 +7392,123 @@
           }
         },
         "required" : [ "firstName", "id" ]
+      },
+      "AdminSupportCase" : {
+        "type" : "object",
+        "properties" : {
+          "assignedTo" : {
+            "type" : [ "string", "null" ]
+          },
+          "closedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "desk" : {
+            "type" : "string",
+            "enum" : [ "SUPPORT", "SAFETY" ]
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "lastMessageAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "outcome" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "SOLVED", "NOT_SOLVED", "DUPLICATE" ]
+          },
+          "reporterName" : {
+            "type" : "string"
+          },
+          "reporterRole" : {
+            "type" : "string",
+            "enum" : [ "PASSENGER", "DRIVER" ]
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "OPEN", "ANSWERED", "CLOSED" ]
+          },
+          "topic" : {
+            "type" : "string",
+            "enum" : [ "LOST_ITEM", "PAYMENT", "TRIP", "ACCOUNT", "OTHER", "ACCIDENT", "HARASSMENT", "UNSAFE_DRIVING" ]
+          },
+          "waitingSince" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "code", "createdAt", "desk", "id", "lastMessageAt", "reporterName", "reporterRole", "status", "topic" ]
+      },
+      "AdminSupportCaseDetail" : {
+        "type" : "object",
+        "properties" : {
+          "entries" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminSupportEntry"
+            }
+          },
+          "mine" : {
+            "type" : "boolean"
+          },
+          "reporterPhoneMasked" : {
+            "type" : "string"
+          },
+          "ride" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/AdminRide"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "supportCase" : {
+            "$ref" : "#/components/schemas/AdminSupportCase"
+          },
+          "trip" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/IncidentTrip"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        },
+        "required" : [ "entries", "mine", "reporterPhoneMasked", "supportCase" ]
+      },
+      "AdminSupportEntry" : {
+        "type" : "object",
+        "properties" : {
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "by" : {
+            "type" : "string"
+          },
+          "byStaff" : {
+            "type" : "boolean"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "text" : {
+            "type" : [ "string", "null" ]
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "MESSAGE", "NOTE", "TAKEN", "MOVED", "CLOSED" ]
+          }
+        },
+        "required" : [ "at", "by", "byStaff", "id", "type" ]
       },
       "AdminVehicle" : {
         "type" : "object",
@@ -8059,6 +8630,21 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/AdminRide"
+            }
+          },
+          "nextCursor" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "items", "nextCursor" ]
+      },
+      "CursorPageAdminSupportCase" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminSupportCase"
             }
           },
           "nextCursor" : {
@@ -10338,7 +10924,7 @@
           },
           "type" : {
             "type" : "string",
-            "enum" : [ "BOOKING_CONFIRMED", "JOIN_ACCEPTED", "JOIN_DECLINED", "JOIN_EXPIRED", "RIDE_CANCELLED", "RIDE_NOT_OPERATED", "JOIN_REQUESTED", "SEAT_BOOKED", "SEAT_CANCELLED", "RIDE_NOT_OPERATED_DRIVER", "REPEAT_STARTED", "REPEAT_DAYS_MISSED", "REPEAT_PAUSED_NO_SHOWS", "REPEAT_PAUSED_CHANGED", "REPEAT_ENDED", "REPEAT_SEAT_BOOKED", "REPEAT_SEAT_ENDED", "DRIVER_APPROVED", "DRIVER_CHANGES_REQUESTED", "DRIVER_REJECTED", "DRIVER_SUSPENDED", "DOCUMENT_REJECTED", "DOCUMENT_EXPIRING", "DOCUMENT_EXPIRED", "CASH_PAUSED", "CASH_RESTORED", "ROUTE_ALERT_MATCHED", "RIDES_TOMORROW", "LEAVE_NOW", "TRIPS_TOMORROW" ]
+            "enum" : [ "BOOKING_CONFIRMED", "JOIN_ACCEPTED", "JOIN_DECLINED", "JOIN_EXPIRED", "RIDE_CANCELLED", "RIDE_NOT_OPERATED", "JOIN_REQUESTED", "SEAT_BOOKED", "SEAT_CANCELLED", "RIDE_NOT_OPERATED_DRIVER", "REPEAT_STARTED", "REPEAT_DAYS_MISSED", "REPEAT_PAUSED_NO_SHOWS", "REPEAT_PAUSED_CHANGED", "REPEAT_ENDED", "REPEAT_SEAT_BOOKED", "REPEAT_SEAT_ENDED", "DRIVER_APPROVED", "DRIVER_CHANGES_REQUESTED", "DRIVER_REJECTED", "DRIVER_SUSPENDED", "DOCUMENT_REJECTED", "DOCUMENT_EXPIRING", "DOCUMENT_EXPIRED", "CASH_PAUSED", "CASH_RESTORED", "SUPPORT_ANSWERED", "SUPPORT_CLOSED", "ROUTE_ALERT_MATCHED", "RIDES_TOMORROW", "LEAVE_NOW", "TRIPS_TOMORROW" ]
           }
         },
         "required" : [ "body", "category", "createdAt", "id", "read", "title", "type" ]
@@ -10400,7 +10986,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "BOOKING", "RIDE", "SAVED_ROUTE", "RECURRING_BOOKING", "DRIVER_RIDE", "DRIVER_APPLICATION", "DRIVER_WALLET" ]
+            "enum" : [ "BOOKING", "RIDE", "SAVED_ROUTE", "RECURRING_BOOKING", "DRIVER_RIDE", "DRIVER_APPLICATION", "DRIVER_WALLET", "SUPPORT_CASE" ]
           },
           "query" : {
             "type" : [ "object", "null" ],
@@ -11013,6 +11599,33 @@
           }
         },
         "required" : [ "email", "fullName", "roles" ]
+      },
+      "NewSupportCase" : {
+        "type" : "object",
+        "properties" : {
+          "bookingId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "message" : {
+            "type" : "string",
+            "maxLength" : 2000,
+            "minLength" : 0
+          },
+          "rideId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "role" : {
+            "type" : "string",
+            "enum" : [ "PASSENGER", "DRIVER" ]
+          },
+          "topic" : {
+            "type" : "string",
+            "enum" : [ "LOST_ITEM", "PAYMENT", "TRIP", "ACCOUNT", "OTHER", "ACCIDENT", "HARASSMENT", "UNSAFE_DRIVING" ]
+          }
+        },
+        "required" : [ "message", "role", "topic" ]
       },
       "NewTrustedContact" : {
         "type" : "object",
@@ -14367,6 +14980,183 @@
           }
         },
         "required" : [ "temporaryPassword" ]
+      },
+      "SupportCase" : {
+        "type" : "object",
+        "properties" : {
+          "canReply" : {
+            "type" : "boolean"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "lastMessageAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "OPEN", "ANSWERED", "CLOSED" ]
+          },
+          "topic" : {
+            "type" : "string",
+            "enum" : [ "LOST_ITEM", "PAYMENT", "TRIP", "ACCOUNT", "OTHER", "ACCIDENT", "HARASSMENT", "UNSAFE_DRIVING" ]
+          },
+          "trip" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/SupportCaseTrip"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        },
+        "required" : [ "canReply", "code", "createdAt", "id", "lastMessageAt", "status", "topic" ]
+      },
+      "SupportCaseContacts" : {
+        "type" : "object",
+        "properties" : {
+          "driver" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/IncidentPerson"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "reporter" : {
+            "$ref" : "#/components/schemas/IncidentPerson"
+          }
+        },
+        "required" : [ "reporter" ]
+      },
+      "SupportCaseTrip" : {
+        "type" : "object",
+        "properties" : {
+          "bookingId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "code" : {
+            "type" : [ "string", "null" ]
+          },
+          "departureAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "fromAm" : {
+            "type" : "string"
+          },
+          "fromEn" : {
+            "type" : "string"
+          },
+          "rideId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "toAm" : {
+            "type" : "string"
+          },
+          "toEn" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "departureAt", "fromAm", "fromEn", "rideId", "toAm", "toEn" ]
+      },
+      "SupportClosing" : {
+        "type" : "object",
+        "properties" : {
+          "note" : {
+            "type" : "string",
+            "maxLength" : 2000,
+            "minLength" : 0
+          },
+          "outcome" : {
+            "type" : "string",
+            "enum" : [ "SOLVED", "NOT_SOLVED", "DUPLICATE" ]
+          }
+        },
+        "required" : [ "note", "outcome" ]
+      },
+      "SupportConversation" : {
+        "type" : "object",
+        "properties" : {
+          "messages" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SupportMessage"
+            }
+          },
+          "supportCase" : {
+            "$ref" : "#/components/schemas/SupportCase"
+          }
+        },
+        "required" : [ "messages", "supportCase" ]
+      },
+      "SupportMessage" : {
+        "type" : "object",
+        "properties" : {
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "mine" : {
+            "type" : "boolean"
+          },
+          "text" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "at", "id", "mine", "text" ]
+      },
+      "SupportMove" : {
+        "type" : "object",
+        "properties" : {
+          "topic" : {
+            "type" : "string",
+            "enum" : [ "LOST_ITEM", "PAYMENT", "TRIP", "ACCOUNT", "OTHER", "ACCIDENT", "HARASSMENT", "UNSAFE_DRIVING" ]
+          }
+        },
+        "required" : [ "topic" ]
+      },
+      "SupportSummary" : {
+        "type" : "object",
+        "properties" : {
+          "oldestWaitingSince" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "waiting" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "waitingForSafety" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "waiting", "waitingForSafety" ]
+      },
+      "SupportText" : {
+        "type" : "object",
+        "properties" : {
+          "text" : {
+            "type" : "string",
+            "maxLength" : 2000,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "text" ]
       },
       "Tokens" : {
         "type" : "object",

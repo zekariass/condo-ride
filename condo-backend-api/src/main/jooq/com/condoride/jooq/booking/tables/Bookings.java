@@ -20,6 +20,7 @@ import com.condoride.jooq.ride.tables.RideStops.RideStopsPath;
 import com.condoride.jooq.ride.tables.Rides.RidesPath;
 import com.condoride.jooq.safety.tables.Incidents.IncidentsPath;
 import com.condoride.jooq.safety.tables.Ratings.RatingsPath;
+import com.condoride.jooq.safety.tables.SupportCases.SupportCasesPath;
 import com.condoride.jooq.safety.tables.TripShareLinks.TripShareLinksPath;
 
 import java.time.Instant;
@@ -579,6 +580,19 @@ public class Bookings extends TableImpl<BookingsRecord> {
             _ratings = new RatingsPath(this, null, com.condoride.jooq.safety.Keys.RATINGS__RATINGS_BOOKING_FKEY.getInverseKey());
 
         return _ratings;
+    }
+
+    private transient SupportCasesPath _supportCases;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>safety.support_cases</code> table
+     */
+    public SupportCasesPath supportCases() {
+        if (_supportCases == null)
+            _supportCases = new SupportCasesPath(this, null, com.condoride.jooq.safety.Keys.SUPPORT_CASES__SUPPORT_CASES_BOOKING_FKEY.getInverseKey());
+
+        return _supportCases;
     }
 
     private transient TripShareLinksPath _tripShareLinks;

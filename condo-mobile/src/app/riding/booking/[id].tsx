@@ -17,6 +17,7 @@ import { FollowRide } from '@/components/riding/follow-ride';
 import { JoinEnded, JoinWaiting } from '@/components/riding/join-answer';
 import { LeaveReminder } from '@/components/riding/leave-reminder';
 import { QrCode } from '@/components/riding/qr-code';
+import { GetHelp } from '@/components/support/parts';
 import { Divider, KeyValue, LoadFailed } from '@/components/trips/parts';
 import { AppText, Button, Card, EmptyState, Icon, StatusPill } from '@/components/ui';
 import { interpolate, useI18n } from '@/i18n/i18n';
@@ -223,6 +224,7 @@ function Details({ booking, stale, justBooked }: { booking: Booking; stale: bool
 
       {booking.cancellable ? <Button variant="dangerOutline" label={m.riding.cancel} onPress={() => setCancelling(true)} /> : null}
       {lostToday(booking) ? <OtherRides booking={booking} /> : null}
+      {justBooked ? null : <GetHelp booking={booking.id} />}
       {cancelling && booking.cancellable && userId ? <CancelSheet booking={booking} userId={userId} onClose={() => setCancelling(false)} /> : null}
     </>
   );

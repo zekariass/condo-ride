@@ -212,8 +212,8 @@ Staff accounts are separate from passenger/driver accounts, use MFA, and are rol
 | Verification officer | Driver and vehicle document review and decisions |
 | Finance officer | Reconciliation, refunds, settlements, payouts, adjustments (subject to dual approval) |
 | Finance approver | Approves adjustments, write-offs, payouts above threshold, cash-limit overrides |
-| Support agent | Cases, disputes, cancellations, account assistance; limited personal data |
-| Safety officer | Incidents, SOS response, account restrictions for safety |
+| Support agent | Answers questions about lost items, payments, trips and accounts; phone numbers only on request, which is recorded |
+| Safety officer | Calls for help (SOS); reports of accidents, harassment and unsafe driving; account restrictions for safety |
 | Analyst | Read-only reports with pseudonymised data where possible |
 
 ## 7. Core concepts and terminology
@@ -707,7 +707,7 @@ The driver wallet comprises three separately shown parts: earnings balance, prep
 ### 16.7 Cash ride and driver liability [AGREED]
 
 1. The passenger pays the fare to the driver.
-2. The driver confirms cash collected for each cash booking (the passenger can dispute it within 24 hours).
+2. The driver confirms cash collected for each cash booking (if that is wrong, passenger or driver writes to Condo Ride from the trip: §20).
 3. On ride completion, the commission is calculated for the collected cash bookings.
 4. Unless a valid commission-free journey reward waives it, the commission becomes an **outstanding liability**.
 5. The driver settles by (a) prepaid balance, (b) a direct online settlement payment, or (c) deduction from the next digital-ride proceeds.
@@ -774,7 +774,8 @@ Promotional value is never deposited money and never withdrawable.
 - **Trip sharing** by a link the passenger sends to whomever they like (opens a web page on `condo-website`; no app needed). It shows the trip until they get off and can be stopped at any time.
 - Ratings in both directions with tags; moderation and abuse reporting.
 - Contact privacy: phone numbers are revealed only to a booked passenger and driver from 30 minutes before departure until 1 hour after completion (`D-21`).
-- Incident workflows for harassment, unsafe driving, accidents, lost property and disputes, with audit history.
+- **Help and reports:** passengers and drivers write to Condo Ride from the trip or from their account about lost items, payments, a trip, their account or anything else, and report accidents, harassment and unsafe driving. It is a conversation in the app; every answer comes as a message. Reports go to the safety team only, and the person who is reported is not told who wrote. Staff history is audited.
+- After a rating that names unsafe driving or rudeness, the app offers to tell Condo Ride what happened.
 
 ### 20.1 Privacy commitments (Personal Data Protection Proclamation 1321/2024, REG-08)
 
@@ -798,13 +799,13 @@ A web console with role-based, audited access:
 4. **Drivers and vehicles** — onboarding queue, document review, capacity approval, suspensions and performance.
 5. **Passengers** — accounts, restrictions, support history (credit eligibility visible but inert).
 6. **Ride monitoring** — map and list by lifecycle state; manual intervention (cancel, complete on behalf of a driver with evidence) with audit.
-7. **Bookings** — status, participation type, segment seat inventory, boarding/drop-off state, cancellations, no-shows and cash disputes.
+7. **Bookings** — status, participation type, segment seat inventory, boarding/drop-off state, cancellations and no-shows.
 8. **Demand insights** — unfulfilled route alerts by route/direction/time, peak-hour demand heatmaps, underserved routes, manual driver recruitment suggestions.
 9. **Payments and wallets** — payment intents, provider events, refunds, wallet ledgers.
 10. **Driver finance** — liabilities by ride and age, prepaid balances, settlements, payouts, cash-eligibility status and overrides.
 11. **Reconciliation** — provider settlement imports, exceptions, resolution workflow.
 12. **Rewards and campaigns** — programmes, budgets, progress, awards, waivers, directional campaigns and expenditure against contribution margin.
-13. **Support and safety** — cases, incidents, SOS events, escalation.
+13. **Support and safety** — questions and reports with the conversation, notes for colleagues and who takes care of them; calls for help (SOS).
 14. **Analytics** — directional demand, supply, occupancy (overall and peak-hour), repeat usage, driver supply, revenue, incentive cost and unmatched demand.
 15. **Configuration** — feature flags, platform limits, fare tables, matching weights, departure policies, providers and notification templates.
 16. **Regulatory reporting** — exports for the Transport Bureau and Ministry data-sharing obligations; driver earnings exports; data-protection request log and breach register (REG-08).

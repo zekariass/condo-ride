@@ -1,13 +1,14 @@
 "use client";
 
-import { ArrowLeft, MapPin, Phone } from "lucide-react";
+import { ArrowLeft, MapPin } from "lucide-react";
 import Link from "next/link";
 import { useState, useTransition, type ReactNode } from "react";
 
 import { Modal } from "@/components/modal";
+import { Panel, PhoneLink, Rows, Two, useChange } from "@/components/desk/parts";
 import { ErrorBanner, wideSecondary } from "@/components/payments/parts";
 import { RideStatusBadge } from "@/components/rides/badges";
-import { Card, cls } from "@/components/ui";
+import { cls } from "@/components/ui";
 import { problemText } from "@/components/verification/action-dialog";
 import { addIncidentNoteAction, closeIncidentAction, incidentContactsAction, takeIncidentAction } from "@/lib/actions/safety";
 import type { ActionError } from "@/lib/api";
@@ -20,21 +21,6 @@ import { IncidentPill, nameOf, vehicleOf } from "./parts";
 
 const s = t.safety;
 const NOTE_MAX = 1000;
-
-/** One change at a time; what went wrong stays on the screen until the next try. */
-function useChange() {
-  const [error, setError] = useState<ActionError | null>(null);
-  const [pending, start] = useTransition();
-  const run = (work: () => Promise<{ ok: true } | ActionError>, done?: () => void) => {
-    setError(null);
-    start(async () => {
-      const res = await work().catch((): ActionError => ({ ok: false, code: "NETWORK_ERROR", message: s.noAnswer }));
-      if (res.ok) done?.();
-      else setError(res);
-    });
-  };
-  return { run, pending, error };
-}
 
 /** A10a One call for help (Figma 100:343). */
 export function IncidentView({ incident: view, myName }: { incident: Incident; myName: string }) {
@@ -156,10 +142,7 @@ function PhoneNumbers({ view, name }: { view: Incident; name: string }) {
         rows={people.map(([who, role, phone], i) => [
           <Two key={i} top={who} sub={role} />,
           contacts && phone ? (
-            <a href={`tel:${phone}`} className="inline-flex items-center gap-1.5 text-teal hover:text-teal-dark">
-              <Phone size={14} aria-hidden />
-              {phone}
-            </a>
+            <PhoneLink phone={phone} />
           ) : (
             (phone ?? <span className="font-normal text-muted">{p.hidden}</span>)
           ),
@@ -266,35 +249,6 @@ function CloseForm({ id, onClose }: { id: string; onClose: () => void }) {
     </form>
   );
 }
-
-function Panel({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <Card className="flex flex-col gap-3.5 p-5">
-      <h2 className="text-sm font-bold">{title}</h2>
-      {children}
-    </Card>
-  );
-}
-
-function Rows({ rows }: { rows: [ReactNode, ReactNode][] }) {
-  return (
-    <dl className="flex flex-col gap-3 text-[13px]">
-      {rows.map(([label, value], i) => (
-        <div key={i} className="flex gap-4">
-          <dt className="w-38 shrink-0 text-muted">{label}</dt>
-          <dd className="min-w-0 font-semibold break-words">{value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
-const Two = ({ top, sub }: { top: string; sub?: string }) => (
-  <span className="flex flex-col gap-0.5">
-    <span className="font-semibold text-ink">{top}</span>
-    {sub ? <span className="text-xs font-normal text-muted">{sub}</span> : null}
-  </span>
-);
 
 const MapButton = ({ at, label }: { at: { lat: number; lng: number }; label: string }) => (
   <a href={mapLink(at)} target="_blank" rel="noreferrer" className={`${wideSecondary} text-teal`}>

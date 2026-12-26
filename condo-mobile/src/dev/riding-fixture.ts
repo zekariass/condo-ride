@@ -15,7 +15,7 @@
  * Riding (M3c): the rides `joinable` and `joinlate` are on their way; ask from `ride/joinable?pickup=p-cmc&dropoff=p-meskel`
  * with `press=book`, in the scenarios `accept`, `decline`, `silent`, `lost`, `offline`, `asked` and `toolate`. `rides=road`
  * has a booking for every state of a running ride, named in follow-answers.ts, and `request` for an open request:
- * `booking/<name>?rides=road`, with `open=pass|cancel`, and for `arrived` `open=<stars>&press=rate`. `rides=elsewhere`:
+ * `booking/<name>?rides=road`, with `open=pass|cancel`, and for `arrived` `open=<stars>&press=rate` (`tag=UNSAFE_DRIVING`). `rides=elsewhere`:
  * the first route has no departures.
  *
  * Rides: soon, conditional, revenue, car, tomorrow, back, full, closed, own, gone, nofare, nocash, nocashjoin (its driver takes no

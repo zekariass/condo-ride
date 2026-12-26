@@ -152,7 +152,6 @@ Route alerts are managed through `/v1/me/saved-routes` (§2.1). When a matching 
 | POST | `/v1/bookings/{id}/cancel` **(I)** | Cancel with `{previewToken, reason?}`, so the fee shown is the fee charged → Booking |
 | POST | `/v1/bookings/{id}/payments` **(I)** | Start or resume payment for a `HELD` booking |
 | GET | `/v1/payments/{intentId}` | Payment status (the app polls this after checkout or a push prompt) |
-| POST | `/v1/bookings/{id}/cash-dispute` **(I)** | Dispute cash collection (within 24 h) |
 | POST | `/v1/bookings/{id}/rating` **(I)** | Rate the driver: `{stars, tags?, comment?}` → 201 Rating (below) |
 | GET | `/v1/bookings/{id}/receipt` | Receipt (AM/EN) |
 | POST | `/v1/bookings/{id}/share-links` | Make a link to follow this trip → 201 `{id, url, expiresAt}` with `no-store`. `url` is returned only here. The booking must be `CONFIRMED` or `BOARDED`, with fewer than 10 working links, else `INVALID_STATE`. No idempotency key: the stored answer would hold the link in clear; a repeat makes another link |
@@ -240,9 +239,10 @@ Route alerts are managed through `/v1/me/saved-routes` (§2.1). When a matching 
 | GET | `/v1/sos?rideId=` | `{sos?}`: my call on this ride that the safety desk has not closed |
 | PUT | `/v1/sos/{id}/location` | `{lat, lng, accuracyM?}` → Sos. Where the phone is now; 30 per minute. Changes nothing once closed |
 | POST | `/v1/sos/{id}/safe` | "I am safe" → Sos. The contacts are told; the safety desk still checks and closes it |
-| POST | `/v1/incidents` **(I)** | *Later (M7b):* report an incident |
-| POST/GET | `/v1/support-cases` | *Later (M7b):* open and list cases |
-| POST | `/v1/support-cases/{id}/messages` | *Later (M7b):* case messages |
+| POST | `/v1/support-cases` **(I)** | Ask for help or report something: `{topic, role, bookingId?, rideId?, message}` → 201 SupportConversation |
+| GET | `/v1/support-cases` | `[SupportCase]`: mine, the latest first, at most 50 |
+| GET | `/v1/support-cases/{id}` | SupportConversation; somebody else's is `NOT_FOUND` |
+| POST | `/v1/support-cases/{id}/messages` **(I)** | `{text}` → 201 SupportConversation |
 
 **Sos** = `{id, rideId, raisedAt, seenAt?, safeAt?, closed, contacts: [{name, status}]}`. `seenAt`: somebody at the safety desk took it. `status` of the SMS: `PENDING` (on its way or tried again), `SENT` (accepted by the SMS provider, not yet read), `FAILED`.
 
@@ -251,6 +251,16 @@ Route alerts are managed through `/v1/me/saved-routes` (§2.1). When a matching 
 - While a call is open the app sends the position every 10 s and reads from the answer whether it was seen or closed.
 - "I am safe" is told to contacts whose first SMS was sent or tried. An SMS that was not tried yet is dropped instead.
 - How it reaches people: technical design §15.1.
+
+**SupportCase** = `{id, code, topic, status, trip?, createdAt, lastMessageAt, canReply}`. **SupportConversation** = `{supportCase: SupportCase, messages: [{id, mine, text, at}]}`, oldest message first.
+
+- `topic`: `LOST_ITEM`, `PAYMENT`, `TRIP`, `ACCOUNT`, `OTHER` go to the support desk; `ACCIDENT`, `HARASSMENT`, `UNSAFE_DRIVING` go to the safety desk. A payment that the driver recorded wrongly is a `PAYMENT` case: there is no separate dispute, and no time limit.
+- `role`: `PASSENGER` or `DRIVER`, in which the person asks. A passenger names a trip with `bookingId`, a driver with `rideId`; both are optional, the other one is `VALIDATION_FAILED`, and somebody else's trip is `NOT_FOUND`.
+- `trip` = `{bookingId?, rideId, code?, fromEn, fromAm, toEn, toAm, departureAt}`; `bookingId` and `code` are absent for a driver.
+- `status`: `OPEN` (the user waits for an answer), `ANSWERED`, `CLOSED`. Writing makes it `OPEN` again, also within 14 days after closing (`canReply`); later it is `INVALID_STATE`.
+- `INVALID_STATE` with 5 cases that are not closed; `RATE_LIMITED` above 20 messages in 10 minutes. Text: 1–2,000 characters.
+- The user never sees who answered, notes of the staff, or why a case was closed. The person who is reported is not told.
+- An answer and a closing send a message (§3.13).
 
 ### 2.7 Public and web
 
@@ -302,7 +312,7 @@ Route alerts are managed through `/v1/me/saved-routes` (§2.1). When a matching 
 - **Finance:** cash commission: §2.9.8. `payments`, `refunds` (create, approve, record manual), `payouts` (batches, approve), `ledger/journals` (read; manual journal via approval), `reconciliation` (runs, exceptions, resolve).
 - **Finance checks (M4):** `GET /admin/v1/finance/checks` (FINANCE_OFFICER, FINANCE_APPROVER, PLATFORM_ADMIN) → `{ "lastRun"?: { "at", "ok", "findings": [{ "check", "count", "repaired" }] } }`; `POST /admin/v1/finance/checks/run` (FINANCE_OFFICER, FINANCE_APPROVER) runs them now, returns the same and is audited. Only failed checks are listed: `JOURNALS_BALANCE`, `BALANCES_MATCH_POSTINGS`, `LIABILITIES_MATCH_ALLOCATIONS`, `RECEIVABLES_MATCH_LIABILITIES`, `POSITIONS_MATCH_LIABILITIES`, `RIDES_SETTLED` (payments document §10). `repaired` is above zero for cash positions only.
 - **Rewards:** `reward-programmes`, `campaigns`, `awards`, `waivers`, promotion/reward spend versus commission and contribution margin.
-- **Support and safety:** calls for help: §2.9.10. `support-cases` (M7b).
+- **Support and safety:** calls for help: §2.9.10. Requests and reports: §2.9.11.
 - **Reporting and audit:** `reports/*`, `regulatory-exports/*`, `audit-logs`. Demand and supply in peak hours, unmet alerts: §2.9.9. Approvals: §2.9.7.
 
 Every admin mutation writes to `admin.audit_logs`. Endpoints that need a second person change nothing: they create an approval request and return it with `202` (§2.9.7).
@@ -519,7 +529,7 @@ Read by `PLATFORM_ADMIN`, `OPERATIONS_MANAGER` and `ANALYST`. Only numbers: no a
 
 #### 2.9.10 Safety desk (M7a)
 
-`PLATFORM_ADMIN`, `OPERATIONS_MANAGER` and `SAFETY_OFFICER`. An incident is a call for help (`kind: SOS`); other kinds come with M7b.
+`PLATFORM_ADMIN`, `OPERATIONS_MANAGER` and `SAFETY_OFFICER`. An incident is a call for help (`kind: SOS`). Reports of accidents, harassment and unsafe driving are support cases (§2.9.11).
 
 | Method | Path | Response |
 |---|---|---|
@@ -534,6 +544,27 @@ Read by `PLATFORM_ADMIN`, `OPERATIONS_MANAGER` and `ANALYST`. Only numbers: no a
 - **IncidentItem** = `{id, kind, status: OPEN|IN_PROGRESS|CLOSED, reporterRole: PASSENGER|DRIVER, reporterName, ride, raisedAt, safeAt?, handledBy?, takenAt?, outcome?, closedAt?}`; `ride` as in §2.9.6.
 - **Incident** = `{incident: IncidentItem, reporterPhoneMasked, phoneLocation?: {point, accuracyM?, at}, vehicle?, trip?, texts: [{type: CONTACT_SOS|CONTACT_SAFE|DESK_SOS, contactName?, status, sentAt?}], entries: [{id, type: RAISED|CALLED_AGAIN|SAFE|TAKEN|NOTE|CLOSED, byStaff, by, note?, at}], serverTime}`. `vehicle` is the last position of the ride; `trip` is the reporter's booking, absent for a driver.
 - Audited: `INCIDENT_TAKEN`, `INCIDENT_NOTE_ADDED` (without the text, which stays with the incident), `INCIDENT_CLOSED`.
+
+#### 2.9.11 Support desk (M7b)
+
+Two desks: `SUPPORT_AGENT` sees the topics of the support desk, `SAFETY_OFFICER` those of the safety desk, `PLATFORM_ADMIN` and `OPERATIONS_MANAGER` both. A case of a desk one does not work at is `NOT_FOUND`, and is not counted or listed.
+
+| Method | Path | Response |
+|---|---|---|
+| GET | `/admin/v1/support-cases/summary` | `{waiting, waitingForSafety, oldestWaitingSince?}`. The console asks every 20 s |
+| GET | `/admin/v1/support-cases?status=&desk=&mine=&q=&cursor=&limit=` | Cursor page of AdminSupportCase. `status` is `OPEN` unless given: who waits longest comes first; `ANSWERED` and `CLOSED`: the latest first. `mine`: assigned to me. `q`: the code, with or without `SC-`, or the last digits of a phone number; the other filters then do not count |
+| GET | `/admin/v1/support-cases/{id}` | AdminSupportCaseDetail |
+| GET | `/admin/v1/support-cases/{id}/contacts` | `{reporter, driver?}`, each `{name, phone}` with the full number; `no-store`. `driver`: when a passenger asks about a trip. Every reading is audited (`SUPPORT_CASE_CONTACTS_VIEWED`) |
+| POST | `/admin/v1/support-cases/{id}/take` | "I take care of it", also instead of a colleague → Detail |
+| POST | `/admin/v1/support-cases/{id}/messages` | `{text}` → Detail. The user is told. Whoever answers a case that nobody has takes it |
+| POST | `/admin/v1/support-cases/{id}/notes` | `{text}` → Detail. For colleagues only; also after closing |
+| PUT | `/admin/v1/support-cases/{id}/topic` | `{topic}` → 204, because the case may have left my desk. A change of desk also takes it from whoever had it |
+| POST | `/admin/v1/support-cases/{id}/close` | `{outcome: SOLVED\|NOT_SOLVED\|DUPLICATE, note}` → Detail. The user is told that it is closed, not why |
+
+- **AdminSupportCase** = `{id, code, topic, desk: SUPPORT|SAFETY, status, reporterRole, reporterName, createdAt, lastMessageAt, waitingSince?, assignedTo?, outcome?, closedAt?}`. `waitingSince` is the first message that has no answer yet: writing again does not lose the place in the queue.
+- **AdminSupportCaseDetail** = `{supportCase, mine, reporterPhoneMasked, ride?, trip?, entries: [{id, type: MESSAGE|NOTE|TAKEN|MOVED|CLOSED, byStaff, by, text?, at}]}`; `ride` as in §2.9.6, `trip` as in §2.9.10. `text` of `MOVED` is the new topic.
+- Everything but a note is `INVALID_STATE` once closed. Only the user can open a case again.
+- Audited: `SUPPORT_CASE_TAKEN`, `_ANSWERED`, `_NOTE_ADDED` (both without the text), `_MOVED`, `_CLOSED`.
 
 ## 3. Critical contracts
 
@@ -1018,14 +1049,14 @@ STOMP 1.2 over WebSocket at `/ws`, text frames. The `CONNECT` frame carries `Aut
 |---|---|---|
 | `BOOKING` | `BOOKING_CONFIRMED`, `JOIN_ACCEPTED`, `JOIN_DECLINED`, `JOIN_EXPIRED`, `RIDE_CANCELLED`, `RIDE_NOT_OPERATED` | no |
 | `DRIVING` | `JOIN_REQUESTED`, `SEAT_BOOKED`, `SEAT_CANCELLED`, `RIDE_NOT_OPERATED_DRIVER` | no |
-| `ACCOUNT` | `DRIVER_APPROVED`, `DRIVER_CHANGES_REQUESTED`, `DRIVER_REJECTED`, `DRIVER_SUSPENDED`, `DOCUMENT_REJECTED`, `DOCUMENT_EXPIRING`, `DOCUMENT_EXPIRED`, `CASH_PAUSED`, `CASH_RESTORED` | no |
+| `ACCOUNT` | `DRIVER_APPROVED`, `DRIVER_CHANGES_REQUESTED`, `DRIVER_REJECTED`, `DRIVER_SUSPENDED`, `DOCUMENT_REJECTED`, `DOCUMENT_EXPIRING`, `DOCUMENT_EXPIRED`, `CASH_PAUSED`, `CASH_RESTORED`, `SUPPORT_ANSWERED`, `SUPPORT_CLOSED` (with the code of the case only) | no |
 | `ROUTE_ALERT` | `ROUTE_ALERT_MATCHED` | `routeAlerts` |
 | `BOOKING` (repeating, §3.14) | `REPEAT_STARTED`, `REPEAT_DAYS_MISSED`, `REPEAT_PAUSED_NO_SHOWS`, `REPEAT_PAUSED_CHANGED`, `REPEAT_ENDED` | no |
 | `DRIVING` (repeating, §3.14) | `REPEAT_SEAT_BOOKED`, `REPEAT_SEAT_ENDED` | no |
 | `REMINDER` (§3.15) | `RIDES_TOMORROW`, `LEAVE_NOW`, `TRIPS_TOMORROW` | `reminders` |
 | `NEWS` | later; off unless turned on | `news` |
 
-- `target` = `{kind, id, query?}` says what a tap opens: `BOOKING`, `RIDE` (with `query.pickup`, `query.dropoff`, `query.seats`), `SAVED_ROUTE` (with `query.day`), `RECURRING_BOOKING`, `DRIVER_RIDE`, `DRIVER_APPLICATION`, `DRIVER_WALLET`. A target that is gone answers `NOT_FOUND`; the message stays.
+- `target` = `{kind, id, query?}` says what a tap opens: `BOOKING`, `RIDE` (with `query.pickup`, `query.dropoff`, `query.seats`), `SAVED_ROUTE` (with `query.day`), `RECURRING_BOOKING`, `DRIVER_RIDE`, `DRIVER_APPLICATION`, `DRIVER_WALLET`, `SUPPORT_CASE`. A target that is gone answers `NOT_FOUND`; the message stays.
 - A category that is off sends nothing to the phone; its messages still appear in the inbox.
 - **Push** = `{title, body, data: {type, messageId, target}}`. Its text is general ("A ride for your alert is available"), without stop names, people, amounts or booking codes: it passes through Google's and Apple's servers and shows on a locked screen. The app reads the message itself after the tap.
 - Users see messages for 12 months.

@@ -124,7 +124,7 @@ Each module owns its tables (in its own PostgreSQL schema, Section 6.3), exposes
 | 12 | `settlement` | Ride earnings, cash commission liabilities, allocations, cash positions and eligibility | MVP |
 | 13 | `reward` | Driver programmes, progress, awards, waivers; passenger campaigns, promo lots, referrals | MVP |
 | 14 | `notification` | Templates (AM/EN), preferences, inbox, push/SMS dispatch, delivery tracking | MVP |
-| 15 | `safety` | Ratings, support cases, incidents, SOS, trip-share links, disputes | MVP |
+| 15 | `safety` | Ratings, support cases (questions, reports, payment problems), SOS, trip-share links | MVP |
 | 16 | `admin` | Staff RBAC, audit log, approvals (dual control), feature flags, configuration | MVP |
 | 17 | `reporting` | Read models and aggregates for analytics; **regulatory exports** (Transport Bureau/Ministry trip, vehicle, driver and GPS data sharing — REG-01/02; tax-authority driver-earnings exports — REG-13) with access logging | MVP (basic) |
 | 18 | `credit` | Disabled module; schema only behind a kill switch | P3 |
@@ -623,6 +623,20 @@ The full design is in the payments document. Key decisions:
 - **Those links** also show the call for help and where the phone was last, and work until the safety desk closes the call, 12 h at most. A link the passenger made shows neither: whoever they sent it to before may not be somebody who should know.
 - **In the app** the call does not depend on the network: calling 991, 907 and 939 comes first and their numbers are built in; the SOS is repeated every 5 s until it is answered. It is kept in memory only: a call that arrived is found again after a restart, one that never got through has to be sent again. The position follows every 10 s while the app is open, until "closed". Missing permission or position never delays the call.
 - **Closing** is for staff only, after somebody took it. "I am safe" tells the contacts, but could also be said under pressure, so the safety desk still checks.
+
+### 15.2 Asking for help and reporting something
+
+One way for everything that is not an emergency: lost items, payments, trips, accounts, and reports of accidents, harassment and unsafe driving. All are conversations between a user and staff (`safety.support_cases`, `support_entries`). Settings: `condoride.support`. Contracts: API specification §2.6, §2.9.11.
+
+- **The topic decides who reads it.** `SupportTypes.Topic` names the desk. Every read and write of the staff passes the desks of the caller's roles, and a case of another desk does not exist for them: a report of harassment is not for everybody who answers questions about payments. A wrongly chosen topic is changed by staff; the case then leaves their desk.
+- **Who waits** is a column, not a guess: `waiting_since` is set by the first message without an answer and cleared by an answer. The queue is sorted by it, so writing again neither helps nor harms.
+- **Users see messages only.** No names of staff, no notes, not the reason for closing. Nothing tells a driver that somebody reported them, and the app says so before one writes.
+- **A trip goes along by its booking or ride**, checked to be the user's. The app offers "Get help" on every trip; Help itself has no list of trips to choose from.
+- **Ratings start nothing by themselves.** After a rating with "Unsafe driving" or "Rude" the app offers to tell what happened, with the trip filled in. A case that nobody meant to open has nothing to act on and nobody to ask.
+- **Payment problems** ("I paid", "I did not get the money") are cases with the topic `PAYMENT`. Finance corrects what was booked with the corrections of payments design; the case is only the conversation.
+- **Not in it:** pictures. They would need the storage, checks and retention of the driver's documents; staff call instead (phone numbers on request, audited).
+- **Limits:** 5 open cases and 20 messages in 10 minutes per user. Closed cases can be opened again by writing for 14 days.
+- **No alarm:** the console shows how many wait and asks every 20 s. An emergency is an SOS (§15.1); the report form shows the number of the police.
 
 ## 16. Notifications
 

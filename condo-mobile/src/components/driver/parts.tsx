@@ -52,7 +52,7 @@ interface TextFieldProps extends ComponentProps<typeof TextInput> {
   help?: string;
 }
 
-export function TextField({ label, error, help, ...input }: TextFieldProps) {
+export function TextField({ label, error, help, style, ...input }: TextFieldProps) {
   const { language } = useI18n();
   return (
     <Labelled label={label} error={error} help={help}>
@@ -65,6 +65,7 @@ export function TextField({ label, error, help, ...input }: TextFieldProps) {
           styles.input,
           { fontFamily: language === 'am' ? fontFamily.ethiopic : fontFamily.latin },
           error ? styles.inputError : null,
+          style,
         ]}
       />
     </Labelled>

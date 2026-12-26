@@ -323,6 +323,12 @@ condoride:
     retry-after: [10s, 20s, 1m, 2m]
     link-retention: 30d
     text-retention: 90d
+  support:
+    # Help requests (technical design §15.2).
+    open-cases-per-user: 5
+    messages-per-user: { max: 20, window: 10m }
+    # Later the user starts a new one.
+    reopen-within: 14d
   sms:
     # none (default until D-24 picks an aggregator) | dev-inbox (local and tests only)
     provider: ${CONDO_SMS_PROVIDER:none}

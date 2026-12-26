@@ -83,6 +83,7 @@ function RootNavigator() {
           <Stack.Screen name="drive" />
           <Stack.Screen name="messages" />
           <Stack.Screen name="safety" />
+          <Stack.Screen name="help" />
         </Stack.Protected>
       </Stack>
     </>

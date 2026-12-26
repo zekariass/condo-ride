@@ -23,10 +23,12 @@ interface Props {
   refreshControl?: React.ComponentProps<typeof ScrollView>['refreshControl'];
   /** A new value scrolls to the top, for a notice that has just appeared there. */
   topOn?: unknown;
+  /** Starts at the end, and a new value scrolls there again: a conversation. */
+  endOn?: unknown;
   children: ReactNode;
 }
 
-export function StepScreen({ title, subtitle, progress, action, footer, error, refreshControl, topOn, children }: Props) {
+export function StepScreen({ title, subtitle, progress, action, footer, error, refreshControl, topOn, endOn, children }: Props) {
   const { m } = useI18n();
   const goBack = useLeave();
   const { bottom } = useSafeAreaInsets();
@@ -35,6 +37,7 @@ export function StepScreen({ title, subtitle, progress, action, footer, error, r
   useEffect(() => {
     if (topOn) scroll.current?.scrollTo({ y: 0, animated: true });
   }, [topOn]);
+  const ended = useRef<unknown>(undefined);
   const toEnd = __DEV__ && dev.scroll === 'end';
   useEffect(() => {
     if (!toEnd) return;
@@ -70,6 +73,11 @@ export function StepScreen({ title, subtitle, progress, action, footer, error, r
           style={styles.flex}
           contentContainerStyle={[styles.content, !hasFooter && { paddingBottom: spacing.xl + bottom }]}
           keyboardShouldPersistTaps="handled"
+          onContentSizeChange={() => {
+            if (endOn === undefined || endOn === ended.current) return;
+            scroll.current?.scrollToEnd({ animated: ended.current !== undefined });
+            ended.current = endOn;
+          }}
           refreshControl={refreshControl}>
           {children}
         </ScrollView>

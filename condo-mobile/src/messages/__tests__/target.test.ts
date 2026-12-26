@@ -18,6 +18,7 @@ it.each([
   // Several at once: the list.
   [null, 'RIDES_TOMORROW', { side: 'passenger', pathname: '/rides' }],
   [null, 'TRIPS_TOMORROW', { side: 'driver', pathname: '/trips' }],
+  [{ kind: 'SUPPORT_CASE', id: 'c' }, 'SUPPORT_ANSWERED', { side: 'any', pathname: '/help/[id]', params: { id: 'c' } }],
   [{ kind: 'DRIVER_WALLET', id: 'w' }, undefined, { side: 'driver', pathname: '/driving/commission' }],
 ])('%j opens its screen', (target, type, to) => {
   expect(destinationOf(target, type)).toEqual(to);
@@ -26,7 +27,7 @@ it.each([
 it('leads nowhere without a target or with one of a later version', () => {
   expect(destinationOf(null)).toBeNull();
   expect(destinationOf(null, 'REPEAT_ENDED')).toBeNull();
-  expect(destinationOf({ kind: 'SUPPORT_CASE', id: 'c' })).toBeNull();
+  expect(destinationOf({ kind: 'SOMETHING_NEW', id: 'c' })).toBeNull();
 });
 
 describe('on the way there', () => {

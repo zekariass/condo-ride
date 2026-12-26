@@ -13,33 +13,38 @@ import { OUTCOMES, type Incident, type IncidentClosing, type IncidentEntry } fro
 import type { Account } from "./m2";
 import { invalid, ok, problem } from "./util";
 
-type MockRoute = Omit<RouteDetail, "stopCount">;
-type Ctx = { method: string; p: string; q: URLSearchParams; b: unknown; me: Account; routes: MockRoute[] };
+export type MockRoute = Omit<RouteDetail, "stopCount">;
+export type Ctx = { method: string; p: string; q: URLSearchParams; b: unknown; me: Account; routes: MockRoute[] };
 
 const MIN = 60_000;
 const iso = (ms: number) => new Date(ms).toISOString();
 
 const g = globalThis as unknown as { __condoAdminMockM7?: Incident[] };
 
-function sample(i: number, route: MockRoute, called: number, change: (at: number) => Partial<Incident["incident"]>, name: string, role: "PASSENGER" | "DRIVER", notes: [IncidentEntry["type"], number, string, string?][] = []): Incident {
-  const [first, second] = [route.locations[0], route.locations[route.locations.length - 1]];
-  const raisedAt = Date.now() - called * MIN;
-  const over = called > 120;
-  const ride: AdminRide = {
+/** A ride that somebody talks about at `at`, when it was under way. */
+export function sampleRide(i: number, route: MockRoute, at: number, over: boolean, driver: string): AdminRide {
+  return {
     id: `7d000000-0000-4000-8000-9000000000${String(i).padStart(2, "0")}`,
     status: over ? "COMPLETED" : "IN_PROGRESS",
     route: { id: route.id, code: route.code, nameEn: route.nameEn, nameAm: route.nameAm, directionType: route.directionType },
-    driver: { id: `7e000000-0000-4000-8000-00000000000${i % 5}`, firstName: role === "DRIVER" ? name.split(" ")[0] : "Abebe" },
+    driver: { id: `7e000000-0000-4000-8000-00000000000${i % 5}`, firstName: driver },
     vehicle: { id: `7f000000-0000-4000-8000-00000000000${i % 3}`, categoryCode: "CAR", make: "Toyota", model: "Vitz", plate: "2 AA B45123" },
-    departureAt: iso(raisedAt - 22 * MIN),
-    arrivalAt: iso(raisedAt + 25 * MIN),
-    startedAt: iso(raisedAt - 21 * MIN),
-    ...(over ? { completedAt: iso(raisedAt + 27 * MIN) } : {}),
+    departureAt: iso(at - 22 * MIN),
+    arrivalAt: iso(at + 25 * MIN),
+    startedAt: iso(at - 21 * MIN),
+    ...(over ? { completedAt: iso(at + 27 * MIN) } : {}),
     seatsTotal: 4,
     seatsBooked: 3,
     departureCommitment: "GUARANTEED",
     enRouteBookingEnabled: true,
   };
+}
+
+function sample(i: number, route: MockRoute, called: number, change: (at: number) => Partial<Incident["incident"]>, name: string, role: "PASSENGER" | "DRIVER", notes: [IncidentEntry["type"], number, string, string?][] = []): Incident {
+  const [first, second] = [route.locations[0], route.locations[route.locations.length - 1]];
+  const raisedAt = Date.now() - called * MIN;
+  const over = called > 120;
+  const ride = sampleRide(i, route, raisedAt, over, role === "DRIVER" ? name.split(" ")[0] : "Abebe");
   const entry = (type: IncidentEntry["type"], after: number, by: string, note?: string): IncidentEntry => ({ id: randomUUID(), type, byStaff: !["RAISED", "CALLED_AGAIN", "SAFE"].includes(type), by, note, at: iso(raisedAt + after * MIN) });
   return {
     incident: { id: `9a000000-0000-4000-8000-0000000000${String(i).padStart(2, "0")}`, kind: "SOS", status: "OPEN", reporterRole: role, reporterName: name, ride, raisedAt: iso(raisedAt), ...change(raisedAt) },

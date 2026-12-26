@@ -1564,6 +1564,159 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/v1/support-cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who waits longest comes first; others: the latest first */
+        get: operations["adminListSupportCases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/support-cases/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many users wait for an answer, at the desks I work at */
+        get: operations["adminSupportSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/support-cases/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Everything about one, with a masked phone number */
+        get: operations["adminGetSupportCase"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/support-cases/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close it; the user is told and may still write for a while */
+        post: operations["adminCloseSupportCase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/support-cases/{id}/contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Full phone numbers of the user and of the driver of their trip; every reading is audited */
+        get: operations["adminGetSupportCaseContacts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/support-cases/{id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Write to the user, who gets a message */
+        post: operations["adminAnswerSupportCase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/support-cases/{id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** For colleagues only; also after closing */
+        post: operations["adminAddSupportNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/support-cases/{id}/take": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** I take care of it, also instead of a colleague */
+        post: operations["adminTakeSupportCase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/support-cases/{id}/topic": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Another topic; it may leave my desk, so nothing is returned */
+        put: operations["adminMoveSupportCase"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/v1/vehicles": {
         parameters: {
             query?: never;
@@ -2976,6 +3129,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/support-cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My cases, the latest first, 50 at most */
+        get: operations["listSupportCases"];
+        put?: never;
+        /** Ask for help or report something, also about one of my trips */
+        post: operations["openSupportCase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/support-cases/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One of my cases with what was said */
+        get: operations["getSupportCase"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/support-cases/{id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Write to Condo Ride; opens a case again that was closed a short time ago */
+        post: operations["writeToSupportCase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/vehicle-categories": {
         parameters: {
             query?: never;
@@ -3059,6 +3264,50 @@ export interface components {
             firstName: string;
             /** Format: uuid */
             id: string;
+        };
+        AdminSupportCase: {
+            assignedTo?: string | null;
+            /** Format: date-time */
+            closedAt?: string | null;
+            code: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** @enum {string} */
+            desk: "SUPPORT" | "SAFETY";
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            lastMessageAt: string;
+            /** @enum {string|null} */
+            outcome?: "SOLVED" | "NOT_SOLVED" | "DUPLICATE" | null;
+            reporterName: string;
+            /** @enum {string} */
+            reporterRole: "PASSENGER" | "DRIVER";
+            /** @enum {string} */
+            status: "OPEN" | "ANSWERED" | "CLOSED";
+            /** @enum {string} */
+            topic: "LOST_ITEM" | "PAYMENT" | "TRIP" | "ACCOUNT" | "OTHER" | "ACCIDENT" | "HARASSMENT" | "UNSAFE_DRIVING";
+            /** Format: date-time */
+            waitingSince?: string | null;
+        };
+        AdminSupportCaseDetail: {
+            entries: components["schemas"]["AdminSupportEntry"][];
+            mine: boolean;
+            reporterPhoneMasked: string;
+            ride?: components["schemas"]["AdminRide"] | null;
+            supportCase: components["schemas"]["AdminSupportCase"];
+            trip?: components["schemas"]["IncidentTrip"] | null;
+        };
+        AdminSupportEntry: {
+            /** Format: date-time */
+            at: string;
+            by: string;
+            byStaff: boolean;
+            /** Format: uuid */
+            id: string;
+            text?: string | null;
+            /** @enum {string} */
+            type: "MESSAGE" | "NOTE" | "TAKEN" | "MOVED" | "CLOSED";
         };
         AdminVehicle: {
             /** Format: int32 */
@@ -3483,6 +3732,10 @@ export interface components {
         };
         CursorPageAdminRide: {
             items: components["schemas"]["AdminRide"][];
+            nextCursor: string;
+        };
+        CursorPageAdminSupportCase: {
+            items: components["schemas"]["AdminSupportCase"][];
             nextCursor: string;
         };
         CursorPageAdminVehicle: {
@@ -4323,7 +4576,7 @@ export interface components {
             target?: components["schemas"]["MessageTarget"] | null;
             title: string;
             /** @enum {string} */
-            type: "BOOKING_CONFIRMED" | "JOIN_ACCEPTED" | "JOIN_DECLINED" | "JOIN_EXPIRED" | "RIDE_CANCELLED" | "RIDE_NOT_OPERATED" | "JOIN_REQUESTED" | "SEAT_BOOKED" | "SEAT_CANCELLED" | "RIDE_NOT_OPERATED_DRIVER" | "REPEAT_STARTED" | "REPEAT_DAYS_MISSED" | "REPEAT_PAUSED_NO_SHOWS" | "REPEAT_PAUSED_CHANGED" | "REPEAT_ENDED" | "REPEAT_SEAT_BOOKED" | "REPEAT_SEAT_ENDED" | "DRIVER_APPROVED" | "DRIVER_CHANGES_REQUESTED" | "DRIVER_REJECTED" | "DRIVER_SUSPENDED" | "DOCUMENT_REJECTED" | "DOCUMENT_EXPIRING" | "DOCUMENT_EXPIRED" | "CASH_PAUSED" | "CASH_RESTORED" | "ROUTE_ALERT_MATCHED" | "RIDES_TOMORROW" | "LEAVE_NOW" | "TRIPS_TOMORROW";
+            type: "BOOKING_CONFIRMED" | "JOIN_ACCEPTED" | "JOIN_DECLINED" | "JOIN_EXPIRED" | "RIDE_CANCELLED" | "RIDE_NOT_OPERATED" | "JOIN_REQUESTED" | "SEAT_BOOKED" | "SEAT_CANCELLED" | "RIDE_NOT_OPERATED_DRIVER" | "REPEAT_STARTED" | "REPEAT_DAYS_MISSED" | "REPEAT_PAUSED_NO_SHOWS" | "REPEAT_PAUSED_CHANGED" | "REPEAT_ENDED" | "REPEAT_SEAT_BOOKED" | "REPEAT_SEAT_ENDED" | "DRIVER_APPROVED" | "DRIVER_CHANGES_REQUESTED" | "DRIVER_REJECTED" | "DRIVER_SUSPENDED" | "DOCUMENT_REJECTED" | "DOCUMENT_EXPIRING" | "DOCUMENT_EXPIRED" | "CASH_PAUSED" | "CASH_RESTORED" | "SUPPORT_ANSWERED" | "SUPPORT_CLOSED" | "ROUTE_ALERT_MATCHED" | "RIDES_TOMORROW" | "LEAVE_NOW" | "TRIPS_TOMORROW";
         };
         MessagePage: {
             items: components["schemas"]["Message"][];
@@ -4345,7 +4598,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "BOOKING" | "RIDE" | "SAVED_ROUTE" | "RECURRING_BOOKING" | "DRIVER_RIDE" | "DRIVER_APPLICATION" | "DRIVER_WALLET";
+            kind: "BOOKING" | "RIDE" | "SAVED_ROUTE" | "RECURRING_BOOKING" | "DRIVER_RIDE" | "DRIVER_APPLICATION" | "DRIVER_WALLET" | "SUPPORT_CASE";
             query?: {
                 [key: string]: string;
             } | null;
@@ -4595,6 +4848,17 @@ export interface components {
             email: string;
             fullName: string;
             roles: components["schemas"]["StaffRoleInput"][];
+        };
+        NewSupportCase: {
+            /** Format: uuid */
+            bookingId?: string | null;
+            message: string;
+            /** Format: uuid */
+            rideId?: string | null;
+            /** @enum {string} */
+            role: "PASSENGER" | "DRIVER";
+            /** @enum {string} */
+            topic: "LOST_ITEM" | "PAYMENT" | "TRIP" | "ACCOUNT" | "OTHER" | "ACCIDENT" | "HARASSMENT" | "UNSAFE_DRIVING";
         };
         NewTrustedContact: {
             name: string;
@@ -5833,6 +6097,70 @@ export interface components {
         };
         StaffTemporaryPassword: {
             temporaryPassword: string;
+        };
+        SupportCase: {
+            canReply: boolean;
+            code: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            lastMessageAt: string;
+            /** @enum {string} */
+            status: "OPEN" | "ANSWERED" | "CLOSED";
+            /** @enum {string} */
+            topic: "LOST_ITEM" | "PAYMENT" | "TRIP" | "ACCOUNT" | "OTHER" | "ACCIDENT" | "HARASSMENT" | "UNSAFE_DRIVING";
+            trip?: components["schemas"]["SupportCaseTrip"] | null;
+        };
+        SupportCaseContacts: {
+            driver?: components["schemas"]["IncidentPerson"] | null;
+            reporter: components["schemas"]["IncidentPerson"];
+        };
+        SupportCaseTrip: {
+            /** Format: uuid */
+            bookingId?: string | null;
+            code?: string | null;
+            /** Format: date-time */
+            departureAt: string;
+            fromAm: string;
+            fromEn: string;
+            /** Format: uuid */
+            rideId: string;
+            toAm: string;
+            toEn: string;
+        };
+        SupportClosing: {
+            note: string;
+            /** @enum {string} */
+            outcome: "SOLVED" | "NOT_SOLVED" | "DUPLICATE";
+        };
+        SupportConversation: {
+            messages: components["schemas"]["SupportMessage"][];
+            supportCase: components["schemas"]["SupportCase"];
+        };
+        SupportMessage: {
+            /** Format: date-time */
+            at: string;
+            /** Format: uuid */
+            id: string;
+            mine: boolean;
+            text: string;
+        };
+        SupportMove: {
+            /** @enum {string} */
+            topic: "LOST_ITEM" | "PAYMENT" | "TRIP" | "ACCOUNT" | "OTHER" | "ACCIDENT" | "HARASSMENT" | "UNSAFE_DRIVING";
+        };
+        SupportSummary: {
+            /** Format: date-time */
+            oldestWaitingSince?: string | null;
+            /** Format: int32 */
+            waiting: number;
+            /** Format: int32 */
+            waitingForSafety: number;
+        };
+        SupportText: {
+            text: string;
         };
         Tokens: {
             accessToken: string;
@@ -8478,6 +8806,222 @@ export interface operations {
             };
         };
     };
+    adminListSupportCases: {
+        parameters: {
+            query?: {
+                status?: "OPEN" | "ANSWERED" | "CLOSED";
+                desk?: "SUPPORT" | "SAFETY";
+                mine?: boolean;
+                /** @description Code, or the end of a phone number; the other filters then do not count */
+                q?: string;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CursorPageAdminSupportCase"];
+                };
+            };
+        };
+    };
+    adminSupportSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportSummary"];
+                };
+            };
+        };
+    };
+    adminGetSupportCase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSupportCaseDetail"];
+                };
+            };
+        };
+    };
+    adminCloseSupportCase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupportClosing"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSupportCaseDetail"];
+                };
+            };
+        };
+    };
+    adminGetSupportCaseContacts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportCaseContacts"];
+                };
+            };
+        };
+    };
+    adminAnswerSupportCase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupportText"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSupportCaseDetail"];
+                };
+            };
+        };
+    };
+    adminAddSupportNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupportText"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSupportCaseDetail"];
+                };
+            };
+        };
+    };
+    adminTakeSupportCase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSupportCaseDetail"];
+                };
+            };
+        };
+    };
+    adminMoveSupportCase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupportMove"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     adminListVehicles: {
         parameters: {
             query?: {
@@ -10836,6 +11380,104 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Sos"];
+                };
+            };
+        };
+    };
+    listSupportCases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportCase"][];
+                };
+            };
+        };
+    };
+    openSupportCase: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description One key per intended action; send the same key when repeating a request. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewSupportCase"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportConversation"];
+                };
+            };
+        };
+    };
+    getSupportCase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportConversation"];
+                };
+            };
+        };
+    };
+    writeToSupportCase: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description One key per intended action; send the same key when repeating a request. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupportText"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportConversation"];
                 };
             };
         };

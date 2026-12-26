@@ -79,6 +79,8 @@ function seedAccounts(): Account[] {
     }),
     // M7a safety desk (lib/mock/m7.ts).
     a("5a000000-0000-4000-8000-000000000014", "safety@condoride.et", "Sara Tilahun", [G("SAFETY_OFFICER")]),
+    // M7b support desk (lib/mock/m7b.ts).
+    a("5a000000-0000-4000-8000-000000000015", "support@condoride.et", "Bethlehem Worku", [G("SUPPORT_AGENT")]),
     // M3a pricing (lib/mock/m3a.ts).
     a("5a000000-0000-4000-8000-000000000011", "finance@condoride.et", "Liya Mengistu", [G("FINANCE_OFFICER")]),
     a("5a000000-0000-4000-8000-000000000012", "approver@condoride.et", "Tewodros Kassa", [G("FINANCE_APPROVER")]),

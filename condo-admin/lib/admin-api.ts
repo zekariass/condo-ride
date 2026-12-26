@@ -78,7 +78,20 @@ import type {
   SettlementRequest,
   Transaction,
 } from "./api-types-m4";
-import type { Incident, IncidentClosing, IncidentContacts, IncidentPage, IncidentSummary } from "./api-types-m7";
+import type {
+  Incident,
+  IncidentClosing,
+  IncidentContacts,
+  IncidentPage,
+  IncidentSummary,
+  SupportCase,
+  SupportClosing,
+  SupportContacts,
+  SupportPage,
+  SupportQuery,
+  SupportSummary,
+  SupportTopic,
+} from "./api-types-m7";
 import type { PeakDemandReport, PeakHoursInput, RoutePeakHours, UnmetDemand } from "./api-types-m5";
 
 const A = "/admin/v1";
@@ -428,4 +441,42 @@ export function addIncidentNote(incidentId: string, note: string) {
 /** 409 INVALID_STATE while nobody has taken it. */
 export function closeIncident(incidentId: string, body: IncidentClosing) {
   return api<Incident>("POST", `${A}/incidents/${id(incidentId)}/close`, { body });
+}
+
+// ---------- Support desk (PLATFORM_ADMIN, OPERATIONS_MANAGER; SUPPORT_AGENT and SAFETY_OFFICER see their own topics) ----------
+
+export const getSupportSummary = cache(() => api<SupportSummary>("GET", `${A}/support-cases/summary`));
+
+/** Who waits longest comes first; answered and closed ones: the latest first. With `query` the other filters do not count. */
+export function listSupportCases({ status, desk, mine, query }: SupportQuery, cursor?: string) {
+  return api<SupportPage>("GET", `${A}/support-cases`, { query: { status, desk, mine: mine ? "true" : undefined, q: query || undefined, cursor } });
+}
+
+export const getSupportCase = cache((caseId: string) => api<SupportCase>("GET", `${A}/support-cases/${id(caseId)}`));
+
+/** Full phone numbers; every call is audited. Only when somebody asks for them. */
+export function getSupportContacts(caseId: string) {
+  return api<SupportContacts>("GET", `${A}/support-cases/${id(caseId)}/contacts`);
+}
+
+export function takeSupportCase(caseId: string) {
+  return api<SupportCase>("POST", `${A}/support-cases/${id(caseId)}/take`);
+}
+
+/** The user gets a message. */
+export function answerSupportCase(caseId: string, text: string) {
+  return api<SupportCase>("POST", `${A}/support-cases/${id(caseId)}/messages`, { body: { text } });
+}
+
+export function addSupportNote(caseId: string, text: string) {
+  return api<SupportCase>("POST", `${A}/support-cases/${id(caseId)}/notes`, { body: { text } });
+}
+
+/** It may leave my desk with this. */
+export function moveSupportCase(caseId: string, topic: SupportTopic) {
+  return api<void>("PUT", `${A}/support-cases/${id(caseId)}/topic`, { body: { topic } });
+}
+
+export function closeSupportCase(caseId: string, body: SupportClosing) {
+  return api<SupportCase>("POST", `${A}/support-cases/${id(caseId)}/close`, { body });
 }

@@ -4,6 +4,7 @@ import { NAV } from "./nav";
 import { NavLink, NavLinkFallback } from "./nav-link";
 import { AlarmBadge } from "./safety/alarm";
 import { StaffCard, StaffCardSkeleton } from "./staff-card";
+import { SupportForStaff } from "./support/support-for-staff";
 
 /** A01 sidebar (Figma node 26:6): brand, grouped navigation, signed-in staff member with sign-out. */
 export function Sidebar() {
@@ -30,6 +31,11 @@ export function Sidebar() {
                   <Icon size={18} aria-hidden />
                   {label}
                   {href === "/safety" ? <AlarmBadge /> : null}
+                  {href === "/support" ? (
+                    <Suspense fallback={null}>
+                      <SupportForStaff />
+                    </Suspense>
+                  ) : null}
                 </>
               );
               // The active state reads the pathname; the fallback keeps the sidebar in the prerendered shell.

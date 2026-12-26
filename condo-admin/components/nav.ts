@@ -50,7 +50,7 @@ export const NAV: NavSection[] = [
       { href: "/vehicles", label: "Vehicles", icon: Bus, frame: "A05", milestone: "M2", summary: "Registered vehicles, their documents and drivers; suspend and reinstate." },
       { href: "/passengers", label: "Passengers", icon: Users, milestone: "M1", summary: "Passenger accounts and their bookings." },
       { href: "/safety", label: "Safety", icon: Siren, frame: "A10", milestone: "M7", summary: "Calls for help from passengers and drivers: who takes them and how they ended." },
-      { href: "/support", label: "Support", icon: CircleHelp, milestone: "M7", summary: "Support cases of passengers and drivers." },
+      { href: "/support", label: "Support", icon: CircleHelp, frame: "A11", milestone: "M7", summary: "Questions and reports from passengers and drivers, and the answers to them." },
     ],
   },
   {

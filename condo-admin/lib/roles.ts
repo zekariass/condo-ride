@@ -6,6 +6,7 @@
  */
 import type { StaffRole } from "./api-types";
 import type { StaffRoleName } from "./api-types-m2";
+import type { SupportDesk } from "./api-types-m7";
 
 export type Ability =
   /** Driver and vehicle records, documents included. */
@@ -23,6 +24,8 @@ export type Ability =
   | "demand.read"
   /** Calls for help: see them, take them, close them. */
   | "safety.handle"
+  /** Answer users. Which requests one sees depends on the role: see supportDesks. */
+  | "support.handle"
   /** Fare tables, distance rules, commission rules and previews. */
   | "pricing.read"
   /** Create, change and submit pricing drafts. */
@@ -49,6 +52,7 @@ const NEEDS: Record<Ability, StaffRoleName[]> = {
   "rides.read": ["PLATFORM_ADMIN", "OPERATIONS_MANAGER"],
   "demand.read": ["PLATFORM_ADMIN", "OPERATIONS_MANAGER", "ANALYST"],
   "safety.handle": ["PLATFORM_ADMIN", "OPERATIONS_MANAGER", "SAFETY_OFFICER"],
+  "support.handle": ["PLATFORM_ADMIN", "OPERATIONS_MANAGER", "SUPPORT_AGENT", "SAFETY_OFFICER"],
   "pricing.read": ["FINANCE_OFFICER", "FINANCE_APPROVER", "OPERATIONS_MANAGER"],
   "pricing.edit": ["FINANCE_OFFICER"],
   "pricing.approve": ["FINANCE_APPROVER"],
@@ -62,6 +66,13 @@ const NEEDS: Record<Ability, StaffRoleName[]> = {
 
 export function can(roles: readonly StaffRole[] | undefined, ability: Ability): boolean {
   return !!roles?.some((r) => NEEDS[ability].includes(r.role));
+}
+
+/** Reports about people's safety are not for everybody who answers questions, and the other way round. */
+export function supportDesks(roles: readonly StaffRole[] | undefined): SupportDesk[] {
+  const has = (...names: StaffRoleName[]) => !!roles?.some((r) => names.includes(r.role));
+  const all = has("PLATFORM_ADMIN", "OPERATIONS_MANAGER");
+  return [...(all || has("SUPPORT_AGENT") ? (["SUPPORT"] as const) : []), ...(all || has("SAFETY_OFFICER") ? (["SAFETY"] as const) : [])];
 }
 
 export const ROLE_ORDER: StaffRoleName[] = [
@@ -93,7 +104,7 @@ export const ROLE_DESCRIPTION: Record<StaffRoleName, string> = {
   FINANCE_OFFICER: "Payments, refunds and payouts; drafts and submits fares and commission",
   FINANCE_APPROVER: "Approves payouts, large refunds, fares and commission made by others",
   SUPPORT_AGENT: "Rider and driver help requests",
-  SAFETY_OFFICER: "Incidents and SOS alerts",
+  SAFETY_OFFICER: "Calls for help, and reports of accidents, harassment and unsafe driving",
   ANALYST: "Read-only reports",
 };
 

@@ -22,6 +22,7 @@ import com.condoride.jooq.ride.tables.RideStatusHistory.RideStatusHistoryPath;
 import com.condoride.jooq.ride.tables.RideStops.RideStopsPath;
 import com.condoride.jooq.ride.tables.records.RidesRecord;
 import com.condoride.jooq.safety.tables.Incidents.IncidentsPath;
+import com.condoride.jooq.safety.tables.SupportCases.SupportCasesPath;
 import com.condoride.jooq.safety.tables.TripShareLinks.TripShareLinksPath;
 import com.condoride.jooq.settlement.tables.CommissionLiabilities.CommissionLiabilitiesPath;
 import com.condoride.jooq.settlement.tables.RideEarnings.RideEarningsPath;
@@ -488,6 +489,19 @@ public class Rides extends TableImpl<RidesRecord> {
             _incidents = new IncidentsPath(this, null, com.condoride.jooq.safety.Keys.INCIDENTS__INCIDENTS_RIDE_FKEY.getInverseKey());
 
         return _incidents;
+    }
+
+    private transient SupportCasesPath _supportCases;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>safety.support_cases</code> table
+     */
+    public SupportCasesPath supportCases() {
+        if (_supportCases == null)
+            _supportCases = new SupportCasesPath(this, null, com.condoride.jooq.safety.Keys.SUPPORT_CASES__SUPPORT_CASES_RIDE_FKEY.getInverseKey());
+
+        return _supportCases;
     }
 
     private transient TripShareLinksPath _tripShareLinks;

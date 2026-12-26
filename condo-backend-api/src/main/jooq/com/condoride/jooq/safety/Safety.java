@@ -9,6 +9,8 @@ import com.condoride.jooq.safety.tables.IncidentEntries;
 import com.condoride.jooq.safety.tables.IncidentTexts;
 import com.condoride.jooq.safety.tables.Incidents;
 import com.condoride.jooq.safety.tables.Ratings;
+import com.condoride.jooq.safety.tables.SupportCases;
+import com.condoride.jooq.safety.tables.SupportEntries;
 import com.condoride.jooq.safety.tables.TripShareLinks;
 
 import java.util.Arrays;
@@ -54,6 +56,16 @@ public class Safety extends SchemaImpl {
     public final Ratings RATINGS = Ratings.RATINGS;
 
     /**
+     * The table <code>safety.support_cases</code>.
+     */
+    public final SupportCases SUPPORT_CASES = SupportCases.SUPPORT_CASES;
+
+    /**
+     * The table <code>safety.support_entries</code>.
+     */
+    public final SupportEntries SUPPORT_ENTRIES = SupportEntries.SUPPORT_ENTRIES;
+
+    /**
      * The table <code>safety.trip_share_links</code>.
      */
     public final TripShareLinks TRIP_SHARE_LINKS = TripShareLinks.TRIP_SHARE_LINKS;
@@ -78,6 +90,8 @@ public class Safety extends SchemaImpl {
             IncidentTexts.INCIDENT_TEXTS,
             Incidents.INCIDENTS,
             Ratings.RATINGS,
+            SupportCases.SUPPORT_CASES,
+            SupportEntries.SUPPORT_ENTRIES,
             TripShareLinks.TRIP_SHARE_LINKS
         );
     }

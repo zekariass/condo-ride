@@ -8,6 +8,8 @@ import com.condoride.jooq.safety.tables.IncidentEntries;
 import com.condoride.jooq.safety.tables.IncidentTexts;
 import com.condoride.jooq.safety.tables.Incidents;
 import com.condoride.jooq.safety.tables.Ratings;
+import com.condoride.jooq.safety.tables.SupportCases;
+import com.condoride.jooq.safety.tables.SupportEntries;
 import com.condoride.jooq.safety.tables.TripShareLinks;
 
 
@@ -36,6 +38,16 @@ public class Tables {
      * The table <code>safety.ratings</code>.
      */
     public static final Ratings RATINGS = Ratings.RATINGS;
+
+    /**
+     * The table <code>safety.support_cases</code>.
+     */
+    public static final SupportCases SUPPORT_CASES = SupportCases.SUPPORT_CASES;
+
+    /**
+     * The table <code>safety.support_entries</code>.
+     */
+    public static final SupportEntries SUPPORT_ENTRIES = SupportEntries.SUPPORT_ENTRIES;
 
     /**
      * The table <code>safety.trip_share_links</code>.

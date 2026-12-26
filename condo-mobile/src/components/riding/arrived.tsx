@@ -9,6 +9,7 @@ import { bookingApi, bookingChanged, useUserId } from '@/api/bookings';
 import { Labelled, Notice } from '@/components/driver/parts';
 import { StepScreen } from '@/components/driver/step-screen';
 import { EmergencyTile, SosBanner } from '@/components/safety/parts';
+import { GetHelp, TellMore } from '@/components/support/parts';
 import { Divider, KeyValue } from '@/components/trips/parts';
 import { AppText, Avatar, Button, Card, Icon } from '@/components/ui';
 import { driverErrorMessage } from '@/driver/texts';
@@ -19,6 +20,7 @@ import { toParam } from '@/riding/params';
 import { MAX_COMMENT, MAX_TAGS, rateRide, ratingOf, tagsFor, toggleTag, type RatingAttempt } from '@/riding/rating';
 import { seatsText } from '@/riding/texts';
 import { serverNow } from '@/running/clock';
+import { complaintIn } from '@/support/help';
 import { colors, fontFamily, radius, spacing, touchTarget, typography } from '@/theme/tokens';
 import { useDevParams } from '@/trips/dev-params';
 import { nameOf } from '@/trips/texts';
@@ -32,6 +34,7 @@ export function Arrived({ booking, stale, refreshControl }: { booking: Booking; 
   const userId = useUserId();
   const dev = useDevParams();
   const [given, setGiven] = useState<number | null>(null);
+  const [complaint, setComplaint] = useState<ReturnType<typeof complaintIn>>(null);
   const stars = given ?? booking.rating?.stars ?? null;
   const rating = stars === null && !!booking.canRate;
   return (
@@ -45,14 +48,18 @@ export function Arrived({ booking, stale, refreshControl }: { booking: Booking; 
         <RateCard
           key={dev.link}
           booking={booking}
-          onRated={(next) => {
+          onRated={(next, tags) => {
             setGiven(next);
+            setComplaint(complaintIn(tags));
             bookingChanged(userId, { ...booking, rating: { stars: next }, canRate: false });
           }}
           onClosed={() => bookingChanged(userId)}
         />
       ) : stars !== null ? (
         <Notice tone="success" icon="star" title={given ? m.rate.thanks : undefined} body={interpolate(m.rate.yours, { count: stars })} />
+      ) : null}
+      {complaint ? (
+        <TellMore onPress={() => router.push(complaint.topic ? { pathname: '/help/new', params: { topic: complaint.topic, booking: booking.id } } : { pathname: '/help', params: { booking: booking.id } })} />
       ) : null}
       <Receipt booking={booking} />
       <Button
@@ -61,6 +68,7 @@ export function Arrived({ booking, stale, refreshControl }: { booking: Booking; 
         label={m.rate.again}
         onPress={() => router.push({ pathname: '/riding/results', params: { search: toParam(sameTrip(booking, new Date(), 3)) } })}
       />
+      <GetHelp booking={booking.id} />
       {justOver(booking) ? <EmergencyTile rideId={booking.ride.id} /> : null}
     </StepScreen>
   );
@@ -71,14 +79,14 @@ const HELP_MS = 3 * 3_600_000;
 /** Trouble does not always end with the ride. */
 const justOver = (booking: Booking) => serverNow() - Date.parse(booking.droppedOffAt ?? booking.dropoff.at) < HELP_MS;
 
-function RateCard({ booking, onRated, onClosed }: { booking: Booking; onRated: (stars: number) => void; onClosed: () => void }) {
+function RateCard({ booking, onRated, onClosed }: { booking: Booking; onRated: (stars: number, tags: RatingTag[]) => void; onClosed: () => void }) {
   const { m, language } = useI18n();
   const router = useRouter();
   const dev = useDevParams();
   const name = booking.ride.driver.firstName;
-  // `open=4` chooses four stars, for a look from a link.
+  // `open=4` chooses four stars, and `tag=RUDE` what it says, for a look from a link.
   const [stars, setStars] = useState(__DEV__ && dev.open ? Math.min(5, Number(dev.open) || 0) : 0);
-  const [tags, setTags] = useState<RatingTag[]>([]);
+  const [tags, setTags] = useState<RatingTag[]>(__DEV__ && dev.tag ? [dev.tag as RatingTag] : []);
   const [comment, setComment] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -95,7 +103,7 @@ function RateCard({ booking, onRated, onClosed }: { booking: Booking; onRated: (
       send: ({ key, body }) => bookingApi.rate(booking.id, body, key),
     });
     setSending(false);
-    if (outcome.result === 'rated') return onRated(outcome.stars);
+    if (outcome.result === 'rated') return onRated(outcome.stars, chosen);
     if (outcome.result === 'closed') {
       setError(m.rate.closed);
       return onClosed();

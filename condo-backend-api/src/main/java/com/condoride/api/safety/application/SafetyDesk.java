@@ -13,10 +13,7 @@ import java.util.stream.Collectors;
 
 import com.condoride.api.admin.application.AuditEntry;
 import com.condoride.api.admin.application.AuditTrail;
-import com.condoride.api.booking.application.FollowedTrips;
-import com.condoride.api.booking.application.FollowedTrips.Trip;
 import com.condoride.api.geo.application.LatLng;
-import com.condoride.api.geo.application.PlaceService;
 import com.condoride.api.identity.application.AccountDirectory;
 import com.condoride.api.identity.application.AccountDirectory.Reachable;
 import com.condoride.api.passenger.application.TrustedContacts;
@@ -35,7 +32,6 @@ import com.condoride.api.safety.application.DeskViews.Contacts;
 import com.condoride.api.safety.application.DeskViews.Detail;
 import com.condoride.api.safety.application.DeskViews.Entry;
 import com.condoride.api.safety.application.DeskViews.IncidentText;
-import com.condoride.api.safety.application.DeskViews.IncidentTrip;
 import com.condoride.api.safety.application.DeskViews.Item;
 import com.condoride.api.safety.application.DeskViews.Kind;
 import com.condoride.api.safety.application.DeskViews.Outcome;
@@ -69,9 +65,7 @@ public class SafetyDesk {
 
 	private final RideRuns runs;
 
-	private final FollowedTrips trips;
-
-	private final PlaceService places;
+	private final DeskTrips trips;
 
 	private final TrustedContacts trustedContacts;
 
@@ -81,15 +75,14 @@ public class SafetyDesk {
 
 	private final Clock clock;
 
-	SafetyDesk(IncidentStore incidents, ShareLinks links, LiveRides rides, RideRuns runs, FollowedTrips trips,
-			PlaceService places, TrustedContacts trustedContacts, AccountDirectory accounts, AuditTrail audit,
+	SafetyDesk(IncidentStore incidents, ShareLinks links, LiveRides rides, RideRuns runs, DeskTrips trips,
+			TrustedContacts trustedContacts, AccountDirectory accounts, AuditTrail audit,
 			Clock clock) {
 		this.incidents = incidents;
 		this.links = links;
 		this.rides = rides;
 		this.runs = runs;
 		this.trips = trips;
-		this.places = places;
 		this.trustedContacts = trustedContacts;
 		this.accounts = accounts;
 		this.audit = audit;
@@ -224,14 +217,8 @@ public class SafetyDesk {
 						incident.getLocationAccuracyM() == null ? null : incident.getLocationAccuracyM().doubleValue(),
 						incident.getLocationAt()),
 				progress == null ? null : LivePosition.of(progress.position()),
-				incident.getBookingId() == null ? null : trip(trips.find(incident.getBookingId()).orElseThrow()), texts,
+				trips.of(incident.getBookingId()), texts,
 				entries(incident, item.reporterName()), clock.instant());
-	}
-
-	private IncidentTrip trip(Trip trip) {
-		Map<UUID, String> names = places.namesEn(Set.of(trip.pickupPlaceId(), trip.dropoffPlaceId()));
-		return new IncidentTrip(trip.bookingId(), trip.code(), trip.status(), trip.seats(), names.get(trip.pickupPlaceId()),
-				names.get(trip.dropoffPlaceId()), trip.pickupAt(), trip.dropoffAt());
 	}
 
 	private List<Entry> entries(IncidentsRecord incident, String reporterName) {

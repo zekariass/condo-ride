@@ -10,6 +10,7 @@ import type { RunRide } from '@/api/run-types';
 import { runApi } from '@/api/runs';
 import { Loading, Notice } from '@/components/driver/parts';
 import { StepScreen } from '@/components/driver/step-screen';
+import { GetHelp } from '@/components/support/parts';
 import { Divider, DriverSeats, KeyValue, LinkCard, LoadFailed, OptionRow, Overline, Sheet } from '@/components/trips/parts';
 import { AppText, Button, Card, EmptyState, StatusPill } from '@/components/ui';
 import { driverErrorMessage } from '@/driver/texts';
@@ -123,6 +124,7 @@ function Trip({ ride, stale, refreshControl }: {
           onPress={() => router.push({ pathname: '/driving/schedule/[id]', params: { id: ride.scheduleId as string } })}
         />
       ) : null}
+      <GetHelp ride={ride.id} />
       {canCancel(ride) ? <Button variant="dangerOutline" label={m.trips.cancel} onPress={() => setCancelling(true)} /> : null}
       {cancelling && canCancel(ride) ? <CancelSheet ride={ride} onClose={() => setCancelling(false)} /> : null}
     </StepScreen>

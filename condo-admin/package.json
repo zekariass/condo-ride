@@ -11,7 +11,7 @@
     "start": "next start --port 3100",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "node --test lib/payments.test.mjs lib/peak-hours.test.mjs lib/safety.test.mjs",
+    "test": "node --test lib/payments.test.mjs lib/peak-hours.test.mjs lib/safety.test.mjs lib/support.test.mjs",
     "api:types": "openapi-typescript ../api/openapi.json -o lib/api-schema.d.ts"
   },
   "dependencies": {

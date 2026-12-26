@@ -48,6 +48,10 @@ const ICONS = {
   phone: { ios: 'phone', android: 'call', web: 'call' },
   share: { ios: 'square.and.arrow.up', android: 'share', web: 'share' },
   live: { ios: 'dot.radiowaves.left.and.right', android: 'sensors', web: 'sensors' },
+  bag: { ios: 'bag', android: 'shopping_bag', web: 'shopping_bag' },
+  more: { ios: 'ellipsis', android: 'more_horiz', web: 'more_horiz' },
+  help: { ios: 'questionmark.circle', android: 'help', web: 'help' },
+  send: { ios: 'paperplane', android: 'send', web: 'send' },
   hourglass: { ios: 'hourglass', android: 'hourglass_top', web: 'hourglass_top' },
   logout: { ios: 'rectangle.portrait.and.arrow.right', android: 'logout', web: 'logout' },
 } as const satisfies Record<string, SymbolViewProps['name']>;

@@ -1375,14 +1375,39 @@ CREATE TABLE safety.ratings (                       -- migration V18; passengers
 );
 CREATE INDEX ON safety.ratings (ratee_user_id) INCLUDE (stars) WHERE moderation_status = 'VISIBLE';  -- averages
 CREATE INDEX ON safety.ratings (rater_user_id);
-CREATE TABLE safety.support_cases (                 -- later (M7b)
-  id uuid PRIMARY KEY, case_type text NOT NULL,     -- CASH_DISPUTE, REFUND, LOST_PROPERTY, COMPLAINT, ACCOUNT, OTHER
-  opened_by_user_id uuid, ride_id uuid, booking_id uuid,
-  status text NOT NULL CHECK (status IN ('OPEN','PENDING_USER','IN_PROGRESS','RESOLVED','CLOSED')),
-  priority text NOT NULL, assigned_staff_id uuid, resolution text,
-  created_at timestamptz NOT NULL DEFAULT now(), resolved_at timestamptz
+CREATE TABLE safety.support_cases (                 -- V28; requests and reports, a conversation with staff
+  id uuid PRIMARY KEY, code text NOT NULL UNIQUE,   -- SC-XXXXX, to say on the phone
+  user_id uuid NOT NULL REFERENCES identity.users(id),
+  user_role text NOT NULL CHECK (user_role IN ('PASSENGER','DRIVER')),         -- in which the user asks
+  topic text NOT NULL CHECK (topic IN ('LOST_ITEM','PAYMENT','TRIP','ACCOUNT','OTHER',   -- support desk
+    'ACCIDENT','HARASSMENT','UNSAFE_DRIVING')),                                          -- safety desk
+  ride_id uuid REFERENCES ride.rides(id),                                      -- what it is about, if a trip
+  booking_id uuid REFERENCES booking.bookings(id),                             -- the passenger's
+  status text NOT NULL CHECK (status IN ('OPEN','ANSWERED','CLOSED')),
+  waiting_since timestamptz,                                                   -- first message without an answer
+  last_message_at timestamptz NOT NULL,
+  assigned_to uuid REFERENCES identity.staff_users(id),
+  outcome text CHECK (outcome IN ('SOLVED','NOT_SOLVED','DUPLICATE')),
+  closed_by uuid REFERENCES identity.staff_users(id), closed_at timestamptz,
+  created_at timestamptz NOT NULL,
+  CHECK (CASE user_role WHEN 'PASSENGER' THEN (ride_id IS NULL) = (booking_id IS NULL) ELSE booking_id IS NULL END),
+  CHECK ((status = 'OPEN') = (waiting_since IS NOT NULL)),
+  CHECK ((status = 'CLOSED') = (closed_at IS NOT NULL) AND (status = 'CLOSED') = (closed_by IS NOT NULL)
+    AND (status = 'CLOSED') = (outcome IS NOT NULL))
 );
-CREATE TABLE safety.incidents (                     -- V27; only SOS so far, the other kinds with M7b
+CREATE INDEX ON safety.support_cases (user_id, last_message_at DESC);
+CREATE INDEX ON safety.support_cases (waiting_since, id) WHERE status = 'OPEN';
+CREATE INDEX ON safety.support_cases (status, last_message_at DESC, id DESC);
+CREATE TABLE safety.support_entries (               -- V28; what was said and done, in order; append only
+  id uuid PRIMARY KEY, case_id uuid NOT NULL REFERENCES safety.support_cases(id),
+  type text NOT NULL CHECK (type IN ('MESSAGE','NOTE','TAKEN','MOVED','CLOSED')),
+  actor_type text NOT NULL CHECK (actor_type IN ('USER','STAFF')), actor_id uuid NOT NULL,
+  text text CHECK (char_length(text) BETWEEN 1 AND 2000), at timestamptz NOT NULL,       -- MOVED: the new topic
+  CHECK (actor_type = 'STAFF' OR type = 'MESSAGE'),                            -- ★ users only write messages, and see nothing else
+  CHECK ((type = 'TAKEN') = (text IS NULL))
+);
+CREATE INDEX ON safety.support_entries (case_id, at, id);
+CREATE TABLE safety.incidents (                     -- V27; calls for help. The other kinds are not used: reports are support cases
   id uuid PRIMARY KEY, kind text NOT NULL CHECK (kind IN ('SOS','ACCIDENT','HARASSMENT','UNSAFE_DRIVING','OTHER')),
   reporter_user_id uuid NOT NULL REFERENCES identity.users(id),
   reporter_role text NOT NULL CHECK (reporter_role IN ('PASSENGER','DRIVER')),
@@ -1535,6 +1560,8 @@ CREATE INDEX ON platform.idempotency_records (expires_at);
 | Route locations have at least one pickup/drop-off capability | `CHECK` on `geo.route_locations` |
 | One open call for help per person and ride | Partial unique index on `safety.incidents`, plus a lock per reporter |
 | A call for help is closed only after somebody took it | `CHECK` on `safety.incidents` |
+| At most 5 open requests per user | Lock per user in the transaction that opens one |
+| Notes of the staff are never a user's | `CHECK` on `safety.support_entries`; users are only given `MESSAGE` entries |
 | Dual control | `CHECK` on `approval_requests`; `CHECK` on the pricing rule tables (approver is no contributor) |
 | One approved fare table, distance rule and commission rule per scope at any instant | Exclusion constraint on scope and period, plus a lock per scope during approval |
 
@@ -1550,7 +1577,7 @@ CREATE INDEX ON platform.idempotency_records (expires_at);
 | `notification.messages` | 12 months |
 | `trip_share_links` | 30 days after they expired |
 | `incident_texts` (phone numbers of trusted contacts) | 90 days |
-| `incidents`, `incident_entries` | To be decided (`D-21`); not deleted yet |
+| `incidents`, `incident_entries`, `support_cases`, `support_entries` | To be decided (`D-21`); not deleted yet |
 | `provider_events` | 24 months |
 | Audit logs | 7 years (assumption) |
 | Ledger, payments and receipts | Statutory period (assume 10 years until confirmed) |

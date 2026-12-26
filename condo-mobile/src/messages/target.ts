@@ -17,6 +17,7 @@ export interface Destination {
     | '/driving/run/[id]'
     | '/driving/commission'
     | '/drive'
+    | '/help/[id]'
     | '/messages';
   params?: Record<string, string>;
 }
@@ -51,6 +52,8 @@ export function destinationOf(target: MessageTarget | null | undefined, type?: s
       return { side: 'any', pathname: '/drive' };
     case 'DRIVER_WALLET':
       return { side: 'driver', pathname: '/driving/commission' };
+    case 'SUPPORT_CASE':
+      return { side: 'any', pathname: '/help/[id]', params: { id } };
     default:
       return null;
   }
