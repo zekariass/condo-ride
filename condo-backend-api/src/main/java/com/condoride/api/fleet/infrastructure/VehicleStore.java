@@ -44,6 +44,10 @@ public class VehicleStore {
 		return db.selectFrom(VEHICLES).where(VEHICLES.ID.eq(id)).fetchOptional();
 	}
 
+	public List<VehiclesRecord> findAll(Collection<UUID> ids) {
+		return db.selectFrom(VEHICLES).where(VEHICLES.ID.in(ids)).fetch();
+	}
+
 	public Map<UUID, String> plates(Collection<UUID> ids) {
 		return db.selectFrom(VEHICLES)
 			.where(VEHICLES.ID.in(ids))

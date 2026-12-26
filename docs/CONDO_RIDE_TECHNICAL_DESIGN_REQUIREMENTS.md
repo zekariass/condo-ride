@@ -126,7 +126,7 @@ Each module owns its tables (in its own PostgreSQL schema, Section 6.3), exposes
 | 14 | `notification` | Templates (AM/EN), preferences, inbox, push/SMS dispatch, delivery tracking | MVP |
 | 15 | `safety` | Ratings, support cases (questions, reports, payment problems), SOS, trip-share links | MVP |
 | 16 | `admin` | Staff RBAC, audit log, approvals (dual control), feature flags, configuration | MVP |
-| 17 | `reporting` | Read models and aggregates for analytics; **regulatory exports** (Transport Bureau/Ministry trip, vehicle, driver and GPS data sharing — REG-01/02; tax-authority driver-earnings exports — REG-13) with access logging | MVP (basic) |
+| 17 | `reporting` | Dashboard and reports, counted from the other modules when they are read; **regulatory exports** (Transport Bureau/Ministry trip, vehicle, driver and GPS data sharing — REG-01/02; tax-authority driver-earnings exports — REG-13) with access logging | MVP (basic) |
 | 18 | `credit` | Disabled module; schema only behind a kill switch | P3 |
 
 ### 6.2 Package layout (per module)
@@ -533,7 +533,7 @@ Consumers are idempotent: `platform.processed_events(consumer, event_id)` has a 
 | Document expiry reminders and suspension | Daily | |
 | Search log purge (`search-purge`) | Daily | `demand.match_searches` older than `condoride.demand.search-retention` (90 days) |
 | Location trail partitions (`location-partitions`) | Daily, and at every start | Creates the partitions of the coming months, drops those older than `condoride.ride.run.trail-retention` (90 days), and deletes leftover positions of ended rides |
-| Analytics aggregates | Hourly / daily | |
+| Analytics aggregates | — | Not built: reports are counted when they are read, at most 92 days at a time. To be added when that becomes slow |
 
 **Recurring ride generation** (`ScheduleGenerator`): today and the next `condoride.ride.generation-days` (14) calendar days in Addis Ababa, for every `ACTIVE` schedule; also right after a schedule is created or changed.
 

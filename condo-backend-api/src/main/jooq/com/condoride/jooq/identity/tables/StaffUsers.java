@@ -19,6 +19,7 @@ import com.condoride.jooq.pricing.tables.CommissionRules.CommissionRulesPath;
 import com.condoride.jooq.pricing.tables.DirectionalPricingRules.DirectionalPricingRulesPath;
 import com.condoride.jooq.pricing.tables.DistanceFareRules.DistanceFareRulesPath;
 import com.condoride.jooq.pricing.tables.FareTables.FareTablesPath;
+import com.condoride.jooq.reporting.tables.Exports.ExportsPath;
 import com.condoride.jooq.reward.tables.Programmes.ProgrammesPath;
 import com.condoride.jooq.safety.tables.Incidents.IncidentsPath;
 import com.condoride.jooq.safety.tables.SupportCases.SupportCasesPath;
@@ -470,6 +471,19 @@ public class StaffUsers extends TableImpl<StaffUsersRecord> {
             _fareTablesSubmittedByFkey = new FareTablesPath(this, null, com.condoride.jooq.pricing.Keys.FARE_TABLES__FARE_TABLES_SUBMITTED_BY_FKEY.getInverseKey());
 
         return _fareTablesSubmittedByFkey;
+    }
+
+    private transient ExportsPath _exports;
+
+    /**
+     * Get the implicit to-many join path to the <code>reporting.exports</code>
+     * table
+     */
+    public ExportsPath exports() {
+        if (_exports == null)
+            _exports = new ExportsPath(this, null, com.condoride.jooq.reporting.Keys.EXPORTS__EXPORTS_STAFF_FKEY.getInverseKey());
+
+        return _exports;
     }
 
     private transient ProgrammesPath _programmesApprovedByFkey;

@@ -813,7 +813,7 @@ A web console with role-based, audited access:
 13. **Support and safety** — questions and reports with the conversation, notes for colleagues and who takes care of them; calls for help (SOS).
 14. **Analytics** — directional demand, supply, occupancy (overall and peak-hour), repeat usage, driver supply, revenue, incentive cost and unmatched demand.
 15. **Configuration** — feature flags, platform limits, fare tables, matching weights, departure policies, providers and notification templates.
-16. **Regulatory reporting** — exports for the Transport Bureau and Ministry data-sharing obligations; driver earnings exports; data-protection request log and breach register (REG-08).
+16. **Regulatory reporting** — exports for the Transport Bureau and Ministry data-sharing obligations; driver earnings exports; data-protection request log and breach register (REG-08). *The exports are built (M7d); the log and the register are not yet.*
 
 Manual financial changes require a reason and, above a configured amount, dual approval. Admins can never overwrite a balance; all changes are ledger entries. **[AGREED]**
 
@@ -826,6 +826,8 @@ Manual financial changes require a reason and, above a configured amount, dual a
 **Marketplace:** completed rides by community, route, direction, time and category; searches with no result; route alerts created and fulfilled; en-route bookings as a percentage of total bookings; unfilled seats by section; GMV, commission, refunds, gateway fees, incentive cost, contribution margin and liability write-offs; **peak-hour occupancy rate versus off-peak**.
 
 **Directional demand and supply (MVP):** passenger bookings and route alerts by direction; completed journeys by direction; available seats by direction; average occupancy; unmatched demand; average fares; driver earnings; cancelled journeys; and demand imbalance between outbound and return directions. Reports are sliceable by route, community, time period and vehicle category.
+
+**As built (M7d).** Reports in the console count, for up to 92 days and by route, direction, community, vehicle category and peak or off-peak time: trips, passengers, people who joined on the way, no-shows, cancellations, seats offered and free, seats filled (by distance), departures on time, fares, commission, driver earnings, and people who searched and found no ride. The dashboard shows today against the same weekday last week. Route alerts without a ride are on the Peak hours page; what drivers owe is under Payments. Not built yet: repeat usage, conversion, funnel and retention figures, and reward cost against the margin.
 
 Launch targets are set after pilot baselines (`D-22`). Downloads and registrations are never the only measure.
 

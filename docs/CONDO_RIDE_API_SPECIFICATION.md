@@ -313,13 +313,13 @@ Route alerts are managed through `/v1/me/saved-routes` (§2.1). When a matching 
 - **Finance checks (M4):** `GET /admin/v1/finance/checks` (FINANCE_OFFICER, FINANCE_APPROVER, PLATFORM_ADMIN) → `{ "lastRun"?: { "at", "ok", "findings": [{ "check", "count", "repaired" }] } }`; `POST /admin/v1/finance/checks/run` (FINANCE_OFFICER, FINANCE_APPROVER) runs them now, returns the same and is audited. Only failed checks are listed: `JOURNALS_BALANCE`, `BALANCES_MATCH_POSTINGS`, `LIABILITIES_MATCH_ALLOCATIONS`, `RECEIVABLES_MATCH_LIABILITIES`, `POSITIONS_MATCH_LIABILITIES`, `RIDES_SETTLED` (payments document §10). `repaired` is above zero for cash positions only.
 - **Rewards:** §2.9.12.
 - **Support and safety:** calls for help: §2.9.10. Requests and reports: §2.9.11.
-- **Reporting and audit:** `reports/*`, `regulatory-exports/*`, `audit-logs`. Demand and supply in peak hours, unmet alerts: §2.9.9. Approvals: §2.9.7.
+- **Reporting and audit:** reports and files for the authorities: §2.9.13. `audit-logs` (later). Demand and supply in peak hours, unmet alerts: §2.9.9. Approvals: §2.9.7.
 
 Every admin mutation writes to `admin.audit_logs`. Endpoints that need a second person change nothing: they create an approval request and return it with `202` (§2.9.7).
 
 #### 2.9.1 Geography and routes (M1)
 
-Roles: `PLATFORM_ADMIN` or `OPERATIONS_MANAGER` (others get `403 FORBIDDEN`). `FINANCE_OFFICER` and `FINANCE_APPROVER` may also read `GET /admin/v1/routes`, `/routes/{id}` and `/routes/{id}/versions`, and nothing else here; `ANALYST` may read `GET /admin/v1/routes/peak-hours`. Community-scoped assignments are not yet enforced. Each mutation runs in one transaction with one audit row (`GEO_COMMUNITY_CREATED|UPDATED`, `GEO_PLACE_CREATED|UPDATED|ALIASES_REPLACED|COMPLIANCE_CHECKED`, `GEO_PICKUP_ZONE_CREATED|UPDATED|PLACES_REPLACED`, `GEO_ROUTE_CREATED|UPDATED|VERSION_CREATED|REVERSE_LINKED|SERVICE_WINDOWS_REPLACED|PEAK_HOURS_REPLACED`) holding before/after views. POSTs that create return `201`. In PATCH bodies an absent or `null` member leaves the value unchanged. Rule failures are `VALIDATION_FAILED` with `errors[{field, message}]`; a taken route `code` or community `slug` is `409 INVALID_STATE` with `errors[{field}]`.
+Roles: `PLATFORM_ADMIN` or `OPERATIONS_MANAGER` (others get `403 FORBIDDEN`). `FINANCE_OFFICER` and `FINANCE_APPROVER` may also read `GET /admin/v1/routes`, `/routes/{id}` and `/routes/{id}/versions`, and nothing else here; `ANALYST` may read `GET /admin/v1/routes/peak-hours` and `GET /admin/v1/communities`. Community-scoped assignments are not yet enforced. Each mutation runs in one transaction with one audit row (`GEO_COMMUNITY_CREATED|UPDATED`, `GEO_PLACE_CREATED|UPDATED|ALIASES_REPLACED|COMPLIANCE_CHECKED`, `GEO_PICKUP_ZONE_CREATED|UPDATED|PLACES_REPLACED`, `GEO_ROUTE_CREATED|UPDATED|VERSION_CREATED|REVERSE_LINKED|SERVICE_WINDOWS_REPLACED|PEAK_HOURS_REPLACED`) holding before/after views. POSTs that create return `201`. In PATCH bodies an absent or `null` member leaves the value unchanged. Rule failures are `VALIDATION_FAILED` with `errors[{field, message}]`; a taken route `code` or community `slug` is `409 INVALID_STATE` with `errors[{field}]`.
 
 Shapes:
 
@@ -601,6 +601,50 @@ Read: `FINANCE_OFFICER`, `FINANCE_APPROVER`, `OPERATIONS_MANAGER`. Write and cha
 - **Taking back:** money only while the driver still has it on the earnings balance, otherwise approving fails with `INVALID_STATE`; of free journeys and credit, what is left.
 - **Summary:** `commission` of the rides completed in the month, including what free journeys took off; `driverRewards` is money plus that; `left` may be below zero.
 - Audited: `REWARD_PROGRAMME_{CREATED|CHANGED|DISCARDED|STARTED|PAUSED|RESUMED|ENDED|OUT_OF_BUDGET}`, `REWARD_BUDGET_RAISED`, `REWARD_TAKEN_BACK`.
+
+#### 2.9.13 Reports and exports (M7d)
+
+Reports hold numbers only, never who travelled. A trip belongs to the day and hour of its **planned departure** in Addis Ababa.
+
+| Method | Path | Roles | Response |
+|---|---|---|---|
+| GET | `/admin/v1/reports/overview` | Reports¹ | `{at, date, comparedWith, now: Moment, before: Moment}`: today, and the same weekday last week at the same time of day |
+| GET | `/admin/v1/reports/hours?date=` | Reports¹ | `{date, hours: [{hour, trips, seatsTaken, seatsFree, peak}]}`; at least 05–21 h. From 30 days ago to 14 days ahead; today when absent |
+| GET | `/admin/v1/reports/routes?from=&to=&communityId=&vehicleCategory=&time=ALL\|PEAK\|OFF_PEAK` | Reports¹ | RouteReport. At most 92 days, none in the future; this month when absent |
+| POST | `/admin/v1/reports/exports` | By kind² | `{kind, from, to, recipient ≤120, reason ≤300}` → `200 text/csv` as an attachment `condo-ride-<kind>-<from>-<to>.csv` |
+| GET | `/admin/v1/reports/exports?cursor=&limit=` | By kind² | `{items: [{id, kind, from, to, recipient, reason, lines, sha256, madeBy, madeAt}], nextCursor?}`, newest first; only the kinds the caller may make |
+
+¹ `PLATFORM_ADMIN`, `OPERATIONS_MANAGER`, `ANALYST`. ² See the kinds below.
+
+- **Moment** = `{onTheWay, seatsBooked, faresBooked, seatFillPercent?, onTimePercent?}`. The percentages count trips that should have left; absent when there are none.
+- **RouteReport** = `{from, to, beforeFrom, beforeTo, total, before, days: [{date, trips, passengers}], directions: [{direction, figures}], routes: [{routeId, code, nameEn, nameAm, direction, figures}]}`. `before` is the same number of days before `from`; while the last day is still running it ends at the same time of day. `communityId` takes the routes that start there and their reverse routes.
+- **Figures** (`total`, `before`, and each direction and route):
+
+| Member | Meaning |
+|---|---|
+| `trips`, `tripsCompleted`, `tripsCalledOff` | Published and not called off; completed; cancelled or not driven |
+| `passengers`, `joinedOnTheWay`, `noShows` | One per seat: carried; of them, joined after the start; did not come |
+| `bookingsCancelled` | Bookings, not seats |
+| `seatsOffered`, `seatsFree` | `seatsFree` is what was free on the fullest section, so for the whole way |
+| `seatFillPercent` | Booked seat-metres of all seat-metres offered: a seat used for half the way counts half |
+| `onTimePercent` | Left at most 5 minutes after the plan |
+| `fares`, `averageFare` | Of the passengers carried; the average is per seat |
+| `commission`, `driverEarnings` | Of settled trips. Commission that was waived or reversed is not counted |
+| `peopleLooking`, `peopleFoundNone` | Different people who searched for the route; of them, those who found nothing at all on some day. Absent for days whose searches are deleted already (90 days). Somebody who looked on several routes is in each of them but once in `total` |
+
+- **Peak hours** are those of each route (§2.9.1). In `hours`, `peak` means at least half of the active routes have peak hours then.
+
+| `kind` | One line per | Days at most | Roles |
+|---|---|---|---|
+| `TRIPS` | Trip: route, driver's name, plate, planned and real times, seats, passengers, fares | 92 | `PLATFORM_ADMIN`, `OPERATIONS_MANAGER` |
+| `VEHICLES` | Vehicle with a trip in these days | 92 | same |
+| `DRIVERS` | Driver with a trip in these days: name, licence grade, state, plates | 92 | same |
+| `POSITIONS` | Recorded position of a vehicle during a trip | 7 | same |
+| `DRIVER_EARNINGS` | Driver: trips, fares in cash and online, commission, earnings | 366 | `FINANCE_OFFICER`, `FINANCE_APPROVER` |
+
+- No file holds who the passengers were, a driver's phone number or a licence number. Files are UTF-8 with a byte order mark, times have `+03:00`, money is in ETB, and a cell that a spreadsheet would run as a formula starts with `'`.
+- Each file is recorded (with its SHA-256) and audited as `EXPORT_MADE` **before** it is sent. The file itself is not kept. The endpoint has no idempotency key: repeating it makes and records another file.
+- Which fields and which format the authorities want is not agreed yet (D-01).
 
 ## 3. Critical contracts
 

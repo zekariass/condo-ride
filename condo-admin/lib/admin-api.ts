@@ -2,7 +2,7 @@ import "server-only";
 
 import { cache } from "react";
 
-import { api } from "./api";
+import { api, apiFile } from "./api";
 import type {
   Community,
   CreateRouteRequest,
@@ -93,6 +93,7 @@ import type {
   SupportTopic,
 } from "./api-types-m7";
 import type { GivenPage, RewardAudience, RewardProgramme, RewardProgrammeDetail, RewardProgrammeInput, RewardSummary } from "./api-types-m7c";
+import type { ExportPage, ExportRequest, Overview, RouteReport, RouteReportQuery, SeatsByHour } from "./api-types-m7d";
 import type { PeakDemandReport, PeakHoursInput, RoutePeakHours, UnmetDemand } from "./api-types-m5";
 
 const A = "/admin/v1";
@@ -414,6 +415,21 @@ export function replacePeakHours(routeId: string, body: PeakHoursInput) {
 export const getPeakDemand = cache((date: string) => api<PeakDemandReport>("GET", `${A}/demand/peak`, { query: { date } }));
 
 export const getUnmetDemand = cache(() => api<UnmetDemand>("GET", `${A}/demand/unmet`));
+
+// ---------- Dashboard and reports (PLATFORM_ADMIN, OPERATIONS_MANAGER, ANALYST); files: exports.* in lib/roles.ts ----------
+
+export const getOverview = cache(() => api<Overview>("GET", `${A}/reports/overview`));
+
+export const getSeatsByHour = cache((date: string) => api<SeatsByHour>("GET", `${A}/reports/hours`, { query: { date } }));
+
+export const getRouteReport = (query: RouteReportQuery) => api<RouteReport>("GET", `${A}/reports/routes`, { query });
+
+/** Files made so far that the person could make, newest first. */
+export function listExports(cursor?: string) {
+  return api<ExportPage>("GET", `${A}/reports/exports`, { query: { cursor } });
+}
+
+export const makeExport = (request: ExportRequest) => apiFile(`${A}/reports/exports`, request);
 
 // ---------- Safety desk (PLATFORM_ADMIN, OPERATIONS_MANAGER, SAFETY_OFFICER) ----------
 

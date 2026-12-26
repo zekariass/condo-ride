@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.condoride.api.demand.application.RoutesWanted;
 import com.condoride.jooq.demand.tables.records.SearchRoutesRecord;
 import org.jooq.DSLContext;
 import org.jooq.Field;
@@ -57,6 +58,22 @@ public class SearchStore {
 			.and(SEARCH_ROUTES.WANTED_FROM.lt(to))
 			.fetch(row -> new Wanted(row.getRouteId(), row.getPassengerUserId(), row.getSeats(), row.getWantedFrom(),
 					row.getWantedTo()));
+	}
+
+	/** Searches on some route for a ride that leaves in the time, at the earliest. */
+	public List<RoutesWanted.Search> wantedFrom(Instant from, Instant until) {
+		return db
+			.select(SEARCH_ROUTES.ROUTE_ID, SEARCH_ROUTES.PASSENGER_USER_ID, SEARCH_ROUTES.WANTED_FROM,
+					SEARCH_ROUTES.WANTED_TO, MATCH_SEARCHES.RESULT_COUNT)
+			.from(SEARCH_ROUTES)
+			.join(MATCH_SEARCHES)
+			.on(MATCH_SEARCHES.ID.eq(SEARCH_ROUTES.SEARCH_ID))
+			// The end of a search is after its start, and is what the index knows.
+			.where(SEARCH_ROUTES.WANTED_TO.gt(from))
+			.and(SEARCH_ROUTES.WANTED_FROM.ge(from))
+			.and(SEARCH_ROUTES.WANTED_FROM.lt(until))
+			.fetch(row -> new RoutesWanted.Search(row.value1(), row.value2(), row.value3(), row.value4(),
+					row.value5() > 0));
 	}
 
 	/** Searches since then between two places that no route joined, the ways that most people wanted first. */

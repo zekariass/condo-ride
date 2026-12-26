@@ -30,6 +30,9 @@ public interface Vehicles {
 	/** For lists: the plate as people read it, by vehicle id; unknown ids are left out. One query. */
 	Map<UUID, String> plates(Collection<UUID> vehicleIds);
 
+	/** With their drivers; unknown ids are left out. */
+	List<VehicleView> all(Collection<UUID> vehicleIds);
+
 	/** Sets the approved seats and status, with an audit row. Requires an active transaction. */
 	VehicleView approve(UUID vehicleId, int passengerSeats, UUID staffId);
 

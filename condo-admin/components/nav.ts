@@ -2,6 +2,7 @@ import {
   Bus,
   CalendarDays,
   Car,
+  ChartColumn,
   CircleHelp,
   Gift,
   LayoutGrid,
@@ -36,7 +37,7 @@ export const NAV: NavSection[] = [
   {
     title: "Operations",
     items: [
-      { href: "/", label: "Dashboard", icon: LayoutGrid, frame: "A01", milestone: "M7", summary: "Live KPIs, bookings by departure hour, route performance and delay alerts." },
+      { href: "/", label: "Dashboard", icon: LayoutGrid, frame: "A01", milestone: "M7", summary: "How today goes: trips on the way, seats by departure hour, routes and delays." },
       { href: "/live-map", label: "Live map", icon: MapIcon, milestone: "M3", summary: "Trips in progress on their routes, with delay warnings." },
       { href: "/routes", label: "Routes & stops", icon: Route, frame: "A03", milestone: "M1", summary: "Directional routes, ordered stops, pickup zones and service hours." },
       { href: "/places", label: "Places", icon: MapPin, frame: "A04", milestone: "M1", summary: "Hubs, landmarks, destinations and stops, with aliases and the pickup compliance check." },
@@ -65,6 +66,7 @@ export const NAV: NavSection[] = [
   {
     title: "System",
     items: [
+      { href: "/reports", label: "Reports", icon: ChartColumn, frame: "A13", milestone: "M7", summary: "Trips, seats, demand and money by route and direction, and files for the authorities." },
       { href: "/peak-hours", label: "Peak hours & alerts", icon: Zap, frame: "A09", milestone: "M5", summary: "People waiting and free seats in peak hours, unmet alerts, and when peak hours are." },
       { href: "/settings", label: "Settings", icon: Settings, frame: "A06", milestone: "M2", summary: "Staff accounts, roles, feature flags and audit log." },
     ],

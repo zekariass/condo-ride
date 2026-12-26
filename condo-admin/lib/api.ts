@@ -108,6 +108,46 @@ export async function api<T>(method: Method, path: string, options: RequestOptio
   throw new ApiError(problem);
 }
 
+/** A file that the API sends: on its way, not read here. */
+export type ApiFile = { body: BodyInit; headers: Record<string, string> };
+
+/** Making a file with many lines takes longer than an ordinary call. */
+const FILE_TIMEOUT_MS = 120_000;
+
+/** {@link api} for an endpoint that answers with a file. Its size and name come from the API. */
+export async function apiFile(path: string, body: unknown): Promise<ApiFile> {
+  const token = await getAccessToken();
+  if (!token) throw new ApiError({ status: 401, code: "UNAUTHENTICATED" });
+  if (process.env.NODE_ENV !== "production" && MOCK_API) {
+    const { handleMock } = await import("./mock/server");
+    const res = await handleMock("POST", path, body, token);
+    if (res.status >= 300) throw new ApiError(isProblem(res.body) ? res.body : { status: res.status, code: "HTTP_" + res.status });
+    return res.body as ApiFile;
+  }
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, {
+      method: "POST",
+      headers: { Accept: "text/csv, application/problem+json", "Accept-Language": "en", "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify(body),
+      cache: "no-store",
+      signal: AbortSignal.timeout(FILE_TIMEOUT_MS),
+    });
+  } catch {
+    throw new ApiError({ status: 0, code: "NETWORK_ERROR" });
+  }
+  if (!res.ok || !res.body) {
+    const problem: unknown = await res.json().catch(() => null);
+    throw new ApiError(isProblem(problem) ? problem : { status: res.status, code: res.status >= 500 ? "INTERNAL_ERROR" : "HTTP_" + res.status });
+  }
+  const headers: Record<string, string> = {};
+  for (const name of ["Content-Type", "Content-Disposition", "Content-Length"]) {
+    const value = res.headers.get(name);
+    if (value) headers[name] = value;
+  }
+  return { body: res.body, headers };
+}
+
 /** Field errors keyed by field name (first message wins). */
 export function fieldErrors(errors: FieldError[] | undefined): Record<string, string> {
   const out: Record<string, string> = {};

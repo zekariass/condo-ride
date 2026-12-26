@@ -1254,6 +1254,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/v1/reports/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Files made so far that the caller could make, newest first */
+        get: operations["adminListExports"];
+        put?: never;
+        /** Makes a file and records who made it, for whom and why. Driver earnings are for finance, everything else for operations and platform administrators */
+        post: operations["adminMakeExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/reports/hours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Seats taken and free by hour of departure, on one day */
+        get: operations["adminGetSeatsByHour"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/reports/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How today goes, against the same weekday last week at the same time of the day */
+        get: operations["adminGetOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/reports/routes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Trips, seats, demand and money by route and direction */
+        get: operations["adminGetRouteReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/v1/rewards/given/{id}/take-back-requests": {
         parameters: {
             query?: never;
@@ -4040,6 +4109,10 @@ export interface components {
             items: components["schemas"]["DriverWalletTransaction"][];
             nextCursor: string;
         };
+        CursorPageExportEntry: {
+            items: components["schemas"]["ExportEntry"][];
+            nextCursor: string;
+        };
         CursorPageGivenReward: {
             items: components["schemas"]["GivenReward"][];
             nextCursor: string;
@@ -4051,6 +4124,60 @@ export interface components {
         CursorPagePlace: {
             items: components["schemas"]["Place"][];
             nextCursor: string;
+        };
+        DashboardHour: {
+            /** Format: int32 */
+            hour: number;
+            /** @description At least half of the active routes have peak hours then */
+            peak: boolean;
+            /** Format: int32 */
+            seatsFree: number;
+            /**
+             * Format: int32
+             * @description On the fullest section of each trip
+             */
+            seatsTaken: number;
+            /** Format: int32 */
+            trips: number;
+        };
+        DashboardHours: {
+            /** Format: date */
+            date: string;
+            /** @description 05:00 to 21:59 at least */
+            hours: components["schemas"]["DashboardHour"][];
+        };
+        DashboardMoment: {
+            faresBooked: components["schemas"]["Money"];
+            /**
+             * Format: int32
+             * @description Trips on the way
+             */
+            onTheWay: number;
+            /**
+             * Format: int32
+             * @description Of trips that should have left
+             */
+            onTimePercent?: number | null;
+            /**
+             * Format: int32
+             * @description Of trips that should have left
+             */
+            seatFillPercent?: number | null;
+            /**
+             * Format: int32
+             * @description For trips of the whole day
+             */
+            seatsBooked: number;
+        };
+        DashboardOverview: {
+            /** Format: date-time */
+            at: string;
+            before: components["schemas"]["DashboardMoment"];
+            /** Format: date */
+            comparedWith: string;
+            /** Format: date */
+            date: string;
+            now: components["schemas"]["DashboardMoment"];
         };
         DemandEarningsEstimate: {
             driverNet: components["schemas"]["Money"];
@@ -4491,6 +4618,40 @@ export interface components {
             };
             /** Format: uri */
             url: string;
+        };
+        ExportEntry: {
+            /** Format: date */
+            from: string;
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "TRIPS" | "VEHICLES" | "DRIVERS" | "POSITIONS" | "DRIVER_EARNINGS";
+            /**
+             * Format: int32
+             * @description Without the heading
+             */
+            lines: number;
+            /** Format: date-time */
+            madeAt: string;
+            madeBy: string;
+            reason: string;
+            recipient: string;
+            /** @description SHA-256 of the file, in hex */
+            sha256: string;
+            /** Format: date */
+            to: string;
+        };
+        ExportRequest: {
+            /** Format: date */
+            from: string;
+            /** @enum {string} */
+            kind: "TRIPS" | "VEHICLES" | "DRIVERS" | "POSITIONS" | "DRIVER_EARNINGS";
+            /** @description On what request or duty */
+            reason: string;
+            /** @description Who receives the file */
+            recipient: string;
+            /** Format: date */
+            to: string;
         };
         FareLine: {
             amount: components["schemas"]["Money"];
@@ -5641,6 +5802,89 @@ export interface components {
             deviceId: string;
             refreshToken: string;
         };
+        ReportDay: {
+            /** Format: date */
+            date: string;
+            /** Format: int32 */
+            passengers: number;
+            /** Format: int32 */
+            trips: number;
+        };
+        ReportDirection: {
+            /** @enum {string} */
+            direction: "OUTBOUND" | "RETURN" | "OTHER";
+            figures: components["schemas"]["ReportFigures"];
+        };
+        ReportFigures: {
+            /** @description Of a seat */
+            averageFare?: components["schemas"]["Money"] | null;
+            /** Format: int32 */
+            bookingsCancelled: number;
+            /** @description Of settled trips, after free journeys */
+            commission: components["schemas"]["Money"];
+            /** @description Of settled trips: fares received less commission */
+            driverEarnings: components["schemas"]["Money"];
+            /** @description What the passengers' seats cost */
+            fares: components["schemas"]["Money"];
+            /**
+             * Format: int32
+             * @description Of the passengers, those who got in after the trip had started
+             */
+            joinedOnTheWay: number;
+            /**
+             * Format: int32
+             * @description Seats of passengers who did not come
+             */
+            noShows: number;
+            /** Format: int32 */
+            onTimePercent?: number | null;
+            /**
+             * Format: int32
+             * @description One per seat
+             */
+            passengers: number;
+            /**
+             * Format: int32
+             * @description Of them, those who found no ride at all on some day
+             */
+            peopleFoundNone?: number | null;
+            /**
+             * Format: int32
+             * @description Null for days whose searches are not kept any more
+             */
+            peopleLooking?: number | null;
+            /**
+             * Format: int32
+             * @description Of all seats over the whole way, the part that was booked
+             */
+            seatFillPercent?: number | null;
+            /**
+             * Format: int32
+             * @description On the fullest section of each trip
+             */
+            seatsFree: number;
+            /** Format: int32 */
+            seatsOffered: number;
+            /**
+             * Format: int32
+             * @description Published and not called off
+             */
+            trips: number;
+            /** Format: int32 */
+            tripsCalledOff: number;
+            /** Format: int32 */
+            tripsCompleted: number;
+        };
+        ReportRoute: {
+            code: string;
+            /** @enum {string} */
+            direction: "OUTBOUND" | "RETURN" | "OTHER";
+            figures: components["schemas"]["ReportFigures"];
+            nameAm: string;
+            nameEn: string;
+            /** Format: uuid */
+            routeId: string;
+        };
         /** @description OWNER_AUTHORISATION is needed only for vehicles with relation AUTHORISED_DRIVER */
         RequiredDocument: {
             expiryRequired: boolean;
@@ -6325,6 +6569,24 @@ export interface components {
         };
         RoutePreviewRequest: {
             locations: components["schemas"]["RouteLocationInput"][];
+        };
+        RouteReport: {
+            /** @description While the last day is running, only trips up to the same time of the day */
+            before: components["schemas"]["ReportFigures"];
+            /** Format: date */
+            beforeFrom: string;
+            /** Format: date */
+            beforeTo: string;
+            days: components["schemas"]["ReportDay"][];
+            /** @description Always OUTBOUND and RETURN; OTHER only when it has something */
+            directions: components["schemas"]["ReportDirection"][];
+            /** Format: date */
+            from: string;
+            /** @description Routes with trips or with people who looked for one, by code */
+            routes: components["schemas"]["ReportRoute"][];
+            /** Format: date */
+            to: string;
+            total: components["schemas"]["ReportFigures"];
         };
         RouteReverse: {
             /** Format: uuid */
@@ -8810,6 +9072,127 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Place"];
+                };
+            };
+        };
+    };
+    adminListExports: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CursorPageExportEntry"];
+                };
+            };
+        };
+    };
+    adminMakeExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportRequest"];
+            };
+        };
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+        };
+    };
+    adminGetSeatsByHour: {
+        parameters: {
+            query?: {
+                /** @description In Addis Ababa, 30 days back to 14 ahead; default today */
+                date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardHours"];
+                };
+            };
+        };
+    };
+    adminGetOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardOverview"];
+                };
+            };
+        };
+    };
+    adminGetRouteReport: {
+        parameters: {
+            query?: {
+                /** @description First day of departure in Addis Ababa; default the first of the month */
+                from?: string;
+                /** @description Last day, included, at most 92 days with the first one; default today */
+                to?: string;
+                /** @description Routes that start in this community, and those that come back to it */
+                communityId?: string;
+                /** @description Of the trips; what people looked for is not limited by it */
+                vehicleCategory?: string;
+                /** @description By the peak hours of each route */
+                time?: "ALL" | "PEAK" | "OFF_PEAK";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RouteReport"];
                 };
             };
         };

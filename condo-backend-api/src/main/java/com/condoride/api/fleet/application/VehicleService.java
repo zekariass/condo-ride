@@ -107,6 +107,18 @@ public class VehicleService implements Vehicles {
 	}
 
 	@Override
+	public List<VehicleView> all(Collection<UUID> vehicleIds) {
+		if (vehicleIds.isEmpty()) {
+			return List.of();
+		}
+		Map<UUID, List<DriverRef>> drivers = vehicles.drivers(vehicleIds);
+		return vehicles.findAll(vehicleIds)
+			.stream()
+			.map(row -> view(row, null, drivers.getOrDefault(row.getId(), List.of())))
+			.toList();
+	}
+
+	@Override
 	public Map<UUID, List<VehicleView>> ofDrivers(Collection<UUID> driverIds) {
 		List<DrivenVehicle> rows = vehicles.ofDrivers(driverIds, today());
 		Map<UUID, List<DriverRef>> drivers = vehicles

@@ -70,6 +70,11 @@ public class RouteCatalog {
 				: routes.activeBetween(origins, destinations, clock.instant());
 	}
 
+	/** Routes that start in the community, and those that come back to it. */
+	public Set<UUID> ofCommunity(UUID communityId) {
+		return routes.idsOfCommunity(communityId);
+	}
+
 	/** The route of every version of these routes, past ones included, by version id. */
 	public Map<UUID, UUID> versionsOf(Collection<UUID> routeIds) {
 		return routeIds.isEmpty() ? Map.of() : routes.versionRoutes(routeIds);

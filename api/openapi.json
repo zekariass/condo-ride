@@ -2798,6 +2798,182 @@
         "tags" : [ "Admin: geography" ]
       }
     },
+    "/admin/v1/reports/exports" : {
+      "get" : {
+        "operationId" : "adminListExports",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CursorPageExportEntry"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Files made so far that the caller could make, newest first",
+        "tags" : [ "Admin: reports" ]
+      },
+      "post" : {
+        "operationId" : "adminMakeExport",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ExportRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "text/csv" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            },
+            "description" : "The file"
+          }
+        },
+        "summary" : "Makes a file and records who made it, for whom and why. Driver earnings are for finance, everything else for operations and platform administrators",
+        "tags" : [ "Admin: reports" ]
+      }
+    },
+    "/admin/v1/reports/hours" : {
+      "get" : {
+        "operationId" : "adminGetSeatsByHour",
+        "parameters" : [ {
+          "description" : "In Addis Ababa, 30 days back to 14 ahead; default today",
+          "in" : "query",
+          "name" : "date",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DashboardHours"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Seats taken and free by hour of departure, on one day",
+        "tags" : [ "Admin: reports" ]
+      }
+    },
+    "/admin/v1/reports/overview" : {
+      "get" : {
+        "operationId" : "adminGetOverview",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DashboardOverview"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "How today goes, against the same weekday last week at the same time of the day",
+        "tags" : [ "Admin: reports" ]
+      }
+    },
+    "/admin/v1/reports/routes" : {
+      "get" : {
+        "operationId" : "adminGetRouteReport",
+        "parameters" : [ {
+          "description" : "First day of departure in Addis Ababa; default the first of the month",
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "description" : "Last day, included, at most 92 days with the first one; default today",
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "description" : "Routes that start in this community, and those that come back to it",
+          "in" : "query",
+          "name" : "communityId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Of the trips; what people looked for is not limited by it",
+          "in" : "query",
+          "name" : "vehicleCategory",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "By the peak hours of each route",
+          "in" : "query",
+          "name" : "time",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "ALL",
+            "enum" : [ "ALL", "PEAK", "OFF_PEAK" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RouteReport"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Trips, seats, demand and money by route and direction",
+        "tags" : [ "Admin: reports" ]
+      }
+    },
     "/admin/v1/rewards/given/{id}/take-back-requests" : {
       "post" : {
         "operationId" : "adminRequestRewardTakeBack",
@@ -9448,6 +9624,21 @@
         },
         "required" : [ "items", "nextCursor" ]
       },
+      "CursorPageExportEntry" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ExportEntry"
+            }
+          },
+          "nextCursor" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "items", "nextCursor" ]
+      },
       "CursorPageGivenReward" : {
         "type" : "object",
         "properties" : {
@@ -9492,6 +9683,103 @@
           }
         },
         "required" : [ "items", "nextCursor" ]
+      },
+      "DashboardHour" : {
+        "type" : "object",
+        "properties" : {
+          "hour" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "peak" : {
+            "type" : "boolean",
+            "description" : "At least half of the active routes have peak hours then"
+          },
+          "seatsFree" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "seatsTaken" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "On the fullest section of each trip"
+          },
+          "trips" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "hour", "peak", "seatsFree", "seatsTaken", "trips" ]
+      },
+      "DashboardHours" : {
+        "type" : "object",
+        "properties" : {
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "hours" : {
+            "type" : "array",
+            "description" : "05:00 to 21:59 at least",
+            "items" : {
+              "$ref" : "#/components/schemas/DashboardHour"
+            }
+          }
+        },
+        "required" : [ "date", "hours" ]
+      },
+      "DashboardMoment" : {
+        "type" : "object",
+        "properties" : {
+          "faresBooked" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "onTheWay" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Trips on the way"
+          },
+          "onTimePercent" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "Of trips that should have left"
+          },
+          "seatFillPercent" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "Of trips that should have left"
+          },
+          "seatsBooked" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "For trips of the whole day"
+          }
+        },
+        "required" : [ "faresBooked", "onTheWay", "seatsBooked" ]
+      },
+      "DashboardOverview" : {
+        "type" : "object",
+        "properties" : {
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "before" : {
+            "$ref" : "#/components/schemas/DashboardMoment"
+          },
+          "comparedWith" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "now" : {
+            "$ref" : "#/components/schemas/DashboardMoment"
+          }
+        },
+        "required" : [ "at", "before", "comparedWith", "date", "now" ]
       },
       "DemandEarningsEstimate" : {
         "type" : "object",
@@ -10668,6 +10956,80 @@
           }
         },
         "required" : [ "expiresAt", "headers", "url" ]
+      },
+      "ExportEntry" : {
+        "type" : "object",
+        "properties" : {
+          "from" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "TRIPS", "VEHICLES", "DRIVERS", "POSITIONS", "DRIVER_EARNINGS" ]
+          },
+          "lines" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Without the heading"
+          },
+          "madeAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "madeBy" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "recipient" : {
+            "type" : "string"
+          },
+          "sha256" : {
+            "type" : "string",
+            "description" : "SHA-256 of the file, in hex"
+          },
+          "to" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        },
+        "required" : [ "from", "id", "kind", "lines", "madeAt", "madeBy", "reason", "recipient", "sha256", "to" ]
+      },
+      "ExportRequest" : {
+        "type" : "object",
+        "properties" : {
+          "from" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "TRIPS", "VEHICLES", "DRIVERS", "POSITIONS", "DRIVER_EARNINGS" ]
+          },
+          "reason" : {
+            "type" : "string",
+            "description" : "On what request or duty",
+            "maxLength" : 300,
+            "minLength" : 0
+          },
+          "recipient" : {
+            "type" : "string",
+            "description" : "Who receives the file",
+            "maxLength" : 120,
+            "minLength" : 0
+          },
+          "to" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        },
+        "required" : [ "from", "kind", "reason", "recipient", "to" ]
       },
       "FareLine" : {
         "type" : "object",
@@ -13704,6 +14066,149 @@
         },
         "required" : [ "deviceId", "refreshToken" ]
       },
+      "ReportDay" : {
+        "type" : "object",
+        "properties" : {
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "passengers" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "trips" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "date", "passengers", "trips" ]
+      },
+      "ReportDirection" : {
+        "type" : "object",
+        "properties" : {
+          "direction" : {
+            "type" : "string",
+            "enum" : [ "OUTBOUND", "RETURN", "OTHER" ]
+          },
+          "figures" : {
+            "$ref" : "#/components/schemas/ReportFigures"
+          }
+        },
+        "required" : [ "direction", "figures" ]
+      },
+      "ReportFigures" : {
+        "type" : "object",
+        "properties" : {
+          "averageFare" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/Money"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "Of a seat"
+          },
+          "bookingsCancelled" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "commission" : {
+            "$ref" : "#/components/schemas/Money",
+            "description" : "Of settled trips, after free journeys"
+          },
+          "driverEarnings" : {
+            "$ref" : "#/components/schemas/Money",
+            "description" : "Of settled trips: fares received less commission"
+          },
+          "fares" : {
+            "$ref" : "#/components/schemas/Money",
+            "description" : "What the passengers' seats cost"
+          },
+          "joinedOnTheWay" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Of the passengers, those who got in after the trip had started"
+          },
+          "noShows" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Seats of passengers who did not come"
+          },
+          "onTimePercent" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "passengers" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "One per seat"
+          },
+          "peopleFoundNone" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "Of them, those who found no ride at all on some day"
+          },
+          "peopleLooking" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "Null for days whose searches are not kept any more"
+          },
+          "seatFillPercent" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "Of all seats over the whole way, the part that was booked"
+          },
+          "seatsFree" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "On the fullest section of each trip"
+          },
+          "seatsOffered" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "trips" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Published and not called off"
+          },
+          "tripsCalledOff" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "tripsCompleted" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "bookingsCancelled", "commission", "driverEarnings", "fares", "joinedOnTheWay", "noShows", "passengers", "seatsFree", "seatsOffered", "trips", "tripsCalledOff", "tripsCompleted" ]
+      },
+      "ReportRoute" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "direction" : {
+            "type" : "string",
+            "enum" : [ "OUTBOUND", "RETURN", "OTHER" ]
+          },
+          "figures" : {
+            "$ref" : "#/components/schemas/ReportFigures"
+          },
+          "nameAm" : {
+            "type" : "string"
+          },
+          "nameEn" : {
+            "type" : "string"
+          },
+          "routeId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "code", "direction", "figures", "nameAm", "nameEn", "routeId" ]
+      },
       "RequiredDocument" : {
         "type" : "object",
         "description" : "OWNER_AUTHORISATION is needed only for vehicles with relation AUTHORISED_DRIVER",
@@ -15614,6 +16119,55 @@
           }
         },
         "required" : [ "locations" ]
+      },
+      "RouteReport" : {
+        "type" : "object",
+        "properties" : {
+          "before" : {
+            "$ref" : "#/components/schemas/ReportFigures",
+            "description" : "While the last day is running, only trips up to the same time of the day"
+          },
+          "beforeFrom" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "beforeTo" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "days" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReportDay"
+            }
+          },
+          "directions" : {
+            "type" : "array",
+            "description" : "Always OUTBOUND and RETURN; OTHER only when it has something",
+            "items" : {
+              "$ref" : "#/components/schemas/ReportDirection"
+            }
+          },
+          "from" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "routes" : {
+            "type" : "array",
+            "description" : "Routes with trips or with people who looked for one, by code",
+            "items" : {
+              "$ref" : "#/components/schemas/ReportRoute"
+            }
+          },
+          "to" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "total" : {
+            "$ref" : "#/components/schemas/ReportFigures"
+          }
+        },
+        "required" : [ "before", "beforeFrom", "beforeTo", "days", "directions", "from", "routes", "to", "total" ]
       },
       "RouteReverse" : {
         "type" : "object",

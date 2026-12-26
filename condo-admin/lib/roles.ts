@@ -22,6 +22,12 @@ export type Ability =
   | "rides.read"
   /** Demand and seats in peak hours, unmet alerts, and when peak hours are (changing them is routes.manage). */
   | "demand.read"
+  /** The dashboard and the report by route: numbers, and what the trips brought in. */
+  | "reports.read"
+  /** Files about trips, vehicles, drivers and positions, for the transport authorities. */
+  | "exports.transport"
+  /** The file of what drivers earned, for the revenue office. */
+  | "exports.earnings"
   /** Calls for help: see them, take them, close them. */
   | "safety.handle"
   /** Answer users. Which requests one sees depends on the role: see supportDesks. */
@@ -55,6 +61,9 @@ const NEEDS: Record<Ability, StaffRoleName[]> = {
   "routes.manage": ["PLATFORM_ADMIN", "OPERATIONS_MANAGER"],
   "rides.read": ["PLATFORM_ADMIN", "OPERATIONS_MANAGER"],
   "demand.read": ["PLATFORM_ADMIN", "OPERATIONS_MANAGER", "ANALYST"],
+  "reports.read": ["PLATFORM_ADMIN", "OPERATIONS_MANAGER", "ANALYST"],
+  "exports.transport": ["PLATFORM_ADMIN", "OPERATIONS_MANAGER"],
+  "exports.earnings": ["FINANCE_OFFICER", "FINANCE_APPROVER"],
   "safety.handle": ["PLATFORM_ADMIN", "OPERATIONS_MANAGER", "SAFETY_OFFICER"],
   "support.handle": ["PLATFORM_ADMIN", "OPERATIONS_MANAGER", "SUPPORT_AGENT", "SAFETY_OFFICER"],
   "pricing.read": ["FINANCE_OFFICER", "FINANCE_APPROVER", "OPERATIONS_MANAGER"],

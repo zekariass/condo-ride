@@ -68,6 +68,7 @@ class AdminGeographyController {
 
 	@Operation(operationId = "adminListCommunities", summary = "All communities, every status")
 	@GetMapping("/communities")
+	@PreAuthorize(StaffActor.DEMAND_READER)
 	List<CommunityView> listCommunities() {
 		return communities.listAll();
 	}

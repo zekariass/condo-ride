@@ -1662,6 +1662,18 @@ CREATE TABLE platform.idempotency_records (
 );
 CREATE INDEX ON platform.idempotency_records (expires_at);
 -- Quartz tables live in the quartz schema (quartz.qrtz_*, migration V3).
+
+CREATE TABLE reporting.exports (                    -- V30; files made for authorities; append only
+  id uuid PRIMARY KEY,
+  kind text NOT NULL,                               -- TRIPS | VEHICLES | DRIVERS | POSITIONS | DRIVER_EARNINGS
+  from_day date NOT NULL, to_day date NOT NULL,     -- days in Addis Ababa, both included; to_day >= from_day
+  recipient text NOT NULL, reason text NOT NULL,    -- neither may be blank
+  lines int NOT NULL, size_bytes bigint NOT NULL,
+  sha256 text NOT NULL,                             -- shows whether a file somebody holds is the one that was made
+  made_by uuid NOT NULL REFERENCES identity.staff_users, made_at timestamptz NOT NULL
+);
+CREATE INDEX ON reporting.exports (made_at DESC, id DESC);
+-- The file itself is not kept. Reports have no tables: they are counted from the modules when somebody asks.
 ```
 
 ## 16. Disabled and later schemas
@@ -1713,7 +1725,7 @@ CREATE INDEX ON platform.idempotency_records (expires_at);
 | `incident_texts` (phone numbers of trusted contacts) | 90 days |
 | `incidents`, `incident_entries`, `support_cases`, `support_entries` | To be decided (`D-21`); not deleted yet |
 | `provider_events` | 24 months |
-| Audit logs | 7 years (assumption) |
+| Audit logs, `reporting.exports` | 7 years (assumption) |
 | Ledger, payments and receipts | Statutory period (assume 10 years until confirmed) |
 | KYC documents | Duration of the relationship + the required period |
 | Receipts of recorded transfers | Like the ledger; upload objects and receipts that never became part of a request: 1 day |

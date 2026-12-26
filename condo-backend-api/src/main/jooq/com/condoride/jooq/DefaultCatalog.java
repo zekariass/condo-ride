@@ -16,6 +16,7 @@ import com.condoride.jooq.notification.Notification;
 import com.condoride.jooq.passenger.Passenger;
 import com.condoride.jooq.platform.Platform;
 import com.condoride.jooq.pricing.Pricing;
+import com.condoride.jooq.reporting.Reporting;
 import com.condoride.jooq.reward.Reward;
 import com.condoride.jooq.ride.Ride;
 import com.condoride.jooq.safety.Safety;
@@ -103,6 +104,11 @@ public class DefaultCatalog extends CatalogImpl {
     public final Pricing PRICING = Pricing.PRICING;
 
     /**
+     * The schema <code>reporting</code>.
+     */
+    public final Reporting REPORTING = Reporting.REPORTING;
+
+    /**
      * The schema <code>reward</code>.
      */
     public final Reward REWARD = Reward.REWARD;
@@ -144,6 +150,7 @@ public class DefaultCatalog extends CatalogImpl {
             Passenger.PASSENGER,
             Platform.PLATFORM,
             Pricing.PRICING,
+            Reporting.REPORTING,
             Reward.REWARD,
             Ride.RIDE,
             Safety.SAFETY,

@@ -73,6 +73,19 @@ public class RouteStore {
 		return db.selectFrom(ROUTE_VERSIONS).where(ROUTE_VERSIONS.ID.in(versionIds)).fetch();
 	}
 
+	/** Of the community itself, and the reverse routes of those. */
+	public Set<UUID> idsOfCommunity(UUID communityId) {
+		var there = ROUTES.as("there");
+		return db.select(ROUTES.ID)
+			.from(ROUTES)
+			.where(ROUTES.ORIGIN_COMMUNITY_ID.eq(communityId))
+			.or(DSL.exists(DSL.selectOne()
+				.from(there)
+				.where(there.ID.eq(ROUTES.REVERSE_ROUTE_ID))
+				.and(there.ORIGIN_COMMUNITY_ID.eq(communityId))))
+			.fetchSet(ROUTES.ID);
+	}
+
 	public Optional<RoutesRecord> findByCode(String code) {
 		return db.selectFrom(ROUTES).where(ROUTES.CODE.eq(code)).fetchOptional();
 	}
