@@ -33,7 +33,7 @@ export const en = {
     resend: 'Resend code',
     resent: 'New code sent.',
     verifying: 'Checking the code…',
-    terms: 'By continuing you agree to the Terms and Privacy Policy.',
+    terms: 'By continuing you agree to the terms of use and the privacy policy.',
     wrongCode: 'That code is not right. {count} tries left.',
     wrongCodeOne: 'That code is not right. 1 try left.',
     codeExpired: 'This code has expired. Ask for a new one.',
@@ -170,6 +170,8 @@ export const en = {
     switchToPassenger: 'Switch to riding',
     signOut: 'Sign out',
     version: 'Version',
+    terms: 'Terms of use',
+    privacy: 'Privacy policy',
   },
   drive: {
     title: 'Driver application',

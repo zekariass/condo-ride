@@ -3,6 +3,8 @@ package com.condoride.api.admin.application;
 import java.util.List;
 import java.util.Map;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 import org.springframework.stereotype.Service;
 
 /** Builds the client bootstrap configuration (API specification §2.1, {@code GET /v1/app-config}). */
@@ -23,12 +25,13 @@ public class AppConfigService {
 	public AppConfig current() {
 		return new AppConfig(properties.minSupportedVersion(), properties.latestVersion(), LANGUAGES, "am",
 				flags.clientVisible(), properties.emergencyNumbers(),
-				new AppConfig.Policies(properties.termsVersion(), properties.privacyVersion()));
+				new AppConfig.Policies(properties.termsVersion(), properties.privacyVersion()), properties.websiteUrl());
 	}
 
 	public record AppConfig(String minSupportedVersion, String latestVersion, List<String> languages,
 			String defaultLanguage, Map<String, Boolean> features,
-			List<AppConfigProperties.EmergencyNumber> emergencyNumbers, Policies policies) {
+			List<AppConfigProperties.EmergencyNumber> emergencyNumbers, Policies policies,
+			@Schema(description = "Without a slash at the end; its pages are /{language}/terms and /{language}/privacy") String websiteUrl) {
 
 		public record Policies(String termsVersion, String privacyVersion) {
 		}

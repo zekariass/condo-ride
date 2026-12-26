@@ -2,6 +2,7 @@ import { useState } from 'react';
 import Constants from 'expo-constants';
 import { StyleSheet, View } from 'react-native';
 
+import { LegalRows } from '@/components/legal-links';
 import { Sheet } from '@/components/trips/parts';
 import { AppText, Button, Card, ListRow } from '@/components/ui';
 import { interpolate, useI18n } from '@/i18n/i18n';
@@ -30,6 +31,7 @@ export function AccountActions() {
           )
         ) : null}
         <ListRow icon="logout" label={m.account.signOut} onPress={() => (unsent > 0 ? setWarning(true) : void signOut())} />
+        <LegalRows />
         <ListRow label={m.account.version} value={Constants.expoConfig?.version ?? '—'} />
       </View>
       {warning && unsent > 0 ? (

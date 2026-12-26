@@ -30,7 +30,8 @@ class AppConfigTests {
 			.andExpect(jsonPath("$.features.en_route_booking").value(true))
 			.andExpect(jsonPath("$.features.digital_payments").value(false))
 			.andExpect(jsonPath("$.emergencyNumbers[0].key").value("police"))
-			.andExpect(jsonPath("$.policies.termsVersion").exists());
+			.andExpect(jsonPath("$.policies.termsVersion").exists())
+			.andExpect(jsonPath("$.websiteUrl").value("http://localhost:3101"));
 	}
 
 	@Test

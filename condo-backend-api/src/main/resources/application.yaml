@@ -228,6 +228,8 @@ condoride:
   pricing:
     # How long a passenger may book at a quoted fare (technical design §12).
     quote-ttl: 10m
+    # Reading the public list of routes (condo-website).
+    public-views-per-address: { max: 120, window: 1m }
   booking:
     # Passenger cancellations (product requirements §13.7, values open: D-10). Every booking keeps a copy of the policy
     # it was made under; raise the version with any change. The fee applies to digital payments only.
@@ -422,6 +424,9 @@ condoride:
   app:
     min-supported-version: 0.1.0
     latest-version: 0.1.0
+    # The apps open its pages /{am|en}/terms and /{am|en}/privacy.
+    website-url: ${condoride.network.website-origin}
+    # The versions that condo-website shows (condo-website/lib/legal); a test there compares them.
     terms-version: "2026-12-draft"
     privacy-version: "2026-12-draft"
     # Ethiopian emergency lines. Verify during Phase 0 before the pilot.

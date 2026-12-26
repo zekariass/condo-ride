@@ -5,6 +5,7 @@ import { Platform, Pressable, StyleSheet, TextInput, View, type TextInputInstanc
 
 import { api, clockOffset, resolveBaseUrl, unwrap } from '@/api/client';
 import { useAppConfig } from '@/api/queries';
+import { AgreeToTerms } from '@/components/legal-links';
 import { PhoneField, SignInScreen } from '@/components/sign-in';
 import { AppText } from '@/components/ui';
 import { interpolate, useI18n } from '@/i18n/i18n';
@@ -189,9 +190,7 @@ function Verify({ initial }: { initial: Challenge }) {
         )}
       </View>
 
-      <AppText variant="micro" color={colors.gray}>
-        {m.signIn.terms}
-      </AppText>
+      <AgreeToTerms />
     </SignInScreen>
   );
 }

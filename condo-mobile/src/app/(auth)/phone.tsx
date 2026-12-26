@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
+import { AgreeToTerms } from '@/components/legal-links';
 import { PhoneField, SignInScreen } from '@/components/sign-in';
 import { AppText, Button } from '@/components/ui';
 import { useI18n } from '@/i18n/i18n';
@@ -85,9 +86,7 @@ export default function PhoneScreen() {
         {error ?? (invalid ? m.signIn.phoneInvalid : m.signIn.phoneExample)}
       </AppText>
       <Button label={m.signIn.sendCode} onPress={() => void send(digits)} disabled={!e164} loading={busy} />
-      <AppText variant="micro" color={colors.gray}>
-        {m.signIn.terms}
-      </AppText>
+      <AgreeToTerms />
     </SignInScreen>
   );
 }

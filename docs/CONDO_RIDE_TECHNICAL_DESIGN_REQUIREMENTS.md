@@ -673,7 +673,11 @@ One way for everything that is not an emergency: lost items, payments, trips, ac
 ## 18. Admin console and public website
 
 - **`condo-admin`:** separate hostname, staff authentication with MFA (TOTP), short sessions, optional IP allowlisting for finance roles. It uses `/admin/v1` endpoints only. Every page that shows personal data logs access.
-- **`condo-website`:** public pages, terms and privacy in Amharic and English, driver recruitment, payment return landing (deep link back to the app), and the trip-share page `/t/{token}` (§15.1): driver first name, vehicle, stops with expected times, and the position with a link to a map app. Settings: `NEXT_PUBLIC_API_URL` is the API as browsers reach it; the API in turn needs the website's own address in `CONDO_WEBSITE_URL`, for the links it makes and as the only origin that may read `/public/v1` from a browser.
+- **`condo-website`** (Next.js; settings in its `README.md`):
+  - **Public pages** in both languages below `/en` and `/am`: start page, `/routes`, `/drive`, `/terms`, `/privacy`. An address without a language goes to the one the browser asks for first, otherwise English. They are informational; booking and applying are in the app. Routes and lowest fares come from `GET /public/v1/routes`, at most 5 minutes old; without an answer the pages do without them.
+  - **Pages that stand alone**, language chosen in the page, not in search engines: the shared trip `/t/{token}` (§15.1) with driver first name, vehicle, stops with expected times, and the position with a link to a map app; and `/payment-return`, which leads back to the app and says nothing about the payment.
+  - **Terms and privacy policy** are texts in the repository (`lib/legal`), so every version is on record. The apps open them from the sign-in and the account. Their versions must equal `condoride.app.terms-version` and `privacy-version`; a test compares them, and the numbers in the texts with the settings. A version ending in `-draft` is marked as not in force and kept out of search engines.
+  - `NEXT_PUBLIC_API_URL` is the API as browsers reach it; the API in turn needs the website's own address in `CONDO_WEBSITE_URL`, for the links it makes and as the only origin that may read `/public/v1` from a browser.
 
 ## 19. Maps, routing and places
 

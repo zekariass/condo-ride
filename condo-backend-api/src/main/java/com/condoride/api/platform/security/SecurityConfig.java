@@ -95,6 +95,7 @@ class SecurityConfig {
 				.permitAll()
 				// The token in the path is the permission (safety.SharedTrips).
 				.requestMatchers(HttpMethod.GET, "/public/v1/trip-shares/*").permitAll()
+				.requestMatchers(HttpMethod.GET, "/public/v1/routes").permitAll()
 				.requestMatchers("/error").permitAll()
 				// Only the upgrade is open: the token comes in the first frame, never in the URL (platform.realtime).
 				.requestMatchers(HttpMethod.GET, "/ws").permitAll();

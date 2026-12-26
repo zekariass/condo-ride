@@ -1,11 +1,12 @@
 name: web
 
 on:
+  # The website's test compares its terms with the settings of the API.
   pull_request:
-    paths: ["condo-admin/**", "condo-website/**", ".github/workflows/web.yml"]
+    paths: ["condo-admin/**", "condo-website/**", ".github/workflows/web.yml", "condo-backend-api/src/main/resources/application.yaml"]
   push:
     branches: [main]
-    paths: ["condo-admin/**", "condo-website/**", ".github/workflows/web.yml"]
+    paths: ["condo-admin/**", "condo-website/**", ".github/workflows/web.yml", "condo-backend-api/src/main/resources/application.yaml"]
 
 permissions:
   contents: read
@@ -16,7 +17,7 @@ concurrency:
 
 jobs:
   check:
-    name: ${{ matrix.app }} lint, typecheck, build
+    name: ${{ matrix.app }} lint, typecheck, test, build
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -36,4 +37,5 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
+      - run: npm test
       - run: npm run build

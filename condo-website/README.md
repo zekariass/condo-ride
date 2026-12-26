@@ -1,36 +1,34 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# condo-website
 
-## Getting Started
+Public website of Condo Ride (Next.js). Informational: booking and driver applications happen in the mobile app.
 
-First, run the development server:
+| Address | Page |
+|---|---|
+| `/en`, `/am` | Start page; also `/routes`, `/drive`, `/terms`, `/privacy` below each language |
+| `/`, `/routes`, `/terms`, … | Lead to the language that the browser asks for |
+| `/t/{token}` | A trip somebody shared |
+| `/payment-return` | Where a payment provider sends the browser; leads back to the app |
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm run dev -- --port 3101   # the API: http://localhost:8095, see the CLAUDE.md of the repository
+npm run lint && npm run typecheck && npm test && npm run build
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Settings
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Read while building; build again after a change.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Variable | Meaning | When missing |
+|---|---|---|
+| `NEXT_PUBLIC_SITE_URL` | Address of this website | `http://localhost:3101` |
+| `NEXT_PUBLIC_API_URL` | The API, as browsers and this server reach it | `http://localhost:8095` |
+| `NEXT_PUBLIC_APP_STORE_URL`, `NEXT_PUBLIC_PLAY_STORE_URL` | The app in the stores | "Coming soon" |
+| `NEXT_PUBLIC_CONTACT_EMAIL`, `NEXT_PUBLIC_CONTACT_PHONE` | Contact | Only "Help" in the app is named |
 
-## Learn More
+The API needs this website's address in `CONDO_WEBSITE_URL`.
 
-To learn more about Next.js, take a look at the following resources:
+## Texts
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Pages: `lib/content/en.ts` and `am.ts`. Say only what the service really does.
+- Terms and privacy policy: `lib/legal`. For a new version change `versions.ts` **and** `terms-version` / `privacy-version` in `condo-backend-api/src/main/resources/application.yaml`. A version that ends in `-draft` is marked as not in force.
+- `npm test` checks that both languages match, and that versions and numbers agree with the API's settings.

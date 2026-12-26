@@ -4804,6 +4804,29 @@
         "tags" : [ "Admin: vehicles" ]
       }
     },
+    "/public/v1/routes" : {
+      "get" : {
+        "operationId" : "listPublicRoutes",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/PublicRoute"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "security" : [ ],
+        "summary" : "The routes that run now, with their stops and the lowest fare",
+        "tags" : [ "Public" ]
+      }
+    },
     "/public/v1/trip-shares/{token}" : {
       "get" : {
         "operationId" : "getSharedTrip",
@@ -8407,9 +8430,13 @@
           },
           "policies" : {
             "$ref" : "#/components/schemas/Policies"
+          },
+          "websiteUrl" : {
+            "type" : "string",
+            "description" : "Without a slash at the end; its pages are /{language}/terms and /{language}/privacy"
           }
         },
-        "required" : [ "defaultLanguage", "emergencyNumbers", "features", "languages", "latestVersion", "minSupportedVersion", "policies" ]
+        "required" : [ "defaultLanguage", "emergencyNumbers", "features", "languages", "latestVersion", "minSupportedVersion", "policies", "websiteUrl" ]
       },
       "Approval" : {
         "type" : "object",
@@ -13591,6 +13618,57 @@
           }
         },
         "required" : [ "reason" ]
+      },
+      "PublicRoute" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "direction" : {
+            "type" : "string",
+            "enum" : [ "OUTBOUND", "RETURN", "OTHER" ]
+          },
+          "fareFrom" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/Money"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "One seat for the whole way in the cheapest vehicle category, with taxes and fees; absent when no fare is in effect"
+          },
+          "minutes" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Typical minutes from the first stop to the last"
+          },
+          "nameAm" : {
+            "type" : "string"
+          },
+          "nameEn" : {
+            "type" : "string"
+          },
+          "stops" : {
+            "type" : "array",
+            "description" : "In route order",
+            "items" : {
+              "$ref" : "#/components/schemas/PublicStop"
+            }
+          }
+        },
+        "required" : [ "code", "direction", "minutes", "nameAm", "nameEn", "stops" ]
+      },
+      "PublicStop" : {
+        "type" : "object",
+        "properties" : {
+          "nameAm" : {
+            "type" : "string"
+          },
+          "nameEn" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "nameAm", "nameEn" ]
       },
       "Rating" : {
         "type" : "object",

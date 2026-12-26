@@ -15,7 +15,7 @@
 |---|---|---|
 | `/v1` | Mobile app (passenger and driver) | User JWT |
 | `/admin/v1` | `condo-admin` | Staff JWT (MFA session) + role/scope |
-| `/public/v1` | `condo-website` (trip share, payment return), also from the visitor's browser: only the website's origin may read it there (`GET`; `condoride.network.website-origin`, `CONDO_WEBSITE_URL`) | None or share token |
+| `/public/v1` | `condo-website` (trip share, list of routes), also from the visitor's browser: only the website's origin may read it there (`GET`; `condoride.network.website-origin`, `CONDO_WEBSITE_URL`) | None or share token |
 | `/webhooks/{provider}` | Chapa, ArifPay | Provider authentication + server verify |
 | `/ws` | Mobile | STOMP over WebSocket; JWT on CONNECT |
 
@@ -99,7 +99,7 @@ Every state-changing endpoint marked **(I)** requires the `Idempotency-Key: <uui
 | POST | `/v1/me/consents` | Record consent grants and withdrawals. A `TERMS` or `PRIVACY` grant must name the current document version (`/v1/app-config` `policies`), else `VALIDATION_FAILED` with `errors[{field: "grants[i].documentVersion"}]` |
 | POST | `/v1/me/data-export`, `/v1/me/deletion-request` | Data subject rights |
 | GET | `/dev/v1/sms-inbox?phone=` | **Local and test only** (`condoride.sms.provider=dev-inbox`; the application refuses to start with it unless the `local` or `test` profile is active, and the path is public only while the inbox exists). The last SMS sent to a number, so sign-in can be exercised without an SMS aggregator. Not in the OpenAPI document |
-| GET | `/v1/app-config` | Public, cacheable for 5 minutes. `minSupportedVersion`, `latestVersion`, `languages` (`am`, `en`), `defaultLanguage` (`am`), `features` (client-visible flags only, `{key: boolean}`), `policies` (`termsVersion`, `privacyVersion`), `emergencyNumbers` (`[{key, number}]`) |
+| GET | `/v1/app-config` | Public, cacheable for 5 minutes. `minSupportedVersion`, `latestVersion`, `languages` (`am`, `en`), `defaultLanguage` (`am`), `features` (client-visible flags only, `{key: boolean}`), `policies` (`termsVersion`, `privacyVersion`), `websiteUrl` (where the terms and the privacy policy are: `{websiteUrl}/{am\|en}/terms` and `/privacy`), `emergencyNumbers` (`[{key, number}]`) |
 
 ### 2.2 Reference data
 
@@ -267,7 +267,9 @@ Route alerts are managed through `/v1/me/saved-routes` (§2.1). When a matching 
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/public/v1/trip-shares/{token}` | The shared trip as it is now → SharedTrip (below). `NOT_FOUND` alike for a link that never was, has expired or was stopped. 600 per minute and address |
-| GET | `/public/v1/payment-return?ref=` | Payment-return landing; returns a deep link back to the app. **Never confirms payment by itself** |
+| GET | `/public/v1/routes` | The routes that run now, by code → `[{code, nameEn, nameAm, direction: OUTBOUND\|RETURN\|OTHER, minutes, fareFrom?: Money, stops: [{nameEn, nameAm}]}]`. `fareFrom` is one seat for the whole way in the cheapest vehicle category, with taxes and fees; absent while no fare is in effect. No ids and no positions. Cacheable for 5 minutes, 120 per minute and address |
+
+There is no endpoint for the way back from a payment: the website's page `/payment-return` only leads back to the app (`condoride://`), ignores what the address says and **never confirms a payment**. The app asks for the state of its payment intent (M6).
 
 **SharedTrip** = `{state, name, driverSharing, endedAt?, details?, help?, serverTime}`, with `no-store` and `X-Robots-Tag: noindex`.
 

@@ -176,6 +176,8 @@ export const am: Messages = {
     switchToPassenger: 'ወደ መሳፈር ይቀይሩ',
     signOut: 'ይውጡ',
     version: 'ስሪት',
+    terms: 'የአገልግሎት ውል',
+    privacy: 'የግላዊነት ፖሊሲ',
   },
   // DRAFT (M2 driver onboarding): needs native review like the rest of this file.
   drive: {

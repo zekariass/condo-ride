@@ -16,6 +16,7 @@ import org.springframework.validation.annotation.Validated;
 public record AppConfigProperties(
 		@NotBlank @Pattern(regexp = "\\d+\\.\\d+\\.\\d+") String minSupportedVersion,
 		@NotBlank @Pattern(regexp = "\\d+\\.\\d+\\.\\d+") String latestVersion,
+		@NotBlank @Pattern(regexp = "https?://.*[^/]") String websiteUrl,
 		@NotBlank String termsVersion,
 		@NotBlank String privacyVersion,
 		@NotEmpty List<@Valid EmergencyNumber> emergencyNumbers) {

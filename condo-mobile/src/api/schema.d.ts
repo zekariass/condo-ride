@@ -2095,6 +2095,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/public/v1/routes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The routes that run now, with their stops and the lowest fare */
+        get: operations["listPublicRoutes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/public/v1/trip-shares/{token}": {
         parameters: {
             query?: never;
@@ -3667,6 +3684,8 @@ export interface components {
             latestVersion: string;
             minSupportedVersion: string;
             policies: components["schemas"]["Policies"];
+            /** @description Without a slash at the end; its pages are /{language}/terms and /{language}/privacy */
+            websiteUrl: string;
         };
         Approval: {
             /** Format: date-time */
@@ -5619,6 +5638,26 @@ export interface components {
         };
         PricingReturn: {
             reason: string;
+        };
+        PublicRoute: {
+            code: string;
+            /** @enum {string} */
+            direction: "OUTBOUND" | "RETURN" | "OTHER";
+            /** @description One seat for the whole way in the cheapest vehicle category, with taxes and fees; absent when no fare is in effect */
+            fareFrom?: components["schemas"]["Money"] | null;
+            /**
+             * Format: int32
+             * @description Typical minutes from the first stop to the last
+             */
+            minutes: number;
+            nameAm: string;
+            nameEn: string;
+            /** @description In route order */
+            stops: components["schemas"]["PublicStop"][];
+        };
+        PublicStop: {
+            nameAm: string;
+            nameEn: string;
         };
         Rating: {
             comment?: string | null;
@@ -10456,6 +10495,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminVehicle"];
+                };
+            };
+        };
+    };
+    listPublicRoutes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicRoute"][];
                 };
             };
         };

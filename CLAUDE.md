@@ -15,7 +15,7 @@ Route-based, schedule-first ride sharing for condominium communities in Addis Ab
 | `condo-backend-api` | Spring Boot 4.2, Java 25, jOOQ, Flyway, PostGIS 18, Quartz, Redis, Spring Modulith | `./mvnw verify` (needs Docker); run: `./mvnw spring-boot:run -Dspring-boot.run.profiles=local` → http://localhost:8095 (Swagger at `/swagger-ui.html`); after a migration: `scripts/jooq-codegen.sh` and commit `src/main/jooq` |
 | `condo-mobile` | Expo SDK 58, Expo Router, RN 0.88 — read its `AGENTS.md` first | `npx expo start --port 8084`, `npm run typecheck`, `npm run lint`, `npm test`; after an API change: `npm run api:types` |
 | `condo-admin` | Next.js 16.5 staff console — read `condo-website/AGENTS.md` (same Next version) | `npm run dev` (port 3100), `npm run lint`, `npm run typecheck`, `npm run build`; after an API change: `npm run api:types` |
-| `condo-website` | Next.js 16.5 public site — read its `AGENTS.md` first | same as admin (`npm run dev -- --port 3101`), `npm test`; calls the API from the browser: `NEXT_PUBLIC_API_URL` (default `http://localhost:8095`) |
+| `condo-website` | Next.js 16.5 public site — read its `AGENTS.md` first | same as admin (`npm run dev -- --port 3101`), `npm test`; calls the API from the browser and its server; settings and where the texts are: `README.md` (terms and privacy: `lib/legal`, versions also in the API's `application.yaml`) |
 | `infra` | docker-compose: PostGIS 18 (55432), Redis (56379), SeaweedFS S3 (58333), OSRM (55000, profile `routing`) | `docker compose -f infra/docker-compose.yml up -d`; OSRM: `infra/osrm/prepare.sh` once, then `--profile routing up -d` |
 
 ## Local machine

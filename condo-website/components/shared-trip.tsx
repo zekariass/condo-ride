@@ -1,9 +1,10 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
-import { Logo } from "@/components/logo";
+import { Card, Frame, LanguageButton } from "@/components/standalone";
+import { useLanguage } from "@/components/use-language";
 import { fill, mapLink, moment, readTrip, TEXTS, type Answer, type Language, type SharedStop, type SharedTrip } from "@/lib/shared-trip";
 
 const EVERY_MS = 15_000;
@@ -40,50 +41,13 @@ function useTrip(token: string): { answer: Answer | null; last: SharedTrip | nul
   return { answer, last };
 }
 
-const LANGUAGE_KEY = "condo-ride.language";
-const languageChanged = new EventTarget();
-
-function readLanguage(): Language {
-  try {
-    const chosen = localStorage.getItem(LANGUAGE_KEY);
-    if (chosen === "am" || chosen === "en") return chosen;
-  } catch {
-    // Storage is blocked: the browser's language counts.
-  }
-  return navigator.language.startsWith("am") ? "am" : "en";
-}
-
-function useLanguage(): [Language, (next: Language) => void] {
-  const [picked, setPicked] = useState<Language | null>(null);
-  const stored = useSyncExternalStore(
-    (changed) => {
-      languageChanged.addEventListener("change", changed);
-      return () => languageChanged.removeEventListener("change", changed);
-    },
-    readLanguage,
-    () => "en" as const,
-  );
-  return [
-    picked ?? stored,
-    (next) => {
-      setPicked(next);
-      try {
-        localStorage.setItem(LANGUAGE_KEY, next);
-      } catch {
-        // Kept for this visit only.
-      }
-      languageChanged.dispatchEvent(new Event("change"));
-    },
-  ];
-}
-
 export function SharedTripPage() {
   const { token } = useParams<{ token: string }>();
   const { answer, last } = useTrip(token);
   const [language, setLanguage] = useLanguage();
   const m = TEXTS[language];
   return (
-    <Frame lang={language} action={<button type="button" lang={language === "en" ? "am" : "en"} className="rounded-control px-3 py-2 text-sm font-semibold text-teal" onClick={() => setLanguage(language === "en" ? "am" : "en")}>{m.other}</button>}>
+    <Frame lang={language} action={<LanguageButton language={language} label={m.other} onChange={setLanguage} />}>
       {answer === "gone" ? (
         <Card>
           <h1 className="text-xl font-bold">{m.gone}</h1>
@@ -106,18 +70,6 @@ export function Waiting() {
     <Frame lang="en">
       <p className="py-10 text-center text-muted">{TEXTS.en.loading}</p>
     </Frame>
-  );
-}
-
-function Frame({ lang, action, children }: { lang: Language; action?: ReactNode; children: ReactNode }) {
-  return (
-    <div lang={lang} className="mx-auto flex w-full max-w-md flex-col gap-4 px-5 pt-4 pb-10">
-      <header className="flex min-h-11 items-center justify-between">
-        <Logo tone="dark" />
-        {action}
-      </header>
-      {children}
-    </div>
   );
 }
 
@@ -225,10 +177,6 @@ function Action({ href, tone = "teal", children }: { href: string; tone?: keyof 
       {children}
     </a>
   );
-}
-
-function Card({ children }: { children: ReactNode }) {
-  return <section className="flex flex-col gap-3 rounded-card bg-white p-4">{children}</section>;
 }
 
 function Notice({ children }: { children: ReactNode }) {
