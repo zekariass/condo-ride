@@ -9,7 +9,9 @@ import com.condoride.jooq.geo.tables.records.PlacesRecord;
 import com.condoride.jooq.identity.tables.Users;
 import com.condoride.jooq.identity.tables.records.UsersRecord;
 import com.condoride.jooq.passenger.tables.SavedRoutes;
+import com.condoride.jooq.passenger.tables.TrustedContacts;
 import com.condoride.jooq.passenger.tables.records.SavedRoutesRecord;
+import com.condoride.jooq.passenger.tables.records.TrustedContactsRecord;
 
 import org.jooq.ForeignKey;
 import org.jooq.TableField;
@@ -32,6 +34,8 @@ public class Keys {
 
     public static final UniqueKey<SavedRoutesRecord> SAVED_ROUTES_PKEY = Internal.createUniqueKey(SavedRoutes.SAVED_ROUTES, DSL.name("saved_routes_pkey"), new TableField[] { SavedRoutes.SAVED_ROUTES.ID }, true);
     public static final UniqueKey<SavedRoutesRecord> SAVED_ROUTES_WAY_KEY = Internal.createUniqueKey(SavedRoutes.SAVED_ROUTES, DSL.name("saved_routes_way_key"), new TableField[] { SavedRoutes.SAVED_ROUTES.USER_ID, SavedRoutes.SAVED_ROUTES.ORIGIN_PLACE_ID, SavedRoutes.SAVED_ROUTES.DESTINATION_PLACE_ID, SavedRoutes.SAVED_ROUTES.DAYS_OF_WEEK, SavedRoutes.SAVED_ROUTES.WINDOW_START, SavedRoutes.SAVED_ROUTES.WINDOW_END }, true);
+    public static final UniqueKey<TrustedContactsRecord> TRUSTED_CONTACTS_PKEY = Internal.createUniqueKey(TrustedContacts.TRUSTED_CONTACTS, DSL.name("trusted_contacts_pkey"), new TableField[] { TrustedContacts.TRUSTED_CONTACTS.ID }, true);
+    public static final UniqueKey<TrustedContactsRecord> TRUSTED_CONTACTS_USER_PHONE_KEY = Internal.createUniqueKey(TrustedContacts.TRUSTED_CONTACTS, DSL.name("trusted_contacts_user_phone_key"), new TableField[] { TrustedContacts.TRUSTED_CONTACTS.USER_ID, TrustedContacts.TRUSTED_CONTACTS.PHONE_E164 }, true);
 
     // -------------------------------------------------------------------------
     // FOREIGN KEY definitions
@@ -40,4 +44,5 @@ public class Keys {
     public static final ForeignKey<SavedRoutesRecord, PlacesRecord> SAVED_ROUTES__SAVED_ROUTES_DESTINATION_FKEY = Internal.createForeignKey(SavedRoutes.SAVED_ROUTES, DSL.name("saved_routes_destination_fkey"), new TableField[] { SavedRoutes.SAVED_ROUTES.DESTINATION_PLACE_ID }, com.condoride.jooq.geo.Keys.PLACES_PKEY, new TableField[] { Places.PLACES.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<SavedRoutesRecord, PlacesRecord> SAVED_ROUTES__SAVED_ROUTES_ORIGIN_FKEY = Internal.createForeignKey(SavedRoutes.SAVED_ROUTES, DSL.name("saved_routes_origin_fkey"), new TableField[] { SavedRoutes.SAVED_ROUTES.ORIGIN_PLACE_ID }, com.condoride.jooq.geo.Keys.PLACES_PKEY, new TableField[] { Places.PLACES.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<SavedRoutesRecord, UsersRecord> SAVED_ROUTES__SAVED_ROUTES_USER_FKEY = Internal.createForeignKey(SavedRoutes.SAVED_ROUTES, DSL.name("saved_routes_user_fkey"), new TableField[] { SavedRoutes.SAVED_ROUTES.USER_ID }, com.condoride.jooq.identity.Keys.USERS_PKEY, new TableField[] { Users.USERS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<TrustedContactsRecord, UsersRecord> TRUSTED_CONTACTS__TRUSTED_CONTACTS_USER_FKEY = Internal.createForeignKey(TrustedContacts.TRUSTED_CONTACTS, DSL.name("trusted_contacts_user_fkey"), new TableField[] { TrustedContacts.TRUSTED_CONTACTS.USER_ID }, com.condoride.jooq.identity.Keys.USERS_PKEY, new TableField[] { Users.USERS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
 }

@@ -945,6 +945,125 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/v1/incidents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open and handled ones, or closed ones; newest first */
+        get: operations["adminListIncidents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/incidents/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many calls for help are open and being handled */
+        get: operations["adminIncidentSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/incidents/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Everything about one, with masked phone numbers */
+        get: operations["adminGetIncident"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/incidents/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close one that somebody has taken; ends the links to follow it */
+        post: operations["adminCloseIncident"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/incidents/{id}/contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Full phone numbers of the reporter, the driver and the trusted contacts; every reading is audited */
+        get: operations["adminGetIncidentContacts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/incidents/{id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Write down what was done, also after closing */
+        post: operations["adminAddIncidentNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/incidents/{id}/take": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** I take care of it, also instead of a colleague */
+        post: operations["adminTakeIncident"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/v1/liabilities/{id}/reversal": {
         parameters: {
             query?: never;
@@ -1581,6 +1700,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/public/v1/trip-shares/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A shared trip as it is now; NOT_FOUND when the link has ended or never was */
+        get: operations["getSharedTrip"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/app-config": {
         parameters: {
             query?: never;
@@ -1764,6 +1900,25 @@ export interface paths {
         /** Rate the driver of a completed trip, once and within 7 days; the driver does not see who did */
         post: operations["rateMyTrip"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bookings/{id}/share-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many links of my trip work now */
+        get: operations["getTripSharing"];
+        put?: never;
+        /** A web page that shows my trip to whoever has the link, until the trip is over; the link is returned once */
+        post: operations["createShareLink"];
+        /** Every link of my trip stops working at once */
+        delete: operations["stopTripSharing"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2442,6 +2597,41 @@ export interface paths {
         patch: operations["updateSavedRoute"];
         trace?: never;
     };
+    "/v1/me/trusted-contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who gets an SMS when I call for help, 3 at most */
+        get: operations["listTrustedContacts"];
+        put?: never;
+        /** Consents to telling them where I am when I call for help; a number that is there gets the new name */
+        post: operations["addTrustedContact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/trusted-contacts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Also when it is gone already */
+        delete: operations["deleteTrustedContact"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/usual-ride": {
         parameters: {
             query?: never;
@@ -2728,6 +2918,58 @@ export interface paths {
         get: operations["getRouteTimeline"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My call for help on this ride that the safety desk has not closed */
+        get: operations["getOpenSos"];
+        put?: never;
+        /** Tells the safety desk and my trusted contacts; repeating it on the same ride is the same call */
+        post: operations["callForHelp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sos/{id}/location": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Where my phone is now; answers how the call stands, so that the app need not ask */
+        put: operations["updateSosLocation"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sos/{id}/safe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** I am safe; my trusted contacts are told, the safety desk still checks */
+        post: operations["reportSafe"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3279,6 +3521,10 @@ export interface components {
             items: components["schemas"]["DriverWalletTransaction"][];
             nextCursor: string;
         };
+        CursorPageIncidentItem: {
+            items: components["schemas"]["IncidentItem"][];
+            nextCursor: string;
+        };
         CursorPagePlace: {
             items: components["schemas"]["Place"][];
             nextCursor: string;
@@ -3828,6 +4074,100 @@ export interface components {
             /** Format: int32 */
             stars: number;
         };
+        Incident: {
+            entries: components["schemas"]["IncidentEntry"][];
+            incident: components["schemas"]["IncidentItem"];
+            phoneLocation?: components["schemas"]["PhoneLocation"] | null;
+            reporterPhoneMasked: string;
+            /** Format: date-time */
+            serverTime: string;
+            texts: components["schemas"]["IncidentText"][];
+            trip?: components["schemas"]["IncidentTrip"] | null;
+            vehicle?: components["schemas"]["LivePosition"] | null;
+        };
+        IncidentClosing: {
+            note: string;
+            /** @enum {string} */
+            outcome: "HELPED" | "AUTHORITIES" | "FALSE_ALARM" | "OTHER";
+        };
+        IncidentContacts: {
+            driver: components["schemas"]["IncidentPerson"];
+            reporter: components["schemas"]["IncidentPerson"];
+            trustedContacts: components["schemas"]["IncidentPerson"][];
+        };
+        IncidentEntry: {
+            /** Format: date-time */
+            at: string;
+            by: string;
+            byStaff: boolean;
+            /** Format: uuid */
+            id: string;
+            note?: string | null;
+            /** @enum {string} */
+            type: "RAISED" | "CALLED_AGAIN" | "SAFE" | "TAKEN" | "NOTE" | "CLOSED";
+        };
+        IncidentItem: {
+            /** Format: date-time */
+            closedAt?: string | null;
+            handledBy?: string | null;
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "SOS" | "ACCIDENT" | "HARASSMENT" | "UNSAFE_DRIVING" | "OTHER";
+            /** @enum {string|null} */
+            outcome?: "HELPED" | "AUTHORITIES" | "FALSE_ALARM" | "OTHER" | null;
+            /** Format: date-time */
+            raisedAt: string;
+            reporterName: string;
+            /** @enum {string} */
+            reporterRole: "PASSENGER" | "DRIVER";
+            ride: components["schemas"]["AdminRide"];
+            /** Format: date-time */
+            safeAt?: string | null;
+            /** @enum {string} */
+            status: "OPEN" | "IN_PROGRESS" | "CLOSED";
+            /** Format: date-time */
+            takenAt?: string | null;
+        };
+        IncidentNote: {
+            note: string;
+        };
+        IncidentPerson: {
+            name: string;
+            phone: string;
+        };
+        IncidentSummary: {
+            /** Format: int32 */
+            inProgress: number;
+            /** Format: date-time */
+            oldestOpenAt?: string | null;
+            /** Format: int32 */
+            open: number;
+        };
+        IncidentText: {
+            contactName?: string | null;
+            /** Format: date-time */
+            sentAt?: string | null;
+            /** @enum {string} */
+            status: "PENDING" | "SENT" | "FAILED";
+            /** @enum {string} */
+            type: "CONTACT_SOS" | "CONTACT_SAFE" | "DESK_SOS";
+        };
+        IncidentTrip: {
+            /** Format: uuid */
+            bookingId: string;
+            code: string;
+            /** Format: date-time */
+            dropoffAt: string;
+            fromEn: string;
+            /** Format: date-time */
+            pickupAt: string;
+            /** Format: int32 */
+            seats: number;
+            /** @enum {string} */
+            status: "HELD" | "PENDING_DRIVER_APPROVAL" | "CONFIRMED" | "BOARDED" | "COMPLETED" | "NO_SHOW" | "CANCELLED" | "EXPIRED" | "REJECTED";
+            toEn: string;
+        };
         JoinDecision: {
             /** Format: uuid */
             bookingId: string;
@@ -4238,11 +4578,28 @@ export interface components {
             /** @description HH:mm in Addis Ababa */
             windowStart: string;
         };
+        NewShareLink: {
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: uuid */
+            id: string;
+            url: string;
+        };
+        NewSos: {
+            location?: components["schemas"]["PhonePosition"] | null;
+            /** Format: uuid */
+            rideId: string;
+        };
         NewStaff: {
             /** Format: email */
             email: string;
             fullName: string;
             roles: components["schemas"]["StaffRoleInput"][];
+        };
+        NewTrustedContact: {
+            name: string;
+            /** @description Ethiopian mobile number in any usual form */
+            phone: string;
         };
         NewVehicle: {
             categoryCode: string;
@@ -4262,6 +4619,9 @@ export interface components {
             /** Format: uuid */
             driverId: string;
             reason: string;
+        };
+        OpenSos: {
+            sos?: components["schemas"]["Sos"] | null;
         };
         OperatorType: {
             code: string;
@@ -4337,6 +4697,24 @@ export interface components {
             peopleLooking?: number | null;
             /** Format: date-time */
             start: string;
+        };
+        PhoneLocation: {
+            /** Format: double */
+            accuracyM?: number | null;
+            /** Format: date-time */
+            at: string;
+            point: components["schemas"]["LatLng"];
+        };
+        PhonePosition: {
+            /**
+             * Format: double
+             * @description Metres
+             */
+            accuracyM?: number | null;
+            /** Format: double */
+            lat: number;
+            /** Format: double */
+            lng: number;
         };
         PickupZone: {
             centroid: components["schemas"]["LatLng"];
@@ -5307,6 +5685,52 @@ export interface components {
             /** @description Of the bank or telebirr; stored in capitals and without spaces */
             reference: string;
         };
+        SharedHelp: {
+            /** Format: date-time */
+            calledAt: string;
+            location?: components["schemas"]["LatLng"] | null;
+            /** Format: date-time */
+            locationAt?: string | null;
+            /** Format: date-time */
+            safeAt?: string | null;
+        };
+        SharedStop: {
+            /** Format: date-time */
+            at: string;
+            /** Format: date-time */
+            expectedAt?: string | null;
+            location: components["schemas"]["LatLng"];
+            nameAm: string;
+            nameEn: string;
+        };
+        SharedTrip: {
+            details?: components["schemas"]["SharedTripDetails"] | null;
+            driverSharing: boolean;
+            /** Format: date-time */
+            endedAt?: string | null;
+            help?: components["schemas"]["SharedHelp"] | null;
+            name: string;
+            /** Format: date-time */
+            serverTime: string;
+            /** @enum {string} */
+            state: "WAITING" | "ON_BOARD" | "ARRIVED" | "ENDED";
+        };
+        SharedTripDetails: {
+            driverFirstName: string;
+            from: components["schemas"]["SharedStop"];
+            position?: components["schemas"]["LivePosition"] | null;
+            routeNameAm: string;
+            routeNameEn: string;
+            to: components["schemas"]["SharedStop"];
+            vehicle: components["schemas"]["SharedVehicle"];
+        };
+        SharedVehicle: {
+            colourAm?: string | null;
+            colourEn?: string | null;
+            make?: string | null;
+            model?: string | null;
+            plate: string;
+        };
         SmartSearchRequest: {
             criteria: components["schemas"]["RideSearchCriteria"];
             /** @description nextCursor of the previous page; send the same criteria with it */
@@ -5316,6 +5740,20 @@ export interface components {
              * @description Default 20
              */
             limit?: number | null;
+        };
+        Sos: {
+            closed: boolean;
+            contacts: components["schemas"]["ToldContact"][];
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            raisedAt: string;
+            /** Format: uuid */
+            rideId: string;
+            /** Format: date-time */
+            safeAt?: string | null;
+            /** Format: date-time */
+            seenAt?: string | null;
         };
         StaffLoginRequest: {
             /** Format: email */
@@ -5403,6 +5841,25 @@ export interface components {
             refreshToken: string;
             /** Format: date-time */
             refreshTokenExpiresAt: string;
+        };
+        ToldContact: {
+            name: string;
+            /** @enum {string} */
+            status: "PENDING" | "SENT" | "FAILED";
+        };
+        TripSharing: {
+            /**
+             * Format: int32
+             * @description Links that work now
+             */
+            activeLinks: number;
+        };
+        TrustedContact: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description E.164 */
+            phone: string;
         };
         UnmetAlerts: {
             /** Format: int32 */
@@ -6995,6 +7452,168 @@ export interface operations {
             };
         };
     };
+    adminListIncidents: {
+        parameters: {
+            query?: {
+                closed?: boolean;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CursorPageIncidentItem"];
+                };
+            };
+        };
+    };
+    adminIncidentSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncidentSummary"];
+                };
+            };
+        };
+    };
+    adminGetIncident: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Incident"];
+                };
+            };
+        };
+    };
+    adminCloseIncident: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IncidentClosing"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Incident"];
+                };
+            };
+        };
+    };
+    adminGetIncidentContacts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncidentContacts"];
+                };
+            };
+        };
+    };
+    adminAddIncidentNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IncidentNote"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Incident"];
+                };
+            };
+        };
+    };
+    adminTakeIncident: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Incident"];
+                };
+            };
+        };
+    };
     adminRequestReversal: {
         parameters: {
             query?: never;
@@ -8059,6 +8678,28 @@ export interface operations {
             };
         };
     };
+    getSharedTrip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedTrip"];
+                };
+            };
+        };
+    };
     getAppConfig: {
         parameters: {
             query?: never;
@@ -8349,6 +8990,70 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Rating"];
                 };
+            };
+        };
+    };
+    getTripSharing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripSharing"];
+                };
+            };
+        };
+    };
+    createShareLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewShareLink"];
+                };
+            };
+        };
+    };
+    stopTripSharing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -9502,6 +10207,70 @@ export interface operations {
             };
         };
     };
+    listTrustedContacts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustedContact"][];
+                };
+            };
+        };
+    };
+    addTrustedContact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewTrustedContact"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustedContact"];
+                };
+            };
+        };
+    };
+    deleteTrustedContact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     getUsualRide: {
         parameters: {
             query?: never;
@@ -9973,6 +10742,100 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RouteDeparture"][];
+                };
+            };
+        };
+    };
+    getOpenSos: {
+        parameters: {
+            query: {
+                rideId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenSos"];
+                };
+            };
+        };
+    };
+    callForHelp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewSos"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sos"];
+                };
+            };
+        };
+    };
+    updateSosLocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhonePosition"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sos"];
+                };
+            };
+        };
+    };
+    reportSafe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sos"];
                 };
             };
         };

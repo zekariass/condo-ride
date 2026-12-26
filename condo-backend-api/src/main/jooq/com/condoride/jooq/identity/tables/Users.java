@@ -24,8 +24,11 @@ import com.condoride.jooq.identity.tables.records.UsersRecord;
 import com.condoride.jooq.notification.tables.Messages.MessagesPath;
 import com.condoride.jooq.notification.tables.Preferences.PreferencesPath;
 import com.condoride.jooq.passenger.tables.SavedRoutes.SavedRoutesPath;
+import com.condoride.jooq.passenger.tables.TrustedContacts.TrustedContactsPath;
 import com.condoride.jooq.pricing.tables.FareQuotes.FareQuotesPath;
+import com.condoride.jooq.safety.tables.Incidents.IncidentsPath;
 import com.condoride.jooq.safety.tables.Ratings.RatingsPath;
+import com.condoride.jooq.safety.tables.TripShareLinks.TripShareLinksPath;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -429,6 +432,19 @@ public class Users extends TableImpl<UsersRecord> {
         return _savedRoutes;
     }
 
+    private transient TrustedContactsPath _trustedContacts;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>passenger.trusted_contacts</code> table
+     */
+    public TrustedContactsPath trustedContacts() {
+        if (_trustedContacts == null)
+            _trustedContacts = new TrustedContactsPath(this, null, com.condoride.jooq.passenger.Keys.TRUSTED_CONTACTS__TRUSTED_CONTACTS_USER_FKEY.getInverseKey());
+
+        return _trustedContacts;
+    }
+
     private transient FareQuotesPath _fareQuotes;
 
     /**
@@ -440,6 +456,19 @@ public class Users extends TableImpl<UsersRecord> {
             _fareQuotes = new FareQuotesPath(this, null, com.condoride.jooq.pricing.Keys.FARE_QUOTES__FARE_QUOTES_PASSENGER_FKEY.getInverseKey());
 
         return _fareQuotes;
+    }
+
+    private transient IncidentsPath _incidents;
+
+    /**
+     * Get the implicit to-many join path to the <code>safety.incidents</code>
+     * table
+     */
+    public IncidentsPath incidents() {
+        if (_incidents == null)
+            _incidents = new IncidentsPath(this, null, com.condoride.jooq.safety.Keys.INCIDENTS__INCIDENTS_REPORTER_FKEY.getInverseKey());
+
+        return _incidents;
     }
 
     private transient RatingsPath _ratingsRateeFkey;
@@ -466,6 +495,19 @@ public class Users extends TableImpl<UsersRecord> {
             _ratingsRaterFkey = new RatingsPath(this, null, com.condoride.jooq.safety.Keys.RATINGS__RATINGS_RATER_FKEY.getInverseKey());
 
         return _ratingsRaterFkey;
+    }
+
+    private transient TripShareLinksPath _tripShareLinks;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>safety.trip_share_links</code> table
+     */
+    public TripShareLinksPath tripShareLinks() {
+        if (_tripShareLinks == null)
+            _tripShareLinks = new TripShareLinksPath(this, null, com.condoride.jooq.safety.Keys.TRIP_SHARE_LINKS__TRIP_SHARE_LINKS_CREATED_BY_FKEY.getInverseKey());
+
+        return _tripShareLinks;
     }
 
     /**

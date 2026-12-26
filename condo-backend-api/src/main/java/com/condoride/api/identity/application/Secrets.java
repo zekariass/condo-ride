@@ -4,11 +4,12 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
-import java.util.Base64;
 import java.util.HexFormat;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
+
+import com.condoride.api.platform.crypto.OpaqueTokens;
 
 /** Random codes and tokens, and the one-way hashes stored instead of them. */
 final class Secrets {
@@ -41,18 +42,11 @@ final class Secrets {
 
 	/** 256-bit opaque token, base64url without padding. */
 	static String opaqueToken() {
-		byte[] bytes = new byte[32];
-		RANDOM.nextBytes(bytes);
-		return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+		return OpaqueTokens.create();
 	}
 
 	static String sha256(String value) {
-		try {
-			return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
-		}
-		catch (GeneralSecurityException ex) {
-			throw new IllegalStateException(ex);
-		}
+		return OpaqueTokens.sha256(value);
 	}
 
 	static String hmacSha256(String key, String value) {

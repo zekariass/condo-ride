@@ -6,10 +6,22 @@ package com.condoride.jooq.safety;
 
 import com.condoride.jooq.booking.tables.Bookings;
 import com.condoride.jooq.booking.tables.records.BookingsRecord;
+import com.condoride.jooq.identity.tables.StaffUsers;
 import com.condoride.jooq.identity.tables.Users;
+import com.condoride.jooq.identity.tables.records.StaffUsersRecord;
 import com.condoride.jooq.identity.tables.records.UsersRecord;
+import com.condoride.jooq.ride.tables.Rides;
+import com.condoride.jooq.ride.tables.records.RidesRecord;
+import com.condoride.jooq.safety.tables.IncidentEntries;
+import com.condoride.jooq.safety.tables.IncidentTexts;
+import com.condoride.jooq.safety.tables.Incidents;
 import com.condoride.jooq.safety.tables.Ratings;
+import com.condoride.jooq.safety.tables.TripShareLinks;
+import com.condoride.jooq.safety.tables.records.IncidentEntriesRecord;
+import com.condoride.jooq.safety.tables.records.IncidentTextsRecord;
+import com.condoride.jooq.safety.tables.records.IncidentsRecord;
 import com.condoride.jooq.safety.tables.records.RatingsRecord;
+import com.condoride.jooq.safety.tables.records.TripShareLinksRecord;
 
 import org.jooq.ForeignKey;
 import org.jooq.TableField;
@@ -30,14 +42,31 @@ public class Keys {
     // UNIQUE and PRIMARY KEY definitions
     // -------------------------------------------------------------------------
 
+    public static final UniqueKey<IncidentEntriesRecord> INCIDENT_ENTRIES_PKEY = Internal.createUniqueKey(IncidentEntries.INCIDENT_ENTRIES, DSL.name("incident_entries_pkey"), new TableField[] { IncidentEntries.INCIDENT_ENTRIES.ID }, true);
+    public static final UniqueKey<IncidentTextsRecord> INCIDENT_TEXTS_ONCE_KEY = Internal.createUniqueKey(IncidentTexts.INCIDENT_TEXTS, DSL.name("incident_texts_once_key"), new TableField[] { IncidentTexts.INCIDENT_TEXTS.INCIDENT_ID, IncidentTexts.INCIDENT_TEXTS.TYPE, IncidentTexts.INCIDENT_TEXTS.PHONE_E164 }, true);
+    public static final UniqueKey<IncidentTextsRecord> INCIDENT_TEXTS_PKEY = Internal.createUniqueKey(IncidentTexts.INCIDENT_TEXTS, DSL.name("incident_texts_pkey"), new TableField[] { IncidentTexts.INCIDENT_TEXTS.ID }, true);
+    public static final UniqueKey<IncidentsRecord> INCIDENTS_PKEY = Internal.createUniqueKey(Incidents.INCIDENTS, DSL.name("incidents_pkey"), new TableField[] { Incidents.INCIDENTS.ID }, true);
     public static final UniqueKey<RatingsRecord> RATINGS_BOOKING_RATER_KEY = Internal.createUniqueKey(Ratings.RATINGS, DSL.name("ratings_booking_rater_key"), new TableField[] { Ratings.RATINGS.BOOKING_ID, Ratings.RATINGS.RATER_USER_ID }, true);
     public static final UniqueKey<RatingsRecord> RATINGS_PKEY = Internal.createUniqueKey(Ratings.RATINGS, DSL.name("ratings_pkey"), new TableField[] { Ratings.RATINGS.ID }, true);
+    public static final UniqueKey<TripShareLinksRecord> TRIP_SHARE_LINKS_PKEY = Internal.createUniqueKey(TripShareLinks.TRIP_SHARE_LINKS, DSL.name("trip_share_links_pkey"), new TableField[] { TripShareLinks.TRIP_SHARE_LINKS.ID }, true);
+    public static final UniqueKey<TripShareLinksRecord> TRIP_SHARE_LINKS_TOKEN_KEY = Internal.createUniqueKey(TripShareLinks.TRIP_SHARE_LINKS, DSL.name("trip_share_links_token_key"), new TableField[] { TripShareLinks.TRIP_SHARE_LINKS.TOKEN_HASH }, true);
 
     // -------------------------------------------------------------------------
     // FOREIGN KEY definitions
     // -------------------------------------------------------------------------
 
+    public static final ForeignKey<IncidentEntriesRecord, IncidentsRecord> INCIDENT_ENTRIES__INCIDENT_ENTRIES_INCIDENT_FKEY = Internal.createForeignKey(IncidentEntries.INCIDENT_ENTRIES, DSL.name("incident_entries_incident_fkey"), new TableField[] { IncidentEntries.INCIDENT_ENTRIES.INCIDENT_ID }, Keys.INCIDENTS_PKEY, new TableField[] { Incidents.INCIDENTS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<IncidentTextsRecord, IncidentsRecord> INCIDENT_TEXTS__INCIDENT_TEXTS_INCIDENT_FKEY = Internal.createForeignKey(IncidentTexts.INCIDENT_TEXTS, DSL.name("incident_texts_incident_fkey"), new TableField[] { IncidentTexts.INCIDENT_TEXTS.INCIDENT_ID }, Keys.INCIDENTS_PKEY, new TableField[] { Incidents.INCIDENTS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<IncidentsRecord, BookingsRecord> INCIDENTS__INCIDENTS_BOOKING_FKEY = Internal.createForeignKey(Incidents.INCIDENTS, DSL.name("incidents_booking_fkey"), new TableField[] { Incidents.INCIDENTS.BOOKING_ID }, com.condoride.jooq.booking.Keys.BOOKINGS_PKEY, new TableField[] { Bookings.BOOKINGS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<IncidentsRecord, StaffUsersRecord> INCIDENTS__INCIDENTS_CLOSED_BY_FKEY = Internal.createForeignKey(Incidents.INCIDENTS, DSL.name("incidents_closed_by_fkey"), new TableField[] { Incidents.INCIDENTS.CLOSED_BY }, com.condoride.jooq.identity.Keys.STAFF_USERS_PKEY, new TableField[] { StaffUsers.STAFF_USERS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<IncidentsRecord, StaffUsersRecord> INCIDENTS__INCIDENTS_HANDLED_BY_FKEY = Internal.createForeignKey(Incidents.INCIDENTS, DSL.name("incidents_handled_by_fkey"), new TableField[] { Incidents.INCIDENTS.HANDLED_BY }, com.condoride.jooq.identity.Keys.STAFF_USERS_PKEY, new TableField[] { StaffUsers.STAFF_USERS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<IncidentsRecord, UsersRecord> INCIDENTS__INCIDENTS_REPORTER_FKEY = Internal.createForeignKey(Incidents.INCIDENTS, DSL.name("incidents_reporter_fkey"), new TableField[] { Incidents.INCIDENTS.REPORTER_USER_ID }, com.condoride.jooq.identity.Keys.USERS_PKEY, new TableField[] { Users.USERS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<IncidentsRecord, RidesRecord> INCIDENTS__INCIDENTS_RIDE_FKEY = Internal.createForeignKey(Incidents.INCIDENTS, DSL.name("incidents_ride_fkey"), new TableField[] { Incidents.INCIDENTS.RIDE_ID }, com.condoride.jooq.ride.Keys.RIDES_PKEY, new TableField[] { Rides.RIDES.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<RatingsRecord, BookingsRecord> RATINGS__RATINGS_BOOKING_FKEY = Internal.createForeignKey(Ratings.RATINGS, DSL.name("ratings_booking_fkey"), new TableField[] { Ratings.RATINGS.BOOKING_ID }, com.condoride.jooq.booking.Keys.BOOKINGS_PKEY, new TableField[] { Bookings.BOOKINGS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<RatingsRecord, UsersRecord> RATINGS__RATINGS_RATEE_FKEY = Internal.createForeignKey(Ratings.RATINGS, DSL.name("ratings_ratee_fkey"), new TableField[] { Ratings.RATINGS.RATEE_USER_ID }, com.condoride.jooq.identity.Keys.USERS_PKEY, new TableField[] { Users.USERS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<RatingsRecord, UsersRecord> RATINGS__RATINGS_RATER_FKEY = Internal.createForeignKey(Ratings.RATINGS, DSL.name("ratings_rater_fkey"), new TableField[] { Ratings.RATINGS.RATER_USER_ID }, com.condoride.jooq.identity.Keys.USERS_PKEY, new TableField[] { Users.USERS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<TripShareLinksRecord, BookingsRecord> TRIP_SHARE_LINKS__TRIP_SHARE_LINKS_BOOKING_FKEY = Internal.createForeignKey(TripShareLinks.TRIP_SHARE_LINKS, DSL.name("trip_share_links_booking_fkey"), new TableField[] { TripShareLinks.TRIP_SHARE_LINKS.BOOKING_ID }, com.condoride.jooq.booking.Keys.BOOKINGS_PKEY, new TableField[] { Bookings.BOOKINGS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<TripShareLinksRecord, UsersRecord> TRIP_SHARE_LINKS__TRIP_SHARE_LINKS_CREATED_BY_FKEY = Internal.createForeignKey(TripShareLinks.TRIP_SHARE_LINKS, DSL.name("trip_share_links_created_by_fkey"), new TableField[] { TripShareLinks.TRIP_SHARE_LINKS.CREATED_BY }, com.condoride.jooq.identity.Keys.USERS_PKEY, new TableField[] { Users.USERS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<TripShareLinksRecord, IncidentsRecord> TRIP_SHARE_LINKS__TRIP_SHARE_LINKS_INCIDENT_FKEY = Internal.createForeignKey(TripShareLinks.TRIP_SHARE_LINKS, DSL.name("trip_share_links_incident_fkey"), new TableField[] { TripShareLinks.TRIP_SHARE_LINKS.INCIDENT_ID }, Keys.INCIDENTS_PKEY, new TableField[] { Incidents.INCIDENTS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<TripShareLinksRecord, RidesRecord> TRIP_SHARE_LINKS__TRIP_SHARE_LINKS_RIDE_FKEY = Internal.createForeignKey(TripShareLinks.TRIP_SHARE_LINKS, DSL.name("trip_share_links_ride_fkey"), new TableField[] { TripShareLinks.TRIP_SHARE_LINKS.RIDE_ID }, com.condoride.jooq.ride.Keys.RIDES_PKEY, new TableField[] { Rides.RIDES.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
 }

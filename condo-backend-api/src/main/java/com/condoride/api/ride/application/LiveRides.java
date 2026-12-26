@@ -3,6 +3,7 @@ package com.condoride.api.ride.application;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
@@ -131,6 +132,11 @@ public class LiveRides implements RideTopicAccess {
 		RidesRecord last = items.getLast();
 		return new CursorPage<>(admin(items),
 				new Position(last.getDepartureAt(), last.getId()).cursor());
+	}
+
+	/** By ride id, in any status; unknown ids are left out. */
+	public Map<UUID, AdminRide> findAll(Collection<UUID> rideIds) {
+		return admin(rides.findAll(rideIds)).stream().collect(Collectors.toMap(AdminRide::id, ride -> ride));
 	}
 
 	/** READY_TO_DEPART and IN_PROGRESS, soonest departure first. */

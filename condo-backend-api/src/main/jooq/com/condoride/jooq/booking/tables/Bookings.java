@@ -18,7 +18,9 @@ import com.condoride.jooq.identity.tables.Users.UsersPath;
 import com.condoride.jooq.pricing.tables.FareQuotes.FareQuotesPath;
 import com.condoride.jooq.ride.tables.RideStops.RideStopsPath;
 import com.condoride.jooq.ride.tables.Rides.RidesPath;
+import com.condoride.jooq.safety.tables.Incidents.IncidentsPath;
 import com.condoride.jooq.safety.tables.Ratings.RatingsPath;
+import com.condoride.jooq.safety.tables.TripShareLinks.TripShareLinksPath;
 
 import java.time.Instant;
 import java.util.Arrays;
@@ -553,6 +555,19 @@ public class Bookings extends TableImpl<BookingsRecord> {
         return _driverRideEvents;
     }
 
+    private transient IncidentsPath _incidents;
+
+    /**
+     * Get the implicit to-many join path to the <code>safety.incidents</code>
+     * table
+     */
+    public IncidentsPath incidents() {
+        if (_incidents == null)
+            _incidents = new IncidentsPath(this, null, com.condoride.jooq.safety.Keys.INCIDENTS__INCIDENTS_BOOKING_FKEY.getInverseKey());
+
+        return _incidents;
+    }
+
     private transient RatingsPath _ratings;
 
     /**
@@ -564,6 +579,19 @@ public class Bookings extends TableImpl<BookingsRecord> {
             _ratings = new RatingsPath(this, null, com.condoride.jooq.safety.Keys.RATINGS__RATINGS_BOOKING_FKEY.getInverseKey());
 
         return _ratings;
+    }
+
+    private transient TripShareLinksPath _tripShareLinks;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>safety.trip_share_links</code> table
+     */
+    public TripShareLinksPath tripShareLinks() {
+        if (_tripShareLinks == null)
+            _tripShareLinks = new TripShareLinksPath(this, null, com.condoride.jooq.safety.Keys.TRIP_SHARE_LINKS__TRIP_SHARE_LINKS_BOOKING_FKEY.getInverseKey());
+
+        return _tripShareLinks;
     }
 
     @Override

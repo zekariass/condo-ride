@@ -15,9 +15,9 @@
 |---|---|---|
 | `/v1` | Mobile app (passenger and driver) | User JWT |
 | `/admin/v1` | `condo-admin` | Staff JWT (MFA session) + role/scope |
-| `/public/v1` | `condo-website` (trip share, payment return) | None or share token |
+| `/public/v1` | `condo-website` (trip share, payment return), also from the visitor's browser: only the website's origin may read it there (`GET`; `condoride.network.website-origin`, `CONDO_WEBSITE_URL`) | None or share token |
 | `/webhooks/{provider}` | Chapa, ArifPay | Provider authentication + server verify |
-| `/ws` | Mobile, trip-share page | STOMP over WebSocket; JWT or share token on CONNECT |
+| `/ws` | Mobile | STOMP over WebSocket; JWT on CONNECT |
 
 ### 1.2 Format and versioning
 
@@ -91,7 +91,9 @@ Every state-changing endpoint marked **(I)** requires the `Idempotency-Key: <uui
 | GET | `/v1/me/messages` | The inbox, newest first: `{items: [Message], nextCursor?, unread}` (§3.13) |
 | POST | `/v1/me/messages/read` | `{upTo}`: the id of the newest message seen; marks it and all older ones read → 204 |
 | GET/PATCH | `/v1/me/message-settings` | `{routeAlerts, reminders, news}`: booleans (§3.13) |
-| GET/POST/DELETE | `/v1/me/trusted-contacts` | Trusted contacts |
+| GET | `/v1/me/trusted-contacts` | `[{id, name, phone}]` in the order they were added: who gets an SMS when I call for help (§2.6). For passengers and drivers |
+| POST | `/v1/me/trusted-contacts` | `{name, phone}` → 201 TrustedContact. `name` 1–60 characters, `phone` as typed (Ethiopian mobile, not my own), else `VALIDATION_FAILED` with `errors[{field}]`. At most 3 (`INVALID_STATE`); a number that is there gets the new name. The first one records the consent `TRUSTED_CONTACT_SHARING`. No idempotency key: safe to repeat, and the numbers are not stored a second time |
+| DELETE | `/v1/me/trusted-contacts/{id}` | → 204, also when it is gone already. Removing the last one withdraws the consent |
 | GET/POST/DELETE | `/v1/me/saved-places` | Saved places |
 | GET/POST | `/v1/me/saved-routes`, GET/PATCH/DELETE `/v1/me/saved-routes/{id}` | Saved routes and **route alerts** (§3.4) |
 | POST | `/v1/me/consents` | Record consent grants and withdrawals. A `TERMS` or `PRIVACY` grant must name the current document version (`/v1/app-config` `policies`), else `VALIDATION_FAILED` with `errors[{field: "grants[i].documentVersion"}]` |
@@ -153,7 +155,9 @@ Route alerts are managed through `/v1/me/saved-routes` (§2.1). When a matching 
 | POST | `/v1/bookings/{id}/cash-dispute` **(I)** | Dispute cash collection (within 24 h) |
 | POST | `/v1/bookings/{id}/rating` **(I)** | Rate the driver: `{stars, tags?, comment?}` → 201 Rating (below) |
 | GET | `/v1/bookings/{id}/receipt` | Receipt (AM/EN) |
-| POST | `/v1/bookings/{id}/share-links` **(I)** | Create a trip-share link |
+| POST | `/v1/bookings/{id}/share-links` | Make a link to follow this trip → 201 `{id, url, expiresAt}` with `no-store`. `url` is returned only here. The booking must be `CONFIRMED` or `BOARDED`, with fewer than 10 working links, else `INVALID_STATE`. No idempotency key: the stored answer would hold the link in clear; a repeat makes another link |
+| GET | `/v1/bookings/{id}/share-links` | `{activeLinks}`: how many links work now, without those of a call for help |
+| DELETE | `/v1/bookings/{id}/share-links` | Every link of the trip stops working at once → 204. Those of a call for help stay |
 | PUT | `/v1/bookings/{id}/leave-reminder` | `{walkMinutes}` or `{walkMinutes: null}` to turn it off → Booking (§3.15) |
 | POST | `/v1/recurring-seat-bookings/preview` | What repeating a ride would book and cost (§3.14). 30 per minute |
 | POST | `/v1/recurring-seat-bookings` **(I)** | Repeat a seat on a driver's schedule → 201 RecurringSeatBooking (§3.14) |
@@ -232,17 +236,36 @@ Route alerts are managed through `/v1/me/saved-routes` (§2.1). When a matching 
 
 | Method | Path | Purpose |
 |---|---|---|
-| POST | `/v1/sos` **(I)** | Trigger SOS `{rideId, location}` → safety desk, trusted contacts |
-| POST | `/v1/incidents` **(I)** | Report an incident |
-| POST/GET | `/v1/support-cases` | Open and list cases |
-| POST | `/v1/support-cases/{id}/messages` | Case messages |
+| POST | `/v1/sos` | Call for help: `{rideId, location?: {lat, lng, accuracyM?}}` → 201 Sos. Tells the safety desk and the trusted contacts |
+| GET | `/v1/sos?rideId=` | `{sos?}`: my call on this ride that the safety desk has not closed |
+| PUT | `/v1/sos/{id}/location` | `{lat, lng, accuracyM?}` → Sos. Where the phone is now; 30 per minute. Changes nothing once closed |
+| POST | `/v1/sos/{id}/safe` | "I am safe" → Sos. The contacts are told; the safety desk still checks and closes it |
+| POST | `/v1/incidents` **(I)** | *Later (M7b):* report an incident |
+| POST/GET | `/v1/support-cases` | *Later (M7b):* open and list cases |
+| POST | `/v1/support-cases/{id}/messages` | *Later (M7b):* case messages |
+
+**Sos** = `{id, rideId, raisedAt, seenAt?, safeAt?, closed, contacts: [{name, status}]}`. `seenAt`: somebody at the safety desk took it. `status` of the SMS: `PENDING` (on its way or tried again), `SENT` (accepted by the SMS provider, not yet read), `FAILED`.
+
+- For the driver of the ride and for anybody who was ever booked on it; for others the ride is `NOT_FOUND`. Nothing else refuses a call: no rate limit, no ride that has ended, no missing position. Send it without `location` rather than wait for one.
+- **No idempotency key.** Calling again on the same ride is the same call, so the app repeats it until it is answered (every 5 s). After "I am safe" a new call opens the same one again (`safeAt` is cleared) and tells everybody again.
+- While a call is open the app sends the position every 10 s and reads from the answer whether it was seen or closed.
+- "I am safe" is told to contacts whose first SMS was sent or tried. An SMS that was not tried yet is dropped instead.
+- How it reaches people: technical design §15.1.
 
 ### 2.7 Public and web
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/public/v1/trip-shares/{token}` | Trip snapshot (driver first name, vehicle, ETA, last location) |
+| GET | `/public/v1/trip-shares/{token}` | The shared trip as it is now → SharedTrip (below). `NOT_FOUND` alike for a link that never was, has expired or was stopped. 600 per minute and address |
 | GET | `/public/v1/payment-return?ref=` | Payment-return landing; returns a deep link back to the app. **Never confirms payment by itself** |
+
+**SharedTrip** = `{state, name, driverSharing, endedAt?, details?, help?, serverTime}`, with `no-store` and `X-Robots-Tag: noindex`.
+
+- `state`: `WAITING` (for the vehicle), `ON_BOARD`, `ARRIVED`, `ENDED` (cancelled, or did not travel). `name` is the first name of who shares, empty when the account has none; `driverSharing` when that is the driver.
+- `details` = `{driverFirstName, vehicle: {make?, model?, colourEn?, colourAm?, plate}, routeNameEn, routeNameAm, from, to, position?}`; `from` and `to` are the person's own stops `{nameEn, nameAm, location, at, expectedAt?}`. The plate is complete: it is what somebody needs to find the vehicle. `position` `{lat, lng, headingDeg?, recordedAt}` only while the ride is under way and the person has not got off.
+- Once the trip is over `details` is absent, so an old link says only how it ended.
+- `help` = `{calledAt, safeAt?, location?, locationAt?}`: only on links that trusted contacts got by SMS with a call for help; `location` is that of the phone. These links keep `details` after the trip, until the safety desk closes the call. A link the passenger made never says that they called for help.
+- The page asks again every 15 s. It does not use `/ws`.
 
 ### 2.8 Webhooks
 
@@ -279,7 +302,7 @@ Route alerts are managed through `/v1/me/saved-routes` (§2.1). When a matching 
 - **Finance:** cash commission: §2.9.8. `payments`, `refunds` (create, approve, record manual), `payouts` (batches, approve), `ledger/journals` (read; manual journal via approval), `reconciliation` (runs, exceptions, resolve).
 - **Finance checks (M4):** `GET /admin/v1/finance/checks` (FINANCE_OFFICER, FINANCE_APPROVER, PLATFORM_ADMIN) → `{ "lastRun"?: { "at", "ok", "findings": [{ "check", "count", "repaired" }] } }`; `POST /admin/v1/finance/checks/run` (FINANCE_OFFICER, FINANCE_APPROVER) runs them now, returns the same and is audited. Only failed checks are listed: `JOURNALS_BALANCE`, `BALANCES_MATCH_POSTINGS`, `LIABILITIES_MATCH_ALLOCATIONS`, `RECEIVABLES_MATCH_LIABILITIES`, `POSITIONS_MATCH_LIABILITIES`, `RIDES_SETTLED` (payments document §10). `repaired` is above zero for cash positions only.
 - **Rewards:** `reward-programmes`, `campaigns`, `awards`, `waivers`, promotion/reward spend versus commission and contribution margin.
-- **Support and safety:** `support-cases`, `incidents`, `sos-events`.
+- **Support and safety:** calls for help: §2.9.10. `support-cases` (M7b).
 - **Reporting and audit:** `reports/*`, `regulatory-exports/*`, `audit-logs`. Demand and supply in peak hours, unmet alerts: §2.9.9. Approvals: §2.9.7.
 
 Every admin mutation writes to `admin.audit_logs`. Endpoints that need a second person change nothing: they create an approval request and return it with `202` (§2.9.7).
@@ -493,6 +516,24 @@ Read by `PLATFORM_ADMIN`, `OPERATIONS_MANAGER` and `ANALYST`. Only numbers: no a
 - `seatsFree` counts the fullest section of each trip, so a seat that is free only on a part of the way does not count. `seatsShort` = `seatsWanted − seatsFree`, at least 0; `shortWindows` is how many items are short.
 - `alerts`: enabled route alerts that no ride of the next 7 days suits, by way, most people first. `daysOfWeek` and the window span all of them. `routes`: ACTIVE routes that go this way; empty when there is none yet. Looked at are the 100 ways with the most people.
 - `searches`: ways searched in the last 30 days that no ACTIVE route joined then or joins now, at most 100.
+
+#### 2.9.10 Safety desk (M7a)
+
+`PLATFORM_ADMIN`, `OPERATIONS_MANAGER` and `SAFETY_OFFICER`. An incident is a call for help (`kind: SOS`); other kinds come with M7b.
+
+| Method | Path | Response |
+|---|---|---|
+| GET | `/admin/v1/incidents/summary` | `{open, inProgress, oldestOpenAt?}`. The console asks every 10 s on every page and shows a red bar while `open` is above 0 |
+| GET | `/admin/v1/incidents?closed=&cursor=&limit=` | Cursor page of IncidentItem, newest first: open and handled ones (default), or closed ones |
+| GET | `/admin/v1/incidents/{id}` | Incident |
+| GET | `/admin/v1/incidents/{id}/contacts` | `{reporter, driver, trustedContacts}`, each `{name, phone}` with the full number; `no-store`. Every reading is audited (`INCIDENT_CONTACTS_VIEWED`) |
+| POST | `/admin/v1/incidents/{id}/take` | "I take care of it" → Incident; also instead of a colleague. `INVALID_STATE` when closed |
+| POST | `/admin/v1/incidents/{id}/notes` | `{note}` (1–1,000 characters) → Incident; also after closing |
+| POST | `/admin/v1/incidents/{id}/close` | `{outcome: HELPED\|AUTHORITIES\|FALSE_ALARM\|OTHER, note}` → Incident. `INVALID_STATE` unless somebody has taken it. Ends the links of the trusted contacts |
+
+- **IncidentItem** = `{id, kind, status: OPEN|IN_PROGRESS|CLOSED, reporterRole: PASSENGER|DRIVER, reporterName, ride, raisedAt, safeAt?, handledBy?, takenAt?, outcome?, closedAt?}`; `ride` as in §2.9.6.
+- **Incident** = `{incident: IncidentItem, reporterPhoneMasked, phoneLocation?: {point, accuracyM?, at}, vehicle?, trip?, texts: [{type: CONTACT_SOS|CONTACT_SAFE|DESK_SOS, contactName?, status, sentAt?}], entries: [{id, type: RAISED|CALLED_AGAIN|SAFE|TAKEN|NOTE|CLOSED, byStaff, by, note?, at}], serverTime}`. `vehicle` is the last position of the ride; `trip` is the reporter's booking, absent for a driver.
+- Audited: `INCIDENT_TAKEN`, `INCIDENT_NOTE_ADDED` (without the text, which stays with the incident), `INCIDENT_CLOSED`.
 
 ## 3. Critical contracts
 
@@ -967,7 +1008,7 @@ STOMP 1.2 over WebSocket at `/ws`, text frames. The `CONNECT` frame carries `Aut
 - The server authorises every `SUBSCRIBE`. Wildcards, other destinations and every frame other than `CONNECT`, `SUBSCRIBE`, `UNSUBSCRIBE` and `DISCONNECT` are refused. Clients cannot send.
 - A refusal is an `ERROR` frame whose `message` header and body are a code (`UNAUTHENTICATED`, `FORBIDDEN`, `MALFORMED_REQUEST`, `INTERNAL_ERROR`), and the connection is closed. Close code `4401`: the access token has expired; refresh it and connect again.
 - A passenger who may no longer follow the ride stops receiving positions within 30 seconds, without a message.
-- Trip-share viewers follow with the share links (later).
+- Whoever follows a shared trip on the website polls §2.7 instead.
 
 ### 3.13 Messages (notifications)
 
@@ -1100,6 +1141,7 @@ Peak hours belong to a route, and so to one direction (§2.9.1). None of these e
 - Personal data in responses is minimal:
   - phone numbers only inside the contact window (product §20);
   - masked plates in search results, with the full plate after booking;
+  - a share link shows no phone number, no surname and no other passenger (§2.7);
   - no exact passenger pins in driver search lists, only the hub or the nearest landmark until booking is confirmed.
 - Webhook endpoints accept only `POST` with a size limit. They never return internal details, and they are processed with a verify call.
 

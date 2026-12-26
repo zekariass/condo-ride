@@ -2,6 +2,7 @@ import { Suspense } from "react";
 
 import { NAV } from "./nav";
 import { NavLink, NavLinkFallback } from "./nav-link";
+import { AlarmBadge } from "./safety/alarm";
 import { StaffCard, StaffCardSkeleton } from "./staff-card";
 
 /** A01 sidebar (Figma node 26:6): brand, grouped navigation, signed-in staff member with sign-out. */
@@ -28,6 +29,7 @@ export function Sidebar() {
                 <>
                   <Icon size={18} aria-hidden />
                   {label}
+                  {href === "/safety" ? <AlarmBadge /> : null}
                 </>
               );
               // The active state reads the pathname; the fallback keeps the sidebar in the prerendered shell.

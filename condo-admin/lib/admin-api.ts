@@ -78,6 +78,7 @@ import type {
   SettlementRequest,
   Transaction,
 } from "./api-types-m4";
+import type { Incident, IncidentClosing, IncidentContacts, IncidentPage, IncidentSummary } from "./api-types-m7";
 import type { PeakDemandReport, PeakHoursInput, RoutePeakHours, UnmetDemand } from "./api-types-m5";
 
 const A = "/admin/v1";
@@ -399,3 +400,32 @@ export function replacePeakHours(routeId: string, body: PeakHoursInput) {
 export const getPeakDemand = cache((date: string) => api<PeakDemandReport>("GET", `${A}/demand/peak`, { query: { date } }));
 
 export const getUnmetDemand = cache(() => api<UnmetDemand>("GET", `${A}/demand/unmet`));
+
+// ---------- Safety desk (PLATFORM_ADMIN, OPERATIONS_MANAGER, SAFETY_OFFICER) ----------
+
+export const getIncidentSummary = cache(() => api<IncidentSummary>("GET", `${A}/incidents/summary`));
+
+/** Open and handled ones, or closed ones; newest first. */
+export function listIncidents(closed: boolean, cursor?: string) {
+  return api<IncidentPage>("GET", `${A}/incidents`, { query: { closed: String(closed), cursor } });
+}
+
+export const getIncident = cache((incidentId: string) => api<Incident>("GET", `${A}/incidents/${id(incidentId)}`));
+
+/** Full phone numbers; every call is audited. Only when somebody asks for them. */
+export function getIncidentContacts(incidentId: string) {
+  return api<IncidentContacts>("GET", `${A}/incidents/${id(incidentId)}/contacts`);
+}
+
+export function takeIncident(incidentId: string) {
+  return api<Incident>("POST", `${A}/incidents/${id(incidentId)}/take`);
+}
+
+export function addIncidentNote(incidentId: string, note: string) {
+  return api<Incident>("POST", `${A}/incidents/${id(incidentId)}/notes`, { body: { note } });
+}
+
+/** 409 INVALID_STATE while nobody has taken it. */
+export function closeIncident(incidentId: string, body: IncidentClosing) {
+  return api<Incident>("POST", `${A}/incidents/${id(incidentId)}/close`, { body });
+}

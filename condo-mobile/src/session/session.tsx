@@ -15,6 +15,7 @@ import type { DisplayPrefs } from '@/lib/format';
 import { push } from '@/push/push';
 import { savedBookings } from '@/riding/saved-bookings';
 import { runSession } from '@/running/runs';
+import { sosKeeper } from '@/safety/keeper';
 import { rideSearchStore } from '@/storage/ride-search';
 
 import { authTokens } from './auth-tokens';
@@ -94,6 +95,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     void savedBookings.clear();
     rideSearchStore.clear();
     push.close();
+    sosKeeper.clear();
     // Stops sharing the position. Unsent actions of a trip outlive a session that ended by itself, not a sign-out.
     runSession.close();
     setSession({ status: 'signedOut' });

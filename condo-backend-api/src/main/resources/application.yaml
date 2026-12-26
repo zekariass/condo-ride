@@ -122,6 +122,8 @@ condoride:
     # Load balancers and reverse proxies in front of the API whose X-Forwarded-For / X-Forwarded-Proto are trusted:
     # comma-separated CIDR blocks (10.0.0.0/8, fd00::/8) or a Java regex of addresses. Empty (default): none.
     trusted-proxies: ${CONDO_TRUSTED_PROXIES:}
+    # Origin of condo-website, without a slash at the end: trip links open there, and its pages may read /public/v1.
+    website-origin: ${CONDO_WEBSITE_URL:http://localhost:3101}
   auth:
     issuer: https://api.condoride.et
     # Private EC P-256 JWK with a "kid" (scripts/generate-signing-key.sh). Required outside local and tests.
@@ -305,6 +307,22 @@ condoride:
     # Condo Ride's own accounts for transfers: {bank-en, bank-am, account-name, account-number}. Empty: the app asks
     # drivers to get in touch.
     pay-to: []
+  safety:
+    # Sharing trips and calls for help (technical design §15.1). The links open condo-website.
+    share-base-url: ${condoride.network.website-origin}
+    link-grace: 12h
+    links-per-trip: 10
+    # One address may be a whole mobile network behind one IP: a page asks 4 times a minute.
+    views-per-address: { max: 600, window: 1m }
+    locations-per-user: { max: 30, window: 1m }
+    # Phones of the safety desk that get an SMS for every call, comma-separated E.164 (D-20). The console alarms anyway.
+    desk-phones: ${CONDO_SAFETY_DESK_PHONES:}
+    deliver-at-once: true
+    lease: 1m
+    # The pauses between 5 attempts.
+    retry-after: [10s, 20s, 1m, 2m]
+    link-retention: 30d
+    text-retention: 90d
   sms:
     # none (default until D-24 picks an aggregator) | dev-inbox (local and tests only)
     provider: ${CONDO_SMS_PROVIDER:none}

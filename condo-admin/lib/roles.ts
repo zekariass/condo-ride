@@ -1,5 +1,5 @@
 /**
- * Who may do what in the console, from the M2, M3a, M4 and M5 contracts. Only for hiding or disabling controls and saying which
+ * Who may do what in the console, from the M2, M3a, M4, M5 and M7 contracts. Only for hiding or disabling controls and saying which
  * role is needed: the API checks every call and stays the authority (a 403 still shows its message).
  *
  * PLATFORM_ADMIN alone does not pass the driver and vehicle checks (W-18): it manages staff and settings.
@@ -21,6 +21,8 @@ export type Ability =
   | "rides.read"
   /** Demand and seats in peak hours, unmet alerts, and when peak hours are (changing them is routes.manage). */
   | "demand.read"
+  /** Calls for help: see them, take them, close them. */
+  | "safety.handle"
   /** Fare tables, distance rules, commission rules and previews. */
   | "pricing.read"
   /** Create, change and submit pricing drafts. */
@@ -46,6 +48,7 @@ const NEEDS: Record<Ability, StaffRoleName[]> = {
   "routes.manage": ["PLATFORM_ADMIN", "OPERATIONS_MANAGER"],
   "rides.read": ["PLATFORM_ADMIN", "OPERATIONS_MANAGER"],
   "demand.read": ["PLATFORM_ADMIN", "OPERATIONS_MANAGER", "ANALYST"],
+  "safety.handle": ["PLATFORM_ADMIN", "OPERATIONS_MANAGER", "SAFETY_OFFICER"],
   "pricing.read": ["FINANCE_OFFICER", "FINANCE_APPROVER", "OPERATIONS_MANAGER"],
   "pricing.edit": ["FINANCE_OFFICER"],
   "pricing.approve": ["FINANCE_APPROVER"],

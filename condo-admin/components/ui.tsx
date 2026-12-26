@@ -11,6 +11,9 @@ export const cls = {
   label: "text-xs font-medium text-muted",
   btnPrimary:
     "inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-control bg-teal px-3.5 text-[13px] font-semibold text-white transition-colors hover:bg-teal-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal disabled:cursor-not-allowed disabled:opacity-45",
+  /** Only for somebody who needs help now. */
+  btnUrgent:
+    "inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-control bg-danger px-3.5 text-[13px] font-semibold text-white transition-colors hover:bg-danger/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger disabled:cursor-not-allowed disabled:opacity-45",
   btnSecondary:
     "inline-flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-line bg-white px-2.5 text-xs font-semibold text-ink transition-colors hover:bg-canvas focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal disabled:cursor-not-allowed disabled:opacity-45",
   btnDanger:

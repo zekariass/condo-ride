@@ -769,8 +769,9 @@ Promotional value is never deposited money and never withdrawable.
 
 - Driver identity, licence, vehicle, insurance, inspection and operating-licence verification, with expiry monitoring.
 - Clear identification before boarding: driver photo and first name, vehicle colour, model and plate, and the boarding PIN/QR.
-- **SOS button** during a ride: shows Ethiopian emergency numbers (police 991, ambulance 907, fire 939 — **[VERIFIED — secondary]**, to be confirmed locally, `D-20`), shares the live location with trusted contacts, and alerts the Condo Ride safety desk.
-- **Trip sharing** by link (opens a web page on `condo-website`; no app needed) or SMS to trusted contacts; the link expires when the ride ends.
+- **SOS button** during a ride: shows Ethiopian emergency numbers (police 991, ambulance 907, fire 939 — **[VERIFIED — secondary]**, to be confirmed locally, `D-20`), sends trusted contacts an SMS with a link to follow the person, and alerts the Condo Ride safety desk. For passengers and drivers, and still for 3 hours after getting off. "I am safe" tells the contacts; only the safety desk closes the call.
+- **Trusted contacts:** up to 3 people, who are told only when the user calls for help. Adding them is a separate consent.
+- **Trip sharing** by a link the passenger sends to whomever they like (opens a web page on `condo-website`; no app needed). It shows the trip until they get off and can be stopped at any time.
 - Ratings in both directions with tags; moderation and abuse reporting.
 - Contact privacy: phone numbers are revealed only to a booked passenger and driver from 30 minutes before departure until 1 hour after completion (`D-21`).
 - Incident workflows for harassment, unsafe driving, accidents, lost property and disputes, with audit history.

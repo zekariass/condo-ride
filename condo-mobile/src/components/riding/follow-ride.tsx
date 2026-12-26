@@ -7,6 +7,7 @@ import { useLiveRide, useUserId } from '@/api/bookings';
 import { Notice } from '@/components/driver/parts';
 import { StepScreen } from '@/components/driver/step-screen';
 import { useDirections } from '@/components/running/parts';
+import { EmergencyTile, SafetyTiles, SosBanner } from '@/components/safety/parts';
 import { AppText, Button, Card, StatusPill } from '@/components/ui';
 import { interpolate, useI18n, type I18n } from '@/i18n/i18n';
 import { formatMoney, formatTime } from '@/lib/format';
@@ -43,13 +44,16 @@ export function FollowRide({ booking, stale, refreshControl }: { booking: Bookin
   if (view.phase === 'ending') {
     return (
       <StepScreen title={m.follow.title} refreshControl={refreshControl}>
+        <SosBanner rideId={booking.ride.id} />
         <Notice title={m.follow.endingTitle} body={m.follow.endingBody} />
         <DriverCard booking={booking} />
+        <EmergencyTile rideId={booking.ride.id} />
       </StepScreen>
     );
   }
   return (
     <StepScreen title={m.follow.title} refreshControl={refreshControl}>
+      <SosBanner rideId={booking.ride.id} />
       {notice}
       {view.phase === 'aboard' ? <Aboard booking={booking} view={view} /> : <Coming booking={booking} view={view} now={now} />}
     </StepScreen>
@@ -134,6 +138,7 @@ function Coming({ booking, view, now }: { booking: Booking; view: Follow; now: n
       ) : null}
 
       <DriverCard booking={booking} />
+      <SafetyTiles booking={booking} />
       {phase === 'left' ? <OtherRides booking={booking} /> : cancel}
 
       {showing && boarding ? <PassSheet boarding={boarding} onClose={() => setShowing(false)} /> : null}
@@ -237,6 +242,7 @@ function Aboard({ booking, view }: { booking: Booking; view: Follow }) {
           </AppText>
         ) : null}
       </DriverCard>
+      <SafetyTiles booking={booking} />
     </>
   );
 }

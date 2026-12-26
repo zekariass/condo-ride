@@ -4,7 +4,11 @@
 package com.condoride.jooq.safety;
 
 
+import com.condoride.jooq.safety.tables.IncidentEntries;
+import com.condoride.jooq.safety.tables.IncidentTexts;
+import com.condoride.jooq.safety.tables.Incidents;
 import com.condoride.jooq.safety.tables.Ratings;
+import com.condoride.jooq.safety.tables.TripShareLinks;
 
 
 /**
@@ -14,7 +18,27 @@ import com.condoride.jooq.safety.tables.Ratings;
 public class Tables {
 
     /**
+     * The table <code>safety.incident_entries</code>.
+     */
+    public static final IncidentEntries INCIDENT_ENTRIES = IncidentEntries.INCIDENT_ENTRIES;
+
+    /**
+     * The table <code>safety.incident_texts</code>.
+     */
+    public static final IncidentTexts INCIDENT_TEXTS = IncidentTexts.INCIDENT_TEXTS;
+
+    /**
+     * The table <code>safety.incidents</code>.
+     */
+    public static final Incidents INCIDENTS = Incidents.INCIDENTS;
+
+    /**
      * The table <code>safety.ratings</code>.
      */
     public static final Ratings RATINGS = Ratings.RATINGS;
+
+    /**
+     * The table <code>safety.trip_share_links</code>.
+     */
+    public static final TripShareLinks TRIP_SHARE_LINKS = TripShareLinks.TRIP_SHARE_LINKS;
 }

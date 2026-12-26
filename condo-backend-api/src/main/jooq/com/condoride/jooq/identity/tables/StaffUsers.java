@@ -19,6 +19,7 @@ import com.condoride.jooq.pricing.tables.CommissionRules.CommissionRulesPath;
 import com.condoride.jooq.pricing.tables.DirectionalPricingRules.DirectionalPricingRulesPath;
 import com.condoride.jooq.pricing.tables.DistanceFareRules.DistanceFareRulesPath;
 import com.condoride.jooq.pricing.tables.FareTables.FareTablesPath;
+import com.condoride.jooq.safety.tables.Incidents.IncidentsPath;
 import com.condoride.jooq.settlement.tables.TransferEvidence.TransferEvidencePath;
 
 import java.time.Instant;
@@ -467,6 +468,32 @@ public class StaffUsers extends TableImpl<StaffUsersRecord> {
             _fareTablesSubmittedByFkey = new FareTablesPath(this, null, com.condoride.jooq.pricing.Keys.FARE_TABLES__FARE_TABLES_SUBMITTED_BY_FKEY.getInverseKey());
 
         return _fareTablesSubmittedByFkey;
+    }
+
+    private transient IncidentsPath _incidentsClosedByFkey;
+
+    /**
+     * Get the implicit to-many join path to the <code>safety.incidents</code>
+     * table, via the <code>incidents_closed_by_fkey</code> key
+     */
+    public IncidentsPath incidentsClosedByFkey() {
+        if (_incidentsClosedByFkey == null)
+            _incidentsClosedByFkey = new IncidentsPath(this, null, com.condoride.jooq.safety.Keys.INCIDENTS__INCIDENTS_CLOSED_BY_FKEY.getInverseKey());
+
+        return _incidentsClosedByFkey;
+    }
+
+    private transient IncidentsPath _incidentsHandledByFkey;
+
+    /**
+     * Get the implicit to-many join path to the <code>safety.incidents</code>
+     * table, via the <code>incidents_handled_by_fkey</code> key
+     */
+    public IncidentsPath incidentsHandledByFkey() {
+        if (_incidentsHandledByFkey == null)
+            _incidentsHandledByFkey = new IncidentsPath(this, null, com.condoride.jooq.safety.Keys.INCIDENTS__INCIDENTS_HANDLED_BY_FKEY.getInverseKey());
+
+        return _incidentsHandledByFkey;
     }
 
     private transient TransferEvidencePath _transferEvidence;

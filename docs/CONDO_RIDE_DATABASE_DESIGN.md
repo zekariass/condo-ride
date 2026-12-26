@@ -217,10 +217,12 @@ CREATE TABLE passenger.saved_routes (                          -- V23; with aler
   UNIQUE (user_id, origin_place_id, destination_place_id, days_of_week, window_start, window_end)   -- ★ no duplicate alerts
 );
 CREATE INDEX ON passenger.saved_routes (origin_place_id, destination_place_id) WHERE alerts_enabled;
-CREATE TABLE passenger.trusted_contacts (
+CREATE TABLE passenger.trusted_contacts (          -- V27; of passengers and drivers, at most 3 each (checked by the service)
   id uuid PRIMARY KEY, user_id uuid NOT NULL REFERENCES identity.users(id),
-  name text NOT NULL, phone_e164 text NOT NULL, auto_share boolean NOT NULL DEFAULT false,
-  created_at timestamptz NOT NULL DEFAULT now()
+  name text NOT NULL CHECK (char_length(name) BETWEEN 1 AND 60),
+  phone_e164 text NOT NULL CHECK (phone_e164 ~ '^\+251[79][0-9]{8}$'),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (user_id, phone_e164)
 );
 ```
 
@@ -1373,23 +1375,69 @@ CREATE TABLE safety.ratings (                       -- migration V18; passengers
 );
 CREATE INDEX ON safety.ratings (ratee_user_id) INCLUDE (stars) WHERE moderation_status = 'VISIBLE';  -- averages
 CREATE INDEX ON safety.ratings (rater_user_id);
-CREATE TABLE safety.support_cases (
+CREATE TABLE safety.support_cases (                 -- later (M7b)
   id uuid PRIMARY KEY, case_type text NOT NULL,     -- CASH_DISPUTE, REFUND, LOST_PROPERTY, COMPLAINT, ACCOUNT, OTHER
   opened_by_user_id uuid, ride_id uuid, booking_id uuid,
   status text NOT NULL CHECK (status IN ('OPEN','PENDING_USER','IN_PROGRESS','RESOLVED','CLOSED')),
   priority text NOT NULL, assigned_staff_id uuid, resolution text,
   created_at timestamptz NOT NULL DEFAULT now(), resolved_at timestamptz
 );
-CREATE TABLE safety.incidents (
+CREATE TABLE safety.incidents (                     -- V27; only SOS so far, the other kinds with M7b
   id uuid PRIMARY KEY, kind text NOT NULL CHECK (kind IN ('SOS','ACCIDENT','HARASSMENT','UNSAFE_DRIVING','OTHER')),
-  reporter_user_id uuid, ride_id uuid, location geography(Point,4326),
-  severity text NOT NULL, status text NOT NULL, handled_by uuid, timeline jsonb NOT NULL DEFAULT '[]',
-  created_at timestamptz NOT NULL DEFAULT now(), closed_at timestamptz
+  reporter_user_id uuid NOT NULL REFERENCES identity.users(id),
+  reporter_role text NOT NULL CHECK (reporter_role IN ('PASSENGER','DRIVER')),
+  ride_id uuid NOT NULL REFERENCES ride.rides(id),
+  booking_id uuid REFERENCES booking.bookings(id),                             -- the reporter's; NULL for the driver
+  status text NOT NULL DEFAULT 'OPEN' CHECK (status IN ('OPEN','IN_PROGRESS','CLOSED')),
+  location geography(Point,4326), location_accuracy_m real, location_at timestamptz,  -- the reporter's phone, the latest only
+  safe_at timestamptz,                                                         -- the reporter said so; staff still closes it
+  handled_by uuid REFERENCES identity.staff_users(id), taken_at timestamptz,
+  outcome text CHECK (outcome IN ('HELPED','AUTHORITIES','FALSE_ALARM','OTHER')),
+  closed_by uuid REFERENCES identity.staff_users(id), closed_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CHECK ((reporter_role = 'PASSENGER') = (booking_id IS NOT NULL)),
+  CHECK ((location IS NULL) = (location_at IS NULL)),
+  CHECK ((handled_by IS NULL) = (taken_at IS NULL)),
+  CHECK ((status = 'OPEN') = (taken_at IS NULL)),                              -- ★ nothing is closed that nobody took
+  CHECK ((status = 'CLOSED') = (closed_at IS NOT NULL) AND (status = 'CLOSED') = (closed_by IS NOT NULL)
+    AND (status = 'CLOSED') = (outcome IS NOT NULL))
 );
-CREATE TABLE safety.trip_share_links (
-  token_hash text PRIMARY KEY, ride_id uuid NOT NULL, booking_id uuid NOT NULL,
-  created_by uuid NOT NULL, expires_at timestamptz NOT NULL, revoked_at timestamptz
+CREATE UNIQUE INDEX ON safety.incidents (reporter_user_id, ride_id)
+  WHERE kind = 'SOS' AND status <> 'CLOSED';                                   -- ★ calling again is the same call
+CREATE INDEX ON safety.incidents (created_at DESC, id DESC);
+CREATE INDEX ON safety.incidents (created_at) WHERE status <> 'CLOSED';
+CREATE INDEX ON safety.incidents (ride_id);
+CREATE TABLE safety.incident_entries (              -- V27; what happened, in order; append only
+  id uuid PRIMARY KEY, incident_id uuid NOT NULL REFERENCES safety.incidents(id),
+  type text NOT NULL CHECK (type IN ('RAISED','CALLED_AGAIN','SAFE','TAKEN','NOTE','CLOSED')),
+  actor_type text NOT NULL CHECK (actor_type IN ('USER','STAFF')), actor_id uuid NOT NULL,
+  note text CHECK (char_length(note) BETWEEN 1 AND 1000), at timestamptz NOT NULL
 );
+CREATE INDEX ON safety.incident_entries (incident_id, at, id);
+CREATE TABLE safety.incident_texts (                -- V27; SMS to trusted contacts and the safety desk: their own outbox
+  id uuid PRIMARY KEY, incident_id uuid NOT NULL REFERENCES safety.incidents(id),
+  type text NOT NULL CHECK (type IN ('CONTACT_SOS','CONTACT_SAFE','DESK_SOS')),
+  contact_name text,                                                           -- NULL exactly for DESK_SOS (CHECK)
+  phone_e164 text NOT NULL, language text NOT NULL CHECK (language IN ('am','en')),
+  status text NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING','SENT','FAILED')),
+  attempts smallint NOT NULL DEFAULT 0, next_attempt_at timestamptz, error_code text, sent_at timestamptz,
+  created_at timestamptz NOT NULL,
+  UNIQUE (incident_id, type, phone_e164),                                      -- ★ one row per person and message; calling again resets it
+  CHECK ((status = 'PENDING') = (next_attempt_at IS NOT NULL)), CHECK ((status = 'SENT') = (sent_at IS NOT NULL))
+);
+CREATE INDEX ON safety.incident_texts (next_attempt_at) WHERE status = 'PENDING';
+CREATE TABLE safety.trip_share_links (              -- V27; the link is a secret, only its SHA-256 is stored
+  id uuid PRIMARY KEY, token_hash text NOT NULL UNIQUE,
+  ride_id uuid NOT NULL REFERENCES ride.rides(id),
+  booking_id uuid REFERENCES booking.bookings(id),                             -- NULL: the whole ride, for a driver who called for help
+  incident_id uuid REFERENCES safety.incidents(id),                            -- a link sent to a trusted contact with a call for help
+  created_by uuid NOT NULL REFERENCES identity.users(id),
+  created_at timestamptz NOT NULL, expires_at timestamptz NOT NULL CHECK (expires_at > created_at), revoked_at timestamptz,
+  CHECK (booking_id IS NOT NULL OR incident_id IS NOT NULL)
+);
+CREATE INDEX ON safety.trip_share_links (booking_id) WHERE revoked_at IS NULL;
+CREATE INDEX ON safety.trip_share_links (incident_id) WHERE incident_id IS NOT NULL;
+CREATE INDEX ON safety.trip_share_links (expires_at);
 
 CREATE TABLE admin.audit_logs (
   id bigserial, actor_type text NOT NULL, actor_id uuid, actor_role text,
@@ -1485,6 +1533,8 @@ CREATE INDEX ON platform.idempotency_records (expires_at);
 | Route always required on rides | `NOT NULL` on `ride.rides.route_version_id` |
 | No duplicate route alerts per ride | `UNIQUE (saved_route_id, ride_id)` on `demand.route_alert_matches` |
 | Route locations have at least one pickup/drop-off capability | `CHECK` on `geo.route_locations` |
+| One open call for help per person and ride | Partial unique index on `safety.incidents`, plus a lock per reporter |
+| A call for help is closed only after somebody took it | `CHECK` on `safety.incidents` |
 | Dual control | `CHECK` on `approval_requests`; `CHECK` on the pricing rule tables (approver is no contributor) |
 | One approved fare table, distance rule and commission rule per scope at any instant | Exclusion constraint on scope and period, plus a lock per scope during approval |
 
@@ -1498,6 +1548,9 @@ CREATE INDEX ON platform.idempotency_records (expires_at);
 | `route_alert_matches` | 12 months |
 | OTP challenges | 30 days |
 | `notification.messages` | 12 months |
+| `trip_share_links` | 30 days after they expired |
+| `incident_texts` (phone numbers of trusted contacts) | 90 days |
+| `incidents`, `incident_entries` | To be decided (`D-21`); not deleted yet |
 | `provider_events` | 24 months |
 | Audit logs | 7 years (assumption) |
 | Ledger, payments and receipts | Statutory period (assume 10 years until confirmed) |

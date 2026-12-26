@@ -1,10 +1,12 @@
 package com.condoride.api.platform.security;
 
+import java.time.Duration;
 import java.util.List;
 
 import com.condoride.api.platform.web.problem.ProblemResponseWriter;
 import com.nimbusds.jose.jwk.ECKey;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
@@ -15,6 +17,9 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 /**
  * Stateless API security (technical design §20). Three chains:
@@ -88,6 +93,8 @@ class SecurityConfig {
 				.requestMatchers(HttpMethod.POST, "/v1/auth/otp", "/v1/auth/otp/verify", "/v1/auth/token/refresh",
 						"/v1/auth/logout")
 				.permitAll()
+				// The token in the path is the permission (safety.SharedTrips).
+				.requestMatchers(HttpMethod.GET, "/public/v1/trip-shares/*").permitAll()
 				.requestMatchers("/error").permitAll()
 				// Only the upgrade is open: the token comes in the first frame, never in the URL (platform.realtime).
 				.requestMatchers(HttpMethod.GET, "/ws").permitAll();
@@ -102,6 +109,21 @@ class SecurityConfig {
 				.authenticationEntryPoint(problems.authenticationEntryPoint())
 				.accessDeniedHandler(problems.accessDeniedHandler()));
 		return http.build();
+	}
+
+	/**
+	 * Only the public website may read from a browser on another origin, and only what is public anyway
+	 * ({@code /public/v1}). The apps are not browsers, and the console talks to the API from its own server.
+	 */
+	@Bean
+	CorsConfigurationSource corsConfigurationSource(@Value("${condoride.network.website-origin}") String websiteOrigin) {
+		CorsConfiguration website = new CorsConfiguration();
+		website.setAllowedOrigins(List.of(websiteOrigin));
+		website.setAllowedMethods(List.of("GET"));
+		website.setMaxAge(Duration.ofHours(1));
+		UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+		source.registerCorsConfiguration("/public/v1/**", website);
+		return source;
 	}
 
 	private static void common(HttpSecurity http, ProblemResponseWriter problems) {

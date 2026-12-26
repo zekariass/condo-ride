@@ -28,7 +28,8 @@ import org.springframework.test.context.ActiveProfiles;
 		"condoride.auth.allow-ephemeral-signing-key=true", "condoride.identity.otp.pepper=test-pepper",
 		"condoride.sms.provider=dev-inbox", "condoride.push.provider=dev-inbox",
 		// Tests of the delivery say when it runs.
-		"condoride.notification.deliver-at-once=false", "condoride.routing.provider=straight-line",
+		"condoride.notification.deliver-at-once=false", "condoride.safety.deliver-at-once=false",
+		"condoride.safety.desk-phones=+251900000001", "condoride.routing.provider=straight-line",
 		// Counted again for every request, so that a test sees what it has just done.
 		"condoride.demand.board-age=0s",
 		// Files live in memory (platform.storage.InMemoryObjectStorage).

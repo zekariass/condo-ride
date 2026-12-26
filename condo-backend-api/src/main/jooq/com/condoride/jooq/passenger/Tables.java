@@ -5,6 +5,7 @@ package com.condoride.jooq.passenger;
 
 
 import com.condoride.jooq.passenger.tables.SavedRoutes;
+import com.condoride.jooq.passenger.tables.TrustedContacts;
 
 
 /**
@@ -17,4 +18,9 @@ public class Tables {
      * The table <code>passenger.saved_routes</code>.
      */
     public static final SavedRoutes SAVED_ROUTES = SavedRoutes.SAVED_ROUTES;
+
+    /**
+     * The table <code>passenger.trusted_contacts</code>.
+     */
+    public static final TrustedContacts TRUSTED_CONTACTS = TrustedContacts.TRUSTED_CONTACTS;
 }

@@ -327,6 +327,17 @@ public class BookingStore {
 
 	// ------------------------------------------------------------------------------------------------ reminders
 
+	/** The active one before any other, then the newest. */
+	public Optional<BookingsRecord> latestConfirmed(UUID passengerId, UUID rideId) {
+		return db.selectFrom(BOOKINGS)
+			.where(BOOKINGS.RIDE_ID.eq(rideId))
+			.and(BOOKINGS.BOOKER_USER_ID.eq(passengerId))
+			.and(BOOKINGS.CONFIRMED_AT.isNotNull())
+			.orderBy(DSL.field(ACTIVE).desc(), BOOKINGS.CREATED_AT.desc(), BOOKINGS.ID.desc())
+			.limit(1)
+			.fetchOptional();
+	}
+
 	/** The booking the passenger made last, whatever became of it. */
 	public Optional<BookingsRecord> newest(UUID passengerId) {
 		return db.selectFrom(BOOKINGS)

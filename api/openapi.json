@@ -2056,6 +2056,228 @@
         "tags" : [ "Admin: finance" ]
       }
     },
+    "/admin/v1/incidents" : {
+      "get" : {
+        "operationId" : "adminListIncidents",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "closed",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CursorPageIncidentItem"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Open and handled ones, or closed ones; newest first",
+        "tags" : [ "Admin: safety" ]
+      }
+    },
+    "/admin/v1/incidents/summary" : {
+      "get" : {
+        "operationId" : "adminIncidentSummary",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/IncidentSummary"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "How many calls for help are open and being handled",
+        "tags" : [ "Admin: safety" ]
+      }
+    },
+    "/admin/v1/incidents/{id}" : {
+      "get" : {
+        "operationId" : "adminGetIncident",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Incident"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Everything about one, with masked phone numbers",
+        "tags" : [ "Admin: safety" ]
+      }
+    },
+    "/admin/v1/incidents/{id}/close" : {
+      "post" : {
+        "operationId" : "adminCloseIncident",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/IncidentClosing"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Incident"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Close one that somebody has taken; ends the links to follow it",
+        "tags" : [ "Admin: safety" ]
+      }
+    },
+    "/admin/v1/incidents/{id}/contacts" : {
+      "get" : {
+        "operationId" : "adminGetIncidentContacts",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/IncidentContacts"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Full phone numbers of the reporter, the driver and the trusted contacts; every reading is audited",
+        "tags" : [ "Admin: safety" ]
+      }
+    },
+    "/admin/v1/incidents/{id}/notes" : {
+      "post" : {
+        "operationId" : "adminAddIncidentNote",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/IncidentNote"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Incident"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Write down what was done, also after closing",
+        "tags" : [ "Admin: safety" ]
+      }
+    },
+    "/admin/v1/incidents/{id}/take" : {
+      "post" : {
+        "operationId" : "adminTakeIncident",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Incident"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "I take care of it, also instead of a colleague",
+        "tags" : [ "Admin: safety" ]
+      }
+    },
     "/admin/v1/liabilities/{id}/reversal" : {
       "post" : {
         "operationId" : "adminRequestReversal",
@@ -3596,6 +3818,34 @@
         "tags" : [ "Admin: vehicles" ]
       }
     },
+    "/public/v1/trip-shares/{token}" : {
+      "get" : {
+        "operationId" : "getSharedTrip",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "token",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SharedTrip"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "security" : [ ],
+        "summary" : "A shared trip as it is now; NOT_FOUND when the link has ended or never was",
+        "tags" : [ "Public" ]
+      }
+    },
     "/v1/app-config" : {
       "get" : {
         "operationId" : "getAppConfig",
@@ -3997,6 +4247,79 @@
         },
         "summary" : "Rate the driver of a completed trip, once and within 7 days; the driver does not see who did",
         "tags" : [ "Bookings" ]
+      }
+    },
+    "/v1/bookings/{id}/share-links" : {
+      "delete" : {
+        "operationId" : "stopTripSharing",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "Every link of my trip stops working at once",
+        "tags" : [ "Safety" ]
+      },
+      "get" : {
+        "operationId" : "getTripSharing",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TripSharing"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "How many links of my trip work now",
+        "tags" : [ "Safety" ]
+      },
+      "post" : {
+        "operationId" : "createShareLink",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/NewShareLink"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "A web page that shows my trip to whoever has the link, until the trip is over; the link is returned once",
+        "tags" : [ "Safety" ]
       }
     },
     "/v1/communities" : {
@@ -5516,6 +5839,76 @@
         "tags" : [ "Saved routes" ]
       }
     },
+    "/v1/me/trusted-contacts" : {
+      "get" : {
+        "operationId" : "listTrustedContacts",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/TrustedContact"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Who gets an SMS when I call for help, 3 at most",
+        "tags" : [ "Safety" ]
+      },
+      "post" : {
+        "operationId" : "addTrustedContact",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewTrustedContact"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TrustedContact"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Consents to telling them where I am when I call for help; a number that is there gets the new name",
+        "tags" : [ "Safety" ]
+      }
+    },
+    "/v1/me/trusted-contacts/{id}" : {
+      "delete" : {
+        "operationId" : "deleteTrustedContact",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "Also when it is gone already",
+        "tags" : [ "Safety" ]
+      }
+    },
     "/v1/me/usual-ride" : {
       "get" : {
         "operationId" : "getUsualRide",
@@ -6224,6 +6617,127 @@
         },
         "summary" : "Departures of an active route that can be booked, soonest first",
         "tags" : [ "Ride discovery" ]
+      }
+    },
+    "/v1/sos" : {
+      "get" : {
+        "operationId" : "getOpenSos",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "rideId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OpenSos"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "My call for help on this ride that the safety desk has not closed",
+        "tags" : [ "Safety" ]
+      },
+      "post" : {
+        "operationId" : "callForHelp",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewSos"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Sos"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Tells the safety desk and my trusted contacts; repeating it on the same ride is the same call",
+        "tags" : [ "Safety" ]
+      }
+    },
+    "/v1/sos/{id}/location" : {
+      "put" : {
+        "operationId" : "updateSosLocation",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PhonePosition"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Sos"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Where my phone is now; answers how the call stands, so that the app need not ask",
+        "tags" : [ "Safety" ]
+      }
+    },
+    "/v1/sos/{id}/safe" : {
+      "post" : {
+        "operationId" : "reportSafe",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Sos"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "I am safe; my trusted contacts are told, the safety desk still checks",
+        "tags" : [ "Safety" ]
       }
     },
     "/v1/vehicle-categories" : {
@@ -7688,6 +8202,21 @@
         },
         "required" : [ "items", "nextCursor" ]
       },
+      "CursorPageIncidentItem" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/IncidentItem"
+            }
+          },
+          "nextCursor" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "items", "nextCursor" ]
+      },
       "CursorPagePlace" : {
         "type" : "object",
         "properties" : {
@@ -9143,6 +9672,263 @@
         },
         "required" : [ "stars" ]
       },
+      "Incident" : {
+        "type" : "object",
+        "properties" : {
+          "entries" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/IncidentEntry"
+            }
+          },
+          "incident" : {
+            "$ref" : "#/components/schemas/IncidentItem"
+          },
+          "phoneLocation" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/PhoneLocation"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "reporterPhoneMasked" : {
+            "type" : "string"
+          },
+          "serverTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "texts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/IncidentText"
+            }
+          },
+          "trip" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/IncidentTrip"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "vehicle" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/LivePosition"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        },
+        "required" : [ "entries", "incident", "reporterPhoneMasked", "serverTime", "texts" ]
+      },
+      "IncidentClosing" : {
+        "type" : "object",
+        "properties" : {
+          "note" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
+          "outcome" : {
+            "type" : "string",
+            "enum" : [ "HELPED", "AUTHORITIES", "FALSE_ALARM", "OTHER" ]
+          }
+        },
+        "required" : [ "note", "outcome" ]
+      },
+      "IncidentContacts" : {
+        "type" : "object",
+        "properties" : {
+          "driver" : {
+            "$ref" : "#/components/schemas/IncidentPerson"
+          },
+          "reporter" : {
+            "$ref" : "#/components/schemas/IncidentPerson"
+          },
+          "trustedContacts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/IncidentPerson"
+            }
+          }
+        },
+        "required" : [ "driver", "reporter", "trustedContacts" ]
+      },
+      "IncidentEntry" : {
+        "type" : "object",
+        "properties" : {
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "by" : {
+            "type" : "string"
+          },
+          "byStaff" : {
+            "type" : "boolean"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "note" : {
+            "type" : [ "string", "null" ]
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "RAISED", "CALLED_AGAIN", "SAFE", "TAKEN", "NOTE", "CLOSED" ]
+          }
+        },
+        "required" : [ "at", "by", "byStaff", "id", "type" ]
+      },
+      "IncidentItem" : {
+        "type" : "object",
+        "properties" : {
+          "closedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "handledBy" : {
+            "type" : [ "string", "null" ]
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "SOS", "ACCIDENT", "HARASSMENT", "UNSAFE_DRIVING", "OTHER" ]
+          },
+          "outcome" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "HELPED", "AUTHORITIES", "FALSE_ALARM", "OTHER" ]
+          },
+          "raisedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "reporterName" : {
+            "type" : "string"
+          },
+          "reporterRole" : {
+            "type" : "string",
+            "enum" : [ "PASSENGER", "DRIVER" ]
+          },
+          "ride" : {
+            "$ref" : "#/components/schemas/AdminRide"
+          },
+          "safeAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "OPEN", "IN_PROGRESS", "CLOSED" ]
+          },
+          "takenAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "id", "kind", "raisedAt", "reporterName", "reporterRole", "ride", "status" ]
+      },
+      "IncidentNote" : {
+        "type" : "object",
+        "properties" : {
+          "note" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "note" ]
+      },
+      "IncidentPerson" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "phone" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "name", "phone" ]
+      },
+      "IncidentSummary" : {
+        "type" : "object",
+        "properties" : {
+          "inProgress" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "oldestOpenAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "open" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "inProgress", "open" ]
+      },
+      "IncidentText" : {
+        "type" : "object",
+        "properties" : {
+          "contactName" : {
+            "type" : [ "string", "null" ]
+          },
+          "sentAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "SENT", "FAILED" ]
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "CONTACT_SOS", "CONTACT_SAFE", "DESK_SOS" ]
+          }
+        },
+        "required" : [ "status", "type" ]
+      },
+      "IncidentTrip" : {
+        "type" : "object",
+        "properties" : {
+          "bookingId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "dropoffAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "fromEn" : {
+            "type" : "string"
+          },
+          "pickupAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "seats" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "HELD", "PENDING_DRIVER_APPROVAL", "CONFIRMED", "BOARDED", "COMPLETED", "NO_SHOW", "CANCELLED", "EXPIRED", "REJECTED" ]
+          },
+          "toEn" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "bookingId", "code", "dropoffAt", "fromEn", "pickupAt", "seats", "status", "toEn" ]
+      },
       "JoinDecision" : {
         "type" : "object",
         "properties" : {
@@ -10169,6 +10955,40 @@
         },
         "required" : [ "daysOfWeek", "destinationPlaceId", "originPlaceId", "windowEnd", "windowStart" ]
       },
+      "NewShareLink" : {
+        "type" : "object",
+        "properties" : {
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "url" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "expiresAt", "id", "url" ]
+      },
+      "NewSos" : {
+        "type" : "object",
+        "properties" : {
+          "location" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/PhonePosition"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "rideId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "rideId" ]
+      },
       "NewStaff" : {
         "type" : "object",
         "properties" : {
@@ -10193,6 +11013,23 @@
           }
         },
         "required" : [ "email", "fullName", "roles" ]
+      },
+      "NewTrustedContact" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "maxLength" : 60,
+            "minLength" : 0
+          },
+          "phone" : {
+            "type" : "string",
+            "description" : "Ethiopian mobile number in any usual form",
+            "maxLength" : 32,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "name", "phone" ]
       },
       "NewVehicle" : {
         "type" : "object",
@@ -10261,6 +11098,18 @@
           }
         },
         "required" : [ "driverId", "reason" ]
+      },
+      "OpenSos" : {
+        "type" : "object",
+        "properties" : {
+          "sos" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/Sos"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        }
       },
       "OperatorType" : {
         "type" : "object",
@@ -10459,6 +11308,48 @@
           }
         },
         "required" : [ "end", "start" ]
+      },
+      "PhoneLocation" : {
+        "type" : "object",
+        "properties" : {
+          "accuracyM" : {
+            "type" : [ "number", "null" ],
+            "format" : "double"
+          },
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "point" : {
+            "$ref" : "#/components/schemas/LatLng"
+          }
+        },
+        "required" : [ "at", "point" ]
+      },
+      "PhonePosition" : {
+        "type" : "object",
+        "properties" : {
+          "accuracyM" : {
+            "type" : [ "number", "null" ],
+            "format" : "double",
+            "description" : "Metres",
+            "maximum" : 100000,
+            "minimum" : 0
+          },
+          "lat" : {
+            "type" : "number",
+            "format" : "double",
+            "maximum" : 90,
+            "minimum" : -90
+          },
+          "lng" : {
+            "type" : "number",
+            "format" : "double",
+            "maximum" : 180,
+            "minimum" : -180
+          }
+        },
+        "required" : [ "lat", "lng" ]
       },
       "PickupZone" : {
         "type" : "object",
@@ -13063,6 +13954,144 @@
         },
         "required" : [ "amount", "evidenceId", "method", "paidOn", "reference" ]
       },
+      "SharedHelp" : {
+        "type" : "object",
+        "properties" : {
+          "calledAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "location" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/LatLng"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "locationAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "safeAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "calledAt" ]
+      },
+      "SharedStop" : {
+        "type" : "object",
+        "properties" : {
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "expectedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "location" : {
+            "$ref" : "#/components/schemas/LatLng"
+          },
+          "nameAm" : {
+            "type" : "string"
+          },
+          "nameEn" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "at", "location", "nameAm", "nameEn" ]
+      },
+      "SharedTrip" : {
+        "type" : "object",
+        "properties" : {
+          "details" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/SharedTripDetails"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "driverSharing" : {
+            "type" : "boolean"
+          },
+          "endedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "help" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/SharedHelp"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "serverTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "WAITING", "ON_BOARD", "ARRIVED", "ENDED" ]
+          }
+        },
+        "required" : [ "driverSharing", "name", "serverTime", "state" ]
+      },
+      "SharedTripDetails" : {
+        "type" : "object",
+        "properties" : {
+          "driverFirstName" : {
+            "type" : "string"
+          },
+          "from" : {
+            "$ref" : "#/components/schemas/SharedStop"
+          },
+          "position" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/LivePosition"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "routeNameAm" : {
+            "type" : "string"
+          },
+          "routeNameEn" : {
+            "type" : "string"
+          },
+          "to" : {
+            "$ref" : "#/components/schemas/SharedStop"
+          },
+          "vehicle" : {
+            "$ref" : "#/components/schemas/SharedVehicle"
+          }
+        },
+        "required" : [ "driverFirstName", "from", "routeNameAm", "routeNameEn", "to", "vehicle" ]
+      },
+      "SharedVehicle" : {
+        "type" : "object",
+        "properties" : {
+          "colourAm" : {
+            "type" : [ "string", "null" ]
+          },
+          "colourEn" : {
+            "type" : [ "string", "null" ]
+          },
+          "make" : {
+            "type" : [ "string", "null" ]
+          },
+          "model" : {
+            "type" : [ "string", "null" ]
+          },
+          "plate" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "plate" ]
+      },
       "SmartSearchRequest" : {
         "type" : "object",
         "properties" : {
@@ -13082,6 +14111,41 @@
           }
         },
         "required" : [ "criteria" ]
+      },
+      "Sos" : {
+        "type" : "object",
+        "properties" : {
+          "closed" : {
+            "type" : "boolean"
+          },
+          "contacts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ToldContact"
+            }
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "raisedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "rideId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "safeAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "seenAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "closed", "contacts", "id", "raisedAt", "rideId" ]
       },
       "StaffLoginRequest" : {
         "type" : "object",
@@ -13323,6 +14387,47 @@
           }
         },
         "required" : [ "accessToken", "accessTokenExpiresAt", "refreshToken", "refreshTokenExpiresAt" ]
+      },
+      "ToldContact" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "SENT", "FAILED" ]
+          }
+        },
+        "required" : [ "name", "status" ]
+      },
+      "TripSharing" : {
+        "type" : "object",
+        "properties" : {
+          "activeLinks" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Links that work now"
+          }
+        },
+        "required" : [ "activeLinks" ]
+      },
+      "TrustedContact" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "phone" : {
+            "type" : "string",
+            "description" : "E.164"
+          }
+        },
+        "required" : [ "id", "name", "phone" ]
       },
       "UnmetAlerts" : {
         "type" : "object",

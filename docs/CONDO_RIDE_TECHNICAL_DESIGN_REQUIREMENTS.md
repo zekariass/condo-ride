@@ -518,6 +518,8 @@ Consumers are idempotent: `platform.processed_events(consumer, event_id)` has a 
 | Push receipts (`push-receipts`) | 5 min | Asks the push provider what became of pushes sent 15 min to 2 h ago: removes dead tokens, starts the SMS fallback |
 | Message purge (`message-purge`) | Daily | Messages older than 12 months, with their deliveries |
 | Ride transitions (`ride-transitions`) | 1 min | Ready to depart, conditional deadline, not operated, warnings about late and overdue rides (§8.1). One transaction per ride with `FOR UPDATE SKIP LOCKED`: a ride somebody holds waits for the next round |
+| SMS of calls for help (`help-texts`) | 10 s | §15.1. Also right after the call |
+| Safety purge (`safety-purge`) | Daily | Share links 30 days after they expired; SMS rows of calls for help, with the contacts' numbers, after 90 days |
 | Leave-now reminders (`leave-reminders`) | 1 min | §16. Bookings that board within the next 3 hours |
 | Reminders for tomorrow (`tomorrow-reminders`) | Daily, 19:00 Addis Ababa | §16. One job in `booking` for passengers, one in `ride` for drivers; one message each |
 | Payment status polling for `PENDING` intents | 1 min with backoff | Covers missed webhooks |
@@ -606,8 +608,21 @@ The full design is in the payments document. Key decisions:
 - **ETA updates:** a new position asks the routing provider for the driving times to the stops ahead, at most every 30 s per ride, outside any transaction. ETA = time of that position + driving time + 60 s for every stop served in between. Without a fresh position it is the plan shifted by the last known delay. Such ETAs, and those from straight lines, are marked `approximate`.
 - **Waiting for passengers:** a driver waits from the arrival, and never before the planned time, for the grace period of the vehicle category (car and minivan 3 minutes, minibus 5).
 - **Fan-out:** STOMP over WebSocket at `/ws`, with an in-memory broker on every instance and Redis pub/sub between them. Messages are sent after the commit; a slow or missing Redis costs messages, never a request.
-- **Who may listen:** a connection signs in with the user's access token in the `CONNECT` frame and is closed when that token expires. Only the exact destinations of API specification §3.12 can be subscribed to. A ride's topics are for its driver and for passengers the booking module confirms; for positions this is checked again every 30 s, because a subscription can outlive a booking. Clients cannot send. Trip-share viewers follow with the share links (later).
+- **Who may listen:** a connection signs in with the user's access token in the `CONNECT` frame and is closed when that token expires. Only the exact destinations of API specification §3.12 can be subscribed to. A ride's topics are for its driver and for passengers the booking module confirms; for positions this is checked again every 30 s, because a subscription can outlive a booking. Clients cannot send. Whoever follows a shared trip on the website polls instead (§15.1).
 - **Fallback:** if the WebSocket connection fails, poll `GET /v1/rides/{id}/live` every 10–15 s. Push notifications carry important state changes. WebSocket delivery is never the source of truth.
+
+### 15.1 Following a trip, and calls for help
+
+`safety` owns both. It reads trips through `booking` (`FollowedTrips`) and rides through `ride`; neither knows of `safety`. Settings: `condoride.safety`. Contracts: API specification §2.1, §2.4, §2.6, §2.7, §2.9.10.
+
+- **Share links:** `<website>/t/<token>` with 256 random bits; only the SHA-256 is stored, so a link cannot be shown again, and making another is cheap (10 per trip). Whoever has the link sees one trip: first names, vehicle with plate, the person's own stops, and the position while they are in the ride. Never a phone number, a surname or another passenger. When the person has got off, the link says only that; it stops working 12 h after the planned end (`link-grace`), or at once when the passenger stops sharing.
+- **The page** (`condo-website` `/t/{token}`) is public and asks the API from the visitor's browser every 15 s, so the address the rate limit sees is the visitor's. Polling and not `/ws`: no second kind of sign-in for one position every few seconds. It sends no referrer, is not indexed or cached, and its title and preview say nothing about the trip, because messaging apps fetch previews.
+- **A call for help** is one row per person and ride (`safety.incidents`), written with the SMS to send in one transaction. Nothing refuses it (API specification §2.6). There is no event: nobody but `safety` acts on it.
+- **Three ways to the safety desk:** a red bar on every page of the console, asked for every 10 s, also in a tab in the background (its title changes), and which says so when it cannot ask; an SMS to `CONDO_SAFETY_DESK_PHONES` (`D-20`); an `ERROR` log line that starts with `SOS:`, with ids only, for monitoring to page on (§24).
+- **SMS to trusted contacts** in the caller's language: name, vehicle, link, police number. `incident_texts` is the outbox: sent right after the commit, then by the job `help-texts` every 10 s, 5 attempts (pauses 10 s, 20 s, 1 min, 2 min). They do not go through `Notifier`: the people have no account, and its daily limits must not apply. Each contact gets a link of their own, made at the moment of sending because only its hash is stored.
+- **Those links** also show the call for help and where the phone was last, and work until the safety desk closes the call, 12 h at most. A link the passenger made shows neither: whoever they sent it to before may not be somebody who should know.
+- **In the app** the call does not depend on the network: calling 991, 907 and 939 comes first and their numbers are built in; the SOS is repeated every 5 s until it is answered. It is kept in memory only: a call that arrived is found again after a restart, one that never got through has to be sent again. The position follows every 10 s while the app is open, until "closed". Missing permission or position never delays the call.
+- **Closing** is for staff only, after somebody took it. "I am safe" tells the contacts, but could also be said under pressure, so the safety desk still checks.
 
 ## 16. Notifications
 
@@ -640,7 +655,7 @@ The full design is in the payments document. Key decisions:
 ## 18. Admin console and public website
 
 - **`condo-admin`:** separate hostname, staff authentication with MFA (TOTP), short sessions, optional IP allowlisting for finance roles. It uses `/admin/v1` endpoints only. Every page that shows personal data logs access.
-- **`condo-website`:** public pages, terms and privacy in Amharic and English, driver recruitment, payment return landing (deep link back to the app), and the trip-share page `/(share)/t/{token}`, which shows the live map, driver first name, vehicle and ETA, and expires at ride end.
+- **`condo-website`:** public pages, terms and privacy in Amharic and English, driver recruitment, payment return landing (deep link back to the app), and the trip-share page `/t/{token}` (§15.1): driver first name, vehicle, stops with expected times, and the position with a link to a map app. Settings: `NEXT_PUBLIC_API_URL` is the API as browsers reach it; the API in turn needs the website's own address in `CONDO_WEBSITE_URL`, for the links it makes and as the only origin that may read `/public/v1` from a browser.
 
 ## 19. Maps, routing and places
 
@@ -692,7 +707,7 @@ The full design is in the payments document. Key decisions:
   - **Object storage** (`platform.storage.ObjectStorage`, S3 adapter, path-style): one private bucket, random keys without personal data. Configure it with `CONDO_S3_ENDPOINT`, `CONDO_S3_PUBLIC_ENDPOINT` (the host phones and browsers reach, used in signed URLs; defaults to the endpoint), `CONDO_S3_REGION` (default `us-east-1`), `CONDO_S3_BUCKET`, `CONDO_S3_ACCESS_KEY` and `CONDO_S3_SECRET_KEY`. The application does not start without endpoint, bucket and keys. Only the `local` profile creates the bucket (`condoride-private` on SeaweedFS).
 - **Retention (proposed, `D-21`):** ride location trails 90 days; KYC documents for the duration of the driver relationship plus the legally required period; financial records for the statutory period (assume 10 years until confirmed); OTP logs 30 days. A daily job (`OtpPurgeJob`) deletes sign-in codes and staff MFA challenges older than 30 days, refresh-token families whose every token expired more than 30 days ago (rotated and revoked tokens of a live family stay for reuse detection), and staff sessions expired more than 30 days ago.
 - **Data subject rights:** export and deletion workflows (deletion = pseudonymisation where financial or legal retention applies).
-- **Consent records** for location sharing, marketing, trusted contacts and terms versions.
+- **Consent records** for location sharing, marketing, trusted contacts and terms versions. Trusted contacts: granted by adding the first one, withdrawn by removing the last. Drivers and other passengers never see them; the safety desk sees the numbers on request, which is audited.
 - **Hosting location [VERIFIED — secondary, REG-08]:** Proclamation 1321/2024 Art. 22 requires locally collected personal data to be stored on a server or data centre in Ethiopia, and cross-border transfers are restricted. **[RECOMMENDATION, D-25]**
   - Host production PostgreSQL, object storage, backups, Redis and the backend in an Ethiopian data centre or a cloud region located in Ethiopia.
   - Keep the architecture cloud-agnostic: containers, PostgreSQL, S3-compatible storage, no proprietary managed services that cannot run locally.
@@ -754,7 +769,7 @@ The full design is in the payments document. Key decisions:
 
 - Correlation ID per request, propagated to events, journals and provider calls.
 - **Dashboards:** API latency and errors; booking conflicts; hold expiries; payment success rate per provider and method; webhook lag; outbox backlog; Quartz misfires; SMS delivery rate; location ingestion rate; reconciliation exceptions; route alert match rate; en-route booking acceptance rate.
-- **Alerts:** payment success rate drop, outbox backlog above threshold, reconciliation mismatch, ledger imbalance (must never happen), stale in-progress rides, SOS events (paged to the safety desk).
+- **Alerts:** payment success rate drop, outbox backlog above threshold, reconciliation mismatch, ledger imbalance (must never happen), stale in-progress rides, calls for help (log lines that start with `SOS:`, paged to the safety desk, §15.1).
 - Logs never contain OTPs, tokens, full phone numbers, ID numbers or payout account numbers.
 
 ## 25. Testing strategy

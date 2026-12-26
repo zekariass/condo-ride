@@ -1,6 +1,6 @@
 /** Pieces of the trips screens (Figma D02a, D03a–h, D13, D14). */
 import type { ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ApiError, NETWORK_ERROR } from '@/api/client';
@@ -13,15 +13,17 @@ export function Sheet({ title, onClose, footer, children }: { title: string; onC
   return (
     <Modal transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={styles.scrim} accessibilityRole="button" accessibilityLabel={m.drive.close} onPress={onClose} />
-      <SafeAreaView edges={['bottom']} style={styles.sheet} accessibilityViewIsModal>
-        <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.sheetBody}>
-          <AppText variant="heading" accessibilityRole="header">
-            {title}
-          </AppText>
-          {children}
-        </ScrollView>
-        {footer ? <View style={styles.sheetFooter}>{footer}</View> : null}
-      </SafeAreaView>
+      <KeyboardAvoidingView pointerEvents="box-none" style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <SafeAreaView edges={['bottom']} style={styles.sheet} accessibilityViewIsModal>
+          <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.sheetBody} keyboardShouldPersistTaps="handled">
+            <AppText variant="heading" accessibilityRole="header">
+              {title}
+            </AppText>
+            {children}
+          </ScrollView>
+          {footer ? <View style={styles.sheetFooter}>{footer}</View> : null}
+        </SafeAreaView>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

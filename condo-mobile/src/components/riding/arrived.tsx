@@ -8,6 +8,7 @@ import type { Booking, RatingTag } from '@/api/booking-types';
 import { bookingApi, bookingChanged, useUserId } from '@/api/bookings';
 import { Labelled, Notice } from '@/components/driver/parts';
 import { StepScreen } from '@/components/driver/step-screen';
+import { EmergencyTile, SosBanner } from '@/components/safety/parts';
 import { Divider, KeyValue } from '@/components/trips/parts';
 import { AppText, Avatar, Button, Card, Icon } from '@/components/ui';
 import { driverErrorMessage } from '@/driver/texts';
@@ -17,6 +18,7 @@ import { formatDate, formatMoney, formatTime } from '@/lib/format';
 import { toParam } from '@/riding/params';
 import { MAX_COMMENT, MAX_TAGS, rateRide, ratingOf, tagsFor, toggleTag, type RatingAttempt } from '@/riding/rating';
 import { seatsText } from '@/riding/texts';
+import { serverNow } from '@/running/clock';
 import { colors, fontFamily, radius, spacing, touchTarget, typography } from '@/theme/tokens';
 import { useDevParams } from '@/trips/dev-params';
 import { nameOf } from '@/trips/texts';
@@ -34,6 +36,7 @@ export function Arrived({ booking, stale, refreshControl }: { booking: Booking; 
   const rating = stars === null && !!booking.canRate;
   return (
     <StepScreen title={rating ? m.rate.arrived : m.riding.rideTitle} refreshControl={refreshControl}>
+      <SosBanner rideId={booking.ride.id} />
       {stale ? <Notice tone="warning" icon="wifiOff" body={m.common.offline} /> : null}
       <AppText variant="body" color={colors.gray}>
         {`${nameOf(booking.dropoff, language)} · ${formatTime(booking.droppedOffAt ?? booking.dropoff.at, i18n)}`}
@@ -58,9 +61,15 @@ export function Arrived({ booking, stale, refreshControl }: { booking: Booking; 
         label={m.rate.again}
         onPress={() => router.push({ pathname: '/riding/results', params: { search: toParam(sameTrip(booking, new Date(), 3)) } })}
       />
+      {justOver(booking) ? <EmergencyTile rideId={booking.ride.id} /> : null}
     </StepScreen>
   );
 }
+
+const HELP_MS = 3 * 3_600_000;
+
+/** Trouble does not always end with the ride. */
+const justOver = (booking: Booking) => serverNow() - Date.parse(booking.droppedOffAt ?? booking.dropoff.at) < HELP_MS;
 
 function RateCard({ booking, onRated, onClosed }: { booking: Booking; onRated: (stars: number) => void; onClosed: () => void }) {
   const { m, language } = useI18n();

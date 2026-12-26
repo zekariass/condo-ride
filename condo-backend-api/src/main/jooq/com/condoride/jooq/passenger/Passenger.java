@@ -6,6 +6,7 @@ package com.condoride.jooq.passenger;
 
 import com.condoride.jooq.DefaultCatalog;
 import com.condoride.jooq.passenger.tables.SavedRoutes;
+import com.condoride.jooq.passenger.tables.TrustedContacts;
 
 import java.util.Arrays;
 import java.util.List;
@@ -35,6 +36,11 @@ public class Passenger extends SchemaImpl {
     public final SavedRoutes SAVED_ROUTES = SavedRoutes.SAVED_ROUTES;
 
     /**
+     * The table <code>passenger.trusted_contacts</code>.
+     */
+    public final TrustedContacts TRUSTED_CONTACTS = TrustedContacts.TRUSTED_CONTACTS;
+
+    /**
      * No further instances allowed
      */
     private Passenger() {
@@ -50,7 +56,8 @@ public class Passenger extends SchemaImpl {
     @Override
     public final List<Table<?>> getTables() {
         return Arrays.asList(
-            SavedRoutes.SAVED_ROUTES
+            SavedRoutes.SAVED_ROUTES,
+            TrustedContacts.TRUSTED_CONTACTS
         );
     }
 }

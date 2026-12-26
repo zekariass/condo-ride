@@ -45,6 +45,8 @@ const ICONS = {
   directions: { ios: 'arrow.triangle.turn.up.right.diamond', android: 'directions', web: 'directions' },
   star: { ios: 'star', android: 'star', web: 'star' },
   starFull: { ios: 'star.fill', android: 'star', web: 'star' },
+  phone: { ios: 'phone', android: 'call', web: 'call' },
+  share: { ios: 'square.and.arrow.up', android: 'share', web: 'share' },
   live: { ios: 'dot.radiowaves.left.and.right', android: 'sensors', web: 'sensors' },
   hourglass: { ios: 'hourglass', android: 'hourglass_top', web: 'hourglass_top' },
   logout: { ios: 'rectangle.portrait.and.arrow.right', android: 'logout', web: 'logout' },

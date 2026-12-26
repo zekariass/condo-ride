@@ -28,7 +28,8 @@ public final class LiveViews {
 	public record LivePosition(double lat, double lng, @Schema(types = { "integer", "null" }) Integer headingDeg,
 			Instant recordedAt, boolean stale) {
 
-		static LivePosition of(RideRuns.Position position) {
+		/** {@code null} for {@code null}. */
+		public static LivePosition of(RideRuns.Position position) {
 			return position == null ? null : new LivePosition(position.lat(), position.lng(), position.headingDeg(),
 					position.recordedAt(), position.stale());
 		}

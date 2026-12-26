@@ -13,6 +13,7 @@ import { JoinRequestPanel, useRequests, type Decided } from '@/components/runnin
 import { ManifestList } from '@/components/running/manifest';
 import { LocationNotice, Problems, SyncNotice, useKeep } from '@/components/running/parts';
 import { Summary } from '@/components/running/summary';
+import { EmergencyTile, SosBanner } from '@/components/safety/parts';
 import { DriverSeats, LoadFailed, Sheet } from '@/components/trips/parts';
 import { AppText, Button, EmptyState } from '@/components/ui';
 import { interpolate, useI18n } from '@/i18n/i18n';
@@ -179,6 +180,7 @@ function Run({ view, actions, refreshControl }: {
   return (
     <StepScreen title={phase === 'ahead' ? m.run.manifest : phase === 'driving' ? m.trips.statusInProgress : m.trips.trip} subtitle={subtitle} footer={footer} refreshControl={refreshControl}>
       {running ? <KeepAwake /> : null}
+      <SosBanner rideId={ride.id} />
       <SyncNotice />
       {phase === 'over' ? null : <Problems view={view} actions={actions} />}
       {decided ? <DecidedNotice {...decided} /> : null}
@@ -189,6 +191,7 @@ function Run({ view, actions, refreshControl }: {
       {phase === 'ahead' ? <Notice icon="location" body={m.run.readyNote} /> : null}
       {running ? <LocationNotice rideId={ride.id} /> : null}
       {view.status === 'IN_PROGRESS' || phase === 'atStop' ? <Button variant="ghost" icon="people" label={m.run.manifest} onPress={() => setShowList(true)} /> : null}
+      {running ? <EmergencyTile rideId={ride.id} /> : null}
 
       {showList ? (
         <Sheet title={m.run.manifest} onClose={() => setShowList(false)} footer={<Button variant="soft" label={m.run.back} onPress={() => setShowList(false)} />}>

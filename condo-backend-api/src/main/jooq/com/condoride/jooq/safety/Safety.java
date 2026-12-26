@@ -5,7 +5,11 @@ package com.condoride.jooq.safety;
 
 
 import com.condoride.jooq.DefaultCatalog;
+import com.condoride.jooq.safety.tables.IncidentEntries;
+import com.condoride.jooq.safety.tables.IncidentTexts;
+import com.condoride.jooq.safety.tables.Incidents;
 import com.condoride.jooq.safety.tables.Ratings;
+import com.condoride.jooq.safety.tables.TripShareLinks;
 
 import java.util.Arrays;
 import java.util.List;
@@ -30,9 +34,29 @@ public class Safety extends SchemaImpl {
     public static final Safety SAFETY = new Safety();
 
     /**
+     * The table <code>safety.incident_entries</code>.
+     */
+    public final IncidentEntries INCIDENT_ENTRIES = IncidentEntries.INCIDENT_ENTRIES;
+
+    /**
+     * The table <code>safety.incident_texts</code>.
+     */
+    public final IncidentTexts INCIDENT_TEXTS = IncidentTexts.INCIDENT_TEXTS;
+
+    /**
+     * The table <code>safety.incidents</code>.
+     */
+    public final Incidents INCIDENTS = Incidents.INCIDENTS;
+
+    /**
      * The table <code>safety.ratings</code>.
      */
     public final Ratings RATINGS = Ratings.RATINGS;
+
+    /**
+     * The table <code>safety.trip_share_links</code>.
+     */
+    public final TripShareLinks TRIP_SHARE_LINKS = TripShareLinks.TRIP_SHARE_LINKS;
 
     /**
      * No further instances allowed
@@ -50,7 +74,11 @@ public class Safety extends SchemaImpl {
     @Override
     public final List<Table<?>> getTables() {
         return Arrays.asList(
-            Ratings.RATINGS
+            IncidentEntries.INCIDENT_ENTRIES,
+            IncidentTexts.INCIDENT_TEXTS,
+            Incidents.INCIDENTS,
+            Ratings.RATINGS,
+            TripShareLinks.TRIP_SHARE_LINKS
         );
     }
 }

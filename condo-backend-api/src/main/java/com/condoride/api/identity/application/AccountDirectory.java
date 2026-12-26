@@ -3,12 +3,16 @@ package com.condoride.api.identity.application;
 import java.time.Clock;
 import java.util.Collection;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import com.condoride.api.identity.domain.PhoneNumbers;
 import com.condoride.api.identity.infrastructure.AccountDirectoryStore;
+import com.condoride.api.identity.infrastructure.ConsentStore;
 import com.condoride.api.platform.logging.Redact;
 
 import org.springframework.stereotype.Service;
@@ -21,21 +25,50 @@ public class AccountDirectory {
 
 	static final int MIN_PHONE_DIGITS = 4;
 
+	private static final String TRUSTED_CONTACT_SHARING = "TRUSTED_CONTACT_SHARING";
+
 	/** 0911234567 */
 	private static final int NATIONAL_DIGITS = 10;
 
 	private final AccountDirectoryStore store;
 
+	private final ConsentStore consents;
+
 	private final Clock clock;
 
-	AccountDirectory(AccountDirectoryStore store, Clock clock) {
+	AccountDirectory(AccountDirectoryStore store, ConsentStore consents, Clock clock) {
 		this.store = store;
+		this.consents = consents;
 		this.clock = clock;
 	}
 
 	/** Contacts by user id; unknown ids are left out. */
 	public Map<UUID, Contact> contacts(Collection<UUID> userIds) {
 		return store.users(userIds, row -> new Contact(row.firstName(), row.lastName(), Redact.phone(row.phoneE164())));
+	}
+
+	/**
+	 * Like {@link #contacts}, with the full phone number: for a message to somebody the user chose, and for the safety
+	 * desk. Whoever shows it to staff records that in the audit log.
+	 */
+	public Map<UUID, Reachable> reachable(Collection<UUID> userIds) {
+		return store.users(userIds, row -> new Reachable(row.firstName(), row.lastName(), row.phoneE164()));
+	}
+
+	/** E.164 of an Ethiopian mobile number typed in any usual form; empty for anything else. */
+	public Optional<String> mobileNumber(String typed) {
+		return PhoneNumbers.normalise(typed);
+	}
+
+	/** The user agreed that the people they chose are told where they are when they call for help. */
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void trustedContactSharing(UUID userId, String documentVersion) {
+		consents.grant(userId, TRUSTED_CONTACT_SHARING, documentVersion, clock.instant());
+	}
+
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void withdrawTrustedContactSharing(UUID userId) {
+		consents.withdraw(userId, TRUSTED_CONTACT_SHARING, clock.instant());
 	}
 
 	/** The account with this phone number, typed in any usual Ethiopian form. */
@@ -72,6 +105,21 @@ public class AccountDirectory {
 	}
 
 	public record Contact(String firstName, String lastName, String phoneMasked) {
+	}
+
+	/** Never print the phone number. */
+	public record Reachable(String firstName, String lastName, String phoneE164) {
+
+		/** Empty when the account has no name yet. */
+		public String fullName() {
+			return Stream.of(firstName, lastName).filter(Objects::nonNull).collect(Collectors.joining(" "));
+		}
+
+		@Override
+		public String toString() {
+			return "Reachable[]";
+		}
+
 	}
 
 }
