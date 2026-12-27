@@ -35,6 +35,7 @@ import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -92,7 +93,7 @@ public class RecurringScheduleLocations extends TableImpl<RecurringScheduleLocat
     }
 
     private RecurringScheduleLocations(Name alias, Table<RecurringScheduleLocationsRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("ride"), DSL.comment(""), () -> Ride.RIDE) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -147,7 +148,7 @@ public class RecurringScheduleLocations extends TableImpl<RecurringScheduleLocat
 
         @Override
         public RecurringScheduleLocationsPath as(Table<?> alias) {
-            return new RecurringScheduleLocationsPath(alias.getQualifiedName(), this);
+            return new RecurringScheduleLocationsPath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -211,7 +212,7 @@ public class RecurringScheduleLocations extends TableImpl<RecurringScheduleLocat
 
     @Override
     public RecurringScheduleLocations as(Table<?> alias) {
-        return new RecurringScheduleLocations(alias.getQualifiedName(), this);
+        return new RecurringScheduleLocations(alias.getUnqualifiedName(), this);
     }
 
     /**

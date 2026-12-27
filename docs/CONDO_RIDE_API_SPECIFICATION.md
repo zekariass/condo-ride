@@ -75,6 +75,7 @@ Every state-changing endpoint marked **(I)** requires the `Idempotency-Key: <uui
 
 - Mutable resources return an `ETag` (version), except `GET /v1/me` (§2.1). Updates that edit an aggregate send `If-Match`; a stale version returns `412`. `If-Match` follows RFC 9110: `*` matches any version, a comma-separated list matches if any entry matches, and the comparison is strong, so a weak tag (`W/"3"`) never matches. A malformed header is `412` too.
 - Rate limits return `429` with `Retry-After` (seconds left in the window, rounded up). Limits are per user, device and IP; the values are in configuration. IP limits count per IPv4 address or per IPv6 /64. Behind a load balancer the client address comes from `X-Forwarded-For` only when the connection comes from a proxy listed in `condoride.network.trusted-proxies` (`CONDO_TRUSTED_PROXIES`); otherwise the header is ignored.
+- When the server has more requests than it can serve, a request that finds no database connection within 5 seconds (`CONDO_DB_WAIT_MS`) returns `503 SERVICE_UNAVAILABLE` with `Retry-After: 5`. Nothing was done, and an `Idempotency-Key` can be used again. Sign-in codes, code checks and staff login also return `503` while their limits cannot be counted.
 
 ## 2. Endpoint catalogue (MVP unless marked)
 
@@ -1174,7 +1175,7 @@ STOMP 1.2 over WebSocket at `/ws`, text frames. The `CONNECT` frame carries `Aut
 
 - WebSocket messages are hints and can be lost: refetch the REST resource (`GET /v1/rides/{id}/live`) for the authoritative state, also after connecting again.
 - The server authorises every `SUBSCRIBE`. Wildcards, other destinations and every frame other than `CONNECT`, `SUBSCRIBE`, `UNSUBSCRIBE` and `DISCONNECT` are refused. Clients cannot send.
-- A refusal is an `ERROR` frame whose `message` header and body are a code (`UNAUTHENTICATED`, `FORBIDDEN`, `MALFORMED_REQUEST`, `INTERNAL_ERROR`), and the connection is closed. Close code `4401`: the access token has expired; refresh it and connect again.
+- A refusal is an `ERROR` frame whose `message` header and body are a code (`UNAUTHENTICATED`, `FORBIDDEN`, `MALFORMED_REQUEST`, `INTERNAL_ERROR`), and the connection is closed with code `1002` and the same code as its reason. The frame can be missing when the server was still sending something else, so clients read the reason of the closing. Close code `4401`: the access token has expired; refresh it and connect again.
 - A passenger who may no longer follow the ride stops receiving positions within 30 seconds, without a message.
 - Whoever follows a shared trip on the website polls §2.7 instead.
 

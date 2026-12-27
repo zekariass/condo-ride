@@ -33,6 +33,7 @@ import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -88,7 +89,7 @@ public class BookingTravellers extends TableImpl<BookingTravellersRecord> {
     }
 
     private BookingTravellers(Name alias, Table<BookingTravellersRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("booking"), DSL.comment(""), () -> Booking.BOOKING) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -141,7 +142,7 @@ public class BookingTravellers extends TableImpl<BookingTravellersRecord> {
 
         @Override
         public BookingTravellersPath as(Table<?> alias) {
-            return new BookingTravellersPath(alias.getQualifiedName(), this);
+            return new BookingTravellersPath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -184,7 +185,7 @@ public class BookingTravellers extends TableImpl<BookingTravellersRecord> {
 
     @Override
     public BookingTravellers as(Table<?> alias) {
-        return new BookingTravellers(alias.getQualifiedName(), this);
+        return new BookingTravellers(alias.getUnqualifiedName(), this);
     }
 
     /**

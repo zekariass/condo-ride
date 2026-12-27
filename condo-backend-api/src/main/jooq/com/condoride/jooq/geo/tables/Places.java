@@ -54,6 +54,7 @@ import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.DefaultDataType;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 import org.locationtech.jts.geom.Geometry;
@@ -160,7 +161,7 @@ public class Places extends TableImpl<PlacesRecord> {
     }
 
     private Places(Name alias, Table<PlacesRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("geo"), DSL.comment(""), () -> Geo.GEO) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -213,7 +214,7 @@ public class Places extends TableImpl<PlacesRecord> {
 
         @Override
         public PlacesPath as(Table<?> alias) {
-            return new PlacesPath(alias.getQualifiedName(), this);
+            return new PlacesPath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -512,7 +513,7 @@ public class Places extends TableImpl<PlacesRecord> {
 
     @Override
     public Places as(Table<?> alias) {
-        return new Places(alias.getQualifiedName(), this);
+        return new Places(alias.getUnqualifiedName(), this);
     }
 
     /**

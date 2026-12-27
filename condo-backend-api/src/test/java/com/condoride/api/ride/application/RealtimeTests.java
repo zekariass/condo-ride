@@ -311,6 +311,8 @@ class RealtimeTests extends RunningRideTest {
 
 		private final StringBuilder partial = new StringBuilder();
 
+		private volatile String reason;
+
 		private final HttpClient http = HttpClient.newHttpClient();
 
 		private final WebSocket socket;
@@ -362,11 +364,18 @@ class RealtimeTests extends RunningRideTest {
 			return frame;
 		}
 
-		/** An ERROR frame with nothing but the code, and the connection is closed. */
+		/**
+		 * The connection is closed with the code as its reason. The ERROR frame before it, with nothing but the code, can
+		 * be lost when the server is still busy sending.
+		 */
 		void refused(String code) throws Exception {
-			String frame = next(10_000);
-			assertThat(frame).isNotNull().startsWith("ERROR").contains("message:" + code).endsWith(code);
 			ended();
+			assertThat(reason).isEqualTo(code);
+			String frame = frames.poll();
+			if (frame != null) {
+				assertThat(frame).startsWith("ERROR").contains("message:" + code).endsWith(code);
+			}
+			assertThat(frames).isEmpty();
 		}
 
 		void ended() throws Exception {
@@ -389,6 +398,7 @@ class RealtimeTests extends RunningRideTest {
 
 		@Override
 		public CompletionStage<?> onClose(WebSocket webSocket, int statusCode, String reason) {
+			this.reason = reason;
 			closed.complete(statusCode);
 			return null;
 		}

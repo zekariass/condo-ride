@@ -49,6 +49,7 @@ import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -154,7 +155,7 @@ public class DriverProfiles extends TableImpl<DriverProfilesRecord> {
     }
 
     private DriverProfiles(Name alias, Table<DriverProfilesRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("driver"), DSL.comment(""), () -> Driver.DRIVER) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -207,7 +208,7 @@ public class DriverProfiles extends TableImpl<DriverProfilesRecord> {
 
         @Override
         public DriverProfilesPath as(Table<?> alias) {
-            return new DriverProfilesPath(alias.getQualifiedName(), this);
+            return new DriverProfilesPath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -425,7 +426,7 @@ public class DriverProfiles extends TableImpl<DriverProfilesRecord> {
 
     @Override
     public DriverProfiles as(Table<?> alias) {
-        return new DriverProfiles(alias.getQualifiedName(), this);
+        return new DriverProfiles(alias.getUnqualifiedName(), this);
     }
 
     /**

@@ -39,6 +39,7 @@ import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -144,7 +145,7 @@ public class ApprovalRequests extends TableImpl<ApprovalRequestsRecord> {
     }
 
     private ApprovalRequests(Name alias, Table<ApprovalRequestsRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("admin"), DSL.comment(""), () -> Admin.ADMIN) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -197,7 +198,7 @@ public class ApprovalRequests extends TableImpl<ApprovalRequestsRecord> {
 
         @Override
         public ApprovalRequestsPath as(Table<?> alias) {
-            return new ApprovalRequestsPath(alias.getQualifiedName(), this);
+            return new ApprovalRequestsPath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -283,7 +284,7 @@ public class ApprovalRequests extends TableImpl<ApprovalRequestsRecord> {
 
     @Override
     public ApprovalRequests as(Table<?> alias) {
-        return new ApprovalRequests(alias.getQualifiedName(), this);
+        return new ApprovalRequests(alias.getUnqualifiedName(), this);
     }
 
     /**

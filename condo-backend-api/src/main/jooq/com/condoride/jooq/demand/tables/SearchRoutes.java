@@ -39,6 +39,7 @@ import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -99,7 +100,7 @@ public class SearchRoutes extends TableImpl<SearchRoutesRecord> {
     }
 
     private SearchRoutes(Name alias, Table<SearchRoutesRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("demand"), DSL.comment(""), () -> Demand.DEMAND) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -152,7 +153,7 @@ public class SearchRoutes extends TableImpl<SearchRoutesRecord> {
 
         @Override
         public SearchRoutesPath as(Table<?> alias) {
-            return new SearchRoutesPath(alias.getQualifiedName(), this);
+            return new SearchRoutesPath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -233,7 +234,7 @@ public class SearchRoutes extends TableImpl<SearchRoutesRecord> {
 
     @Override
     public SearchRoutes as(Table<?> alias) {
-        return new SearchRoutes(alias.getQualifiedName(), this);
+        return new SearchRoutes(alias.getUnqualifiedName(), this);
     }
 
     /**

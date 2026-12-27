@@ -239,4 +239,13 @@ public final class RideFixtures {
 		}
 	}
 
+
+	/** A copied ride needs its stops and segments too: the tests share a database, and other code relies on them. */
+	public static void copyPath(DSLContext db, UUID from, UUID to) {
+		for (String table : List.of("ride_stops", "ride_segments")) {
+			db.execute("INSERT INTO ride." + table + " SELECT (jsonb_populate_record(t, jsonb_build_object('ride_id', "
+					+ "?::text))).* FROM ride." + table + " t WHERE ride_id = ?", to.toString(), from);
+		}
+	}
+
 }

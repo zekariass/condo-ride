@@ -50,6 +50,11 @@ final class SettlementFixtures {
 		return fixtures.driver();
 	}
 
+	/** The checks look at every completed ride; other tests complete some that nobody settles. */
+	void onlyRidesFromNowOn() {
+		db.execute("UPDATE settlement.settled_since SET at = now()");
+	}
+
 	/** Completed, but not settled. */
 	UUID ride(UUID driverId, Instant completedAt) {
 		UUID id = UUID.randomUUID();
@@ -57,6 +62,7 @@ final class SettlementFixtures {
 				+ "?::text, 'status', 'COMPLETED', 'started_at', ?::text, 'completed_at', ?::text))).* "
 				+ "FROM ride.rides r WHERE id = ?", id.toString(), driverId.toString(),
 				completedAt.minus(40, ChronoUnit.MINUTES).toString(), completedAt.toString(), template.id());
+		RideFixtures.copyPath(db, template.id(), id);
 		return id;
 	}
 

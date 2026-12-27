@@ -7,6 +7,12 @@ import java.time.Duration;
 import java.util.HexFormat;
 import java.util.List;
 
+import com.condoride.api.platform.web.problem.ApiException;
+import com.condoride.api.platform.web.problem.ErrorCode;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Component;
@@ -18,6 +24,8 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class RateLimiter {
+
+	private static final Logger log = LoggerFactory.getLogger(RateLimiter.class);
 
 	private static final String PREFIX = "rl:";
 
@@ -48,8 +56,32 @@ public class RateLimiter {
 	/**
 	 * Counts one hit for {@code key} and throws {@link RateLimitedException} once more than {@code limit} hits
 	 * fall in the current window. {@code Retry-After} is the time left in the window, rounded up to whole seconds.
+	 * While Redis does not answer, everybody may go on: a ride matters more than the count.
 	 */
 	public void hit(String key, Limit limit) {
+		try {
+			count(key, limit);
+		}
+		catch (DataAccessException ex) {
+			log.warn("Not counted for a rate limit: Redis failed ({})", ex.getClass().getSimpleName());
+		}
+	}
+
+	/**
+	 * Like {@link #hit}, where the limit is the protection (guessing codes and passwords, sending SMS to strangers):
+	 * while Redis does not answer, nobody may go on.
+	 */
+	public void hitOrRefuse(String key, Limit limit) {
+		try {
+			count(key, limit);
+		}
+		catch (DataAccessException ex) {
+			log.error("Refused, because it cannot be counted: Redis failed ({})", ex.getClass().getSimpleName());
+			throw new ApiException(ErrorCode.SERVICE_UNAVAILABLE);
+		}
+	}
+
+	private void count(String key, Limit limit) {
 		List<?> result = redis.execute(HIT, List.of(PREFIX + key), Long.toString(limit.window().toMillis()));
 		long count = ((Number) result.get(0)).longValue();
 		if (count > limit.max()) {
@@ -61,7 +93,12 @@ public class RateLimiter {
 
 	/** Removes a counter, for example the resend cooldown after a code could not be sent. */
 	public void reset(String key) {
-		redis.delete(PREFIX + key);
+		try {
+			redis.delete(PREFIX + key);
+		}
+		catch (DataAccessException ex) {
+			log.warn("A rate limit was not reset: Redis failed ({})", ex.getClass().getSimpleName());
+		}
 	}
 
 	/**

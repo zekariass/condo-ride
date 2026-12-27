@@ -61,6 +61,7 @@ class FinanceChecksTests {
 	void setUp() throws Exception {
 		fixtures = new SettlementFixtures(mvc, db, tokens, tx, settlement);
 		driver = fixtures.driver().id();
+		fixtures.onlyRidesFromNowOn();
 		// Other tests write positions by hand.
 		checks.run();
 		assertThat(found()).isEmpty();

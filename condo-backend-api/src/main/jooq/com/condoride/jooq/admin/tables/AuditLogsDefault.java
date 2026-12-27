@@ -36,6 +36,7 @@ import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.DefaultDataType;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -131,7 +132,7 @@ public class AuditLogsDefault extends TableImpl<AuditLogsDefaultRecord> {
     }
 
     private AuditLogsDefault(Name alias, Table<AuditLogsDefaultRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("admin"), DSL.comment(""), () -> Admin.ADMIN) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -195,7 +196,7 @@ public class AuditLogsDefault extends TableImpl<AuditLogsDefaultRecord> {
 
     @Override
     public AuditLogsDefault as(Table<?> alias) {
-        return new AuditLogsDefault(alias.getQualifiedName(), this);
+        return new AuditLogsDefault(alias.getUnqualifiedName(), this);
     }
 
     /**

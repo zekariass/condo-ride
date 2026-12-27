@@ -624,6 +624,7 @@ CREATE INDEX ON ride.rides (route_version_id, status);
 CREATE INDEX ON ride.rides (vehicle_id, departure_at) WHERE status IN ('PUBLISHED','READY_TO_DEPART','IN_PROGRESS');
 CREATE INDEX rides_departure_idx ON ride.rides (departure_at, id);         -- lists for operations
 CREATE INDEX rides_running_idx ON ride.rides (arrival_at) WHERE status = 'IN_PROGRESS';
+CREATE INDEX rides_driver_completed_idx ON ride.rides (driver_id, departure_at) INCLUDE (started_at) WHERE status = 'COMPLETED';   -- punctuality in search and ride details (V32)
 -- seats_total <= vehicle approved capacity, and no overlap of a driver's or a vehicle's rides, are enforced by the
 -- application service with the driver and vehicle rows locked (technical design §8.1).
 -- ETAs are computed when they are read, from ride_positions; they are not stored on the ride.

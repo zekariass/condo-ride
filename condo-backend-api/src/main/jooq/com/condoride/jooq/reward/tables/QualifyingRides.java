@@ -37,6 +37,7 @@ import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -97,7 +98,7 @@ public class QualifyingRides extends TableImpl<QualifyingRidesRecord> {
     }
 
     private QualifyingRides(Name alias, Table<QualifyingRidesRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("reward"), DSL.comment(""), () -> Reward.REWARD) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -150,7 +151,7 @@ public class QualifyingRides extends TableImpl<QualifyingRidesRecord> {
 
         @Override
         public QualifyingRidesPath as(Table<?> alias) {
-            return new QualifyingRidesPath(alias.getQualifiedName(), this);
+            return new QualifyingRidesPath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -225,7 +226,7 @@ public class QualifyingRides extends TableImpl<QualifyingRidesRecord> {
 
     @Override
     public QualifyingRides as(Table<?> alias) {
-        return new QualifyingRides(alias.getQualifiedName(), this);
+        return new QualifyingRides(alias.getUnqualifiedName(), this);
     }
 
     /**

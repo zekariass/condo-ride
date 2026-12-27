@@ -40,6 +40,7 @@ import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.DefaultDataType;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 import org.locationtech.jts.geom.Geometry;
@@ -101,7 +102,7 @@ public class PickupZones extends TableImpl<PickupZonesRecord> {
     }
 
     private PickupZones(Name alias, Table<PickupZonesRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("geo"), DSL.comment(""), () -> Geo.GEO) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -154,7 +155,7 @@ public class PickupZones extends TableImpl<PickupZonesRecord> {
 
         @Override
         public PickupZonesPath as(Table<?> alias) {
-            return new PickupZonesPath(alias.getQualifiedName(), this);
+            return new PickupZonesPath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -230,7 +231,7 @@ public class PickupZones extends TableImpl<PickupZonesRecord> {
 
     @Override
     public PickupZones as(Table<?> alias) {
-        return new PickupZones(alias.getQualifiedName(), this);
+        return new PickupZones(alias.getUnqualifiedName(), this);
     }
 
     /**

@@ -34,6 +34,7 @@ import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -79,7 +80,7 @@ public class ReferralCodes extends TableImpl<ReferralCodesRecord> {
     }
 
     private ReferralCodes(Name alias, Table<ReferralCodesRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("reward"), DSL.comment(""), () -> Reward.REWARD) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -132,7 +133,7 @@ public class ReferralCodes extends TableImpl<ReferralCodesRecord> {
 
         @Override
         public ReferralCodesPath as(Table<?> alias) {
-            return new ReferralCodesPath(alias.getQualifiedName(), this);
+            return new ReferralCodesPath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -180,7 +181,7 @@ public class ReferralCodes extends TableImpl<ReferralCodesRecord> {
 
     @Override
     public ReferralCodes as(Table<?> alias) {
-        return new ReferralCodes(alias.getQualifiedName(), this);
+        return new ReferralCodes(alias.getUnqualifiedName(), this);
     }
 
     /**

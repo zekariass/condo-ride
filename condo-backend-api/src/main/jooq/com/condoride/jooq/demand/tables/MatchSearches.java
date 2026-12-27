@@ -40,6 +40,7 @@ import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -115,7 +116,7 @@ public class MatchSearches extends TableImpl<MatchSearchesRecord> {
     }
 
     private MatchSearches(Name alias, Table<MatchSearchesRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("demand"), DSL.comment(""), () -> Demand.DEMAND) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -168,7 +169,7 @@ public class MatchSearches extends TableImpl<MatchSearchesRecord> {
 
         @Override
         public MatchSearchesPath as(Table<?> alias) {
-            return new MatchSearchesPath(alias.getQualifiedName(), this);
+            return new MatchSearchesPath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -245,7 +246,7 @@ public class MatchSearches extends TableImpl<MatchSearchesRecord> {
 
     @Override
     public MatchSearches as(Table<?> alias) {
-        return new MatchSearches(alias.getQualifiedName(), this);
+        return new MatchSearches(alias.getUnqualifiedName(), this);
     }
 
     /**

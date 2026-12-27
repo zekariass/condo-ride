@@ -5,7 +5,7 @@
 	<parent>
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
-		<version>4.2.0</version>
+		<version>4.2.1</version>
 		<relativePath/> <!-- lookup parent from repository -->
 	</parent>
 	<groupId>com.condoride</groupId>
@@ -253,6 +253,8 @@
 				<configuration>
 					<!-- Mockito attaches its agent at runtime; allow it explicitly (JEP 451). -->
 					<argLine>-XX:+EnableDynamicAgentLoading -Xshare:off</argLine>
+					<!-- The order of the file system differs between machines; the classes share one database. -->
+					<runOrder>alphabetical</runOrder>
 				</configuration>
 			</plugin>
 			<!-- jOOQ classes are generated from the migrated schema and checked in (src/main/jooq). -->

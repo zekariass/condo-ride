@@ -87,8 +87,8 @@ public class StaffSignIn {
 	/** {@code POST /admin/v1/auth/login}. */
 	public MfaChallenge login(String email, String password, String ip) {
 		var limits = properties.rateLimits();
-		rateLimiter.hit("staff:login:email:" + keys.email(email), limits.loginPerEmail());
-		rateLimiter.hit("staff:login:ip:" + keys.ip(ip), limits.loginPerIp());
+		rateLimiter.hitOrRefuse("staff:login:email:" + keys.email(email), limits.loginPerEmail());
+		rateLimiter.hitOrRefuse("staff:login:ip:" + keys.ip(ip), limits.loginPerIp());
 
 		StaffUser user = staff.findByEmail(email.strip()).orElse(null);
 		if (user == null) {
@@ -125,7 +125,7 @@ public class StaffSignIn {
 
 	/** {@code POST /admin/v1/auth/mfa/enrol}: a new secret for an account without MFA. Calling it again replaces it. */
 	public MfaEnrolment startEnrolment(String mfaToken, String ip) {
-		rateLimiter.hit("staff:mfa:ip:" + keys.ip(ip), properties.rateLimits().mfaPerIp());
+		rateLimiter.hitOrRefuse("staff:mfa:ip:" + keys.ip(ip), properties.rateLimits().mfaPerIp());
 		Instant now = clock.instant();
 		Outcome<MfaEnrolment> outcome = tx.execute(status -> withChallenge(mfaToken, now, (challenge, user) -> {
 			if (user.mfaEnrolled()) {
@@ -141,7 +141,7 @@ public class StaffSignIn {
 
 	/** {@code POST /admin/v1/auth/mfa/enrol/confirm}: the first code proves the app holds the secret. */
 	public SignedIn confirmEnrolment(String mfaToken, String code, String ip, String userAgent) {
-		rateLimiter.hit("staff:mfa:ip:" + keys.ip(ip), properties.rateLimits().mfaPerIp());
+		rateLimiter.hitOrRefuse("staff:mfa:ip:" + keys.ip(ip), properties.rateLimits().mfaPerIp());
 		Instant now = clock.instant();
 		Outcome<SignedIn> outcome = tx.execute(status -> withChallenge(mfaToken, now, (challenge, user) -> {
 			if (user.mfaEnrolled()) {
@@ -166,7 +166,7 @@ public class StaffSignIn {
 
 	/** {@code POST /admin/v1/auth/mfa/verify}. */
 	public SignedIn verify(String mfaToken, String code, String ip, String userAgent) {
-		rateLimiter.hit("staff:mfa:ip:" + keys.ip(ip), properties.rateLimits().mfaPerIp());
+		rateLimiter.hitOrRefuse("staff:mfa:ip:" + keys.ip(ip), properties.rateLimits().mfaPerIp());
 		Instant now = clock.instant();
 		Outcome<SignedIn> outcome = tx.execute(status -> withChallenge(mfaToken, now, (challenge, user) -> {
 			if (!user.mfaEnrolled()) {

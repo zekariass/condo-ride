@@ -40,6 +40,7 @@ import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -210,7 +211,7 @@ public class FareQuotes extends TableImpl<FareQuotesRecord> {
     }
 
     private FareQuotes(Name alias, Table<FareQuotesRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("pricing"), DSL.comment(""), () -> Pricing.PRICING) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -263,7 +264,7 @@ public class FareQuotes extends TableImpl<FareQuotesRecord> {
 
         @Override
         public FareQuotesPath as(Table<?> alias) {
-            return new FareQuotesPath(alias.getQualifiedName(), this);
+            return new FareQuotesPath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -351,7 +352,7 @@ public class FareQuotes extends TableImpl<FareQuotesRecord> {
 
     @Override
     public FareQuotes as(Table<?> alias) {
-        return new FareQuotes(alias.getQualifiedName(), this);
+        return new FareQuotes(alias.getUnqualifiedName(), this);
     }
 
     /**

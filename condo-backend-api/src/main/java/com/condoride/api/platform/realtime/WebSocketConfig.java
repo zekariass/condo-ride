@@ -62,7 +62,7 @@ class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 	public void registerStompEndpoints(StompEndpointRegistry registry) {
 		// Without an entry here browsers may only connect from the API's own origin. A request without an Origin passes.
 		registry.addEndpoint("/ws").setAllowedOrigins(properties.allowedOrigins().toArray(String[]::new));
-		registry.setErrorHandler(new CodeOnlyErrors());
+		registry.setErrorHandler(new CodeOnlyErrors(sessions));
 	}
 
 	@Override
@@ -92,8 +92,14 @@ class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 			.addDecoratorFactory(sessions::track);
 	}
 
-	/** The ERROR frame says a code and nothing about the inside. The connection is closed after it. */
+	/** The ERROR frame says a code and nothing about the inside. The connection is closed after it, with that code. */
 	private static final class CodeOnlyErrors extends StompSubProtocolErrorHandler {
+
+		private final RealtimeSessions sessions;
+
+		private CodeOnlyErrors(RealtimeSessions sessions) {
+			this.sessions = sessions;
+		}
 
 		@Override
 		public Message<byte[]> handleClientMessageProcessingError(Message<byte[]> clientMessage, Throwable ex) {
@@ -101,6 +107,7 @@ class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 			if (known == ErrorCode.INTERNAL_ERROR) {
 				log.error("A WebSocket frame could not be handled", ex);
 			}
+			sessions.refuse(known);
 			String code = known.name();
 			StompHeaderAccessor error = StompHeaderAccessor.create(StompCommand.ERROR);
 			error.setMessage(code);

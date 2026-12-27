@@ -80,6 +80,14 @@ class HttpContractTests {
 	}
 
 	@Test
+	void whenNoDatabaseConnectionIsFreeTheAnswerSaysToComeBack() throws Exception {
+		mvc.perform(post("/v1/test/overload").with(user("passenger-1")))
+			.andExpect(status().isServiceUnavailable())
+			.andExpect(header().string("Retry-After", "5"))
+			.andExpect(jsonPath("$.code").value("SERVICE_UNAVAILABLE"));
+	}
+
+	@Test
 	void apiResponsesForbidActiveContentButApiDocsStayUsable() throws Exception {
 		mvc.perform(get("/v1/app-config"))
 			.andExpect(header().string("Content-Security-Policy", containsString("default-src 'none'")));

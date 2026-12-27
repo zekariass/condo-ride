@@ -38,6 +38,7 @@ import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -88,7 +89,7 @@ public class CommissionWaivers extends TableImpl<CommissionWaiversRecord> {
     }
 
     private CommissionWaivers(Name alias, Table<CommissionWaiversRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("reward"), DSL.comment(""), () -> Reward.REWARD) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -141,7 +142,7 @@ public class CommissionWaivers extends TableImpl<CommissionWaiversRecord> {
 
         @Override
         public CommissionWaiversPath as(Table<?> alias) {
-            return new CommissionWaiversPath(alias.getQualifiedName(), this);
+            return new CommissionWaiversPath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -209,7 +210,7 @@ public class CommissionWaivers extends TableImpl<CommissionWaiversRecord> {
 
     @Override
     public CommissionWaivers as(Table<?> alias) {
-        return new CommissionWaivers(alias.getQualifiedName(), this);
+        return new CommissionWaivers(alias.getUnqualifiedName(), this);
     }
 
     /**

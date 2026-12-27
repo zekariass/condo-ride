@@ -38,6 +38,7 @@ import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -108,7 +109,7 @@ public class LedgerPostings extends TableImpl<LedgerPostingsRecord> {
     }
 
     private LedgerPostings(Name alias, Table<LedgerPostingsRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("ledger"), DSL.comment(""), () -> Ledger.LEDGER) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -161,7 +162,7 @@ public class LedgerPostings extends TableImpl<LedgerPostingsRecord> {
 
         @Override
         public LedgerPostingsPath as(Table<?> alias) {
-            return new LedgerPostingsPath(alias.getQualifiedName(), this);
+            return new LedgerPostingsPath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -237,7 +238,7 @@ public class LedgerPostings extends TableImpl<LedgerPostingsRecord> {
 
     @Override
     public LedgerPostings as(Table<?> alias) {
-        return new LedgerPostings(alias.getQualifiedName(), this);
+        return new LedgerPostings(alias.getUnqualifiedName(), this);
     }
 
     /**

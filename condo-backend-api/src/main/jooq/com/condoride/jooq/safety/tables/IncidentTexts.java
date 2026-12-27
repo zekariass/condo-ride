@@ -37,6 +37,7 @@ import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -127,7 +128,7 @@ public class IncidentTexts extends TableImpl<IncidentTextsRecord> {
     }
 
     private IncidentTexts(Name alias, Table<IncidentTextsRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("safety"), DSL.comment(""), () -> Safety.SAFETY) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -180,7 +181,7 @@ public class IncidentTexts extends TableImpl<IncidentTextsRecord> {
 
         @Override
         public IncidentTextsPath as(Table<?> alias) {
-            return new IncidentTextsPath(alias.getQualifiedName(), this);
+            return new IncidentTextsPath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -245,7 +246,7 @@ public class IncidentTexts extends TableImpl<IncidentTextsRecord> {
 
     @Override
     public IncidentTexts as(Table<?> alias) {
-        return new IncidentTexts(alias.getQualifiedName(), this);
+        return new IncidentTexts(alias.getUnqualifiedName(), this);
     }
 
     /**

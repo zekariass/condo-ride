@@ -3,6 +3,9 @@ package com.condoride.api.platform.realtime;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+import io.lettuce.core.ClientOptions;
+
+import org.springframework.boot.data.redis.autoconfigure.LettuceClientOptionsBuilderCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
@@ -28,6 +31,15 @@ class RedisListenerConfig {
 		container.setTaskExecutor(inOrder);
 		container.addMessageListener(realtime, new ChannelTopic(RedisRealtime.CHANNEL));
 		return container;
+	}
+
+	/**
+	 * While the connection is down, commands fail at once instead of waiting for it in a queue. The driver connects
+	 * again by itself.
+	 */
+	@Bean
+	LettuceClientOptionsBuilderCustomizer failFastWithoutRedis() {
+		return options -> options.disconnectedBehavior(ClientOptions.DisconnectedBehavior.REJECT_COMMANDS);
 	}
 
 }

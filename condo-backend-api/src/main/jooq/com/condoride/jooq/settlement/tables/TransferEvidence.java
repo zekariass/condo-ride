@@ -38,6 +38,7 @@ import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -113,7 +114,7 @@ public class TransferEvidence extends TableImpl<TransferEvidenceRecord> {
     }
 
     private TransferEvidence(Name alias, Table<TransferEvidenceRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("settlement"), DSL.comment(""), () -> Settlement.SETTLEMENT) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -168,7 +169,7 @@ public class TransferEvidence extends TableImpl<TransferEvidenceRecord> {
 
         @Override
         public TransferEvidencePath as(Table<?> alias) {
-            return new TransferEvidencePath(alias.getQualifiedName(), this);
+            return new TransferEvidencePath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -244,7 +245,7 @@ public class TransferEvidence extends TableImpl<TransferEvidenceRecord> {
 
     @Override
     public TransferEvidence as(Table<?> alias) {
-        return new TransferEvidence(alias.getQualifiedName(), this);
+        return new TransferEvidence(alias.getUnqualifiedName(), this);
     }
 
     /**

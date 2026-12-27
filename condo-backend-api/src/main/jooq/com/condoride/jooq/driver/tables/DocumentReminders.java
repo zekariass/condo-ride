@@ -34,6 +34,7 @@ import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -79,7 +80,7 @@ public class DocumentReminders extends TableImpl<DocumentRemindersRecord> {
     }
 
     private DocumentReminders(Name alias, Table<DocumentRemindersRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("driver"), DSL.comment(""), () -> Driver.DRIVER) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -132,7 +133,7 @@ public class DocumentReminders extends TableImpl<DocumentRemindersRecord> {
 
         @Override
         public DocumentRemindersPath as(Table<?> alias) {
-            return new DocumentRemindersPath(alias.getQualifiedName(), this);
+            return new DocumentRemindersPath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -176,7 +177,7 @@ public class DocumentReminders extends TableImpl<DocumentRemindersRecord> {
 
     @Override
     public DocumentReminders as(Table<?> alias) {
-        return new DocumentReminders(alias.getQualifiedName(), this);
+        return new DocumentReminders(alias.getUnqualifiedName(), this);
     }
 
     /**

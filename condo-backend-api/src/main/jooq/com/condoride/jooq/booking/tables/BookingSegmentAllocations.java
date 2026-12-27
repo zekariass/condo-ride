@@ -38,6 +38,7 @@ import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -104,7 +105,7 @@ public class BookingSegmentAllocations extends TableImpl<BookingSegmentAllocatio
     }
 
     private BookingSegmentAllocations(Name alias, Table<BookingSegmentAllocationsRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("booking"), DSL.comment(""), () -> Booking.BOOKING) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -159,7 +160,7 @@ public class BookingSegmentAllocations extends TableImpl<BookingSegmentAllocatio
 
         @Override
         public BookingSegmentAllocationsPath as(Table<?> alias) {
-            return new BookingSegmentAllocationsPath(alias.getQualifiedName(), this);
+            return new BookingSegmentAllocationsPath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -228,7 +229,7 @@ public class BookingSegmentAllocations extends TableImpl<BookingSegmentAllocatio
 
     @Override
     public BookingSegmentAllocations as(Table<?> alias) {
-        return new BookingSegmentAllocations(alias.getQualifiedName(), this);
+        return new BookingSegmentAllocations(alias.getUnqualifiedName(), this);
     }
 
     /**

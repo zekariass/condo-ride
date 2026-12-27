@@ -81,6 +81,7 @@ class SettlementSoakTests {
 	@Test
 	void theBooksStayRight() throws Exception {
 		SettlementFixtures fixtures = new SettlementFixtures(mvc, db, tokens, tx, settlement);
+		fixtures.onlyRidesFromNowOn();
 		checks.run();
 		List<UUID> drivers = new ArrayList<>();
 		for (int i = 0; i < 6; i++) {

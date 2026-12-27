@@ -41,6 +41,7 @@ import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -173,7 +174,7 @@ public class DirectionalPricingRules extends TableImpl<DirectionalPricingRulesRe
     }
 
     private DirectionalPricingRules(Name alias, Table<DirectionalPricingRulesRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("pricing"), DSL.comment(""), () -> Pricing.PRICING) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -228,7 +229,7 @@ public class DirectionalPricingRules extends TableImpl<DirectionalPricingRulesRe
 
         @Override
         public DirectionalPricingRulesPath as(Table<?> alias) {
-            return new DirectionalPricingRulesPath(alias.getQualifiedName(), this);
+            return new DirectionalPricingRulesPath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -343,7 +344,7 @@ public class DirectionalPricingRules extends TableImpl<DirectionalPricingRulesRe
 
     @Override
     public DirectionalPricingRules as(Table<?> alias) {
-        return new DirectionalPricingRules(alias.getQualifiedName(), this);
+        return new DirectionalPricingRules(alias.getUnqualifiedName(), this);
     }
 
     /**

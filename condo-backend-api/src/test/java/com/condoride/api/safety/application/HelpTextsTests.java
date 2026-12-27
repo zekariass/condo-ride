@@ -217,7 +217,8 @@ class HelpTextsTests {
 
 	private static final class TestClock extends Clock {
 
-		private Instant now = Instant.now();
+		/** As precise as the database; on Linux the system clock is more precise. */
+		private Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
 
 		void passes(Duration duration) {
 			now = now.plus(duration);
@@ -235,7 +236,7 @@ class HelpTextsTests {
 
 		@Override
 		public Instant instant() {
-			return now.truncatedTo(ChronoUnit.MICROS);
+			return now;
 		}
 
 	}

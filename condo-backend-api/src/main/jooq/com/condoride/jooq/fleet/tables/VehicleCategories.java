@@ -37,6 +37,7 @@ import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -92,7 +93,7 @@ public class VehicleCategories extends TableImpl<VehicleCategoriesRecord> {
     }
 
     private VehicleCategories(Name alias, Table<VehicleCategoriesRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("fleet"), DSL.comment(""), () -> Fleet.FLEET) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -145,7 +146,7 @@ public class VehicleCategories extends TableImpl<VehicleCategoriesRecord> {
 
         @Override
         public VehicleCategoriesPath as(Table<?> alias) {
-            return new VehicleCategoriesPath(alias.getQualifiedName(), this);
+            return new VehicleCategoriesPath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -243,7 +244,7 @@ public class VehicleCategories extends TableImpl<VehicleCategoriesRecord> {
 
     @Override
     public VehicleCategories as(Table<?> alias) {
-        return new VehicleCategories(alias.getQualifiedName(), this);
+        return new VehicleCategories(alias.getUnqualifiedName(), this);
     }
 
     /**

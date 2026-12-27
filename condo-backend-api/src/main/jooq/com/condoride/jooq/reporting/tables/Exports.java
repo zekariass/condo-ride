@@ -38,6 +38,7 @@ import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -123,7 +124,7 @@ public class Exports extends TableImpl<ExportsRecord> {
     }
 
     private Exports(Name alias, Table<ExportsRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("reporting"), DSL.comment(""), () -> Reporting.REPORTING) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -176,7 +177,7 @@ public class Exports extends TableImpl<ExportsRecord> {
 
         @Override
         public ExportsPath as(Table<?> alias) {
-            return new ExportsPath(alias.getQualifiedName(), this);
+            return new ExportsPath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -236,7 +237,7 @@ public class Exports extends TableImpl<ExportsRecord> {
 
     @Override
     public Exports as(Table<?> alias) {
-        return new Exports(alias.getQualifiedName(), this);
+        return new Exports(alias.getUnqualifiedName(), this);
     }
 
     /**

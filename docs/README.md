@@ -13,6 +13,7 @@
 | 5 | [CONDO_RIDE_PAYMENTS_AND_FINANCIAL_ARCHITECTURE.md](CONDO_RIDE_PAYMENTS_AND_FINANCIAL_ARCHITECTURE.md) | Chapa/ArifPay capabilities, payment flows, ledger and chart of accounts, journal entries, cash-commission controls, wallets, payouts, reconciliation | v3.0 (route-based, schedule-first model) |
 | 6 | [CONDO_RIDE_ETHIOPIA_REGULATORY_AND_MARKET_REVIEW.md](CONDO_RIDE_ETHIOPIA_REGULATORY_AND_MARKET_REVIEW.md) | Sourced regulatory findings (transport, data protection, NBE payments, credit, tax, consumer) and market context; questions for counsel | v2.1 (unchanged — regulatory facts are independent of the product model) |
 | 7 | [CONDO_RIDE_ROADMAP_AND_DECISION_REGISTER.md](CONDO_RIDE_ROADMAP_AND_DECISION_REGISTER.md) | Phase 0 validation, MVP milestones, pilot stages, Phase 2/3, decision register (`D-01`…`D-30`), assumption register | v3.0 (route-based, schedule-first model) |
+| 8 | [CONDO_RIDE_RUNBOOKS.md](CONDO_RIDE_RUNBOOKS.md) | What to do when something breaks: first look, restore, lost keys, overload, messages, books, data breach, release | v1.0 |
 
 **Single source of truth.** Each topic lives in one document; the others link to it:
 
@@ -22,6 +23,7 @@
 - Money → document 5.
 - Legal facts → document 6.
 - Open decisions and phasing → document 7.
+- What to do when something breaks → document 8.
 
 When code changes a contract, update the owning document in the same pull request.
 

@@ -35,6 +35,7 @@ import org.jooq.TableLike;
 import org.jooq.TableOptions;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -85,7 +86,7 @@ public class StaffRoleAssignments extends TableImpl<StaffRoleAssignmentsRecord> 
     }
 
     private StaffRoleAssignments(Name alias, Table<StaffRoleAssignmentsRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("identity"), DSL.comment(""), () -> Identity.IDENTITY) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -140,7 +141,7 @@ public class StaffRoleAssignments extends TableImpl<StaffRoleAssignmentsRecord> 
 
         @Override
         public StaffRoleAssignmentsPath as(Table<?> alias) {
-            return new StaffRoleAssignmentsPath(alias.getQualifiedName(), this);
+            return new StaffRoleAssignmentsPath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -193,7 +194,7 @@ public class StaffRoleAssignments extends TableImpl<StaffRoleAssignmentsRecord> 
 
     @Override
     public StaffRoleAssignments as(Table<?> alias) {
-        return new StaffRoleAssignments(alias.getQualifiedName(), this);
+        return new StaffRoleAssignments(alias.getUnqualifiedName(), this);
     }
 
     /**

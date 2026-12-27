@@ -33,6 +33,7 @@ import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -78,7 +79,7 @@ public class Preferences extends TableImpl<PreferencesRecord> {
     }
 
     private Preferences(Name alias, Table<PreferencesRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("notification"), DSL.comment(""), () -> Notification.NOTIFICATION) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -131,7 +132,7 @@ public class Preferences extends TableImpl<PreferencesRecord> {
 
         @Override
         public PreferencesPath as(Table<?> alias) {
-            return new PreferencesPath(alias.getQualifiedName(), this);
+            return new PreferencesPath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -174,7 +175,7 @@ public class Preferences extends TableImpl<PreferencesRecord> {
 
     @Override
     public Preferences as(Table<?> alias) {
-        return new Preferences(alias.getQualifiedName(), this);
+        return new Preferences(alias.getUnqualifiedName(), this);
     }
 
     /**

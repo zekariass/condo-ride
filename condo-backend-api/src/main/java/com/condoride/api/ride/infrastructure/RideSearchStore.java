@@ -93,10 +93,12 @@ public class RideSearchStore {
 			String vehicleCategoryCode, boolean cashOnly, Instant publishedAfter, Collection<UUID> rideIds) {
 		Condition condition = FREE.ge(seats);
 		if (origins != null) {
-			condition = condition.and(PICKUP.PLACE_ID.eq(any(origins)));
+			// Said of both tables, though they are joined on it: else the planner reads every place of every ride.
+			condition = condition.and(PICKUP.PLACE_ID.eq(any(origins))).and(PICKUP_SERVICE.PLACE_ID.eq(any(origins)));
 		}
 		if (destinations != null) {
-			condition = condition.and(DROPOFF.PLACE_ID.eq(any(destinations)));
+			condition = condition.and(DROPOFF.PLACE_ID.eq(any(destinations)))
+				.and(DROPOFF_SERVICE.PLACE_ID.eq(any(destinations)));
 		}
 		if (vehicleCategoryCode != null) {
 			condition = condition.and(RIDES.VEHICLE_CATEGORY_CODE.eq(vehicleCategoryCode));
@@ -142,8 +144,9 @@ public class RideSearchStore {
 
 	public List<Section> departures(UUID passengerId, Collection<UUID> routeVersionIds, Instant from, Instant to,
 			Instant now, int limit) {
-		return wholeRoutes(open(passengerId, now).and(RIDES.DEPARTURE_AT.ge(from)).and(RIDES.DEPARTURE_AT.lt(to)),
-				routeVersionIds, limit);
+		return wholeRoutes(open(passengerId, now).and(RIDES.DEPARTURE_AT.gt(now))
+			.and(RIDES.DEPARTURE_AT.ge(from))
+			.and(RIDES.DEPARTURE_AT.lt(to)), routeVersionIds, limit);
 	}
 
 	/** Under way, wherever the vehicle is. */
@@ -217,12 +220,15 @@ public class RideSearchStore {
 			.fetchMap(RIDES.DRIVER_ID, row -> new Punctuality.Tally(row.value2(), row.value3()));
 	}
 
-	/** Not started, before the cutoff, and driven by somebody else. */
+	/**
+	 * Not started, before the cutoff, and driven by somebody else. The cutoff is never after the departure
+	 * (rides_times_check). Search leaves the departure unsaid on purpose: the planner cannot estimate a time that is
+	 * bound as a parameter, and would read every open ride of all routes from rides_bookable_idx.
+	 */
 	private static Condition open(UUID passengerId, Instant now) {
-		// Inlined, so that the planner can match the partial index rides_bookable_idx.
+		// Inlined, so that the planner can match the partial index.
 		return RIDES.STATUS.in(DSL.inline(RideStatus.PUBLISHED.name()), DSL.inline(RideStatus.READY_TO_DEPART.name()))
 			.and(RIDES.BOOKING_CUTOFF_AT.gt(now))
-			.and(RIDES.DEPARTURE_AT.gt(now))
 			.and(notDrivenBy(passengerId));
 	}
 

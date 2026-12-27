@@ -39,6 +39,7 @@ import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -129,7 +130,7 @@ public class DriverRideEvents extends TableImpl<DriverRideEventsRecord> {
     }
 
     private DriverRideEvents(Name alias, Table<DriverRideEventsRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("booking"), DSL.comment(""), () -> Booking.BOOKING) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -182,7 +183,7 @@ public class DriverRideEvents extends TableImpl<DriverRideEventsRecord> {
 
         @Override
         public DriverRideEventsPath as(Table<?> alias) {
-            return new DriverRideEventsPath(alias.getQualifiedName(), this);
+            return new DriverRideEventsPath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -264,7 +265,7 @@ public class DriverRideEvents extends TableImpl<DriverRideEventsRecord> {
 
     @Override
     public DriverRideEvents as(Table<?> alias) {
-        return new DriverRideEvents(alias.getQualifiedName(), this);
+        return new DriverRideEvents(alias.getUnqualifiedName(), this);
     }
 
     /**

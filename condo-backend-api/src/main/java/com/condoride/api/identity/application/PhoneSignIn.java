@@ -97,12 +97,12 @@ public class PhoneSignIn {
 		var otp = properties.otp();
 		var limits = properties.rateLimits();
 		String resendKey = "otp:resend:" + keys.phone(phone);
-		rateLimiter.hit(resendKey, new RateLimiter.Limit(1, otp.resendAfter()));
-		rateLimiter.hit("otp:phone:" + keys.phone(phone), limits.otpPerPhone());
-		rateLimiter.hit("otp:device:" + keys.device(deviceId), limits.otpPerDevice());
-		rateLimiter.hit("otp:ip:" + keys.ip(ip), limits.otpPerIp());
+		rateLimiter.hitOrRefuse(resendKey, new RateLimiter.Limit(1, otp.resendAfter()));
+		rateLimiter.hitOrRefuse("otp:phone:" + keys.phone(phone), limits.otpPerPhone());
+		rateLimiter.hitOrRefuse("otp:device:" + keys.device(deviceId), limits.otpPerDevice());
+		rateLimiter.hitOrRefuse("otp:ip:" + keys.ip(ip), limits.otpPerIp());
 		// Last, so that callers stopped by their own limits do not use up the platform-wide budget.
-		rateLimiter.hit("sms:global", limits.smsGlobal());
+		rateLimiter.hitOrRefuse("sms:global", limits.smsGlobal());
 
 		Instant now = clock.instant();
 		UUID challengeId = Ids.newId();
@@ -128,7 +128,7 @@ public class PhoneSignIn {
 
 	/** {@code POST /v1/auth/otp/verify}: creates the account on first sign-in. */
 	public SignedIn verify(Verification request, String ip) {
-		rateLimiter.hit("otp:verify:ip:" + keys.ip(ip), properties.rateLimits().verifyPerIp());
+		rateLimiter.hitOrRefuse("otp:verify:ip:" + keys.ip(ip), properties.rateLimits().verifyPerIp());
 		requireCurrentPolicies(request);
 		Instant now = clock.instant();
 		// The transaction commits wrong guesses before the error is raised, so they cannot be retried for free.

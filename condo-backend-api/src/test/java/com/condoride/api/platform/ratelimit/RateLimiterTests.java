@@ -5,9 +5,12 @@ import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 import com.condoride.api.IntegrationTest;
+import com.condoride.api.platform.web.problem.ApiException;
+import com.condoride.api.platform.web.problem.ErrorCode;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -68,6 +71,25 @@ class RateLimiterTests {
 		Thread.sleep(300);
 		limiter.hit(key, limit);
 		assertThat(redis.getExpire("rl:" + key, TimeUnit.MILLISECONDS)).isPositive();
+	}
+
+	@Test
+	void withoutRedisRidesGoOnButNobodyGetsACode() {
+		LettuceConnectionFactory nowhere = new LettuceConnectionFactory("127.0.0.1", 1);
+		nowhere.afterPropertiesSet();
+		nowhere.start();
+		try {
+			RateLimiter uncounted = new RateLimiter(new StringRedisTemplate(nowhere));
+			RateLimiter.Limit limit = new RateLimiter.Limit(1, Duration.ofMinutes(1));
+			uncounted.hit("test", limit);
+			uncounted.hit("test", limit);
+			uncounted.reset("test");
+			assertThatThrownBy(() -> uncounted.hitOrRefuse("test", limit)).isInstanceOfSatisfying(ApiException.class,
+					refused -> assertThat(refused.code()).isEqualTo(ErrorCode.SERVICE_UNAVAILABLE));
+		}
+		finally {
+			nowhere.destroy();
+		}
 	}
 
 }

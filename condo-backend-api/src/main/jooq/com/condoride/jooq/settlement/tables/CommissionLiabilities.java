@@ -39,6 +39,7 @@ import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -137,7 +138,7 @@ public class CommissionLiabilities extends TableImpl<CommissionLiabilitiesRecord
     }
 
     private CommissionLiabilities(Name alias, Table<CommissionLiabilitiesRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("settlement"), DSL.comment(""), () -> Settlement.SETTLEMENT) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -192,7 +193,7 @@ public class CommissionLiabilities extends TableImpl<CommissionLiabilitiesRecord
 
         @Override
         public CommissionLiabilitiesPath as(Table<?> alias) {
-            return new CommissionLiabilitiesPath(alias.getQualifiedName(), this);
+            return new CommissionLiabilitiesPath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -283,7 +284,7 @@ public class CommissionLiabilities extends TableImpl<CommissionLiabilitiesRecord
 
     @Override
     public CommissionLiabilities as(Table<?> alias) {
-        return new CommissionLiabilities(alias.getQualifiedName(), this);
+        return new CommissionLiabilities(alias.getUnqualifiedName(), this);
     }
 
     /**

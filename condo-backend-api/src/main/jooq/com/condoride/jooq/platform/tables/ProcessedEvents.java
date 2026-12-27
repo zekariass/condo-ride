@@ -27,6 +27,7 @@ import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -72,7 +73,7 @@ public class ProcessedEvents extends TableImpl<ProcessedEventsRecord> {
     }
 
     private ProcessedEvents(Name alias, Table<ProcessedEventsRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("platform"), DSL.comment(""), () -> Platform.PLATFORM) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -118,7 +119,7 @@ public class ProcessedEvents extends TableImpl<ProcessedEventsRecord> {
 
     @Override
     public ProcessedEvents as(Table<?> alias) {
-        return new ProcessedEvents(alias.getQualifiedName(), this);
+        return new ProcessedEvents(alias.getUnqualifiedName(), this);
     }
 
     /**

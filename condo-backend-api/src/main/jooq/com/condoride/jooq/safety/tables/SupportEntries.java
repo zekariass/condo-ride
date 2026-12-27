@@ -37,6 +37,7 @@ import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -102,7 +103,7 @@ public class SupportEntries extends TableImpl<SupportEntriesRecord> {
     }
 
     private SupportEntries(Name alias, Table<SupportEntriesRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("safety"), DSL.comment(""), () -> Safety.SAFETY) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -155,7 +156,7 @@ public class SupportEntries extends TableImpl<SupportEntriesRecord> {
 
         @Override
         public SupportEntriesPath as(Table<?> alias) {
-            return new SupportEntriesPath(alias.getQualifiedName(), this);
+            return new SupportEntriesPath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -215,7 +216,7 @@ public class SupportEntries extends TableImpl<SupportEntriesRecord> {
 
     @Override
     public SupportEntries as(Table<?> alias) {
-        return new SupportEntries(alias.getQualifiedName(), this);
+        return new SupportEntries(alias.getUnqualifiedName(), this);
     }
 
     /**

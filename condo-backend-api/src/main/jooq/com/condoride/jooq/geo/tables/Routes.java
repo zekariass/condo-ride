@@ -44,6 +44,7 @@ import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -129,7 +130,7 @@ public class Routes extends TableImpl<RoutesRecord> {
     }
 
     private Routes(Name alias, Table<RoutesRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("geo"), DSL.comment(""), () -> Geo.GEO) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -182,7 +183,7 @@ public class Routes extends TableImpl<RoutesRecord> {
 
         @Override
         public RoutesPath as(Table<?> alias) {
-            return new RoutesPath(alias.getQualifiedName(), this);
+            return new RoutesPath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -343,7 +344,7 @@ public class Routes extends TableImpl<RoutesRecord> {
 
     @Override
     public Routes as(Table<?> alias) {
-        return new Routes(alias.getQualifiedName(), this);
+        return new Routes(alias.getUnqualifiedName(), this);
     }
 
     /**

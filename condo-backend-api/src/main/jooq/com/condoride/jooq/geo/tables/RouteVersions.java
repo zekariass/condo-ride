@@ -43,6 +43,7 @@ import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 import org.locationtech.jts.geom.Geometry;
@@ -124,7 +125,7 @@ public class RouteVersions extends TableImpl<RouteVersionsRecord> {
     }
 
     private RouteVersions(Name alias, Table<RouteVersionsRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("geo"), DSL.comment(""), () -> Geo.GEO) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -177,7 +178,7 @@ public class RouteVersions extends TableImpl<RouteVersionsRecord> {
 
         @Override
         public RouteVersionsPath as(Table<?> alias) {
-            return new RouteVersionsPath(alias.getQualifiedName(), this);
+            return new RouteVersionsPath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -298,7 +299,7 @@ public class RouteVersions extends TableImpl<RouteVersionsRecord> {
 
     @Override
     public RouteVersions as(Table<?> alias) {
-        return new RouteVersions(alias.getQualifiedName(), this);
+        return new RouteVersions(alias.getUnqualifiedName(), this);
     }
 
     /**

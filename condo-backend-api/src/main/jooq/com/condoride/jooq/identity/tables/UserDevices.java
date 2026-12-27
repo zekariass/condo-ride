@@ -37,6 +37,7 @@ import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -102,7 +103,7 @@ public class UserDevices extends TableImpl<UserDevicesRecord> {
     }
 
     private UserDevices(Name alias, Table<UserDevicesRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("identity"), DSL.comment(""), () -> Identity.IDENTITY) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -155,7 +156,7 @@ public class UserDevices extends TableImpl<UserDevicesRecord> {
 
         @Override
         public UserDevicesPath as(Table<?> alias) {
-            return new UserDevicesPath(alias.getQualifiedName(), this);
+            return new UserDevicesPath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -215,7 +216,7 @@ public class UserDevices extends TableImpl<UserDevicesRecord> {
 
     @Override
     public UserDevices as(Table<?> alias) {
-        return new UserDevices(alias.getQualifiedName(), this);
+        return new UserDevices(alias.getUnqualifiedName(), this);
     }
 
     /**

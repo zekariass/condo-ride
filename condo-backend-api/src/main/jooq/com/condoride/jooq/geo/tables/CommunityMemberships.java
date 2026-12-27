@@ -38,6 +38,7 @@ import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -88,7 +89,7 @@ public class CommunityMemberships extends TableImpl<CommunityMembershipsRecord> 
     }
 
     private CommunityMemberships(Name alias, Table<CommunityMembershipsRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("geo"), DSL.comment(""), () -> Geo.GEO) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -141,7 +142,7 @@ public class CommunityMemberships extends TableImpl<CommunityMembershipsRecord> 
 
         @Override
         public CommunityMembershipsPath as(Table<?> alias) {
-            return new CommunityMembershipsPath(alias.getQualifiedName(), this);
+            return new CommunityMembershipsPath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -208,7 +209,7 @@ public class CommunityMemberships extends TableImpl<CommunityMembershipsRecord> 
 
     @Override
     public CommunityMemberships as(Table<?> alias) {
-        return new CommunityMemberships(alias.getQualifiedName(), this);
+        return new CommunityMemberships(alias.getUnqualifiedName(), this);
     }
 
     /**

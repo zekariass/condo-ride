@@ -35,6 +35,7 @@ import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -85,7 +86,7 @@ public class RoutePeakWindows extends TableImpl<RoutePeakWindowsRecord> {
     }
 
     private RoutePeakWindows(Name alias, Table<RoutePeakWindowsRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("geo"), DSL.comment(""), () -> Geo.GEO) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -138,7 +139,7 @@ public class RoutePeakWindows extends TableImpl<RoutePeakWindowsRecord> {
 
         @Override
         public RoutePeakWindowsPath as(Table<?> alias) {
-            return new RoutePeakWindowsPath(alias.getQualifiedName(), this);
+            return new RoutePeakWindowsPath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -189,7 +190,7 @@ public class RoutePeakWindows extends TableImpl<RoutePeakWindowsRecord> {
 
     @Override
     public RoutePeakWindows as(Table<?> alias) {
-        return new RoutePeakWindows(alias.getQualifiedName(), this);
+        return new RoutePeakWindows(alias.getUnqualifiedName(), this);
     }
 
     /**

@@ -40,6 +40,7 @@ import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -167,7 +168,7 @@ public class VerificationDocuments extends TableImpl<VerificationDocumentsRecord
     }
 
     private VerificationDocuments(Name alias, Table<VerificationDocumentsRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("driver"), DSL.comment(""), () -> Driver.DRIVER) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -222,7 +223,7 @@ public class VerificationDocuments extends TableImpl<VerificationDocumentsRecord
 
         @Override
         public VerificationDocumentsPath as(Table<?> alias) {
-            return new VerificationDocumentsPath(alias.getQualifiedName(), this);
+            return new VerificationDocumentsPath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -318,7 +319,7 @@ public class VerificationDocuments extends TableImpl<VerificationDocumentsRecord
 
     @Override
     public VerificationDocuments as(Table<?> alias) {
-        return new VerificationDocuments(alias.getQualifiedName(), this);
+        return new VerificationDocuments(alias.getUnqualifiedName(), this);
     }
 
     /**

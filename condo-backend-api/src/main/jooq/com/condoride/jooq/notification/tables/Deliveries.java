@@ -37,6 +37,7 @@ import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -132,7 +133,7 @@ public class Deliveries extends TableImpl<DeliveriesRecord> {
     }
 
     private Deliveries(Name alias, Table<DeliveriesRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("notification"), DSL.comment(""), () -> Notification.NOTIFICATION) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -185,7 +186,7 @@ public class Deliveries extends TableImpl<DeliveriesRecord> {
 
         @Override
         public DeliveriesPath as(Table<?> alias) {
-            return new DeliveriesPath(alias.getQualifiedName(), this);
+            return new DeliveriesPath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -242,7 +243,7 @@ public class Deliveries extends TableImpl<DeliveriesRecord> {
 
     @Override
     public Deliveries as(Table<?> alias) {
-        return new Deliveries(alias.getQualifiedName(), this);
+        return new Deliveries(alias.getUnqualifiedName(), this);
     }
 
     /**

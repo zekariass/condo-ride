@@ -44,6 +44,7 @@ import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -229,7 +230,7 @@ public class Programmes extends TableImpl<ProgrammesRecord> {
     }
 
     private Programmes(Name alias, Table<ProgrammesRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("reward"), DSL.comment(""), () -> Reward.REWARD) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -282,7 +283,7 @@ public class Programmes extends TableImpl<ProgrammesRecord> {
 
         @Override
         public ProgrammesPath as(Table<?> alias) {
-            return new ProgrammesPath(alias.getQualifiedName(), this);
+            return new ProgrammesPath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -435,7 +436,7 @@ public class Programmes extends TableImpl<ProgrammesRecord> {
 
     @Override
     public Programmes as(Table<?> alias) {
-        return new Programmes(alias.getQualifiedName(), this);
+        return new Programmes(alias.getUnqualifiedName(), this);
     }
 
     /**

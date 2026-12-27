@@ -1,0 +1,26 @@
+# Known vulnerabilities that do not touch what we ship. Each one ends, so that somebody looks again.
+
+[[IgnoredVulns]]
+id = "GHSA-3g3m-2fjr-6pw4"
+ignoreUntil = 2027-03-31
+reason = "glob, only in the test tools of condo-mobile"
+
+[[IgnoredVulns]]
+id = "GHSA-qxr8-q827-836c"
+ignoreUntil = 2027-03-31
+reason = "glob, only in the test tools of condo-mobile"
+
+[[IgnoredVulns]]
+id = "GHSA-c859-jr93-m5j4"
+ignoreUntil = 2027-03-31
+reason = "minimatch, only in the build and test tools of condo-mobile (Expo fingerprint, Jest); never in the app"
+
+[[IgnoredVulns]]
+id = "GHSA-g3hv-75wg-m249"
+ignoreUntil = 2027-03-31
+reason = "minimatch, only in the build and test tools of condo-mobile (Expo fingerprint, Jest); never in the app"
+
+[[IgnoredVulns]]
+id = "GHSA-wp8c-jm64-5g84"
+ignoreUntil = 2027-03-31
+reason = "parse5, only in the test tools of condo-mobile (jsdom)"

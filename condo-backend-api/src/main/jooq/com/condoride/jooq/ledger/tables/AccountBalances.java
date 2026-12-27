@@ -34,6 +34,7 @@ import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -89,7 +90,7 @@ public class AccountBalances extends TableImpl<AccountBalancesRecord> {
     }
 
     private AccountBalances(Name alias, Table<AccountBalancesRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("ledger"), DSL.comment(""), () -> Ledger.LEDGER) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -142,7 +143,7 @@ public class AccountBalances extends TableImpl<AccountBalancesRecord> {
 
         @Override
         public AccountBalancesPath as(Table<?> alias) {
-            return new AccountBalancesPath(alias.getQualifiedName(), this);
+            return new AccountBalancesPath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -193,7 +194,7 @@ public class AccountBalances extends TableImpl<AccountBalancesRecord> {
 
     @Override
     public AccountBalances as(Table<?> alias) {
-        return new AccountBalances(alias.getQualifiedName(), this);
+        return new AccountBalances(alias.getUnqualifiedName(), this);
     }
 
     /**

@@ -115,13 +115,13 @@ public class SupportCases {
 	/** Opens a closed case again, for a while; {@code INVALID_STATE} afterwards. */
 	@Transactional
 	public Conversation write(UUID userId, UUID id, String text) {
+		limiter.hit("support:" + userId, properties.messagesPerUser());
 		SupportCasesRecord row = cases.lock(id)
 			.filter(found -> found.getUserId().equals(userId))
 			.orElseThrow(SupportCases::notFound);
 		if (!canReply(row)) {
 			throw new ApiException(ErrorCode.INVALID_STATE, "problem.support.closed");
 		}
-		limiter.hit("support:" + userId, properties.messagesPerUser());
 		Instant now = now();
 		cases.insertEntry(id, MESSAGE, USER, userId, text.strip(), now);
 		if (!Status.OPEN.name().equals(row.getStatus())) {

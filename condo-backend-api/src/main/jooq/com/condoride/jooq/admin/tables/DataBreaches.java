@@ -37,6 +37,7 @@ import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -137,7 +138,7 @@ public class DataBreaches extends TableImpl<DataBreachesRecord> {
     }
 
     private DataBreaches(Name alias, Table<DataBreachesRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("admin"), DSL.comment(""), () -> Admin.ADMIN) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -190,7 +191,7 @@ public class DataBreaches extends TableImpl<DataBreachesRecord> {
 
         @Override
         public DataBreachesPath as(Table<?> alias) {
-            return new DataBreachesPath(alias.getQualifiedName(), this);
+            return new DataBreachesPath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -261,7 +262,7 @@ public class DataBreaches extends TableImpl<DataBreachesRecord> {
 
     @Override
     public DataBreaches as(Table<?> alias) {
-        return new DataBreaches(alias.getQualifiedName(), this);
+        return new DataBreaches(alias.getUnqualifiedName(), this);
     }
 
     /**

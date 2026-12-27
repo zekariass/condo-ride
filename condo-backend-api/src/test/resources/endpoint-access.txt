@@ -1,0 +1,251 @@
+GET /admin/v1/approvals: FINANCE_OFFICER, FINANCE_APPROVER
+GET /admin/v1/approvals/{id}: FINANCE_OFFICER, FINANCE_APPROVER
+POST /admin/v1/approvals/{id}/approve: FINANCE_APPROVER
+GET /admin/v1/approvals/{id}/evidence: FINANCE_OFFICER, FINANCE_APPROVER
+POST /admin/v1/approvals/{id}/reject: FINANCE_APPROVER
+POST /admin/v1/approvals/{id}/withdraw: FINANCE_OFFICER, FINANCE_APPROVER
+GET /admin/v1/audit-logs: PLATFORM_ADMIN
+POST /admin/v1/auth/login: everybody
+POST /admin/v1/auth/logout: signed in
+POST /admin/v1/auth/mfa/enrol: everybody
+POST /admin/v1/auth/mfa/enrol/confirm: everybody
+POST /admin/v1/auth/mfa/verify: everybody
+GET /admin/v1/cash-limits: FINANCE_OFFICER, FINANCE_APPROVER
+POST /admin/v1/cash-limits: FINANCE_OFFICER
+GET /admin/v1/cash-positions: OPERATIONS_MANAGER, FINANCE_OFFICER, FINANCE_APPROVER
+GET /admin/v1/cash-positions/{driverId}: OPERATIONS_MANAGER, FINANCE_OFFICER, FINANCE_APPROVER
+GET /admin/v1/cash-positions/{driverId}/liabilities: OPERATIONS_MANAGER, FINANCE_OFFICER, FINANCE_APPROVER
+POST /admin/v1/cash-positions/{driverId}/limits: FINANCE_OFFICER
+POST /admin/v1/cash-positions/{driverId}/override: FINANCE_OFFICER
+POST /admin/v1/cash-positions/{driverId}/settlements: FINANCE_OFFICER
+GET /admin/v1/cash-positions/{driverId}/transactions: OPERATIONS_MANAGER, FINANCE_OFFICER, FINANCE_APPROVER
+GET /admin/v1/commission-rules: OPERATIONS_MANAGER, FINANCE_OFFICER, FINANCE_APPROVER
+POST /admin/v1/commission-rules: FINANCE_OFFICER
+PUT /admin/v1/commission-rules/{id}: FINANCE_OFFICER
+POST /admin/v1/commission-rules/{id}/approve: FINANCE_APPROVER
+POST /admin/v1/commission-rules/{id}/return: FINANCE_APPROVER
+POST /admin/v1/commission-rules/{id}/submit: FINANCE_OFFICER
+GET /admin/v1/communities: PLATFORM_ADMIN, OPERATIONS_MANAGER, ANALYST
+POST /admin/v1/communities: PLATFORM_ADMIN, OPERATIONS_MANAGER
+PATCH /admin/v1/communities/{id}: PLATFORM_ADMIN, OPERATIONS_MANAGER
+GET /admin/v1/data-breaches: PLATFORM_ADMIN
+POST /admin/v1/data-breaches: PLATFORM_ADMIN
+PUT /admin/v1/data-breaches/{id}: PLATFORM_ADMIN
+GET /admin/v1/data-requests: PLATFORM_ADMIN, SUPPORT_AGENT
+POST /admin/v1/data-requests: PLATFORM_ADMIN, SUPPORT_AGENT
+POST /admin/v1/data-requests/{id}/answer: PLATFORM_ADMIN, SUPPORT_AGENT
+GET /admin/v1/demand/peak: PLATFORM_ADMIN, OPERATIONS_MANAGER, ANALYST
+GET /admin/v1/demand/unmet: PLATFORM_ADMIN, OPERATIONS_MANAGER, ANALYST
+GET /admin/v1/distance-rules: OPERATIONS_MANAGER, FINANCE_OFFICER, FINANCE_APPROVER
+POST /admin/v1/distance-rules: FINANCE_OFFICER
+PUT /admin/v1/distance-rules/{id}: FINANCE_OFFICER
+POST /admin/v1/distance-rules/{id}/approve: FINANCE_APPROVER
+POST /admin/v1/distance-rules/{id}/return: FINANCE_APPROVER
+POST /admin/v1/distance-rules/{id}/submit: FINANCE_OFFICER
+POST /admin/v1/documents/{id}/approve: VERIFICATION_OFFICER
+POST /admin/v1/documents/{id}/reject: VERIFICATION_OFFICER
+GET /admin/v1/documents/{id}/view: OPERATIONS_MANAGER, VERIFICATION_OFFICER
+GET /admin/v1/drivers: OPERATIONS_MANAGER, VERIFICATION_OFFICER
+GET /admin/v1/drivers/counts: OPERATIONS_MANAGER, VERIFICATION_OFFICER
+GET /admin/v1/drivers/{id}: OPERATIONS_MANAGER, VERIFICATION_OFFICER
+POST /admin/v1/drivers/{id}/approve: VERIFICATION_OFFICER
+POST /admin/v1/drivers/{id}/reinstate: OPERATIONS_MANAGER, VERIFICATION_OFFICER
+POST /admin/v1/drivers/{id}/reject: VERIFICATION_OFFICER
+POST /admin/v1/drivers/{id}/request-changes: VERIFICATION_OFFICER
+POST /admin/v1/drivers/{id}/start-review: VERIFICATION_OFFICER
+POST /admin/v1/drivers/{id}/suspend: OPERATIONS_MANAGER, VERIFICATION_OFFICER
+GET /admin/v1/fare-tables: OPERATIONS_MANAGER, FINANCE_OFFICER, FINANCE_APPROVER
+POST /admin/v1/fare-tables: FINANCE_OFFICER
+GET /admin/v1/fare-tables/{id}: OPERATIONS_MANAGER, FINANCE_OFFICER, FINANCE_APPROVER
+PUT /admin/v1/fare-tables/{id}: FINANCE_OFFICER
+POST /admin/v1/fare-tables/{id}/approve: FINANCE_APPROVER
+POST /admin/v1/fare-tables/{id}/return: FINANCE_APPROVER
+POST /admin/v1/fare-tables/{id}/submit: FINANCE_OFFICER
+POST /admin/v1/fares/preview: OPERATIONS_MANAGER, FINANCE_OFFICER, FINANCE_APPROVER
+GET /admin/v1/finance/checks: PLATFORM_ADMIN, FINANCE_OFFICER, FINANCE_APPROVER
+POST /admin/v1/finance/checks/run: FINANCE_OFFICER, FINANCE_APPROVER
+POST /admin/v1/finance/evidence: FINANCE_OFFICER
+GET /admin/v1/finance/summary: OPERATIONS_MANAGER, FINANCE_OFFICER, FINANCE_APPROVER
+GET /admin/v1/incidents: PLATFORM_ADMIN, OPERATIONS_MANAGER, SAFETY_OFFICER
+GET /admin/v1/incidents/summary: PLATFORM_ADMIN, OPERATIONS_MANAGER, SAFETY_OFFICER
+GET /admin/v1/incidents/{id}: PLATFORM_ADMIN, OPERATIONS_MANAGER, SAFETY_OFFICER
+POST /admin/v1/incidents/{id}/close: PLATFORM_ADMIN, OPERATIONS_MANAGER, SAFETY_OFFICER
+GET /admin/v1/incidents/{id}/contacts: PLATFORM_ADMIN, OPERATIONS_MANAGER, SAFETY_OFFICER
+POST /admin/v1/incidents/{id}/notes: PLATFORM_ADMIN, OPERATIONS_MANAGER, SAFETY_OFFICER
+POST /admin/v1/incidents/{id}/take: PLATFORM_ADMIN, OPERATIONS_MANAGER, SAFETY_OFFICER
+POST /admin/v1/liabilities/{id}/reversal: FINANCE_OFFICER
+POST /admin/v1/liabilities/{id}/write-off: FINANCE_OFFICER
+GET /admin/v1/me: signed in
+POST /admin/v1/me/password: signed in
+GET /admin/v1/pickup-zones: PLATFORM_ADMIN, OPERATIONS_MANAGER
+POST /admin/v1/pickup-zones: PLATFORM_ADMIN, OPERATIONS_MANAGER
+PATCH /admin/v1/pickup-zones/{id}: PLATFORM_ADMIN, OPERATIONS_MANAGER
+PUT /admin/v1/pickup-zones/{id}/places: PLATFORM_ADMIN, OPERATIONS_MANAGER
+GET /admin/v1/places: PLATFORM_ADMIN, OPERATIONS_MANAGER
+POST /admin/v1/places: PLATFORM_ADMIN, OPERATIONS_MANAGER
+GET /admin/v1/places/{id}: PLATFORM_ADMIN, OPERATIONS_MANAGER
+PATCH /admin/v1/places/{id}: PLATFORM_ADMIN, OPERATIONS_MANAGER
+PUT /admin/v1/places/{id}/aliases: PLATFORM_ADMIN, OPERATIONS_MANAGER
+POST /admin/v1/places/{id}/compliance-check: PLATFORM_ADMIN, OPERATIONS_MANAGER
+GET /admin/v1/reports/exports: PLATFORM_ADMIN, OPERATIONS_MANAGER, FINANCE_OFFICER, FINANCE_APPROVER
+POST /admin/v1/reports/exports: PLATFORM_ADMIN, OPERATIONS_MANAGER, FINANCE_OFFICER, FINANCE_APPROVER
+GET /admin/v1/reports/hours: PLATFORM_ADMIN, OPERATIONS_MANAGER, ANALYST
+GET /admin/v1/reports/overview: PLATFORM_ADMIN, OPERATIONS_MANAGER, ANALYST
+GET /admin/v1/reports/routes: PLATFORM_ADMIN, OPERATIONS_MANAGER, ANALYST
+POST /admin/v1/rewards/given/{id}/take-back-requests: FINANCE_OFFICER
+GET /admin/v1/rewards/programmes: OPERATIONS_MANAGER, FINANCE_OFFICER, FINANCE_APPROVER
+POST /admin/v1/rewards/programmes: OPERATIONS_MANAGER, FINANCE_OFFICER
+DELETE /admin/v1/rewards/programmes/{id}: OPERATIONS_MANAGER, FINANCE_OFFICER
+GET /admin/v1/rewards/programmes/{id}: OPERATIONS_MANAGER, FINANCE_OFFICER, FINANCE_APPROVER
+PUT /admin/v1/rewards/programmes/{id}: OPERATIONS_MANAGER, FINANCE_OFFICER
+POST /admin/v1/rewards/programmes/{id}/budget-requests: FINANCE_OFFICER
+POST /admin/v1/rewards/programmes/{id}/end: OPERATIONS_MANAGER, FINANCE_OFFICER
+GET /admin/v1/rewards/programmes/{id}/given: OPERATIONS_MANAGER, FINANCE_OFFICER, FINANCE_APPROVER
+POST /admin/v1/rewards/programmes/{id}/pause: OPERATIONS_MANAGER, FINANCE_OFFICER
+POST /admin/v1/rewards/programmes/{id}/resume: OPERATIONS_MANAGER, FINANCE_OFFICER
+POST /admin/v1/rewards/programmes/{id}/start-requests: FINANCE_OFFICER
+GET /admin/v1/rewards/summary: OPERATIONS_MANAGER, FINANCE_OFFICER, FINANCE_APPROVER
+GET /admin/v1/rides: PLATFORM_ADMIN, OPERATIONS_MANAGER
+GET /admin/v1/rides/live: PLATFORM_ADMIN, OPERATIONS_MANAGER
+GET /admin/v1/routes: PLATFORM_ADMIN, OPERATIONS_MANAGER, FINANCE_OFFICER, FINANCE_APPROVER
+POST /admin/v1/routes: PLATFORM_ADMIN, OPERATIONS_MANAGER
+GET /admin/v1/routes/peak-hours: PLATFORM_ADMIN, OPERATIONS_MANAGER, ANALYST
+POST /admin/v1/routes/preview: PLATFORM_ADMIN, OPERATIONS_MANAGER
+GET /admin/v1/routes/{id}: PLATFORM_ADMIN, OPERATIONS_MANAGER, FINANCE_OFFICER, FINANCE_APPROVER
+PATCH /admin/v1/routes/{id}: PLATFORM_ADMIN, OPERATIONS_MANAGER
+PUT /admin/v1/routes/{id}/peak-hours: PLATFORM_ADMIN, OPERATIONS_MANAGER
+PUT /admin/v1/routes/{id}/reverse: PLATFORM_ADMIN, OPERATIONS_MANAGER
+PUT /admin/v1/routes/{id}/service-windows: PLATFORM_ADMIN, OPERATIONS_MANAGER
+GET /admin/v1/routes/{id}/versions: PLATFORM_ADMIN, OPERATIONS_MANAGER, FINANCE_OFFICER, FINANCE_APPROVER
+POST /admin/v1/routes/{id}/versions: PLATFORM_ADMIN, OPERATIONS_MANAGER
+GET /admin/v1/rules: PLATFORM_ADMIN, OPERATIONS_MANAGER
+PUT /admin/v1/rules/{key}: PLATFORM_ADMIN
+GET /admin/v1/rules/{key}/versions: PLATFORM_ADMIN, OPERATIONS_MANAGER
+GET /admin/v1/staff: PLATFORM_ADMIN
+POST /admin/v1/staff: PLATFORM_ADMIN
+GET /admin/v1/staff/{id}: PLATFORM_ADMIN
+POST /admin/v1/staff/{id}/disable: PLATFORM_ADMIN
+POST /admin/v1/staff/{id}/enable: PLATFORM_ADMIN
+POST /admin/v1/staff/{id}/reset-mfa: PLATFORM_ADMIN
+POST /admin/v1/staff/{id}/reset-password: PLATFORM_ADMIN
+POST /admin/v1/staff/{id}/revoke-sessions: PLATFORM_ADMIN
+PUT /admin/v1/staff/{id}/roles: PLATFORM_ADMIN
+GET /admin/v1/support-cases: PLATFORM_ADMIN, OPERATIONS_MANAGER, SUPPORT_AGENT, SAFETY_OFFICER
+GET /admin/v1/support-cases/summary: PLATFORM_ADMIN, OPERATIONS_MANAGER, SUPPORT_AGENT, SAFETY_OFFICER
+GET /admin/v1/support-cases/{id}: PLATFORM_ADMIN, OPERATIONS_MANAGER, SUPPORT_AGENT, SAFETY_OFFICER
+POST /admin/v1/support-cases/{id}/close: PLATFORM_ADMIN, OPERATIONS_MANAGER, SUPPORT_AGENT, SAFETY_OFFICER
+GET /admin/v1/support-cases/{id}/contacts: PLATFORM_ADMIN, OPERATIONS_MANAGER, SUPPORT_AGENT, SAFETY_OFFICER
+POST /admin/v1/support-cases/{id}/messages: PLATFORM_ADMIN, OPERATIONS_MANAGER, SUPPORT_AGENT, SAFETY_OFFICER
+POST /admin/v1/support-cases/{id}/notes: PLATFORM_ADMIN, OPERATIONS_MANAGER, SUPPORT_AGENT, SAFETY_OFFICER
+POST /admin/v1/support-cases/{id}/take: PLATFORM_ADMIN, OPERATIONS_MANAGER, SUPPORT_AGENT, SAFETY_OFFICER
+PUT /admin/v1/support-cases/{id}/topic: PLATFORM_ADMIN, OPERATIONS_MANAGER, SUPPORT_AGENT, SAFETY_OFFICER
+GET /admin/v1/vehicles: OPERATIONS_MANAGER, VERIFICATION_OFFICER
+GET /admin/v1/vehicles/{id}: OPERATIONS_MANAGER, VERIFICATION_OFFICER
+POST /admin/v1/vehicles/{id}/approve: VERIFICATION_OFFICER
+POST /admin/v1/vehicles/{id}/drivers: VERIFICATION_OFFICER
+POST /admin/v1/vehicles/{id}/drivers/{driverId}/revoke: VERIFICATION_OFFICER
+POST /admin/v1/vehicles/{id}/reinstate: OPERATIONS_MANAGER, VERIFICATION_OFFICER
+POST /admin/v1/vehicles/{id}/reject: VERIFICATION_OFFICER
+POST /admin/v1/vehicles/{id}/suspend: OPERATIONS_MANAGER, VERIFICATION_OFFICER
+GET /public/v1/routes: everybody
+GET /public/v1/trip-shares/{token}: everybody
+GET /v1/app-config: everybody
+POST /v1/auth/logout: everybody
+POST /v1/auth/otp: everybody
+POST /v1/auth/otp/verify: everybody
+POST /v1/auth/token/refresh: everybody
+GET /v1/bookings: PASSENGER
+POST /v1/bookings: PASSENGER
+GET /v1/bookings/{id}: PASSENGER
+POST /v1/bookings/{id}/cancel: PASSENGER
+GET /v1/bookings/{id}/cancellation-preview: PASSENGER
+PUT /v1/bookings/{id}/leave-reminder: PASSENGER
+POST /v1/bookings/{id}/rating: PASSENGER
+DELETE /v1/bookings/{id}/share-links: PASSENGER
+GET /v1/bookings/{id}/share-links: PASSENGER
+POST /v1/bookings/{id}/share-links: PASSENGER
+GET /v1/communities: signed in
+POST /v1/driver/application: signed in
+POST /v1/driver/application/submit: signed in
+POST /v1/driver/bookings/{id}/accept: DRIVER
+POST /v1/driver/bookings/{id}/reject: DRIVER
+GET /v1/driver/demand: DRIVER
+POST /v1/driver/documents: signed in
+POST /v1/driver/documents/{id}/submit: signed in
+GET /v1/driver/earnings: DRIVER
+POST /v1/driver/earnings/estimate: DRIVER
+GET /v1/driver/liabilities: DRIVER
+POST /v1/driver/locations: DRIVER
+GET /v1/driver/operator-types: signed in
+GET /v1/driver/profile: signed in
+PATCH /v1/driver/profile: signed in
+GET /v1/driver/recurring-schedules: DRIVER
+POST /v1/driver/recurring-schedules: DRIVER
+GET /v1/driver/recurring-schedules/{id}: DRIVER
+PATCH /v1/driver/recurring-schedules/{id}: DRIVER
+GET /v1/driver/rewards: DRIVER
+GET /v1/driver/rides: DRIVER
+POST /v1/driver/rides: DRIVER
+GET /v1/driver/rides/{id}: DRIVER
+POST /v1/driver/rides/{id}/cancel: DRIVER
+POST /v1/driver/rides/{id}/complete: DRIVER
+POST /v1/driver/rides/{id}/events: DRIVER
+GET /v1/driver/rides/{id}/manifest: DRIVER
+POST /v1/driver/rides/{id}/operate-anyway: DRIVER
+POST /v1/driver/rides/{id}/ready: DRIVER
+GET /v1/driver/rides/{id}/requests: DRIVER
+POST /v1/driver/rides/{id}/start: DRIVER
+GET /v1/driver/vehicles: signed in
+POST /v1/driver/vehicles: signed in
+PATCH /v1/driver/vehicles/{id}: signed in
+GET /v1/driver/wallet: DRIVER
+POST /v1/driver/wallet/pay-from-earnings: DRIVER
+GET /v1/driver/wallet/transactions: DRIVER
+POST /v1/fare-quotes: PASSENGER
+GET /v1/me: signed in
+PATCH /v1/me: signed in
+POST /v1/me/consents: signed in
+PUT /v1/me/devices/{deviceId}: signed in
+GET /v1/me/message-settings: signed in
+PATCH /v1/me/message-settings: signed in
+GET /v1/me/messages: signed in
+POST /v1/me/messages/read: signed in
+GET /v1/me/saved-routes: PASSENGER
+POST /v1/me/saved-routes: PASSENGER
+DELETE /v1/me/saved-routes/{id}: PASSENGER
+GET /v1/me/saved-routes/{id}: PASSENGER
+PATCH /v1/me/saved-routes/{id}: PASSENGER
+GET /v1/me/trusted-contacts: signed in
+POST /v1/me/trusted-contacts: signed in
+DELETE /v1/me/trusted-contacts/{id}: signed in
+GET /v1/me/usual-ride: PASSENGER
+GET /v1/pickup-zones: signed in
+GET /v1/places: signed in
+GET /v1/recurring-seat-bookings: PASSENGER
+POST /v1/recurring-seat-bookings: PASSENGER
+POST /v1/recurring-seat-bookings/preview: PASSENGER
+GET /v1/recurring-seat-bookings/{id}: PASSENGER
+PATCH /v1/recurring-seat-bookings/{id}: PASSENGER
+DELETE /v1/recurring-seat-bookings/{id}/skips/{date}: PASSENGER
+PUT /v1/recurring-seat-bookings/{id}/skips/{date}: PASSENGER
+POST /v1/referrals: signed in
+POST /v1/rides/search: PASSENGER
+POST /v1/rides/smart-search: PASSENGER
+GET /v1/rides/smart-search/{searchId}: PASSENGER
+GET /v1/rides/{id}/live: signed in
+GET /v1/rides/{rideId}: PASSENGER
+GET /v1/rides/{rideId}/stops: PASSENGER
+GET /v1/routes: signed in
+GET /v1/routes/{id}/locations: signed in
+GET /v1/routes/{id}/peak: PASSENGER
+GET /v1/routes/{id}/timeline: PASSENGER
+GET /v1/sos: signed in
+POST /v1/sos: signed in
+PUT /v1/sos/{id}/location: signed in
+POST /v1/sos/{id}/safe: signed in
+GET /v1/support-cases: signed in
+POST /v1/support-cases: signed in
+GET /v1/support-cases/{id}: signed in
+POST /v1/support-cases/{id}/messages: signed in
+GET /v1/vehicle-categories: signed in
+GET /v1/wallet: signed in

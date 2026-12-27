@@ -61,6 +61,7 @@ import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -156,7 +157,7 @@ public class Users extends TableImpl<UsersRecord> {
     }
 
     private Users(Name alias, Table<UsersRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("identity"), DSL.comment(""), () -> Identity.IDENTITY) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -209,7 +210,7 @@ public class Users extends TableImpl<UsersRecord> {
 
         @Override
         public UsersPath as(Table<?> alias) {
-            return new UsersPath(alias.getQualifiedName(), this);
+            return new UsersPath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -612,7 +613,7 @@ public class Users extends TableImpl<UsersRecord> {
 
     @Override
     public Users as(Table<?> alias) {
-        return new Users(alias.getQualifiedName(), this);
+        return new Users(alias.getUnqualifiedName(), this);
     }
 
     /**

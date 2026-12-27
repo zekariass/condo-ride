@@ -138,8 +138,8 @@ public class CallsForHelp {
 	/** Changes nothing once it is closed; the answer says so. */
 	@Transactional
 	public Sos moved(UUID userId, UUID id, PhonePosition position) {
-		own(userId, id);
 		limiter.hit("sos-location:" + userId, properties.locationsPerUser());
+		own(userId, id);
 		locate(id, position, now());
 		return view(incidents.find(id).orElseThrow());
 	}

@@ -364,6 +364,8 @@ WHERE r.status IN ('PUBLISHED','READY_TO_DEPART')
 
 Indexes: `ride_stops (place_id, planned_departure_at)`, partial index on `rides (status, departure_at)` where bookable, and `ride_segments (ride_id, seq)`. Point-based searches first resolve candidate places or compute route offsets and then apply the same segment check.
 
+Two things keep the query fast with many rides (found with the load test, §25): the place ids are said of the stops **and** of `ride_service_locations`; and the query does not say that the departure lies ahead, which follows from the cutoff (`rides_times_check`). Bound times cannot be estimated, so with that condition PostgreSQL read all open rides of all routes for each search. A driver's punctuality comes from `rides_driver_completed_idx` alone.
+
 The pairs nearest to the wanted time come first, at most `condoride.demand.max-sections` (1000). Each step after the query reads for all candidates at once, so the number of statements does not depend on the number of rides:
 
 1. `PublishEligibility.checkAll`: driver, this vehicle and every required document valid on the departure day in Addis Ababa; route `ACTIVE`.
@@ -754,7 +756,9 @@ One way for everything that is not an emergency: lost items, payments, trips, ac
 - **Database errors:** pgjdbc runs with `logServerErrorDetail=false`, so exception messages never carry the failing row. A violated constraint is answered as a problem (`VALIDATION_FAILED` for check and not-null, `INVALID_STATE` for unique, foreign-key and exclusion conflicts) and only its SQLState and constraint name are logged.
 - **Webhooks:** provider signature verification, a timestamp/replay window where supported, an idempotent event store, and an allowlist of provider IPs if published.
 - **Secrets:** in a secret manager or environment, never in the repository or the mobile bundle. The mobile app holds only public keys and configuration.
-- Dependency scanning and static analysis (SAST) in CI.
+- **Scans in CI** (`.github/workflows/security.yml`: pull requests, `main`, every Monday): known vulnerabilities in dependencies (OSV-Scanner), static analysis of the code (Semgrep), secrets in the files and the whole git history (Gitleaks). The same scans run locally with `infra/security/scan.sh [dependencies|code|secrets]`. A finding fails the check; an exception needs a reason and an end date in `infra/security/osv-scanner.toml`. Scanner images and GitHub actions are pinned by hash.
+- **Access list:** `src/test/resources/endpoint-access.txt` names who may call each endpoint. `EndpointAccessTests` calls all of them without a token, with a token of the wrong side and as every role that is not listed. A new endpoint fails the test until it is on the list.
+- **Other people's records:** `SomebodyElsesRecordsTests` calls every passenger and driver endpoint that takes an id with somebody else's id. The answer is 404, the record stays as it was, and the owner still succeeds. Endpoints that count attempts count them before they look the record up.
 - A mobile security checklist aligned with OWASP MASVS **and INSA's Mobile and Web Application Security Testing Requirements** (REG-18).
 - A pre-pilot penetration test. Use an INSA audit if the Transport Bureau or ECA permit requires one (`D-27`).
 - **Audit:** all staff actions and all access to sensitive records.
@@ -785,14 +789,17 @@ One way for everything that is not an emergency: lost items, payments, trips, ac
 **Pilot sizing assumption [ASSUMPTION]:** fewer than 2,000 daily rides, 10,000 daily active users, 500 concurrent drivers sending location every 15–30 s (about 30 writes/s). A single PostgreSQL instance and two backend instances comfortably handle this. Re-evaluate at 10× this level.
 
 - Search: p95 < 300 ms on indexed queries; paginate results.
+- **Redis lost:** commands fail at once (`REJECT_COMMANDS`, 1 s at most). Limits that only keep order let everybody pass (`RateLimiter.hit`); limits that protect codes, passwords and SMS money refuse with `503` (`hitOrRefuse`). Live messages are lost, and phones see the change when they next ask.
+- **Overload:** a request waits at most 5 s for a database connection (`CONDO_DB_WAIT_MS`, pool of `CONDO_DB_POOL_SIZE` 20) and is then answered `503` with `Retry-After`. The server does not keep working for people who have given up. A general limit of requests per address belongs in the reverse proxy; the API limits only what is worth abusing (§20.4).
 - Routing matrix calls are bounded and cached briefly per area.
 - Timeouts, retries with jitter and circuit breakers on every external call (payments, SMS, routing, push).
 - Degraded modes: payments unavailable → cash only, with a banner; routing unavailable → registered-route search continues using planned times while ETAs are labelled approximate; push unavailable → SMS for critical events.
-- Backups: continuous WAL archiving with point-in-time recovery; a monthly restore drill.
+- Backups: continuous WAL archiving with point-in-time recovery; a monthly restore drill (`infra/backup/drill.sh` rehearses the method; steps and records in the [runbooks](CONDO_RIDE_RUNBOOKS.md) §4).
 - Scale path: read replica for reporting → partitioning → extract location ingestion into separate deployables only if measured load requires it.
 
 ## 24. Observability and operations
 
+- What to do when something breaks: [runbooks](CONDO_RIDE_RUNBOOKS.md).
 - Correlation ID per request, propagated to events, journals and provider calls.
 - **Dashboards:** API latency and errors; booking conflicts; hold expiries; payment success rate per provider and method; webhook lag; outbox backlog; Quartz misfires; SMS delivery rate; location ingestion rate; reconciliation exceptions; route alert match rate; en-route booking acceptance rate.
 - **Alerts:** payment success rate drop, outbox backlog above threshold, reconciliation mismatch, ledger imbalance (must never happen), stale in-progress rides, calls for help (log lines that start with `SOS:`, paged to the safety desk, §15.1).
@@ -804,8 +811,22 @@ One way for everything that is not an emergency: lost items, payments, trips, ac
 - **Integration (Testcontainers with PostGIS and Redis):** spatial queries; constraints; concurrent last-seat booking on overlapping segments (N threads); seat reuse on non-overlapping segments; concurrent cash bookings at the threshold; en-route booking with driver approval; outbox redelivery; webhook duplicates and replays; late payment after hold expiry; ledger balancing per journal; recurring generation idempotency; route alert matching.
 - **Provider contract tests:** against the Chapa and ArifPay sandboxes (recorded fixtures for CI).
 - **End-to-end (staging):** every acceptance criterion in product requirements Section 25, including offline boarding (airplane mode) and SMS fallback.
-- **Non-functional:** authorisation/IDOR suite; rate limits; load test of search, booking bursts at morning peak and location ingestion; low-end Android performance; accessibility; restore drill.
+- **Non-functional:** authorisation/IDOR suite and rate limits (§20.4); load test of search, booking bursts at morning peak and location ingestion; low-end Android performance; accessibility; restore drill.
 - **Financial invariants (run continuously in staging and nightly in production):** every journal balances; materialised balances equal the sum of postings; liability outstanding equals amount minus allocations; the cash position equals the recomputation from liabilities.
+
+**Load test** (`infra/load/run.sh`, k6): a database of its own with 600 drivers, 10,000 passengers, 74,000 rides and 130,000 bookings; for one minute 500 vehicles report their position and are followed, while people search, open rides and book; in the middle 60 people want the last four seats of one ride. It fails when an answer is wrong, when p95 is above 300 ms (quotes and bookings 500 ms), when the burst sells anything but four seats, or when the data is inconsistent afterwards (`check.sql`: seats, allocations, double bookings, undelivered events). `SCALE=0.2` is a fifth of these rates.
+
+Measured on 2026-12-27, one API instance and the database on one laptop that was busy with other work, so the times are an upper bound and have to be measured again on the staging machine:
+
+| | A fifth (`SCALE=0.2`, 50 requests/s) | Full (237 requests/s, API already warm) |
+|---|---|---|
+| Right answers | 3,974 of 3,974 | 19,065 of 19,065 |
+| Usual time (median) | 10–125 ms | 45–450 ms |
+| p95 | 125–350 ms; search 550 ms | 0.4–1.6 s; search 2.8 s |
+| Seats sold in the burst | 4 | 4 |
+| Consistency rules broken | 0 | 0 |
+
+One instance answers about 400 mixed requests a second, whether 64 or 800 wait at once. The p95 goals are **not yet shown** for the full rates.
 
 ## 26. Deployment and environments
 

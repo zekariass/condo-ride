@@ -38,6 +38,7 @@ import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -98,7 +99,7 @@ public class Progress extends TableImpl<ProgressRecord> {
     }
 
     private Progress(Name alias, Table<ProgressRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("reward"), DSL.comment(""), () -> Reward.REWARD) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -151,7 +152,7 @@ public class Progress extends TableImpl<ProgressRecord> {
 
         @Override
         public ProgressPath as(Table<?> alias) {
-            return new ProgressPath(alias.getQualifiedName(), this);
+            return new ProgressPath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -219,7 +220,7 @@ public class Progress extends TableImpl<ProgressRecord> {
 
     @Override
     public Progress as(Table<?> alias) {
-        return new Progress(alias.getQualifiedName(), this);
+        return new Progress(alias.getUnqualifiedName(), this);
     }
 
     /**

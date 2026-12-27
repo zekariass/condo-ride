@@ -20,6 +20,9 @@ spring:
     password: ${CONDO_DB_PASSWORD:}
     hikari:
       maximum-pool-size: ${CONDO_DB_POOL_SIZE:20}
+      # How long a request waits for a connection before it is answered 503. Under overload a short wait keeps the queue
+      # short; with the usual 30 seconds the server works for people who have long given up.
+      connection-timeout: ${CONDO_DB_WAIT_MS:5000}
       data-source-properties:
         # pgjdbc leaves the server's DETAIL ("Failing row contains (…)", with personal data) out of exception
         # messages, so a failed statement cannot write a phone number into a log line.
@@ -34,6 +37,9 @@ spring:
   data:
     redis:
       url: ${CONDO_REDIS_URL:}
+      # Rate limits and live messages only: nobody should wait for it (the client's usual patience is a minute).
+      timeout: 1s
+      connect-timeout: 1s
   quartz:
     job-store-type: jdbc
     jdbc:

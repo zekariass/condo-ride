@@ -36,6 +36,7 @@ import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -99,7 +100,7 @@ public class RecurringSeatBookingDays extends TableImpl<RecurringSeatBookingDays
     }
 
     private RecurringSeatBookingDays(Name alias, Table<RecurringSeatBookingDaysRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("booking"), DSL.comment(""), () -> Booking.BOOKING) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -154,7 +155,7 @@ public class RecurringSeatBookingDays extends TableImpl<RecurringSeatBookingDays
 
         @Override
         public RecurringSeatBookingDaysPath as(Table<?> alias) {
-            return new RecurringSeatBookingDaysPath(alias.getQualifiedName(), this);
+            return new RecurringSeatBookingDaysPath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -207,7 +208,7 @@ public class RecurringSeatBookingDays extends TableImpl<RecurringSeatBookingDays
 
     @Override
     public RecurringSeatBookingDays as(Table<?> alias) {
-        return new RecurringSeatBookingDays(alias.getQualifiedName(), this);
+        return new RecurringSeatBookingDays(alias.getUnqualifiedName(), this);
     }
 
     /**

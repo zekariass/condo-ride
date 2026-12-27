@@ -39,6 +39,7 @@ import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -139,7 +140,7 @@ public class DriverAwards extends TableImpl<DriverAwardsRecord> {
     }
 
     private DriverAwards(Name alias, Table<DriverAwardsRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("reward"), DSL.comment(""), () -> Reward.REWARD) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -192,7 +193,7 @@ public class DriverAwards extends TableImpl<DriverAwardsRecord> {
 
         @Override
         public DriverAwardsPath as(Table<?> alias) {
-            return new DriverAwardsPath(alias.getQualifiedName(), this);
+            return new DriverAwardsPath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -280,7 +281,7 @@ public class DriverAwards extends TableImpl<DriverAwardsRecord> {
 
     @Override
     public DriverAwards as(Table<?> alias) {
-        return new DriverAwards(alias.getQualifiedName(), this);
+        return new DriverAwards(alias.getUnqualifiedName(), this);
     }
 
     /**

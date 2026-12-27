@@ -37,6 +37,7 @@ import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -102,7 +103,7 @@ public class CashLimits extends TableImpl<CashLimitsRecord> {
     }
 
     private CashLimits(Name alias, Table<CashLimitsRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("settlement"), DSL.comment(""), () -> Settlement.SETTLEMENT) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -155,7 +156,7 @@ public class CashLimits extends TableImpl<CashLimitsRecord> {
 
         @Override
         public CashLimitsPath as(Table<?> alias) {
-            return new CashLimitsPath(alias.getQualifiedName(), this);
+            return new CashLimitsPath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -217,7 +218,7 @@ public class CashLimits extends TableImpl<CashLimitsRecord> {
 
     @Override
     public CashLimits as(Table<?> alias) {
-        return new CashLimits(alias.getQualifiedName(), this);
+        return new CashLimits(alias.getUnqualifiedName(), this);
     }
 
     /**

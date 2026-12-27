@@ -139,8 +139,7 @@ final class RewardFixtures {
 				+ "'completed_at', ?::text))).* "
 				+ "FROM ride.rides r WHERE id = ?", id.toString(), driverId.toString(), planned, planned, started.toString(), completedAt.toString(),
 				template.id());
-		db.execute("INSERT INTO ride.ride_stops SELECT (jsonb_populate_record(s, jsonb_build_object('ride_id', ?::text))).* "
-				+ "FROM ride.ride_stops s WHERE ride_id = ?", id.toString(), template.id());
+		RideFixtures.copyPath(db, template.id(), id);
 		for (Rider rider : riders) {
 			String copy = UUID.randomUUID().toString();
 			db.execute("INSERT INTO pricing.fare_quotes SELECT (jsonb_populate_record(q, jsonb_build_object('id', ?::text))).* "

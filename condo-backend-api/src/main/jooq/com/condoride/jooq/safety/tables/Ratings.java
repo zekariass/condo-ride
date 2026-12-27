@@ -38,6 +38,7 @@ import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -113,7 +114,7 @@ public class Ratings extends TableImpl<RatingsRecord> {
     }
 
     private Ratings(Name alias, Table<RatingsRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("safety"), DSL.comment(""), () -> Safety.SAFETY) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -166,7 +167,7 @@ public class Ratings extends TableImpl<RatingsRecord> {
 
         @Override
         public RatingsPath as(Table<?> alias) {
-            return new RatingsPath(alias.getQualifiedName(), this);
+            return new RatingsPath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -256,7 +257,7 @@ public class Ratings extends TableImpl<RatingsRecord> {
 
     @Override
     public Ratings as(Table<?> alias) {
-        return new Ratings(alias.getQualifiedName(), this);
+        return new Ratings(alias.getUnqualifiedName(), this);
     }
 
     /**

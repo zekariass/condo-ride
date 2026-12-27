@@ -8,6 +8,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ScheduledFuture;
 
+import com.condoride.api.platform.web.problem.ErrorCode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -17,8 +18,10 @@ import org.springframework.scheduling.TaskScheduler;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.WebSocketHandler;
+import org.springframework.web.socket.WebSocketMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.WebSocketHandlerDecorator;
+import org.springframework.web.socket.handler.WebSocketSessionDecorator;
 
 /** The open connections of this instance: who they belong to, until when, and which vehicles they may see. */
 @Component
@@ -28,6 +31,9 @@ class RealtimeSessions {
 	static final CloseStatus TOKEN_EXPIRED = new CloseStatus(4401, "TOKEN_EXPIRED");
 
 	private static final Logger log = LoggerFactory.getLogger(RealtimeSessions.class);
+
+	/** Some refused frames do not say which connection they came from. */
+	private static final ScopedValue<Connection> HANDLED = ScopedValue.newInstance();
 
 	private final Map<String, Connection> connections = new ConcurrentHashMap<>();
 
@@ -52,8 +58,28 @@ class RealtimeSessions {
 		return new WebSocketHandlerDecorator(handler) {
 			@Override
 			public void afterConnectionEstablished(WebSocketSession session) throws Exception {
-				connections.put(session.getId(), new Connection(session));
-				super.afterConnectionEstablished(session);
+				Connection connection = new Connection(session);
+				connections.put(session.getId(), connection);
+				super.afterConnectionEstablished(new WebSocketSessionDecorator(session) {
+					@Override
+					public void close(CloseStatus status) throws IOException {
+						ErrorCode refusal = connection.refusal;
+						super.close(refusal != null && CloseStatus.PROTOCOL_ERROR.equalsCode(status)
+								? status.withReason(refusal.name()) : status);
+					}
+				});
+			}
+
+			@Override
+			public void handleMessage(WebSocketSession session, WebSocketMessage<?> message) throws Exception {
+				Connection connection = connections.get(session.getId());
+				if (connection == null) {
+					return;
+				}
+				ScopedValue.where(HANDLED, connection).call(() -> {
+					super.handleMessage(session, message);
+					return null;
+				});
 			}
 
 			@Override
@@ -79,6 +105,16 @@ class RealtimeSessions {
 		}
 		connection.expiry = scheduler.schedule(() -> connection.close(TOKEN_EXPIRED), expiresAt);
 		return true;
+	}
+
+	/**
+	 * The connection whose frame this thread handles is about to be closed for this. The reason goes into the closing itself: the ERROR frame before it
+	 * is lost when another thread is still sending (ConcurrentWebSocketSessionDecorator drops what is queued on close).
+	 */
+	void refuse(ErrorCode code) {
+		if (HANDLED.isBound()) {
+			HANDLED.get().refusal = code;
+		}
 	}
 
 	/**
@@ -111,6 +147,8 @@ class RealtimeSessions {
 		private volatile UUID userId;
 
 		private volatile ScheduledFuture<?> expiry;
+
+		private volatile ErrorCode refusal;
 
 		private Connection(WebSocketSession session) {
 			this.session = session;

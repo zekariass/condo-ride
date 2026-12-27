@@ -37,6 +37,7 @@ import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -127,7 +128,7 @@ public class DriverCashPositions extends TableImpl<DriverCashPositionsRecord> {
     }
 
     private DriverCashPositions(Name alias, Table<DriverCashPositionsRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("settlement"), DSL.comment(""), () -> Settlement.SETTLEMENT) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -182,7 +183,7 @@ public class DriverCashPositions extends TableImpl<DriverCashPositionsRecord> {
 
         @Override
         public DriverCashPositionsPath as(Table<?> alias) {
-            return new DriverCashPositionsPath(alias.getQualifiedName(), this);
+            return new DriverCashPositionsPath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -241,7 +242,7 @@ public class DriverCashPositions extends TableImpl<DriverCashPositionsRecord> {
 
     @Override
     public DriverCashPositions as(Table<?> alias) {
-        return new DriverCashPositions(alias.getQualifiedName(), this);
+        return new DriverCashPositions(alias.getUnqualifiedName(), this);
     }
 
     /**

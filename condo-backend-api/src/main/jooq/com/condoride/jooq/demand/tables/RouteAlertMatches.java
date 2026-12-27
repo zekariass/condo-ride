@@ -38,6 +38,7 @@ import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -123,7 +124,7 @@ public class RouteAlertMatches extends TableImpl<RouteAlertMatchesRecord> {
     }
 
     private RouteAlertMatches(Name alias, Table<RouteAlertMatchesRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("demand"), DSL.comment(""), () -> Demand.DEMAND) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -176,7 +177,7 @@ public class RouteAlertMatches extends TableImpl<RouteAlertMatchesRecord> {
 
         @Override
         public RouteAlertMatchesPath as(Table<?> alias) {
-            return new RouteAlertMatchesPath(alias.getQualifiedName(), this);
+            return new RouteAlertMatchesPath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -250,7 +251,7 @@ public class RouteAlertMatches extends TableImpl<RouteAlertMatchesRecord> {
 
     @Override
     public RouteAlertMatches as(Table<?> alias) {
-        return new RouteAlertMatches(alias.getQualifiedName(), this);
+        return new RouteAlertMatches(alias.getUnqualifiedName(), this);
     }
 
     /**

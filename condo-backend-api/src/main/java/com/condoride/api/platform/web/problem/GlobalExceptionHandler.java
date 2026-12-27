@@ -1,6 +1,8 @@
 package com.condoride.api.platform.web.problem;
 
 import java.sql.SQLException;
+import java.sql.SQLTransientConnectionException;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
@@ -35,6 +37,8 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
 	private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+	private static final Duration OVERLOAD_RETRY = Duration.ofSeconds(5);
 
 	private final Problems problems;
 
@@ -79,6 +83,14 @@ class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
 	@ExceptionHandler(Exception.class)
 	ResponseEntity<ProblemDetail> handleUnexpected(Exception ex) {
+		if (noConnection(ex)) {
+			// More requests than the database pool can serve: one line each, and an answer that says to come back.
+			log.warn("No database connection within the time allowed");
+			ProblemDetail problem = problems.of(ErrorCode.SERVICE_UNAVAILABLE);
+			return ResponseEntity.status(problem.getStatus())
+				.header(HttpHeaders.RETRY_AFTER, Long.toString(OVERLOAD_RETRY.toSeconds()))
+				.body(problem);
+		}
 		log.error("Unhandled exception", ex);
 		return respond(ErrorCode.INTERNAL_ERROR);
 	}
@@ -137,6 +149,15 @@ class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 				yield ResponseEntity.status(problem.getStatus()).body(problem);
 			}
 		};
+	}
+
+	private static boolean noConnection(Throwable ex) {
+		for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
+			if (cause instanceof SQLTransientConnectionException) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private static String sqlState(Throwable ex) {

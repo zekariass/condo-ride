@@ -1,8 +1,12 @@
 package com.condoride.api.platform.web;
 
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+
+import javax.sql.DataSource;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
@@ -12,10 +16,14 @@ import com.condoride.api.platform.money.Money;
 import com.condoride.api.platform.web.idempotency.Idempotent;
 import com.condoride.api.platform.web.problem.ApiException;
 import com.condoride.api.platform.web.problem.ErrorCode;
+import com.zaxxer.hikari.HikariConfig;
+import com.zaxxer.hikari.HikariDataSource;
 import io.swagger.v3.oas.annotations.Hidden;
 import org.jooq.DSLContext;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -31,8 +39,11 @@ class TestEndpoints {
 
 	private final DSLContext db;
 
-	TestEndpoints(DSLContext db) {
+	private final DataSource database;
+
+	TestEndpoints(DSLContext db, DataSource database) {
 		this.db = db;
+		this.database = database;
 	}
 
 	record OrderRequest(@NotBlank String item, @Min(1) int seats) {
@@ -66,6 +77,19 @@ class TestEndpoints {
 	}
 
 	record PhoneRow(String phone) {
+	}
+
+	/** What a request meets when all connections of the pool are taken: a pool of one, and it is taken. */
+	@PostMapping("/v1/test/overload")
+	void overload() throws SQLException {
+		HikariConfig one = new HikariConfig();
+		one.setDataSource(database);
+		one.setMaximumPoolSize(1);
+		one.setConnectionTimeout(250);
+		try (HikariDataSource pool = new HikariDataSource(one); Connection taken = pool.getConnection()) {
+			new TransactionTemplate(new DataSourceTransactionManager(pool)).executeWithoutResult(status -> {
+			});
+		}
 	}
 
 	@PostMapping("/v1/test/boom")

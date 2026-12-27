@@ -32,6 +32,7 @@ import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.DefaultDataType;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 import org.locationtech.jts.geom.Geometry;
@@ -118,7 +119,7 @@ public class RidePositions extends TableImpl<RidePositionsRecord> {
     }
 
     private RidePositions(Name alias, Table<RidePositionsRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("ride"), DSL.comment(""), () -> Ride.RIDE) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -173,7 +174,7 @@ public class RidePositions extends TableImpl<RidePositionsRecord> {
 
     @Override
     public RidePositions as(Table<?> alias) {
-        return new RidePositions(alias.getQualifiedName(), this);
+        return new RidePositions(alias.getUnqualifiedName(), this);
     }
 
     /**

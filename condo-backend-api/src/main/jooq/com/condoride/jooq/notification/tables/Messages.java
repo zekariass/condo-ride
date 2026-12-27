@@ -38,6 +38,7 @@ import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -113,7 +114,7 @@ public class Messages extends TableImpl<MessagesRecord> {
     }
 
     private Messages(Name alias, Table<MessagesRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("notification"), DSL.comment(""), () -> Notification.NOTIFICATION) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -166,7 +167,7 @@ public class Messages extends TableImpl<MessagesRecord> {
 
         @Override
         public MessagesPath as(Table<?> alias) {
-            return new MessagesPath(alias.getQualifiedName(), this);
+            return new MessagesPath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -232,7 +233,7 @@ public class Messages extends TableImpl<MessagesRecord> {
 
     @Override
     public Messages as(Table<?> alias) {
-        return new Messages(alias.getQualifiedName(), this);
+        return new Messages(alias.getUnqualifiedName(), this);
     }
 
     /**

@@ -39,6 +39,7 @@ import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.DefaultDataType;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -104,7 +105,7 @@ public class StaffSessions extends TableImpl<StaffSessionsRecord> {
     }
 
     private StaffSessions(Name alias, Table<StaffSessionsRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("identity"), DSL.comment(""), () -> Identity.IDENTITY) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -157,7 +158,7 @@ public class StaffSessions extends TableImpl<StaffSessionsRecord> {
 
         @Override
         public StaffSessionsPath as(Table<?> alias) {
-            return new StaffSessionsPath(alias.getQualifiedName(), this);
+            return new StaffSessionsPath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -214,7 +215,7 @@ public class StaffSessions extends TableImpl<StaffSessionsRecord> {
 
     @Override
     public StaffSessions as(Table<?> alias) {
-        return new StaffSessions(alias.getQualifiedName(), this);
+        return new StaffSessions(alias.getUnqualifiedName(), this);
     }
 
     /**

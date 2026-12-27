@@ -38,6 +38,7 @@ import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -128,7 +129,7 @@ public class DataRequests extends TableImpl<DataRequestsRecord> {
     }
 
     private DataRequests(Name alias, Table<DataRequestsRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("admin"), DSL.comment(""), () -> Admin.ADMIN) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -181,7 +182,7 @@ public class DataRequests extends TableImpl<DataRequestsRecord> {
 
         @Override
         public DataRequestsPath as(Table<?> alias) {
-            return new DataRequestsPath(alias.getQualifiedName(), this);
+            return new DataRequestsPath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -254,7 +255,7 @@ public class DataRequests extends TableImpl<DataRequestsRecord> {
 
     @Override
     public DataRequests as(Table<?> alias) {
-        return new DataRequests(alias.getQualifiedName(), this);
+        return new DataRequests(alias.getUnqualifiedName(), this);
     }
 
     /**

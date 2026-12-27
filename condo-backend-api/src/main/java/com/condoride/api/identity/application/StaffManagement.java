@@ -181,7 +181,7 @@ public class StaffManagement {
 	 * password. Ends the person's other sessions.
 	 */
 	public void changeOwnPassword(UUID staffId, UUID sessionId, String currentPassword, String newPassword) {
-		rateLimiter.hit("staff:password:" + staffId, properties.rateLimits().passwordChange());
+		rateLimiter.hitOrRefuse("staff:password:" + staffId, properties.rateLimits().passwordChange());
 		StaffUser user = staff.findById(staffId).orElseThrow(() -> new ApiException(ErrorCode.UNAUTHENTICATED));
 		if (!passwords.matches(currentPassword, user.passwordHash())) {
 			tx.executeWithoutResult(status -> audit

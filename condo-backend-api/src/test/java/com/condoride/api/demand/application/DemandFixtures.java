@@ -113,14 +113,16 @@ final class DemandFixtures {
 
 	/** Completed rides of the ride's driver, the last of them this many days ago. */
 	void history(UUID ride, int count, int daysAgo, Duration late) {
-		db.execute("INSERT INTO ride.rides (id, driver_id, vehicle_id, vehicle_category_code, route_version_id, "
+		db.resultQuery("INSERT INTO ride.rides (id, driver_id, vehicle_id, vehicle_category_code, route_version_id, "
 				+ "route_direction_type, status, departure_at, arrival_at, booking_cutoff_at, seats_total, "
 				+ "full_route_fare_minor, cash_allowed, digital_allowed, published_at, started_at, completed_at) "
 				+ "SELECT gen_random_uuid(), driver_id, vehicle_id, vehicle_category_code, route_version_id, "
 				+ "route_direction_type, 'COMPLETED', t, t + interval '40 minutes', t, seats_total, full_route_fare_minor, "
 				+ "cash_allowed, digital_allowed, t, t + ?::interval, t + interval '1 hour' FROM ride.rides, "
 				+ "generate_series(1, ?) n, LATERAL (SELECT now() - (? * interval '1 day') - (n * interval '1 minute') AS t) "
-				+ "WHERE id = ?", late.toSeconds() + " seconds", count, daysAgo, ride);
+				+ "WHERE id = ? RETURNING id", late.toSeconds() + " seconds", count, daysAgo, ride)
+			.fetchInto(UUID.class)
+			.forEach(copy -> RideFixtures.copyPath(db, ride, copy));
 	}
 
 	// ------------------------------------------------------------------------------------------------ requests

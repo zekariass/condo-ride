@@ -37,6 +37,7 @@ import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -118,7 +119,7 @@ public class BookingStatusHistory extends TableImpl<BookingStatusHistoryRecord> 
     }
 
     private BookingStatusHistory(Name alias, Table<BookingStatusHistoryRecord> aliased, Field<?>[] parameters, Condition where) {
-        super(alias, null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
+        super(alias, aliased == null ? new LazySchema(DSL.name("booking"), DSL.comment(""), () -> Booking.BOOKING) : null, aliased, parameters, DSL.comment(""), TableOptions.table(), where);
     }
 
     /**
@@ -173,7 +174,7 @@ public class BookingStatusHistory extends TableImpl<BookingStatusHistoryRecord> 
 
         @Override
         public BookingStatusHistoryPath as(Table<?> alias) {
-            return new BookingStatusHistoryPath(alias.getQualifiedName(), this);
+            return new BookingStatusHistoryPath(alias.getUnqualifiedName(), this);
         }
     }
 
@@ -229,7 +230,7 @@ public class BookingStatusHistory extends TableImpl<BookingStatusHistoryRecord> 
 
     @Override
     public BookingStatusHistory as(Table<?> alias) {
-        return new BookingStatusHistory(alias.getQualifiedName(), this);
+        return new BookingStatusHistory(alias.getUnqualifiedName(), this);
     }
 
     /**
