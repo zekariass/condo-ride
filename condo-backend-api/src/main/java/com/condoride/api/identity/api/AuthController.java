@@ -65,7 +65,7 @@ class AuthController {
 				http.getRemoteAddr());
 		Tokens tokens = signedIn.tokens();
 		Session session = new Session(tokens.accessToken(), tokens.accessTokenExpiresAt(), tokens.refreshToken(),
-				tokens.refreshTokenExpiresAt(), signedIn.newUser(),
+				tokens.refreshTokenExpiresAt(), signedIn.newUser(), signedIn.restored(),
 				MeResponse.of(signedIn.user(), profiles.capabilities(signedIn.user())));
 		return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(session);
 	}
@@ -114,7 +114,8 @@ class AuthController {
 	}
 
 	record Session(String accessToken, Instant accessTokenExpiresAt, String refreshToken, Instant refreshTokenExpiresAt,
-			boolean newUser, MeResponse user) {
+			boolean newUser, @Schema(description = "It was to be deleted, and stays because of this sign-in") boolean restored,
+			MeResponse user) {
 	}
 
 }

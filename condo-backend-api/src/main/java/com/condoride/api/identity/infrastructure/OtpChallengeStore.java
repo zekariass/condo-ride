@@ -71,4 +71,8 @@ public class OtpChallengeStore {
 		return db.deleteFrom(OTP_CHALLENGES).where(OTP_CHALLENGES.CREATED_AT.lt(cutoff)).execute();
 	}
 
+	public void deleteOf(String phoneE164) {
+		db.deleteFrom(OTP_CHALLENGES).where(OTP_CHALLENGES.PHONE_E164.eq(phoneE164)).execute();
+	}
+
 }

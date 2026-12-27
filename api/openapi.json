@@ -7044,6 +7044,61 @@
         "tags" : [ "Me" ]
       }
     },
+    "/v1/me/data-export" : {
+      "post" : {
+        "operationId" : "exportMyData",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "text/html" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "The page"
+          }
+        },
+        "summary" : "Everything Condo Ride knows about me, as an HTML page in the language of my account",
+        "tags" : [ "Me" ]
+      }
+    },
+    "/v1/me/deletion-request" : {
+      "get" : {
+        "operationId" : "getAccountDeletion",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AccountDeletion"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "What deleting my account would mean now",
+        "tags" : [ "Me" ]
+      },
+      "post" : {
+        "operationId" : "deleteAccount",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AccountClosed"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Close my account at once and delete it after some days; signing in before then keeps it",
+        "tags" : [ "Me" ]
+      }
+    },
     "/v1/me/devices/{deviceId}" : {
       "put" : {
         "operationId" : "registerDevice",
@@ -8439,6 +8494,35 @@
   },
   "components" : {
     "schemas" : {
+      "AccountClosed" : {
+        "type" : "object",
+        "properties" : {
+          "eraseAfter" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "eraseAfter" ]
+      },
+      "AccountDeletion" : {
+        "type" : "object",
+        "properties" : {
+          "creditLost" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "daysToChangeMind" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "open" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OpenBusiness"
+            }
+          }
+        },
+        "required" : [ "creditLost", "daysToChangeMind", "open" ]
+      },
       "AdminLiability" : {
         "type" : "object",
         "properties" : {
@@ -12477,10 +12561,11 @@
             "type" : "string"
           },
           "phone" : {
-            "type" : "string"
+            "type" : [ "string", "null" ],
+            "description" : "null when the account was deleted"
           }
         },
-        "required" : [ "name", "phone" ]
+        "required" : [ "name" ]
       },
       "IncidentSummary" : {
         "type" : "object",
@@ -13818,6 +13903,10 @@
           }
         },
         "required" : [ "driverId", "reason" ]
+      },
+      "OpenBusiness" : {
+        "type" : "string",
+        "enum" : [ "CALL_FOR_HELP", "BOOKED_RIDES", "PLANNED_RIDES", "COMMISSION_OWED", "MONEY_HELD" ]
       },
       "OpenSos" : {
         "type" : "object",
@@ -17422,11 +17511,15 @@
             "type" : "string",
             "format" : "date-time"
           },
+          "restored" : {
+            "type" : "boolean",
+            "description" : "It was to be deleted, and stays because of this sign-in"
+          },
           "user" : {
             "$ref" : "#/components/schemas/MeResponse"
           }
         },
-        "required" : [ "accessToken", "accessTokenExpiresAt", "newUser", "refreshToken", "refreshTokenExpiresAt", "user" ]
+        "required" : [ "accessToken", "accessTokenExpiresAt", "newUser", "refreshToken", "refreshTokenExpiresAt", "restored", "user" ]
       },
       "SettlementRequest" : {
         "type" : "object",

@@ -193,7 +193,11 @@ function PhoneNumbers({ view, name }: { view: SupportCase; name: string }) {
   const [contacts, setContacts] = useState<SupportContacts | null>(null);
   const { run, pending, error } = useChange();
   const p = t.safety.phones;
-  const people: [string, string, string][] = [[name, s.phones.asked, contacts?.reporter.phone ?? view.reporterPhoneMasked], ...(contacts?.driver ? ([[contacts.driver.name || t.safety.noName, p.driver, contacts.driver.phone]] as [string, string, string][]) : [])];
+  // No number when the account was deleted; what is shown instead of the masked one then says so.
+  const people = [
+    { who: name, role: s.phones.asked, phone: contacts?.reporter.phone, instead: view.reporterPhoneMasked },
+    ...(contacts?.driver ? [{ who: contacts.driver.name || t.safety.noName, role: p.driver, phone: contacts.driver.phone, instead: p.gone }] : []),
+  ];
   const show = () =>
     run(async () => {
       const res = await supportContactsAction(view.supportCase.id);
@@ -203,7 +207,7 @@ function PhoneNumbers({ view, name }: { view: SupportCase; name: string }) {
   return (
     <Panel title={p.title}>
       <p className="text-xs text-muted">{p.recorded}</p>
-      <Rows rows={people.map(([who, role, phone], i) => [<Two key={i} top={who} sub={role} />, contacts ? <PhoneLink key="p" phone={phone} /> : phone])} />
+      <Rows rows={people.map(({ who, role, phone, instead }, i) => [<Two key={i} top={who} sub={role} />, phone ? <PhoneLink key="p" phone={phone} /> : instead])} />
       {error ? <ErrorBanner>{problemText(error)}</ErrorBanner> : null}
       {contacts ? null : (
         <button type="button" disabled={pending} onClick={show} className={`${wideSecondary} self-start text-teal`}>

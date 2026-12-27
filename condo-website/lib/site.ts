@@ -6,7 +6,7 @@ export const LANGUAGES = ["en", "am"] as const satisfies readonly Language[];
 export const isLanguage = (text: string): text is Language => (LANGUAGES as readonly string[]).includes(text);
 
 /** Public pages below the language. `next.config.ts` sends the same addresses without a language to one. */
-export const PAGES = ["", "/routes", "/drive", "/terms", "/privacy"] as const;
+export const PAGES = ["", "/routes", "/drive", "/terms", "/privacy", "/delete-account"] as const;
 export type PagePath = (typeof PAGES)[number];
 
 const clean = (value: string | undefined) => value?.trim().replace(/\/+$/, "") || null;

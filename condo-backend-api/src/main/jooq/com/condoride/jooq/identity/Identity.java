@@ -5,6 +5,7 @@ package com.condoride.jooq.identity;
 
 
 import com.condoride.jooq.DefaultCatalog;
+import com.condoride.jooq.identity.tables.AccountClosures;
 import com.condoride.jooq.identity.tables.Consents;
 import com.condoride.jooq.identity.tables.OtpChallenges;
 import com.condoride.jooq.identity.tables.RefreshTokens;
@@ -37,6 +38,11 @@ public class Identity extends SchemaImpl {
      * The reference instance of <code>identity</code>
      */
     public static final Identity IDENTITY = new Identity();
+
+    /**
+     * The table <code>identity.account_closures</code>.
+     */
+    public final AccountClosures ACCOUNT_CLOSURES = AccountClosures.ACCOUNT_CLOSURES;
 
     /**
      * The table <code>identity.consents</code>.
@@ -104,6 +110,7 @@ public class Identity extends SchemaImpl {
     @Override
     public final List<Table<?>> getTables() {
         return Arrays.asList(
+            AccountClosures.ACCOUNT_CLOSURES,
             Consents.CONSENTS,
             OtpChallenges.OTP_CHALLENGES,
             RefreshTokens.REFRESH_TOKENS,

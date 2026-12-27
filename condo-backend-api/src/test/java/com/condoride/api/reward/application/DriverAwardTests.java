@@ -104,6 +104,12 @@ class DriverAwardTests {
 		return checks.run().lastRun().findings().stream().filter(it -> it.check() != Check.RIDES_SETTLED).toList();
 	}
 
+	/** The checks repair what other tests left behind; from the second time on they find the same again and again. */
+	private List<Finding> settledFindings() {
+		findings();
+		return findings();
+	}
+
 	// ------------------------------------------------------------------------------------------------ counting
 
 	@Test
@@ -260,7 +266,7 @@ class DriverAwardTests {
 
 	@Test
 	void aFreeJourneyTakesTheCommissionOffOneWholeRide() throws Exception {
-		List<Finding> before = findings();
+		List<Finding> before = settledFindings();
 		UUID programme = rewards.running(journeys(2, 6_000, 1, 100_000));
 		rewards.completed(driver.id(), 1);
 		assertThat(rewards.awards(driver.id())).containsExactly("ACTIVE 2/2");
@@ -309,7 +315,7 @@ class DriverAwardTests {
 
 	@Test
 	void aRewardPaysCommissionWhenTheDriverWantsIt() throws Exception {
-		List<Finding> before = findings();
+		List<Finding> before = settledFindings();
 		rewards.running(cash(30_000, 1, 100_000));
 		String pay = "/v1/driver/wallet/pay-from-earnings";
 		rewards.call(driver.bearer(), "POST", pay, null)

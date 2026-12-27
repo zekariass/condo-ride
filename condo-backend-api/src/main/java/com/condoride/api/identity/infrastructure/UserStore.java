@@ -44,6 +44,40 @@ public class UserStore {
 					Status.valueOf(row.getStatus())));
 	}
 
+	/** Until the end of the transaction the account is neither closed, erased nor brought back by somebody else. */
+	public Optional<User> lock(UUID id) {
+		return db.selectFrom(USERS).where(USERS.ID.eq(id)).forUpdate().fetchOptional().map(this::toUser);
+	}
+
+	/** Like {@link #lock}. Empty also if the account is erased while this waits: then the number is free. */
+	public Optional<User> lockByPhone(String phoneE164) {
+		return db.selectFrom(USERS).where(USERS.PHONE_E164.eq(phoneE164)).forNoKeyUpdate().fetchOptional().map(this::toUser);
+	}
+
+	public void setStatus(UUID id, Status status) {
+		db.update(USERS)
+			.set(USERS.STATUS, status.name())
+			.set(USERS.UPDATED_AT, clock.instant())
+			.set(USERS.VERSION, USERS.VERSION.plus(1))
+			.where(USERS.ID.eq(id))
+			.execute();
+	}
+
+	/** The id stays, because bookings and the ledger refer to it. */
+	public void erase(UUID id) {
+		db.update(USERS)
+			.setNull(USERS.PHONE_E164)
+			.setNull(USERS.PHONE_VERIFIED_AT)
+			.setNull(USERS.FIRST_NAME)
+			.setNull(USERS.LAST_NAME)
+			.setNull(USERS.DATE_OF_BIRTH)
+			.set(USERS.STATUS, Status.PSEUDONYMISED.name())
+			.set(USERS.UPDATED_AT, clock.instant())
+			.set(USERS.VERSION, USERS.VERSION.plus(1))
+			.where(USERS.ID.eq(id))
+			.execute();
+	}
+
 	public Optional<User> findByPhone(String phoneE164) {
 		return db.selectFrom(USERS).where(USERS.PHONE_E164.eq(phoneE164)).fetchOptional().map(this::toUser);
 	}

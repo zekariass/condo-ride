@@ -95,6 +95,7 @@ export const t = {
       driver: "Driver",
       trusted: "Trusted contact",
       hidden: "Hidden",
+      gone: "No number: the account was deleted",
       show: "Show phone numbers",
       nobodyTold: "They have no trusted contacts, so nobody else was told.",
       sms: (name: string, status: "PENDING" | "SENT" | "FAILED", time: string) => (status === "SENT" ? `${name}: SMS sent at ${time}` : status === "FAILED" ? `${name}: the SMS did not get through` : `${name}: SMS on its way`),

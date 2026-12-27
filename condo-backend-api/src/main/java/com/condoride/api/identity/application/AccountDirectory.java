@@ -26,6 +26,9 @@ public class AccountDirectory {
 
 	static final int MIN_PHONE_DIGITS = 4;
 
+	/** In place of a phone number; only staff see it. */
+	private static final String DELETED = "account deleted";
+
 	private static final String TRUSTED_CONTACT_SHARING = "TRUSTED_CONTACT_SHARING";
 
 	/** 0911234567 */
@@ -45,7 +48,7 @@ public class AccountDirectory {
 
 	/** Contacts by user id; unknown ids are left out. */
 	public Map<UUID, Contact> contacts(Collection<UUID> userIds) {
-		return store.users(userIds, row -> new Contact(row.firstName(), row.lastName(), Redact.phone(row.phoneE164())));
+		return store.users(userIds, row -> new Contact(row.firstName(), row.lastName(), masked(row.phoneE164())));
 	}
 
 	/**
@@ -115,15 +118,24 @@ public class AccountDirectory {
 		store.grantDriverRole(userId, clock.instant());
 	}
 
+	private static String masked(String phoneE164) {
+		return phoneE164 == null ? DELETED : Redact.phone(phoneE164);
+	}
+
+	/** Of somebody whose account was deleted the {@code phoneMasked} says so, and there are no names. */
 	public record Contact(String firstName, String lastName, String phoneMasked) {
 	}
 
-	/** Never print the phone number. */
+	/** Never print the phone number. It is {@code null} when the account was deleted. */
 	public record Reachable(String firstName, String lastName, String phoneE164) {
 
 		/** Empty when the account has no name yet. */
 		public String fullName() {
 			return Stream.of(firstName, lastName).filter(Objects::nonNull).collect(Collectors.joining(" "));
+		}
+
+		public String phoneMasked() {
+			return masked(phoneE164);
 		}
 
 		@Override

@@ -49,7 +49,7 @@ class RateLimitTests {
 			"POST /v1/rides/search, user, 1", "POST /v1/rides/smart-search, user, 1", "GET /v1/rides/{id}/live, user, 1",
 			"POST /v1/driver/locations, user, 1", "POST /v1/support-cases, user, 1",
 			"POST /v1/support-cases/{id}/messages, user, 1", "PUT /v1/sos/{id}/location, user, 1",
-			"POST /v1/referrals, user, 1", "GET /public/v1/routes, nobody, 1",
+			"POST /v1/referrals, user, 1", "POST /v1/me/data-export, user, 1", "GET /public/v1/routes, nobody, 1",
 			"GET /public/v1/trip-shares/{token}, nobody, 1",
 			// The cooldown, the phone, the device, the address, and all sign-in messages together.
 			"POST /v1/auth/otp, nobody, 5", "POST /v1/auth/otp/verify, nobody, 1", "POST /v1/auth/token/refresh, nobody, 1",

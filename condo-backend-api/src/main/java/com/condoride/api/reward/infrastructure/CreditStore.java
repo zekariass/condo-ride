@@ -52,6 +52,11 @@ public class CreditStore {
 		return db.selectFrom(CREDITS).where(CREDITS.ID.eq(id)).forUpdate().fetchOptional();
 	}
 
+	/** In id order, so that two transactions cannot wait for each other. */
+	public List<CreditsRecord> lockActive(UUID userId) {
+		return db.selectFrom(CREDITS).where(CREDITS.USER_ID.eq(userId)).and(ACTIVE).orderBy(CREDITS.ID).forUpdate().fetch();
+	}
+
 	public void close(UUID id, String status, Instant now) {
 		db.update(CREDITS)
 			.set(CREDITS.STATUS, status)
@@ -118,6 +123,11 @@ public class CreditStore {
 			.set(REFERRAL_CODES.CREATED_AT, now)
 			.onConflictDoNothing()
 			.execute();
+	}
+
+	/** Nobody can use it any more, and nobody gets credit for having given it away ({@code Referrals}). */
+	public void deleteCode(UUID userId) {
+		db.deleteFrom(REFERRAL_CODES).where(REFERRAL_CODES.USER_ID.eq(userId)).execute();
 	}
 
 	public Optional<UUID> ownerOf(String code) {

@@ -19,11 +19,12 @@ import org.springframework.validation.annotation.Validated;
  * @param refreshTokenTtl lifetime of one refresh token
  * @param refreshRetryGrace how long after a rotation the same device may present the old refresh token again
  * (a retry after a lost response) without that counting as reuse
+ * @param timeToChangeMind how long a closed account can be brought back before it is erased, in whole days
  */
 @Validated
 @ConfigurationProperties("condoride.identity")
 public record IdentityProperties(@Valid @NotNull Otp otp, @NotNull Duration refreshTokenTtl,
-		@NotNull Duration refreshRetryGrace, @Valid @NotNull RateLimits rateLimits) {
+		@NotNull Duration refreshRetryGrace, @NotNull Duration timeToChangeMind, @Valid @NotNull RateLimits rateLimits) {
 
 	/**
 	 * @param length digits per code
@@ -37,12 +38,13 @@ public record IdentityProperties(@Valid @NotNull Otp otp, @NotNull Duration refr
 	}
 
 	/**
-	 * Rate limits for requesting and verifying codes. IPs count per IPv4 address or IPv6 /64.
+	 * Rate limits for signing in and for copies of one's own data. IPs count per IPv4 address or IPv6 /64.
 	 *
 	 * @param smsGlobal every sign-in SMS of the whole platform: a ceiling against SMS pumping (toll fraud)
 	 */
 	public record RateLimits(@NotNull Limit otpPerPhone, @NotNull Limit otpPerDevice, @NotNull Limit otpPerIp,
-			@NotNull Limit smsGlobal, @NotNull Limit verifyPerIp, @NotNull Limit refreshPerIp) {
+			@NotNull Limit smsGlobal, @NotNull Limit verifyPerIp, @NotNull Limit refreshPerIp,
+			@NotNull Limit dataCopiesPerUser) {
 	}
 
 }

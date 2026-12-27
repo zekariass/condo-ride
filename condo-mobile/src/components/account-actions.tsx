@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useRouter } from 'expo-router';
 import Constants from 'expo-constants';
 import { StyleSheet, View } from 'react-native';
 
@@ -11,9 +12,10 @@ import { useDevParams } from '@/trips/dev-params';
 import { useSession } from '@/session/session';
 import { radius } from '@/theme/tokens';
 
-/** Role switch (only for approved drivers), sign-out and version. */
+/** Role switch (only for approved drivers), one's own data, sign-out and version. */
 export function AccountActions() {
   const { m } = useI18n();
+  const router = useRouter();
   const { session, canDrive, switchMode, signOut } = useSession();
   // Signing out removes what a trip has not sent yet, for example recorded cash: say so first.
   const unsent = useUnsent();
@@ -30,6 +32,7 @@ export function AccountActions() {
             <ListRow icon="car" label={m.account.switchToDriver} onPress={() => switchMode('driver')} />
           )
         ) : null}
+        <ListRow icon="file" label={m.myData.title} onPress={() => router.push('/my-data')} />
         <ListRow icon="logout" label={m.account.signOut} onPress={() => (unsent > 0 ? setWarning(true) : void signOut())} />
         <LegalRows />
         <ListRow label={m.account.version} value={Constants.expoConfig?.version ?? '—'} />

@@ -37,4 +37,8 @@ public class PreferenceStore {
 			.execute();
 	}
 
+	public void deleteOf(UUID userId) {
+		db.deleteFrom(PREFERENCES).where(PREFERENCES.USER_ID.eq(userId)).execute();
+	}
+
 }

@@ -129,6 +129,12 @@ public class RideCredits {
 		}
 	}
 
+	/** The account goes, and what is left of its credit with it. */
+	@Transactional(propagation = Propagation.MANDATORY)
+	void forfeit(UUID userId) {
+		credits.lockActive(userId).forEach(credit -> close(credit, CreditStatus.EXPIRED, Actor.SYSTEM, null));
+	}
+
 	/** What has not been spent. */
 	@Transactional(propagation = Propagation.MANDATORY)
 	void takeBack(CreditsRecord credit, UUID approvedBy, UUID approvalId) {

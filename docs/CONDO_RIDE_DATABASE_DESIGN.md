@@ -55,7 +55,7 @@ reward.programmes ─< reward.credits ; reward.referrals ; reward.referral_codes
 ```sql
 CREATE TABLE identity.users (
   id                 uuid PRIMARY KEY,
-  phone_e164         text NOT NULL UNIQUE CHECK (phone_e164 ~ '^\+251[79][0-9]{8}$'),   -- ★ Ethio Telecom 9x / Safaricom 7x
+  phone_e164         text UNIQUE CHECK (phone_e164 ~ '^\+251[79][0-9]{8}$'),   -- ★ Ethio Telecom 9x / Safaricom 7x; NULL once erased (V33)
   phone_verified_at  timestamptz,
   first_name         text,
   last_name          text,
@@ -66,8 +66,24 @@ CREATE TABLE identity.users (
   date_of_birth      date,
   created_at         timestamptz NOT NULL DEFAULT now(),
   updated_at         timestamptz NOT NULL DEFAULT now(),
-  version            int NOT NULL DEFAULT 0
+  version            int NOT NULL DEFAULT 0,
+  -- ★ Erased: no phone, names or date of birth. Every other account has a phone.
+  CHECK (CASE WHEN status = 'PSEUDONYMISED' THEN num_nonnulls(phone_e164, phone_verified_at, first_name, last_name, date_of_birth) = 0 ELSE phone_e164 IS NOT NULL END)
 );
+
+-- One row each time somebody deletes their account (V33). Open: neither cancelled nor erased.
+CREATE TABLE identity.account_closures (
+  id            uuid PRIMARY KEY,
+  user_id       uuid NOT NULL REFERENCES identity.users(id),
+  status_before text NOT NULL CHECK (status_before IN ('ACTIVE','RESTRICTED')),   -- what it is again after a sign-in in time
+  requested_at  timestamptz NOT NULL,
+  erase_after   timestamptz NOT NULL CHECK (erase_after > requested_at),
+  cancelled_at  timestamptz,
+  erased_at     timestamptz,
+  CHECK (cancelled_at IS NULL OR erased_at IS NULL)
+);
+CREATE UNIQUE INDEX ON identity.account_closures (user_id) WHERE cancelled_at IS NULL AND erased_at IS NULL;   -- ★ one open
+CREATE INDEX ON identity.account_closures (erase_after) WHERE cancelled_at IS NULL AND erased_at IS NULL;
 
 CREATE TABLE identity.user_roles (
   user_id    uuid NOT NULL REFERENCES identity.users(id),
@@ -1754,7 +1770,8 @@ CREATE INDEX ON reporting.exports (made_at DESC, id DESC);
 | Ledger, payments and receipts | Statutory period (assume 10 years until confirmed) |
 | KYC documents | Duration of the relationship + the required period |
 | Receipts of recorded transfers | Like the ledger; upload objects and receipts that never became part of a request: 1 day |
-| Deleted accounts | Pseudonymised; financial records retained |
+| Deleted accounts | 14 days to change one's mind, then erased as in technical design §20.3; the row in `users` stays as an id without a person, and with it bookings, rides and the ledger |
+| `account_closures` | To be decided (`D-21`); not deleted yet |
 
 ---
 

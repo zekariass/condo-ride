@@ -7,7 +7,7 @@ import type { Route } from '@/api/ride-types';
 import { bookingKeys, usePeak, useTimelines, useUpcomingBookings, useUserId, useUsualRide } from '@/api/bookings';
 import { queryClient } from '@/api/queries';
 import { useRoutes } from '@/api/rides';
-import { Loading } from '@/components/driver/parts';
+import { Loading, Notice } from '@/components/driver/parts';
 import { BookingCard, DepartureRow } from '@/components/riding/parts';
 import { PeakRow, UsualRideCard } from '@/components/riding/usual-ride';
 import { Divider, LinkCard, LoadFailed } from '@/components/trips/parts';
@@ -89,6 +89,8 @@ export default function Home() {
             {m.home.subtitle}
           </AppText>
         </View>
+
+        {session.status === 'signedIn' && session.kept ? <Notice tone="success" title={m.myData.keptTitle} body={m.myData.keptBody} /> : null}
 
         {kept.unanswered ? <LinkCard icon="alert" title={kept.asking ? m.join.unknownTitle : m.riding.unansweredTitle} detail={m.riding.unansweredBody} onPress={() => router.push('/riding/confirm')} /> : null}
 

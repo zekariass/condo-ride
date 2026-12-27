@@ -54,6 +54,9 @@ test("numbers in the texts are those of the service", () => {
   assert.match(kept, new RegExp(`vehicle went: ${parseInt(setting("trail-retention"))} days`));
   assert.match(kept, new RegExp(`Searches: ${parseInt(setting("search-retention"))} days`));
   assert.match(kept, new RegExp(`Links to a trip: ${parseInt(setting("link-retention"))} days`));
+  const days = parseInt(setting("time-to-change-mind"));
+  assert.match(kept, new RegExp(`account you delete: ${days} days`));
+  assert.match(words(en.deleteAccount.steps).join(" "), new RegExp(`within ${days} days`));
   assert.match(kept, new RegExp(`call for help: ${parseInt(setting("text-retention"))} days`));
 });
 

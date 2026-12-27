@@ -1,21 +1,28 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Notice } from '@/components/driver/parts';
 import { AppText, Button, Icon } from '@/components/ui';
-import { useI18n } from '@/i18n/i18n';
+import { interpolate, useI18n } from '@/i18n/i18n';
+import { formatDate } from '@/lib/format';
 import { driveIntent } from '@/session/drive-intent';
+import { closedAccount } from '@/storage/closed-account';
 import { colors, radius, spacing } from '@/theme/tokens';
 
 /**
  * P01 Welcome (Figma node 21:2): brand, language switch, value proposition, get started / drive.
+ * After deleting the account, until when it can still be kept (Figma 117:215).
  * Both actions start phone sign-in; "I want to drive" then opens the driver application.
  */
 export default function Welcome() {
-  const { m, language, setLanguage } = useI18n();
+  const { m, language, calendar, setLanguage } = useI18n();
   const router = useRouter();
   const { lang } = useLocalSearchParams<{ lang?: string }>();
+
+  // Read once: this screen opens after every sign-out.
+  const [deletedAfter] = useState(() => closedAccount.eraseAfter(new Date()));
 
   const start = (drive: boolean) => {
     driveIntent.set(drive);
@@ -70,6 +77,13 @@ export default function Welcome() {
       </View>
 
       <View style={styles.actions}>
+        {deletedAfter ? (
+          <Notice
+            tone="warning"
+            title={interpolate(m.myData.closedTitle, { date: formatDate(deletedAfter, { language, calendar }) })}
+            body={m.myData.closedBody}
+          />
+        ) : null}
         <Button label={m.welcome.getStarted} onPress={() => start(false)} />
         <Button label={m.welcome.drive} variant="outlineOnTeal" icon="car" onPress={() => start(true)} />
       </View>

@@ -39,6 +39,8 @@ export interface Problem {
   bookingIds?: string[];
   /** ALREADY_REPEATED. */
   recurringBookingId?: string;
+  /** ACCOUNT_IN_USE. */
+  open?: string[];
 }
 
 export class ApiError extends Error {

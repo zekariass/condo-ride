@@ -26,4 +26,18 @@ class IdentityConfig {
 			.build();
 	}
 
+	@Bean
+	JobDetail accountErasureJob() {
+		return JobBuilder.newJob(AccountErasureJob.class).withIdentity("account-erasure", "identity").storeDurably().build();
+	}
+
+	@Bean
+	Trigger accountErasureTrigger(JobDetail accountErasureJob) {
+		return TriggerBuilder.newTrigger()
+			.forJob(accountErasureJob)
+			.withIdentity("account-erasure", "identity")
+			.withSchedule(SimpleScheduleBuilder.repeatHourlyForever(24).withMisfireHandlingInstructionNextWithRemainingCount())
+			.build();
+	}
+
 }

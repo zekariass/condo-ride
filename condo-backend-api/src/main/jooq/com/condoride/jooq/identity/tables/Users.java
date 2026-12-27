@@ -16,6 +16,7 @@ import com.condoride.jooq.geo.tables.Communities.CommunitiesPath;
 import com.condoride.jooq.geo.tables.CommunityMemberships.CommunityMembershipsPath;
 import com.condoride.jooq.identity.Identity;
 import com.condoride.jooq.identity.Keys;
+import com.condoride.jooq.identity.tables.AccountClosures.AccountClosuresPath;
 import com.condoride.jooq.identity.tables.Consents.ConsentsPath;
 import com.condoride.jooq.identity.tables.RefreshTokens.RefreshTokensPath;
 import com.condoride.jooq.identity.tables.UserDevices.UserDevicesPath;
@@ -95,7 +96,7 @@ public class Users extends TableImpl<UsersRecord> {
     /**
      * The column <code>identity.users.phone_e164</code>.
      */
-    public final TableField<UsersRecord, String> PHONE_E164 = createField(DSL.name("phone_e164"), SQLDataType.CLOB.nullable(false), this, "");
+    public final TableField<UsersRecord, String> PHONE_E164 = createField(DSL.name("phone_e164"), SQLDataType.CLOB, this, "");
 
     /**
      * The column <code>identity.users.phone_verified_at</code>.
@@ -346,6 +347,19 @@ public class Users extends TableImpl<UsersRecord> {
         return _communityMemberships;
     }
 
+    private transient AccountClosuresPath _accountClosures;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>identity.account_closures</code> table
+     */
+    public AccountClosuresPath accountClosures() {
+        if (_accountClosures == null)
+            _accountClosures = new AccountClosuresPath(this, null, Keys.ACCOUNT_CLOSURES__ACCOUNT_CLOSURES_USER_FKEY.getInverseKey());
+
+        return _accountClosures;
+    }
+
     private transient ConsentsPath _consents;
 
     /**
@@ -592,6 +606,7 @@ public class Users extends TableImpl<UsersRecord> {
     public List<Check<UsersRecord>> getChecks() {
         return Arrays.asList(
             Internal.createCheck(this, DSL.name("users_calendar_display_check"), "((calendar_display = ANY (ARRAY['ETHIOPIAN'::text, 'GREGORIAN'::text])))", true),
+            Internal.createCheck(this, DSL.name("users_erased_check"), "(\nCASE\n    WHEN (status = 'PSEUDONYMISED'::text) THEN (num_nonnulls(phone_e164, phone_verified_at, first_name, last_name, date_of_birth) = 0)\n    ELSE (phone_e164 IS NOT NULL)\nEND)", true),
             Internal.createCheck(this, DSL.name("users_first_name_check"), "(((char_length(first_name) >= 1) AND (char_length(first_name) <= 60)))", true),
             Internal.createCheck(this, DSL.name("users_last_name_check"), "(((char_length(last_name) >= 1) AND (char_length(last_name) <= 60)))", true),
             Internal.createCheck(this, DSL.name("users_phone_e164_check"), "((phone_e164 ~ '^\\+251[79][0-9]{8}$'::text))", true),

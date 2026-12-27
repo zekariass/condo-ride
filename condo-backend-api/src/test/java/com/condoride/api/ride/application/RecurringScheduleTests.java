@@ -199,6 +199,8 @@ class RecurringScheduleTests {
 
 	@Test
 	void generatingAgainOrAtTheSameTimeAddsNothing() throws Exception {
+		// Alerts that other tests left behind would point at the rides that are deleted here.
+		db.execute("UPDATE passenger.saved_routes SET alerts_enabled = false");
 		UUID id = created(tomorrowOn(EVERY_DAY));
 		assertThat(generator.generate(id)).isZero();
 		db.execute("DELETE FROM ride.ride_status_history WHERE ride_id IN (SELECT id FROM ride.rides WHERE schedule_id = ?)", id);

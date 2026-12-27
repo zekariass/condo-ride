@@ -41,6 +41,7 @@ export function SiteFooter({ language }: { language: Language }) {
             <Column title={m.footer.legal}>
               <FooterLink href={languagePath(language, "/terms")}>{m.footer.terms}</FooterLink>
               <FooterLink href={languagePath(language, "/privacy")}>{m.footer.privacy}</FooterLink>
+              <FooterLink href={languagePath(language, "/delete-account")}>{m.footer.deleteAccount}</FooterLink>
             </Column>
             {SITE.contactEmail || SITE.contactPhone ? (
               <Column title={m.footer.contact}>

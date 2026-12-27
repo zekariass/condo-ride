@@ -111,9 +111,10 @@ function Verify({ initial }: { initial: Challenge }) {
         const response = await fetch(
           `${resolveBaseUrl()}/dev/v1/sms-inbox?phone=${encodeURIComponent(challenge.phone)}`,
         );
-        const messages = (await response.json()) as { code: string; sentAt: string }[];
-        const latest = messages.sort((a, b) => Date.parse(b.sentAt) - Date.parse(a.sentAt))[0];
-        if (latest) fillCode(latest.code);
+        const messages = (await response.json()) as { code?: string; sentAt: string }[];
+        // Other messages have no code.
+        const latest = messages.filter(({ code }) => code).sort((a, b) => Date.parse(b.sentAt) - Date.parse(a.sentAt))[0];
+        if (latest?.code) fillCode(latest.code);
       } catch {
         // Type the code instead.
       }

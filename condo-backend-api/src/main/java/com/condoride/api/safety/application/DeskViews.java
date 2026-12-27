@@ -103,7 +103,8 @@ public final class DeskViews {
 	}
 
 	@Schema(name = "IncidentPerson")
-	public record Person(String name, String phone) {
+	public record Person(String name,
+			@Schema(types = { "string", "null" }, description = "null when the account was deleted") String phone) {
 
 		@Override
 		public String toString() {

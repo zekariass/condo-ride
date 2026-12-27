@@ -161,6 +161,8 @@ condoride:
     # The same device may retry a refresh with the old token this long after the rotation, while the new token is
     # unused (lost response on a mobile network). Outside it, reuse ends the session family.
     refresh-retry-grace: 60s
+    # Somebody who deletes the account can sign in this long to keep it. The app and the website say 14 days.
+    time-to-change-mind: 14d
     otp:
       length: 6
       ttl: 5m
@@ -175,6 +177,7 @@ condoride:
       sms-global: { max: 500, window: 10m }
       verify-per-ip: { max: 60, window: 10m }
       refresh-per-ip: { max: 120, window: 10m }
+      data-copies-per-user: { max: 5, window: 1d }
   fleet:
     # Vehicle registrations and edits per driver; each one reveals whether a plate is taken.
     plate-checks-per-driver: { max: 20, window: 1h }

@@ -4,6 +4,7 @@
 package com.condoride.jooq.identity;
 
 
+import com.condoride.jooq.identity.tables.AccountClosures;
 import com.condoride.jooq.identity.tables.Consents;
 import com.condoride.jooq.identity.tables.OtpChallenges;
 import com.condoride.jooq.identity.tables.RefreshTokens;
@@ -28,6 +29,8 @@ public class Indexes {
     // INDEX definitions
     // -------------------------------------------------------------------------
 
+    public static final Index ACCOUNT_CLOSURES_DUE_IDX = Internal.createIndex(DSL.name("account_closures_due_idx"), AccountClosures.ACCOUNT_CLOSURES, new OrderField[] { AccountClosures.ACCOUNT_CLOSURES.ERASE_AFTER }, false);
+    public static final Index ACCOUNT_CLOSURES_ONE_OPEN_UQ = Internal.createIndex(DSL.name("account_closures_one_open_uq"), AccountClosures.ACCOUNT_CLOSURES, new OrderField[] { AccountClosures.ACCOUNT_CLOSURES.USER_ID }, true);
     public static final Index CONSENTS_USER_TYPE_IDX = Internal.createIndex(DSL.name("consents_user_type_idx"), Consents.CONSENTS, new OrderField[] { Consents.CONSENTS.USER_ID, Consents.CONSENTS.CONSENT_TYPE, Consents.CONSENTS.GRANTED_AT.desc() }, false);
     public static final Index OTP_CHALLENGES_CREATED_IDX = Internal.createIndex(DSL.name("otp_challenges_created_idx"), OtpChallenges.OTP_CHALLENGES, new OrderField[] { OtpChallenges.OTP_CHALLENGES.CREATED_AT }, false);
     public static final Index OTP_CHALLENGES_PHONE_CREATED_IDX = Internal.createIndex(DSL.name("otp_challenges_phone_created_idx"), OtpChallenges.OTP_CHALLENGES, new OrderField[] { OtpChallenges.OTP_CHALLENGES.PHONE_E164, OtpChallenges.OTP_CHALLENGES.CREATED_AT.desc() }, false);

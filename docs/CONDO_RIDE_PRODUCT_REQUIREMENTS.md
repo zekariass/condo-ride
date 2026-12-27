@@ -786,7 +786,7 @@ Promotional value is never deposited money and never withdrawable.
 
 - Personal data is stored in Ethiopia (Art. 22).
 - Core ride processing is based on the service contract. Marketing and non-essential analytics use separate, unbundled consents.
-- Users can access, correct, export and request erasure of their data. Records under financial or legal retention are pseudonymised, not deleted.
+- Users can access, correct, export and request erasure of their data. Records under financial or legal retention are pseudonymised, not deleted. **As built (M8b):** a copy and deleting the account are in the app under Account, Your data. A deleted account is closed at once and erased after 14 days; signing in before then keeps it. Booked or planned rides, commission owed, money held for a driver and an open call for help come first.
 - Automated restrictions (cash restriction, no-show restriction) can be reviewed by a person on request.
 - Minimum account age is 18.
 

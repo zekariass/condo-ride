@@ -20,6 +20,8 @@ export interface Destination {
     | '/riding/credit'
     | '/drive'
     | '/help/[id]'
+    | '/help/new'
+    | '/safety/emergency'
     | '/messages';
   params?: Record<string, string>;
 }

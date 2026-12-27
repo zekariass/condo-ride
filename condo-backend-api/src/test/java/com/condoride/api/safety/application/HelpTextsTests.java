@@ -107,7 +107,7 @@ class HelpTextsTests {
 				+ "WHERE id = ?", driver);
 		contacts.add(driver, "Sara", "0711000009");
 		sos = calls.call(driver, new NewSos(ride.id(), null));
-		clock.now = Instant.now().plusSeconds(1);
+		clock.now = Instant.now().truncatedTo(ChronoUnit.MICROS).plusSeconds(1);
 		// Only the contact matters here.
 		db.execute("DELETE FROM safety.incident_texts WHERE type = 'DESK_SOS'");
 	}

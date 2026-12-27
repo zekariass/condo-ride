@@ -75,6 +75,11 @@ public class MessageStore {
 		return db.deleteFrom(MESSAGES).where(MESSAGES.CREATED_AT.lt(cutoff)).execute();
 	}
 
+	/** With their deliveries. */
+	public void deleteOf(UUID userId) {
+		db.deleteFrom(MESSAGES).where(MESSAGES.USER_ID.eq(userId)).execute();
+	}
+
 	public record Position(Instant createdAt, UUID id) {
 	}
 

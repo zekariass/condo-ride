@@ -158,6 +158,7 @@ export const en: LegalTexts = {
           "Links to a trip: 30 days after the end.",
           "What was written about a call for help: 90 days.",
           "Messages in the app: 12 months.",
+          "An account you delete: 14 days, in case you change your mind.",
           "Drivers' papers: as long as you drive with us, and then as long as the law requires.",
           "Bookings and payments: as long as the law requires for accounts and taxes.",
         ],
@@ -174,7 +175,7 @@ export const en: LegalTexts = {
           "that a person looks at a decision that a computer made about you,",
           "to stop using your data for something you had agreed to.",
         ],
-        "Write to us in the app under Account, Help. You can also complain to the Ethiopian Communications Authority.",
+        "The app gives you a copy and deletes your account under Account, Your data. For everything else write to us under Account, Help. You can also complain to the Ethiopian Communications Authority.",
       ],
     },
     {

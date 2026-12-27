@@ -112,11 +112,11 @@ export function RouteLine({ from, to, duration }: { from: string; to: string; du
 }
 
 /** A tappable settings or menu row. */
-export function ListRow({ icon, label, value, onPress }: { icon?: IconName; label: string; value?: string; onPress?: () => void }) {
+export function ListRow({ icon, label, value, tone, onPress }: { icon?: IconName; label: string; value?: string; tone?: 'danger'; onPress?: () => void }) {
   return (
     <Pressable accessibilityRole={onPress ? 'button' : undefined} onPress={onPress} style={styles.listRow}>
-      {icon ? <Icon name={icon} color={colors.teal} /> : null}
-      <AppText variant="body" style={styles.flex}>
+      {icon ? <Icon name={icon} color={tone ? colors.danger : colors.teal} /> : null}
+      <AppText variant="body" color={tone ? colors.danger : undefined} style={styles.flex}>
         {label}
       </AppText>
       {value ? (

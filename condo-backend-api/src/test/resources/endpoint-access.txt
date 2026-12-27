@@ -205,6 +205,9 @@ POST /v1/fare-quotes: PASSENGER
 GET /v1/me: signed in
 PATCH /v1/me: signed in
 POST /v1/me/consents: signed in
+POST /v1/me/data-export: signed in
+GET /v1/me/deletion-request: signed in
+POST /v1/me/deletion-request: signed in
 PUT /v1/me/devices/{deviceId}: signed in
 GET /v1/me/message-settings: signed in
 PATCH /v1/me/message-settings: signed in

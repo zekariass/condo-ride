@@ -9,6 +9,8 @@ import java.util.UUID;
 import com.condoride.api.admin.application.AppConfigProperties;
 import com.condoride.api.identity.domain.PhoneNumbers;
 import com.condoride.api.identity.domain.User;
+import com.condoride.api.identity.domain.User.Status;
+import com.condoride.api.identity.infrastructure.ClosureStore;
 import com.condoride.api.identity.infrastructure.ConsentStore;
 import com.condoride.api.identity.infrastructure.DeviceStore;
 import com.condoride.api.identity.infrastructure.OtpChallengeStore;
@@ -50,6 +52,8 @@ public class PhoneSignIn {
 
 	private final UserStore users;
 
+	private final ClosureStore closures;
+
 	private final RefreshTokenStore refreshTokens;
 
 	private final DeviceStore devices;
@@ -71,12 +75,13 @@ public class PhoneSignIn {
 	private final Clock clock;
 
 	PhoneSignIn(IdentityProperties properties, OtpChallengeStore challenges, UserStore users,
-			RefreshTokenStore refreshTokens, DeviceStore devices, ConsentStore consents, SmsSender sms,
+			ClosureStore closures, RefreshTokenStore refreshTokens, DeviceStore devices, ConsentStore consents, SmsSender sms,
 			RateLimiter rateLimiter, RateLimitKeys keys, AppConfigProperties appConfig, AccessTokens accessTokens,
 			TransactionTemplate tx, Clock clock) {
 		this.properties = properties;
 		this.challenges = challenges;
 		this.users = users;
+		this.closures = closures;
 		this.refreshTokens = refreshTokens;
 		this.devices = devices;
 		this.consents = consents;
@@ -126,7 +131,7 @@ public class PhoneSignIn {
 		return new CodeSent(challengeId, expiresAt, now.plus(otp.resendAfter()), otp.length());
 	}
 
-	/** {@code POST /v1/auth/otp/verify}: creates the account on first sign-in. */
+	/** {@code POST /v1/auth/otp/verify}: creates the account on first sign-in, and brings back one that was to be deleted. */
 	public SignedIn verify(Verification request, String ip) {
 		rateLimiter.hitOrRefuse("otp:verify:ip:" + keys.ip(ip), properties.rateLimits().verifyPerIp());
 		requireCurrentPolicies(request);
@@ -174,9 +179,11 @@ public class PhoneSignIn {
 		challenges.consume(challenge.getId(), now);
 
 		String phone = challenge.getPhoneE164();
-		User existing = users.findByPhone(phone).orElse(null);
+		User existing = users.lockByPhone(phone).orElse(null);
 		boolean newUser = existing == null;
-		User user = newUser ? users.createPassenger(Ids.newId(), phone, request.languageOrDefault()) : existing;
+		boolean restored = !newUser && existing.status() == Status.CLOSED && restore(existing.id(), now);
+		User user = newUser ? users.createPassenger(Ids.newId(), phone, request.languageOrDefault())
+				: restored ? users.findById(existing.id()).orElseThrow() : existing;
 		if (!user.status().maySignIn()) {
 			return new VerifyOutcome.Failed(ErrorCode.ACCOUNT_DISABLED);
 		}
@@ -189,8 +196,17 @@ public class PhoneSignIn {
 		refreshTokens.revokeForDevice(user.id(), request.deviceId(), now);
 		devices.upsert(user.id(), request.deviceId(), request.platform(), null, request.appVersion(), now);
 		Tokens tokens = issueTokens(user, Ids.newId(), Ids.newId(), request.deviceId(), now);
-		log.info("User {} signed in{}", user.id(), newUser ? " (new account)" : "");
-		return new VerifyOutcome.Success(new SignedIn(tokens, user, newUser));
+		log.info("User {} signed in{}", user.id(), newUser ? " (new account)" : restored ? " (the account stays)" : "");
+		return new VerifyOutcome.Success(new SignedIn(tokens, user, newUser, restored));
+	}
+
+	/** Also when its time is over and the daily job has not come yet. */
+	private boolean restore(UUID userId, Instant now) {
+		return closures.open(userId).map(closure -> {
+			closures.cancel(closure.getId(), now);
+			users.setStatus(userId, Status.valueOf(closure.getStatusBefore()));
+			return true;
+		}).orElse(false);
 	}
 
 	/**
@@ -324,7 +340,8 @@ public class PhoneSignIn {
 			Instant refreshTokenExpiresAt) {
 	}
 
-	public record SignedIn(Tokens tokens, User user, boolean newUser) {
+	/** @param restored the account was to be deleted, and stays because of this sign-in */
+	public record SignedIn(Tokens tokens, User user, boolean newUser, boolean restored) {
 	}
 
 	/** New tokens, or the error to raise once the transaction has committed (revocations must stick). */

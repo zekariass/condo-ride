@@ -4,6 +4,7 @@
 package com.condoride.jooq.identity;
 
 
+import com.condoride.jooq.identity.tables.AccountClosures;
 import com.condoride.jooq.identity.tables.Consents;
 import com.condoride.jooq.identity.tables.OtpChallenges;
 import com.condoride.jooq.identity.tables.RefreshTokens;
@@ -14,6 +15,7 @@ import com.condoride.jooq.identity.tables.StaffUsers;
 import com.condoride.jooq.identity.tables.UserDevices;
 import com.condoride.jooq.identity.tables.UserRoles;
 import com.condoride.jooq.identity.tables.Users;
+import com.condoride.jooq.identity.tables.records.AccountClosuresRecord;
 import com.condoride.jooq.identity.tables.records.ConsentsRecord;
 import com.condoride.jooq.identity.tables.records.OtpChallengesRecord;
 import com.condoride.jooq.identity.tables.records.RefreshTokensRecord;
@@ -44,6 +46,7 @@ public class Keys {
     // UNIQUE and PRIMARY KEY definitions
     // -------------------------------------------------------------------------
 
+    public static final UniqueKey<AccountClosuresRecord> ACCOUNT_CLOSURES_PKEY = Internal.createUniqueKey(AccountClosures.ACCOUNT_CLOSURES, DSL.name("account_closures_pkey"), new TableField[] { AccountClosures.ACCOUNT_CLOSURES.ID }, true);
     public static final UniqueKey<ConsentsRecord> CONSENTS_PKEY = Internal.createUniqueKey(Consents.CONSENTS, DSL.name("consents_pkey"), new TableField[] { Consents.CONSENTS.ID }, true);
     public static final UniqueKey<OtpChallengesRecord> OTP_CHALLENGES_PKEY = Internal.createUniqueKey(OtpChallenges.OTP_CHALLENGES, DSL.name("otp_challenges_pkey"), new TableField[] { OtpChallenges.OTP_CHALLENGES.ID }, true);
     public static final UniqueKey<RefreshTokensRecord> REFRESH_TOKENS_PKEY = Internal.createUniqueKey(RefreshTokens.REFRESH_TOKENS, DSL.name("refresh_tokens_pkey"), new TableField[] { RefreshTokens.REFRESH_TOKENS.ID }, true);
@@ -63,6 +66,7 @@ public class Keys {
     // FOREIGN KEY definitions
     // -------------------------------------------------------------------------
 
+    public static final ForeignKey<AccountClosuresRecord, UsersRecord> ACCOUNT_CLOSURES__ACCOUNT_CLOSURES_USER_FKEY = Internal.createForeignKey(AccountClosures.ACCOUNT_CLOSURES, DSL.name("account_closures_user_fkey"), new TableField[] { AccountClosures.ACCOUNT_CLOSURES.USER_ID }, Keys.USERS_PKEY, new TableField[] { Users.USERS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<ConsentsRecord, UsersRecord> CONSENTS__CONSENTS_USER_ID_FKEY = Internal.createForeignKey(Consents.CONSENTS, DSL.name("consents_user_id_fkey"), new TableField[] { Consents.CONSENTS.USER_ID }, Keys.USERS_PKEY, new TableField[] { Users.USERS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<RefreshTokensRecord, RefreshTokensRecord> REFRESH_TOKENS__REFRESH_TOKENS_REPLACED_BY_FKEY = Internal.createForeignKey(RefreshTokens.REFRESH_TOKENS, DSL.name("refresh_tokens_replaced_by_fkey"), new TableField[] { RefreshTokens.REFRESH_TOKENS.REPLACED_BY }, Keys.REFRESH_TOKENS_PKEY, new TableField[] { RefreshTokens.REFRESH_TOKENS.ID }, true, ForeignKeyRule.SET_NULL, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<RefreshTokensRecord, UsersRecord> REFRESH_TOKENS__REFRESH_TOKENS_USER_ID_FKEY = Internal.createForeignKey(RefreshTokens.REFRESH_TOKENS, DSL.name("refresh_tokens_user_id_fkey"), new TableField[] { RefreshTokens.REFRESH_TOKENS.USER_ID }, Keys.USERS_PKEY, new TableField[] { Users.USERS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);

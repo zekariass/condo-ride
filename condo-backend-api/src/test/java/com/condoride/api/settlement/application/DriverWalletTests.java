@@ -35,7 +35,9 @@ import static com.condoride.api.settlement.application.SettlementFixtures.carrie
 import static com.condoride.api.settlement.application.SettlementFixtures.completed;
 import static com.condoride.api.settlement.application.SettlementFixtures.decision;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -172,6 +174,25 @@ class DriverWalletTests {
 			.andExpect(jsonPath("$.prepaidBalance.amountMinor").value(700));
 		read("/wallet/transactions?limit=2").andExpect(jsonPath("$.items[1].rideId").isNotEmpty())
 			.andExpect(jsonPath("$.items[1].routeCode").isNotEmpty());
+	}
+
+	/** Technical design §20.3. */
+	@Test
+	void nobodyLeavesWithADebtOrWithoutTheirMoney() throws Exception {
+		fixtures.settled(driver.id(), 500);
+		leave().andExpect(status().isConflict()).andExpect(jsonPath("$.open", contains("COMMISSION_OWED")));
+		act(() -> accounts.settleManually(decision(), driver.id(), Money.etb(800)));
+		leave().andExpect(status().isConflict()).andExpect(jsonPath("$.open", contains("MONEY_HELD")));
+		db.execute("UPDATE identity.users SET preferred_language = 'en' WHERE id = ?", driver.id());
+		assertThat(RideFixtures.body(mvc.perform(post("/v1/me/data-export").header(HttpHeaders.AUTHORIZATION, driver.bearer()))
+			.andExpect(status().isOk()))).contains("<h2>Fares and commission</h2>", "<td>ETB 50.00</td>",
+					"Added to the prepaid balance", "<td>ETB 3.00</td>");
+		fixtures.settled(driver.id(), 300);
+		leave().andExpect(status().isOk());
+	}
+
+	private ResultActions leave() throws Exception {
+		return mvc.perform(post("/v1/me/deletion-request").header(HttpHeaders.AUTHORIZATION, driver.bearer()));
 	}
 
 	// ------------------------------------------------------------------------------------------------ earnings

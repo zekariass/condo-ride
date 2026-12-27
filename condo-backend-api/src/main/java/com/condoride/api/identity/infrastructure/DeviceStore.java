@@ -106,4 +106,13 @@ public class DeviceStore {
 
 	}
 
+	/** No more messages to any device. */
+	public void removeTokens(UUID userId) {
+		db.update(USER_DEVICES).setNull(USER_DEVICES.PUSH_TOKEN).where(USER_DEVICES.USER_ID.eq(userId)).execute();
+	}
+
+	public void deleteOf(UUID userId) {
+		db.deleteFrom(USER_DEVICES).where(USER_DEVICES.USER_ID.eq(userId)).execute();
+	}
+
 }

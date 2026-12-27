@@ -17,7 +17,6 @@ import com.condoride.api.geo.application.LatLng;
 import com.condoride.api.identity.application.AccountDirectory;
 import com.condoride.api.identity.application.AccountDirectory.Reachable;
 import com.condoride.api.passenger.application.TrustedContacts;
-import com.condoride.api.platform.logging.Redact;
 import com.condoride.api.platform.web.paging.CursorPage;
 import com.condoride.api.platform.web.paging.Cursors;
 import com.condoride.api.platform.web.problem.ApiException;
@@ -212,7 +211,7 @@ public class SafetyDesk {
 			.map(text -> new IncidentText(text.getType(), text.getContactName(), TextStatus.valueOf(text.getStatus()),
 					text.getSentAt()))
 			.toList();
-		return new Detail(item, Redact.phone(reporter.phoneE164()), incident.getLocation() == null ? null
+		return new Detail(item, reporter.phoneMasked(), incident.getLocation() == null ? null
 				: new PhoneLocation(LatLng.of(incident.getLocation()),
 						incident.getLocationAccuracyM() == null ? null : incident.getLocationAccuracyM().doubleValue(),
 						incident.getLocationAt()),

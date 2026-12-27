@@ -112,6 +112,9 @@ export function IncidentView({ incident: view, myName }: { incident: Incident; m
   );
 }
 
+/** Name, role and number; no number when the account was deleted, or before somebody asked. */
+type Person = [string, string, (string | null)?];
+
 /** Masked until somebody asks: the API records who looked. They are gone again when the page is left. */
 function PhoneNumbers({ view, name }: { view: Incident; name: string }) {
   const [contacts, setContacts] = useState<IncidentContacts | null>(null);
@@ -120,13 +123,13 @@ function PhoneNumbers({ view, name }: { view: Incident; name: string }) {
   const driverCalled = view.incident.reporterRole === "DRIVER";
   const told = view.texts.filter((text) => text.type === "CONTACT_SOS");
   const p = s.phones;
-  const people: [string, string, string | null][] = contacts
+  const people: Person[] = contacts
     ? [
         [name, p.called, contacts.reporter.phone],
-        ...(driverCalled ? [] : [[contacts.driver.name, p.driver, contacts.driver.phone] as [string, string, string]]),
-        ...contacts.trustedContacts.map((one): [string, string, string] => [one.name, p.trusted, one.phone]),
+        ...(driverCalled ? [] : [[contacts.driver.name, p.driver, contacts.driver.phone] as Person]),
+        ...contacts.trustedContacts.map((one): Person => [one.name, p.trusted, one.phone]),
       ]
-    : [[name, p.called, view.reporterPhoneMasked], ...(driverCalled ? [] : [[view.incident.ride.driver.firstName, p.driver, null] as [string, string, null]])];
+    : [[name, p.called, view.reporterPhoneMasked], ...(driverCalled ? [] : [[view.incident.ride.driver.firstName, p.driver, null] as Person])];
   const show = () => {
     setError(null);
     start(async () => {
@@ -144,7 +147,7 @@ function PhoneNumbers({ view, name }: { view: Incident; name: string }) {
           contacts && phone ? (
             <PhoneLink phone={phone} />
           ) : (
-            (phone ?? <span className="font-normal text-muted">{p.hidden}</span>)
+            (phone ?? <span className="font-normal text-muted">{contacts ? p.gone : p.hidden}</span>)
           ),
         ])}
       />

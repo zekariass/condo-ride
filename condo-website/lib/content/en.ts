@@ -91,6 +91,30 @@ export const en = {
       { title: "Drive and get paid", body: "Passengers pay you in cash. You pay the commission later, as the app shows." },
     ],
   },
+  deleteAccount: {
+    label: "Your data",
+    title: "Delete your account",
+    intro: "You delete your Condo Ride account yourself, in the app.",
+    stepsTitle: "How to do it",
+    steps: [
+      { title: "Open Your data", body: "In the Condo Ride app, open Account and choose Your data." },
+      { title: "Choose Delete my account", body: "The app tells you what happens, and what is still open: a booked ride or commission to pay, for example." },
+      { title: "Confirm", body: "Your account is closed at once, and you are signed out on all your phones." },
+      { title: "Change your mind", body: "Sign in again within 14 days, and your account stays. After that we delete it." },
+    ],
+    deletedTitle: "What we delete",
+    deleted: ["Your name and phone number", "Trusted people", "Route alerts and searches", "Messages", "Ride credit; it cannot be paid out"],
+    keptTitle: "What we have to keep",
+    kept: [
+      "Trips and payments, without your name, as long as the law requires for accounts and taxes",
+      "Requests for help and safety cases",
+      "Drivers' papers, and the name that passengers see on past trips, as long as the law requires",
+    ],
+    copyTitle: "Would you like a copy first?",
+    copyBody: "Under Your data the app also gives you a page with everything we keep about you.",
+    noAppTitle: "You no longer have the app?",
+    noAppBody: "Install it again and sign in with your phone number. Then follow the same steps.",
+  },
   safety: {
     label: "Safety",
     title: "Built for neighbours you can trust",
@@ -121,6 +145,7 @@ export const en = {
     papers: "What you need",
     terms: "Terms of use",
     privacy: "Privacy policy",
+    deleteAccount: "Delete your account",
   },
   legal: {
     version: "Version {version}",

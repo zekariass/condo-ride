@@ -4,6 +4,7 @@
 package com.condoride.jooq.identity;
 
 
+import com.condoride.jooq.identity.tables.AccountClosures;
 import com.condoride.jooq.identity.tables.Consents;
 import com.condoride.jooq.identity.tables.OtpChallenges;
 import com.condoride.jooq.identity.tables.RefreshTokens;
@@ -21,6 +22,11 @@ import com.condoride.jooq.identity.tables.Users;
  */
 @SuppressWarnings({ "all", "unchecked", "rawtypes", "this-escape" })
 public class Tables {
+
+    /**
+     * The table <code>identity.account_closures</code>.
+     */
+    public static final AccountClosures ACCOUNT_CLOSURES = AccountClosures.ACCOUNT_CLOSURES;
 
     /**
      * The table <code>identity.consents</code>.

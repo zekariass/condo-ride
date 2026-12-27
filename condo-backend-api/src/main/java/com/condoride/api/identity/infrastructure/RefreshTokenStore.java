@@ -95,4 +95,15 @@ public class RefreshTokenStore {
 			.execute();
 	}
 
+	public void revokeAll(UUID userId, Instant now) {
+		db.update(REFRESH_TOKENS)
+			.set(REFRESH_TOKENS.REVOKED_AT, now)
+			.where(REFRESH_TOKENS.USER_ID.eq(userId).and(REFRESH_TOKENS.REVOKED_AT.isNull()))
+			.execute();
+	}
+
+	public void deleteOf(UUID userId) {
+		db.deleteFrom(REFRESH_TOKENS).where(REFRESH_TOKENS.USER_ID.eq(userId)).execute();
+	}
+
 }

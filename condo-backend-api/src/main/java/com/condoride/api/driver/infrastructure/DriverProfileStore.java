@@ -100,6 +100,19 @@ public class DriverProfileStore {
 			.execute();
 	}
 
+	/** What identifies the person; that somebody applied stays. */
+	public void forget(UUID userId) {
+		db.update(DRIVER_PROFILES)
+			.setNull(DRIVER_PROFILES.FIRST_NAME)
+			.setNull(DRIVER_PROFILES.LAST_NAME)
+			.setNull(DRIVER_PROFILES.LICENCE_GRADE)
+			.setNull(DRIVER_PROFILES.LICENCE_NUMBER_HASH)
+			.setNull(DRIVER_PROFILES.NATIONAL_ID_HASH)
+			.setNull(DRIVER_PROFILES.REVIEW_NOTE)
+			.where(DRIVER_PROFILES.USER_ID.eq(userId))
+			.execute();
+	}
+
 	public void setNumberHash(UUID userId, DocumentType type, String hash) {
 		db.update(DRIVER_PROFILES)
 			.set(hashColumn(type), hash)

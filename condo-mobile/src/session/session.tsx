@@ -13,9 +13,11 @@ import type { components } from '@/api/schema';
 import { useI18n } from '@/i18n/i18n';
 import type { DisplayPrefs } from '@/lib/format';
 import { push } from '@/push/push';
+import { clearCopies } from '@/my-data/copy';
 import { savedBookings } from '@/riding/saved-bookings';
 import { runSession } from '@/running/runs';
 import { sosKeeper } from '@/safety/keeper';
+import { closedAccount } from '@/storage/closed-account';
 import { rideSearchStore } from '@/storage/ride-search';
 
 import { authTokens } from './auth-tokens';
@@ -33,7 +35,8 @@ export type Capability = 'CAN_PUBLISH_RIDES' | 'CASH_ELIGIBLE';
 export type Session =
   | { status: 'restoring' }
   | { status: 'signedOut' }
-  | { status: 'signedIn'; user: Me; mode: Mode };
+  /** `kept`: this sign-in stopped the deletion of the account. Until the app starts again. */
+  | { status: 'signedIn'; user: Me; mode: Mode; kept?: boolean };
 
 interface SessionValue {
   session: Session;
@@ -94,6 +97,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     // PINs, QR codes and where this person travels do not stay on the phone.
     void savedBookings.clear();
     rideSearchStore.clear();
+    clearCopies();
     push.close();
     sosKeeper.clear();
     // Stops sharing the position. Unsent actions of a trip outlive a session that ended by itself, not a sign-out.
@@ -184,7 +188,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         }
         savedBookings.open(result.user.id);
         runSession.open(result.user.id);
-        setSession({ status: 'signedIn', user: result.user, mode: 'passenger' });
+        closedAccount.forget();
+        setSession({ status: 'signedIn', user: result.user, mode: 'passenger', kept: result.restored });
       },
       switchMode(mode) {
         if (session.status !== 'signedIn') return;

@@ -247,12 +247,12 @@ class PricingAdminTests {
 	@Test
 	void amountsAreWholeSantimInEtb() throws Exception {
 		for (String amount : List.of("0", "-100", "10000100", "12050")) {
-			call(officer, "POST", "/fare-tables", table(entry(0, 3, 777).replace("777", amount)))
+			call(officer, "POST", "/fare-tables", table(entry(0, 3, 777).replace(":777,", ":" + amount + ",")))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.errors[0].field").value("entries[0].farePerSeat"));
 		}
 		for (String amount : List.of("120.75", "1e30", "null", "99999999999999999999")) {
-			call(officer, "POST", "/fare-tables", table(entry(0, 3, 777).replace("777", amount)))
+			call(officer, "POST", "/fare-tables", table(entry(0, 3, 777).replace(":777,", ":" + amount + ",")))
 				.andExpect(status().isBadRequest());
 		}
 		call(officer, "POST", "/fare-tables", table(entry(0, 3, 1000).replace("ETB", "USD")))

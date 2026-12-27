@@ -191,8 +191,9 @@ public class Referrals {
 			return true;
 		}
 		long friend = campaign.getFriendAmountMinor();
-		// Somebody who has reached the limit gets nothing any more; the friend still does.
-		long inviter = rideCredits.capped(campaign, referral.getInviterId(), campaign.getAmountMinor());
+		// Somebody who has reached the limit, or has left, gets nothing any more; the friend still does.
+		long inviter = credits.code(referral.getInviterId()).isEmpty() ? 0
+				: rideCredits.capped(campaign, referral.getInviterId(), campaign.getAmountMinor());
 		if (!budget.spend(campaign, friend + inviter)) {
 			return false;
 		}

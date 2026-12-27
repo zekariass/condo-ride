@@ -11,6 +11,7 @@ import com.condoride.api.IntegrationTest;
 import com.condoride.api.admin.application.AppConfigProperties;
 import com.condoride.api.identity.application.PhoneSignIn.CodeSent;
 import com.condoride.api.identity.application.PhoneSignIn.Verification;
+import com.condoride.api.identity.infrastructure.ClosureStore;
 import com.condoride.api.identity.infrastructure.ConsentStore;
 import com.condoride.api.identity.infrastructure.DeviceStore;
 import com.condoride.api.identity.infrastructure.OtpChallengeStore;
@@ -51,6 +52,9 @@ class CodeRequestTests {
 
 	@Autowired
 	UserStore users;
+
+	@Autowired
+	ClosureStore closures;
 
 	@Autowired
 	RefreshTokenStore refreshTokens;
@@ -111,8 +115,8 @@ class CodeRequestTests {
 				throw new UnsupportedOperationException();
 			}
 		};
-		signIn = new PhoneSignIn(properties, challenges, users, refreshTokens, devices, consents, flaky, rateLimiter,
-				keys, appConfig, accessTokens, tx, clock);
+		signIn = new PhoneSignIn(properties, challenges, users, closures, refreshTokens, devices, consents, flaky,
+				rateLimiter, keys, appConfig, accessTokens, tx, clock);
 	}
 
 	@Test

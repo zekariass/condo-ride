@@ -34,6 +34,7 @@ Log lines that monitoring must alert on:
 | `Object storage failed` | Documents and photos cannot be opened or uploaded | §8 |
 | `Messages by SMS have reached the ceiling of the platform` | Far more SMS than expected; the rest waits | §9 |
 | `The push credentials of the Expo project are wrong` | No push notifications at all | §9 |
+| `was not erased; it will be tried again`, or `cannot be erased yet` for more than a week | A person who deleted the account is still in our data | The line says why. Money or a trip that is still open: settle it in the console. Everything else is a defect |
 | `Unhandled exception` | A defect: report it with the `correlationId` | |
 
 ## 3. The app or the console is down, and somebody may need help
@@ -58,6 +59,8 @@ People in a car matter first.
 5. **Point the API at it** (`CONDO_DB_URL`), start one instance, and sign in to the console: open a trip, a driver with documents, and run the finance checks (Payments > Checks).
 6. Start the other instances. Tell the safety desk.
 7. **Afterwards:** compare with the old database what happened between the moment and the stop, above all bookings, cash collected and settlements. Finance enters missing transfers again. Passengers whose booking is gone get a call from support. If personal data was lost for good or seen by others, also §11.
+
+Accounts that were erased after the chosen moment come back with a restore, and the daily job erases them again by itself. Only a deletion that was asked for after that moment is lost: that person has to ask again.
 
 Sign-ins survive a restore only up to the chosen moment: phones that renewed their session later are signed out and ask for a code again.
 

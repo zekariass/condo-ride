@@ -8,11 +8,12 @@ import { useI18n } from '@/i18n/i18n';
 import { colors, spacing } from '@/theme/tokens';
 
 /** Opens a page over the app; empty until the server has said where the website is. */
-function useLegalPages(): { label: string; open: () => void }[] {
+function useLegalPages(): { page: 'terms' | 'privacy'; label: string; open: () => void }[] {
   const { m, language } = useI18n();
   const website = useAppConfig().data?.websiteUrl;
   if (!website) return [];
   return (['terms', 'privacy'] as const).map((page) => ({
+    page,
     label: m.account[page],
     open: () => void openBrowserAsync(`${website}/${language}/${page}`).catch(() => undefined),
   }));
@@ -43,6 +44,13 @@ export function AgreeToTerms() {
 /** In the account of passengers and drivers. */
 export function LegalRows() {
   return useLegalPages().map(({ label, open }) => <ListRow key={label} icon="file" label={label} onPress={open} />);
+}
+
+/** Beside what a person can do with their data. */
+export function PrivacyRow() {
+  return useLegalPages()
+    .filter(({ page }) => page === 'privacy')
+    .map(({ label, open }) => <ListRow key={label} icon="shield" label={label} onPress={open} />);
 }
 
 const styles = StyleSheet.create({

@@ -99,6 +99,20 @@ public class DocumentStore {
 			.execute();
 	}
 
+	/** Whatever their state, oldest first. */
+	public List<VerificationDocument> uploadedBy(UUID driverId) {
+		return db.selectFrom(VERIFICATION_DOCUMENTS)
+			.where(VERIFICATION_DOCUMENTS.UPLOADED_BY.eq(driverId))
+			.orderBy(VERIFICATION_DOCUMENTS.CREATED_AT, VERIFICATION_DOCUMENTS.ID)
+			.fetch(DocumentStore::toDocument);
+	}
+
+	/** Their files have to be deleted before. */
+	public void delete(Collection<UUID> ids) {
+		db.deleteFrom(DOCUMENT_REMINDERS).where(DOCUMENT_REMINDERS.DOCUMENT_ID.in(ids)).execute();
+		db.deleteFrom(VERIFICATION_DOCUMENTS).where(VERIFICATION_DOCUMENTS.ID.in(ids)).execute();
+	}
+
 	public void markSubmitted(UUID id, String storageKey, Instant now) {
 		db.update(VERIFICATION_DOCUMENTS)
 			.set(VERIFICATION_DOCUMENTS.STATUS, DocumentStatus.PENDING.name())

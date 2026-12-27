@@ -4,7 +4,7 @@ Public website of Condo Ride (Next.js). Informational: booking and driver applic
 
 | Address | Page |
 |---|---|
-| `/en`, `/am` | Start page; also `/routes`, `/drive`, `/terms`, `/privacy` below each language |
+| `/en`, `/am` | Start page; also `/routes`, `/drive`, `/terms`, `/privacy` and `/delete-account` (the address that the app stores ask for) below each language |
 | `/`, `/routes`, `/terms`, … | Lead to the language that the browser asks for |
 | `/t/{token}` | A trip somebody shared |
 | `/payment-return` | Where a payment provider sends the browser; leads back to the app |

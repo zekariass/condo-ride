@@ -22,7 +22,6 @@ import com.condoride.api.notification.application.Notice.Target;
 import com.condoride.api.notification.application.Notice.TargetKind;
 import com.condoride.api.notification.application.NoticeType;
 import com.condoride.api.notification.application.Notifier;
-import com.condoride.api.platform.logging.Redact;
 import com.condoride.api.platform.web.paging.CursorPage;
 import com.condoride.api.platform.web.paging.Cursors;
 import com.condoride.api.platform.web.problem.ApiException;
@@ -255,7 +254,7 @@ public class SupportStaff {
 			.filter(entry -> STAFF.equals(entry.getActorType()))
 			.map(entry -> entry.getActorId())
 			.toList());
-		return new Detail(item, staffId.equals(row.getAssignedTo()), Redact.phone(reporter.phoneE164()), ride(row),
+		return new Detail(item, staffId.equals(row.getAssignedTo()), reporter.phoneMasked(), ride(row),
 				trips.of(row.getBookingId()), entries.stream().map(entry -> {
 					boolean byStaff = STAFF.equals(entry.getActorType());
 					return new Entry(entry.getId(), entry.getType(), byStaff,
