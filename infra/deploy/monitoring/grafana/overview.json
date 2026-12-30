@@ -1,0 +1,280 @@
+{
+ "uid": "condoride",
+ "title": "Condo Ride",
+ "timezone": "Africa/Addis_Ababa",
+ "refresh": "30s",
+ "time": {
+  "from": "now-3h",
+  "to": "now"
+ },
+ "schemaVersion": 41,
+ "panels": [
+  {
+   "id": 1,
+   "title": "Requests per second",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "numbers"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 12,
+    "h": 7
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum by (service) (rate(traefik_service_requests_total[5m]))",
+     "legendFormat": "{{service}}"
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "title": "Errors (5xx) per second",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "numbers"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 0,
+    "w": 12,
+    "h": 7
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum by (service) (rate(traefik_service_requests_total{code=~\"5..\"}[5m]))",
+     "legendFormat": "{{service}}"
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "title": "Time of the API's answers",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "numbers"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 7,
+    "w": 12,
+    "h": 7
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "histogram_quantile(0.5, sum by (le) (rate(traefik_service_request_duration_seconds_bucket{service=\"api@file\",protocol=\"http\"}[5m])))",
+     "legendFormat": "half"
+    },
+    {
+     "refId": "B",
+     "expr": "histogram_quantile(0.95, sum by (le) (rate(traefik_service_request_duration_seconds_bucket{service=\"api@file\",protocol=\"http\"}[5m])))",
+     "legendFormat": "95 of 100"
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "title": "Refused by the proxy's limit, per second",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "numbers"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 7,
+    "w": 12,
+    "h": 7
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum by (router) (rate(traefik_router_requests_total{code=\"429\"}[5m]))",
+     "legendFormat": "{{router}}"
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "title": "Database connections",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "numbers"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 14,
+    "w": 12,
+    "h": 7
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum by (state) (pg_stat_activity_count)",
+     "legendFormat": "{{state}}"
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "title": "Age of the last archived log",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "numbers"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 14,
+    "w": 12,
+    "h": 7
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "max(pg_stat_archiver_last_archive_age)",
+     "legendFormat": "age"
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "title": "Free disk",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "numbers"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 21,
+    "w": 12,
+    "h": 7
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percentunit",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "min by (device) (node_filesystem_avail_bytes{fstype=~\"ext4|xfs|btrfs\"} / node_filesystem_size_bytes)",
+     "legendFormat": "{{device}}"
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "title": "Free memory; load per processor",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "numbers"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 21,
+    "w": 12,
+    "h": 7
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percentunit",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes",
+     "legendFormat": "free memory"
+    },
+    {
+     "refId": "B",
+     "expr": "node_load5 / scalar(count(node_cpu_seconds_total{mode=\"idle\"}))",
+     "legendFormat": "load"
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "title": "Warnings and errors of the API",
+   "type": "logs",
+   "datasource": {
+    "type": "loki",
+    "uid": "log"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 28,
+    "w": 24,
+    "h": 12
+   },
+   "options": {
+    "showTime": true,
+    "wrapLogMessage": true
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "{service=~\"api-.*\"} | json level=\"log.level\", message=\"message\" | level=~\"WARN|ERROR\" | line_format \"{{.service}} {{.level}} {{.message}}\""
+    }
+   ]
+  }
+ ]
+}

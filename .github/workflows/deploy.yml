@@ -1,0 +1,35 @@
+name: deploy
+
+# The images can be built, and a whole server made of them works (infra/deploy/rehearse.sh). It publishes nothing.
+on:
+  pull_request:
+    paths: &paths
+      - "infra/deploy/**"
+      - "**/Dockerfile"
+      - "**/.dockerignore"
+      - "condo-*/package-lock.json"
+      - "condo-*/next.config.ts"
+      - "condo-backend-api/pom.xml"
+      - "condo-backend-api/src/main/resources/**"
+      - ".github/workflows/deploy.yml"
+  push:
+    branches: [main]
+    paths: *paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rehearsal:
+    name: images and rehearsal of the server
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: infra/deploy/rehearse.sh

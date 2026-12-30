@@ -1,0 +1,23 @@
+# Whom an alert reaches: Telegram groups, from files in secrets/alerts (README). Other ways (e-mail, SMS gateway, webhook):
+# https://prometheus.io/docs/alerting/latest/configuration/. Alerts hold no personal data.
+route:
+  receiver: team
+  group_by: [alertname]
+  group_wait: 15s
+  repeat_interval: 4h
+  routes:
+    # A call for help: at once, again every 5 minutes, and to the safety desk too.
+    - { matchers: ['severity="sos"'], receiver: safety-desk, group_wait: 0s, group_interval: 1m, repeat_interval: 5m }
+    - { matchers: ['severity="working-day"'], receiver: team, repeat_interval: 24h }
+receivers:
+  - name: team
+    telegram_configs:
+      - &telegram
+        bot_token_file: /secrets/telegram_token
+        chat_id_file: /secrets/telegram_team
+        parse_mode: ""
+        message: '{{ .Status | toUpper }}: {{ range .Alerts }}{{ .Labels.alertname }} - {{ .Annotations.summary }} {{ end }}'
+  - name: safety-desk
+    telegram_configs:
+      - *telegram
+      - { <<: *telegram, chat_id_file: /secrets/telegram_safety_desk }

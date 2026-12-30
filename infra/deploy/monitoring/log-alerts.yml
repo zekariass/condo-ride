@@ -1,0 +1,61 @@
+# The lines of runbooks §2. A new line there: add it here, too; rehearse.sh compares them. The text of an alert never holds
+# the line itself, because alerts leave the server.
+groups:
+  - name: log
+    interval: 15s
+    rules:
+      - alert: CallForHelp
+        expr: sum(count_over_time({service=~"api-.*"} |= `SOS:` | json message="message" | message=~`SOS:.*` [5m])) > 0
+        labels: { severity: sos }
+        annotations: { summary: "Somebody calls for help. Open the safety page of the console now. Runbooks §3." }
+      - alert: NoDatabaseConnection
+        expr: sum(count_over_time({service=~"api-.*"} |= `No database connection` | json message="message" | message=~`No database connection within the time allowed.*` [5m])) > 5
+        labels: { severity: urgent }
+        annotations: { summary: "More requests than the database serves; people get 503. Runbooks §6." }
+      - alert: RedisFailed
+        expr: sum(count_over_time({service=~"api-.*"} |= `Redis failed` | json message="message" | message=~`.*Redis failed.*` [5m])) > 0
+        labels: { severity: urgent }
+        annotations: { summary: "Redis is gone; sign-in is closed, rides go on. Runbooks §7." }
+      - alert: FinanceCheckFailed
+        expr: sum(count_over_time({service=~"api-.*"} |= `Finance check` | json message="message" | message=~`Finance check .* failed.*` [1h])) > 0
+        labels: { severity: urgent }
+        annotations: { summary: "The books do not agree. Runbooks §10." }
+      - alert: ObjectStorageFailed
+        expr: sum(count_over_time({service=~"api-.*"} |= `Object storage failed` | json message="message" | message=~`Object storage failed.*` [5m])) > 0
+        labels: { severity: urgent }
+        annotations: { summary: "Documents and photos cannot be opened or uploaded. Runbooks §8." }
+      - alert: SmsCeiling
+        expr: sum(count_over_time({service=~"api-.*"} |= `reached the ceiling` | json message="message" | message=~`Messages by SMS have reached the ceiling of the platform.*` [15m])) > 0
+        labels: { severity: urgent }
+        annotations: { summary: "Far more SMS than expected; the rest waits. Runbooks §9." }
+      - alert: PushCredentials
+        expr: sum(count_over_time({service=~"api-.*"} |= `push credentials` | json message="message" | message=~`The push credentials of the Expo project are wrong.*` [1h])) > 0
+        labels: { severity: urgent }
+        annotations: { summary: "No push notifications at all. Runbooks §9." }
+      - alert: AccountNotErased
+        expr: sum(count_over_time({service=~"api-.*"} |= `was not erased` | json message="message" | message=~`.*was not erased; it will be tried again.*` [1h])) > 0
+        labels: { severity: working-day }
+        annotations: { summary: "The data of a deleted account is still there. Runbooks §2." }
+      - alert: UnhandledException
+        expr: sum(count_over_time({service=~"api-.*"} |= `Unhandled exception` | json message="message" | message=~`Unhandled exception.*` [5m])) > 0
+        labels: { severity: working-day }
+        annotations: { summary: "A defect: look for the correlationId in Grafana. Runbooks §2." }
+      # The job tries once a day.
+      - alert: AccountCannotBeErased
+        expr: sum by (account) (count_over_time({service=~"api-.*"} |= `cannot be erased yet` | regexp `Closed account (?P<account>\S+) cannot` [8d])) > 7
+        labels: { severity: working-day }
+        annotations: { summary: "A deleted account could not be erased for more than a week; the log line says why. Runbooks §2." }
+      - alert: BackupFailed
+        expr: sum by (service) (count_over_time({service=~"(files-)?backup"} |= `BACKUP FAILED` [30m])) > 0
+        labels: { severity: urgent }
+        annotations: { summary: "A backup failed ({{ $labels.service }}). Runbooks §4." }
+      - alert: BackupMissing
+        expr: absent_over_time({service="backup"} |= `Backup finished` [26h])
+        for: 1h
+        labels: { severity: urgent }
+        annotations: { summary: "No backup for more than a day (backup). Runbooks §4." }
+      - alert: BackupMissing
+        expr: absent_over_time({service="files-backup"} |= `Backup finished` [26h])
+        for: 1h
+        labels: { severity: urgent }
+        annotations: { summary: "No backup for more than a day (files-backup). Runbooks §4." }

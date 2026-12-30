@@ -1,0 +1,356 @@
+# Condo Ride on one Linux server: staging and production. How to set it up and run it: README.md.
+#
+# Settings and secrets come from .env (made by init-env.sh). deploy.sh starts and replaces everything; `docker compose
+# up` by itself would skip the migration and the draining of the instance that is replaced.
+# Only the proxy can be reached from outside, on ports 80 and 443.
+
+name: ${COMPOSE_PROJECT_NAME:-condoride}
+
+x-service: &service
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  logging: &logging
+    driver: json-file
+    # The labels tell the monitoring whose line it is.
+    options: { max-size: 50m, max-file: "4", labels: "com.docker.compose.project,com.docker.compose.service" }
+
+x-api: &api
+  <<: *service
+  image: ${IMAGE_PREFIX:?}/api:${CONDO_VERSION:?}
+  cap_drop: [ALL]
+  mem_limit: ${API_MEMORY:-2g}
+  # Quartz and requests finish first (spring.lifecycle: 30 s).
+  stop_grace_period: 45s
+  networks: [edge, data]
+  environment: &api-environment
+    SPRING_PROFILES_ACTIVE: ${CONDO_PROFILE:?staging or prod}
+    CONDO_DB_URL: jdbc:postgresql://postgres:5432/condoride
+    CONDO_DB_USER: condoride
+    CONDO_DB_PASSWORD: ${CONDO_DB_PASSWORD:?}
+    # The migration is a step of its own, in staging too.
+    SPRING_FLYWAY_ENABLED: "false"
+    CONDO_REDIS_URL: redis://redis:6379
+    # The proxy and the console (networks below): only they may say whose address a request comes from.
+    CONDO_TRUSTED_PROXIES: 172.30.83.10/32,172.30.83.11/32
+    CONDO_WEBSITE_URL: https://${WEBSITE_HOST:?}${PUBLIC_PORT_SUFFIX:-}
+    CONDO_ROUTING_PROVIDER: osrm
+    CONDO_OSRM_URL: http://osrm:5000
+    CONDO_S3_ENDPOINT: http://s3:8333
+    CONDO_S3_PUBLIC_ENDPOINT: https://${FILES_HOST:?}${PUBLIC_PORT_SUFFIX:-}
+    CONDO_S3_BUCKET: condoride-private
+    CONDO_S3_ACCESS_KEY: ${CONDO_S3_ACCESS_KEY:?}
+    CONDO_S3_SECRET_KEY: ${CONDO_S3_SECRET_KEY:?}
+    CONDO_JWT_SIGNING_JWK: ${CONDO_JWT_SIGNING_JWK:?}
+    CONDO_DATA_ENCRYPTION_KEY: ${CONDO_DATA_ENCRYPTION_KEY:?}
+    CONDO_OTP_PEPPER: ${CONDO_OTP_PEPPER:?}
+    CONDO_BOARDING_SIGNING_KEY: ${CONDO_BOARDING_SIGNING_KEY:?}
+    CONDO_SMS_PROVIDER: ${CONDO_SMS_PROVIDER:-none}
+    CONDO_PUSH_PROVIDER: ${CONDO_PUSH_PROVIDER:-none}
+    CONDO_EXPO_ACCESS_TOKEN: ${CONDO_EXPO_ACCESS_TOKEN:-}
+    CONDO_SAFETY_DESK_PHONES: ${CONDO_SAFETY_DESK_PHONES:-}
+    CONDO_BOOTSTRAP_ADMIN_EMAIL: ${CONDO_BOOTSTRAP_ADMIN_EMAIL:-}
+    CONDO_BOOTSTRAP_ADMIN_PASSWORD: ${CONDO_BOOTSTRAP_ADMIN_PASSWORD:-}
+    CONDO_BOOTSTRAP_ADMIN_FULL_NAME: ${CONDO_BOOTSTRAP_ADMIN_FULL_NAME:-}
+  healthcheck:
+    # The image has no curl.
+    test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8095 && printf 'GET /actuator/health/readiness HTTP/1.0\\r\\n\\r\\n' >&3 && head -1 <&3 | grep -q ' 200'"]
+    interval: 5s
+    timeout: 4s
+    retries: 6
+    # It is ready as soon as it answers; this is how long a very busy server may take.
+    start_period: 5m
+    start_interval: 2s
+
+# Where backups go: another machine in Ethiopia (runbooks §4). pgBackRest reads these names.
+x-backup: &backup-environment
+  PGBACKREST_REPO1_TYPE: ${BACKUP_TYPE:-sftp}
+  PGBACKREST_REPO1_PATH: ${BACKUP_PATH:-/backup}/postgres
+  PGBACKREST_REPO1_SFTP_HOST: ${BACKUP_SFTP_HOST:-}
+  PGBACKREST_REPO1_SFTP_HOST_PORT: ${BACKUP_SFTP_PORT:-22}
+  PGBACKREST_REPO1_SFTP_HOST_USER: ${BACKUP_SFTP_USER:-}
+  PGBACKREST_REPO1_CIPHER_PASS: ${BACKUP_PASSPHRASE:?}
+
+services:
+  proxy:
+    <<: *service
+    image: traefik:v3.8.3
+    # IPv4 on purpose: over IPv6 Docker may hide the client's address, and all would share one limit. Publish no AAAA record.
+    ports: ["${HTTP_BIND:-0.0.0.0:80}:80", "${HTTPS_BIND:-0.0.0.0:443}:443"]
+    command:
+      - --entrypoints.http.address=:80
+      - --entrypoints.http.http.redirections.entrypoint.to=${PUBLIC_HTTPS_PORT:-https}
+      - --entrypoints.http.http.redirections.entrypoint.scheme=https
+      - --entrypoints.https.address=:443
+      # A photo over a slow phone network takes longer than the usual minute.
+      - --entrypoints.https.transport.respondingtimeouts.readtimeout=10m
+      - --entrypoints.https.http.encodedcharacters.allowencodedslash=false
+      - --entrypoints.https.http.encodedcharacters.allowencodedbackslash=false
+      - --entrypoints.https.http.encodedcharacters.allowencodednullcharacter=false
+      # For the console only: not published. It says whose address a request comes from.
+      - --entrypoints.internal.address=:8090
+      - --entrypoints.internal.forwardedheaders.trustedips=172.30.83.11/32
+      - --entrypoints.metrics.address=:8082
+      - --metrics.prometheus.entrypoint=metrics
+      - --metrics.prometheus.addrouterslabels=true
+      - --providers.file.directory=/etc/traefik/dynamic
+      - --certificatesresolvers.letsencrypt.acme.email=${ACME_EMAIL:-}
+      - --certificatesresolvers.letsencrypt.acme.storage=/acme/acme.json
+      - --certificatesresolvers.letsencrypt.acme.httpchallenge.entrypoint=http
+      # No access log: share links and signed addresses are secrets. Numbers come from the metrics.
+    environment:
+      API_HOST: ${API_HOST:?}
+      WEBSITE_HOST: ${WEBSITE_HOST:?}
+      CONSOLE_HOST: ${CONSOLE_HOST:?}
+      FILES_HOST: ${FILES_HOST:?}
+      TLS: ${TLS:-letsencrypt}
+    volumes:
+      - ./proxy:/etc/traefik/dynamic:ro
+      - ${TLS_DIR:-./secrets/tls}:/tls:ro
+      - acme:/acme
+    networks:
+      edge:
+        ipv4_address: 172.30.83.10
+        # The website and the console reach the public names without leaving the server.
+        aliases: ["${API_HOST}", "${FILES_HOST}"]
+      files:
+      monitoring:
+
+  # Two instances, so that one can be replaced while the other works.
+  api-1: *api
+  api-2: *api
+
+  migrate:
+    <<: *api
+    profiles: [steps]
+    restart: "no"
+    entrypoint: ["java", "-cp", "app.jar", "com.condoride.api.MigrateDatabase"]
+    networks: [data]
+    healthcheck: { disable: true }
+
+  admin:
+    <<: *service
+    image: ${IMAGE_PREFIX}/admin:${CONDO_VERSION}
+    cap_drop: [ALL]
+    mem_limit: 768m
+    environment:
+      # Through the proxy, which knows the instance that is being replaced.
+      CONDO_API_URL: http://proxy:8090
+      STORAGE_PUBLIC_ORIGIN: https://${FILES_HOST}${PUBLIC_PORT_SUFFIX:-}
+    networks:
+      edge: { ipv4_address: 172.30.83.11 }
+    healthcheck: &next-health
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:'+process.env.PORT+'/robots.txt',{redirect:'manual'}).then(r=>process.exit(r.status<500?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  website:
+    <<: *service
+    image: ${IMAGE_PREFIX}/website:${CONDO_VERSION}
+    cap_drop: [ALL]
+    mem_limit: 768m
+    environment:
+      # Only for a certificate that the usual authorities did not sign (rehearsal).
+      NODE_EXTRA_CA_CERTS: ${EXTRA_CA:-}
+    volumes: ["${TLS_DIR:-./secrets/tls}:/tls:ro"]
+    networks: [edge]
+    healthcheck: *next-health
+
+  postgres:
+    <<: *service
+    # The number goes up when infra/deploy/postgres changes (images.sh has it too): a release alone must not restart it.
+    image: ${IMAGE_PREFIX}/postgres:18-1
+    shm_size: 256m
+    stop_grace_period: 2m
+    environment:
+      <<: *backup-environment
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      CONDO_DB_PASSWORD: ${CONDO_DB_PASSWORD}
+    command:
+      - postgres
+      - -cshared_buffers=${PG_SHARED_BUFFERS:-2GB}
+      - -ceffective_cache_size=${PG_CACHE:-6GB}
+      - -cmaintenance_work_mem=256MB
+      - -crandom_page_cost=1.1
+      - -cmax_connections=100
+      - -cwal_compression=lz4
+      - -cmax_wal_size=4GB
+      # The log is copied to the backup machine all the time; a dead server takes at most the last minute with it.
+      - -carchive_mode=on
+      - -carchive_timeout=60
+      - -carchive_command=pgbackrest --stanza=condoride archive-push %p
+      - -clog_min_duration_statement=1000
+      # Statements and values may hold personal data; the statement is shown without its values.
+      - -clog_parameter_max_length=0
+      - -clog_parameter_max_length_on_error=0
+      - -clog_error_verbosity=terse
+      - -clog_min_error_statement=panic
+    volumes: &postgres-volumes
+      - postgres:/var/lib/postgresql
+      - postgres-socket:/var/run/postgresql
+      - ${BACKUP_SSH_DIR:-./secrets/backup}:/ssh:ro
+      - ${BACKUP_LOCAL:-backup-spool}:/backup
+    # "outside" is for the way to the backup machine.
+    networks: [data, outside]
+    healthcheck:
+      # Over TCP: while a new database is set up, the server only listens on the socket.
+      test: ["CMD", "pg_isready", "-q", "-h", "127.0.0.1", "-U", "condoride", "-d", "condoride"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+      start_period: 60s
+
+  backup:
+    <<: *service
+    image: ${IMAGE_PREFIX}/postgres:18-1
+    init: true
+    user: postgres
+    entrypoint: ["/usr/local/bin/backup-daily.sh"]
+    environment: *backup-environment
+    volumes: *postgres-volumes
+    networks: [outside]
+    depends_on: { postgres: { condition: service_healthy } }
+
+  files-backup:
+    <<: *service
+    image: rclone/rclone:1.76.1
+    init: true
+    entrypoint: ["/bin/sh", "/files-daily.sh"]
+    environment:
+      RCLONE_CONFIG: /tmp/none.conf
+      RCLONE_CONFIG_FILES_TYPE: s3
+      RCLONE_CONFIG_FILES_PROVIDER: SeaweedFS
+      RCLONE_CONFIG_FILES_ENDPOINT: http://s3:8333
+      RCLONE_CONFIG_FILES_ACCESS_KEY_ID: ${CONDO_S3_ACCESS_KEY}
+      RCLONE_CONFIG_FILES_SECRET_ACCESS_KEY: ${CONDO_S3_SECRET_KEY}
+      RCLONE_CONFIG_THERE_TYPE: ${BACKUP_TYPE:-sftp}
+      RCLONE_CONFIG_THERE_HOST: ${BACKUP_SFTP_HOST:-}
+      RCLONE_CONFIG_THERE_PORT: ${BACKUP_SFTP_PORT:-22}
+      RCLONE_CONFIG_THERE_USER: ${BACKUP_SFTP_USER:-}
+      RCLONE_CONFIG_THERE_KEY_FILE: /ssh/id
+      RCLONE_CONFIG_THERE_KNOWN_HOSTS_FILE: /ssh/known_hosts
+      RCLONE_CONFIG_SAFE_TYPE: crypt
+      RCLONE_CONFIG_SAFE_REMOTE: there:${BACKUP_PATH:-/backup}/files
+      BACKUP_PASSPHRASE: ${BACKUP_PASSPHRASE}
+    volumes:
+      - ./backup/files-daily.sh:/files-daily.sh:ro
+      - ${BACKUP_SSH_DIR:-./secrets/backup}:/ssh:ro
+      - ${BACKUP_LOCAL:-backup-spool}:/backup
+    networks: [data, outside]
+
+  redis:
+    <<: *service
+    image: redis:8.12.2-alpine
+    # Counters and messages in flight only: nothing to keep (runbooks §7).
+    command: ["redis-server", "--appendonly", "no", "--save", "", "--maxmemory", "256mb", "--maxmemory-policy", "volatile-ttl"]
+    networks: [data]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, timeout: 3s, retries: 6 }
+
+  s3:
+    <<: *service
+    image: chrislusf/seaweedfs:4.59
+    command: ["server", "-dir=/data", "-ip=127.0.0.1", "-ip.bind=0.0.0.0", "-s3", "-s3.port=8333", "-s3.iam=false", "-filer.encryptVolumeData", "-master.volumeSizeLimitMB=1024", "-master.telemetry=false"]
+    environment:
+      AWS_ACCESS_KEY_ID: ${CONDO_S3_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${CONDO_S3_SECRET_KEY}
+    volumes: [files:/data]
+    # Its other ports have no password, so it is not on the network of the proxy and the web apps.
+    networks: [data, files]
+    healthcheck: { test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8333/healthz"], interval: 5s, timeout: 3s, retries: 12 }
+
+  osrm:
+    <<: *service
+    image: ghcr.io/project-osrm/osrm-backend:v26.11.0-debian
+    command: ["osrm-routed", "--algorithm", "mld", "--max-table-size", "500", "/data/ethiopia-latest.osrm"]
+    volumes: ["${OSRM_DATA:-../osrm/data}:/data:ro"]
+    networks: [data]
+
+  # --- Monitoring: numbers (Prometheus) and log lines (Loki) become alerts (Alertmanager) ---
+
+  alloy:
+    <<: *service
+    image: grafana/alloy:v1.23.0
+    # The container logs and the numbers of the server belong to root.
+    user: root
+    command: ["run", "--storage.path=/var/lib/alloy", "--disable-reporting", "--server.http.listen-addr=0.0.0.0:12345", "/etc/alloy/config.alloy"]
+    environment:
+      PROJECT: ${COMPOSE_PROJECT_NAME:-condoride}
+      POSTGRES_DSN: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/condoride?sslmode=disable
+    volumes:
+      - ./monitoring/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - /:/host:ro
+      - alloy:/var/lib/alloy
+    networks: [data, monitoring]
+
+  loki:
+    <<: *service
+    image: grafana/loki:3.6.24
+    command: ["-config.file=/etc/loki/loki.yml"]
+    volumes:
+      - ./monitoring/loki.yml:/etc/loki/loki.yml:ro
+      - ./monitoring/log-alerts.yml:/etc/loki/rules/fake/log-alerts.yml:ro
+      - loki:/loki
+    networks: [monitoring]
+
+  prometheus:
+    <<: *service
+    image: prom/prometheus:v3.17.0
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus", "--storage.tsdb.retention.time=30d", "--web.enable-remote-write-receiver"]
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus:/prometheus
+    networks: [monitoring]
+
+  alertmanager:
+    <<: *service
+    image: prom/alertmanager:v0.35.1
+    command: ["--config.file=/etc/alertmanager/alertmanager.yml", "--storage.path=/alertmanager"]
+    volumes:
+      - ${ALERTMANAGER_CONFIG:-./monitoring/alertmanager.yml}:/etc/alertmanager/alertmanager.yml:ro
+      - ${ALERT_SECRETS_DIR:-./secrets/alerts}:/secrets:ro
+      - alertmanager:/alertmanager
+    networks: [monitoring, outside]
+
+  grafana:
+    <<: *service
+    image: grafana/grafana:13.4.1
+    # On the server itself only; from elsewhere through SSH (README).
+    ports: ["127.0.0.1:${GRAFANA_PORT:-3300}:3000"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?}
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+    volumes:
+      - ./monitoring/grafana/datasources.yml:/etc/grafana/provisioning/datasources/condoride.yml:ro
+      - ./monitoring/grafana/dashboards.yml:/etc/grafana/provisioning/dashboards/condoride.yml:ro
+      - ./monitoring/grafana/overview.json:/etc/grafana/dashboards/overview.json:ro
+      - grafana:/var/lib/grafana
+    networks: [monitoring, outside]
+
+networks:
+  # Addresses are fixed because the API trusts two of them (CONDO_TRUSTED_PROXIES).
+  edge: { ipam: { config: [{ subnet: 172.30.83.0/24, ip_range: 172.30.83.128/25 }] } }
+  # Without a way out of the server.
+  data: { internal: true }
+  files: { internal: true }
+  monitoring: { internal: true }
+  outside:
+
+volumes:
+  acme:
+  # After a restore: the volume that restore.sh made.
+  postgres: { name: "${POSTGRES_VOLUME:-${COMPOSE_PROJECT_NAME:-condoride}_postgres}" }
+  postgres-socket:
+  # Holds a backup only in the rehearsal (BACKUP_TYPE=posix).
+  backup-spool:
+  files:
+  alloy:
+  loki:
+  prometheus:
+  alertmanager:
+  grafana:

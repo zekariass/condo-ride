@@ -1,0 +1,71 @@
+# Alerts on numbers; those on log lines are in log-alerts.yml.
+groups:
+  - name: service
+    rules:
+      - alert: ApiDown
+        expr: (sum(traefik_service_server_up{service="api@file"}) or vector(0)) == 0
+        for: 1m
+        labels: { severity: urgent }
+        annotations: { summary: "No instance of the API is ready. Tell the safety desk by telephone. Runbooks §3." }
+      - alert: ApiInstanceDown
+        # Not while deploy.sh replaces one: that takes a few minutes.
+        expr: count(traefik_service_server_up{service="api@file"} == 1) < 2
+        for: 15m
+        labels: { severity: urgent }
+        annotations: { summary: "Only one instance of the API is ready. Runbooks §2." }
+      - alert: ManyErrors
+        expr: |
+          sum by (service) (rate(traefik_service_requests_total{code=~"5.."}[5m]))
+            / sum by (service) (rate(traefik_service_requests_total[5m])) > 0.05
+            and sum by (service) (rate(traefik_service_requests_total{code=~"5.."}[5m])) > 0.05
+        for: 3m
+        labels: { severity: urgent }
+        annotations: { summary: "More than 5% of the answers of {{ $labels.service }} are errors. Runbooks §2." }
+      - alert: Slow
+        expr: histogram_quantile(0.95, sum by (le) (rate(traefik_service_request_duration_seconds_bucket{service="api@file",protocol="http"}[5m]))) > 1.2
+        for: 10m
+        labels: { severity: working-day }
+        annotations: { summary: "One of 20 answers of the API takes more than a second. Runbooks §6." }
+      - alert: CertificateEnds
+        expr: min(traefik_tls_certs_not_after) - time() < 14 * 86400
+        for: 1h
+        labels: { severity: working-day }
+        annotations: { summary: "A certificate ends within two weeks and was not renewed. Look at the proxy's log." }
+  - name: server
+    rules:
+      - alert: DatabaseDown
+        expr: (max(pg_up) or vector(0)) == 0
+        for: 1m
+        labels: { severity: urgent }
+        annotations: { summary: "The database does not answer. Runbooks §4 and §6." }
+      - alert: DatabaseConnections
+        expr: sum(pg_stat_activity_count) > 80
+        for: 5m
+        labels: { severity: urgent }
+        annotations: { summary: "More than 80 of 100 database connections are in use. Runbooks §6." }
+      - alert: LogArchiveFails
+        # Every failure counts: until it works again, a dead server would take all of that time with it.
+        expr: increase(pg_stat_archiver_failed_count[10m]) > 0
+        for: 5m
+        labels: { severity: urgent }
+        annotations: { summary: "The database's log does not reach the backup machine, and it fills the disk. Runbooks §4." }
+      - alert: RedisDown
+        expr: (max(redis_up) or vector(0)) == 0
+        for: 1m
+        labels: { severity: urgent }
+        annotations: { summary: "Redis is gone; nobody can sign in anew. Runbooks §7." }
+      - alert: DiskFull
+        expr: min by (device) (node_filesystem_avail_bytes{fstype=~"ext4|xfs|btrfs"} / node_filesystem_size_bytes) < 0.15
+        for: 5m
+        labels: { severity: urgent }
+        annotations: { summary: "Less than 15% of a disk is free ({{ $labels.device }}). Runbooks §6." }
+      - alert: MemoryFull
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.08
+        for: 10m
+        labels: { severity: urgent }
+        annotations: { summary: "Less than 8% of the memory is free." }
+      - alert: MonitoringIncomplete
+        expr: up == 0
+        for: 5m
+        labels: { severity: working-day }
+        annotations: { summary: "The monitoring gets nothing from {{ $labels.job }}." }

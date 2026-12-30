@@ -1,0 +1,54 @@
+# Who gets where, and how often. Traefik reads it as a Go template and again after each change; the instances of the API
+# are in servers.yml, which deploy.sh writes.
+{{- define "tls" }}
+      entryPoints: [https]
+      tls: { {{ if eq (env "TLS") "letsencrypt" }}certResolver: letsencrypt{{ end }} }
+{{- end }}
+http:
+  routers:
+    # Only what the apps and the website need. The staff's part of the API (/admin/v1) is not reachable from outside: the
+    # console asks for it from inside. Readiness is for a check from another machine.
+    api:
+      rule: Host(`{{ env "API_HOST" }}`) && (PathPrefix(`/v1/`) || PathPrefix(`/public/v1/`) || Path(`/ws`) || Path(`/actuator/health/readiness`))
+      service: api
+      middlewares: [api-limit, secure]
+      {{- template "tls" }}
+    api-internal:
+      rule: PathPrefix(`/admin/v1/`)
+      entryPoints: [internal]
+      service: api
+    website:
+      rule: Host(`{{ env "WEBSITE_HOST" }}`)
+      service: website
+      middlewares: [website-limit, secure]
+      {{- template "tls" }}
+    console:
+      rule: Host(`{{ env "CONSOLE_HOST" }}`)
+      service: console
+      middlewares: [console-limit, secure]
+      {{- template "tls" }}
+    # Documents and photos, with addresses that the API has signed. Everything else that the storage can do stays inside.
+    files:
+      rule: Host(`{{ env "FILES_HOST" }}`) && PathPrefix(`/condoride-private/`) && (Method(`GET`) || Method(`HEAD`) || Method(`PUT`) || Method(`OPTIONS`))
+      service: files
+      middlewares: [files-limit, secure]
+      {{- template "tls" }}
+
+  middlewares:
+    # Per address and second. Generous, because a whole mobile network can stand behind one address: this stops floods.
+    # What is worth abusing (codes, sign-in, search) has limits of its own in the API.
+    api-limit: { rateLimit: { average: 100, burst: 300 } }
+    website-limit: { rateLimit: { average: 100, burst: 300 } }
+    console-limit: { rateLimit: { average: 50, burst: 200 } }
+    files-limit: { rateLimit: { average: 20, burst: 100 } }
+    secure: { headers: { stsSeconds: 31536000, contentTypeNosniff: true } }
+
+  services:
+    website: { loadBalancer: { servers: [{ url: "http://website:3101" }] } }
+    console: { loadBalancer: { servers: [{ url: "http://admin:3100" }] } }
+    files: { loadBalancer: { servers: [{ url: "http://s3:8333" }] } }
+{{- if eq (env "TLS") "files" }}
+
+tls:
+  stores: { default: { defaultCertificate: { certFile: /tls/cert.pem, keyFile: /tls/key.pem } } }
+{{- end }}

@@ -3,6 +3,8 @@ import type { NextConfig } from "next";
 import { PAGES } from "./lib/site";
 
 const nextConfig: NextConfig = {
+  // Only what the server needs, for the container image (Dockerfile). `next start` does not go with it.
+  output: process.env.NEXT_STANDALONE ? "standalone" : undefined,
   experimental: {
     agentFeedback: true,
     globalNotFound: true,

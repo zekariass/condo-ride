@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Only what the server needs, for the container image (Dockerfile). `next start` does not go with it.
+  output: process.env.NEXT_STANDALONE ? "standalone" : undefined,
   experimental: {
     agentFeedback: true,
   },
