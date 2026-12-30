@@ -76,7 +76,7 @@ say "First rollout"
 
 https() { # host, path, more: prints the status
   local host="$1" path="$2"; shift 2
-  curl -s -o /dev/null -w '%{http_code}' --max-time 20 --path-as-is --cacert "$OUT/tls/cert.pem" --resolve "$host.test:8443:127.0.0.1" "https://$host.test:8443$path" "$@" || true
+  curl -s -o /dev/null -w '%{http_code}' --max-time 20 --cacert "$OUT/tls/cert.pem" --resolve "$host.test:8443:127.0.0.1" "https://$host.test:8443$path" "$@" || true
 }
 expect() { # what, wanted, got
   if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAILED $1: expected $2, got $3"; touch "$OUT/failed"; fi
@@ -89,9 +89,9 @@ doors() {
   expect "the live channel answers" 400 "$(https api.condoride /ws)"
   local path
   for path in /actuator /actuator/health /admin/v1/auth/login /v1/../admin/v1/auth/login /v1/%2e%2e/admin/v1/auth/login /v3/api-docs /dev/v1/sms-inbox; do
-    expect "closed from outside: $path" 404 "$(https api.condoride "$path")"
+    expect "closed from outside: $path" 404 "$(https api.condoride "$path" --path-as-is)"
   done
-  expect "an encoded slash is refused" 400 "$(https api.condoride /v1/..%2fadmin/v1/auth/login)"
+  expect "an encoded slash is refused" 400 "$(https api.condoride /v1/..%2fadmin/v1/auth/login --path-as-is)"
   expect "website" 200 "$(https condoride /en)"
   expect "website shows routes from the API" 200 "$(https condoride /en/routes)"
   expect "console asks for a sign-in" 307 "$(https console.condoride /)"
@@ -158,7 +158,7 @@ cat "$OUT"/[1-4]
 echo "Documents on the backup machine:"
 compose restart files-backup >/dev/null 2>&1
 for _ in $(seq 20); do [ "$(compose logs --no-log-prefix files-backup | grep -c 'Backup finished')" -ge 2 ] && break; sleep 1; done
-expect "documents are copied, with encrypted names" "1 0" "$(docker exec "$PROJECT-backup-machine" sh -c 'cd /home/condoride/backup/files; echo "$(find . -type f -size +2900k | wc -l) $(find . -name "*photo*" | wc -l)"')"
+expect "documents are copied, with encrypted names" "1 0" "$(docker exec "$PROJECT-backup-machine" sh -c 'cd /home/condoride/backup/files && echo "$(find . -type f -size +2900k | wc -l) $(find . -name "*photo*" | wc -l)"')"
 
 say "Limits count the client, not the proxy, and cannot be tricked"
 seq 140 | xargs -P 10 -I{} curl -s -o /dev/null -w '%{http_code}\n' --cacert "$OUT/tls/cert.pem" --resolve api.condoride.test:8443:127.0.0.1 \
