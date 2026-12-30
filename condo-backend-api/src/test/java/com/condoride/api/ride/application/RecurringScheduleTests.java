@@ -14,6 +14,7 @@ import com.condoride.api.driver.application.PublishEligibility;
 import com.condoride.api.driver.domain.DriverStatus;
 import com.condoride.api.fleet.application.Vehicles;
 import com.condoride.api.geo.application.RouteCatalog;
+import com.condoride.api.notification.StoredMessages;
 import com.condoride.api.platform.security.AccessTokens;
 import com.condoride.api.pricing.application.Fares;
 import com.condoride.api.ride.application.RideCommands.NewSchedule;
@@ -203,6 +204,7 @@ class RecurringScheduleTests {
 		db.execute("UPDATE passenger.saved_routes SET alerts_enabled = false");
 		UUID id = created(tomorrowOn(EVERY_DAY));
 		assertThat(generator.generate(id)).isZero();
+		new StoredMessages(db).awaitListeners();
 		db.execute("DELETE FROM ride.ride_status_history WHERE ride_id IN (SELECT id FROM ride.rides WHERE schedule_id = ?)", id);
 		for (String table : List.of("ride_segments", "ride_stops", "ride_service_locations")) {
 			db.execute("DELETE FROM ride." + table + " WHERE ride_id IN (SELECT id FROM ride.rides WHERE schedule_id = ?)", id);

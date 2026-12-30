@@ -19,14 +19,19 @@ public final class StoredMessages {
 
 	/** Types in the order they were stored, once every listener that writes messages is done. */
 	public List<String> to(UUID userId) throws InterruptedException {
+		awaitListeners();
+		return db.resultQuery("SELECT type FROM notification.messages WHERE user_id = ? ORDER BY created_at, id", userId)
+			.fetch(0, String.class);
+	}
+
+	/** Also before a test deletes what listeners may still be reading: one that fails stays unfinished for all tests. */
+	public void awaitListeners() throws InterruptedException {
 		long deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos();
 		List<String> open;
 		while (!(open = unfinished()).isEmpty()) {
 			assertThat(System.nanoTime()).as("listeners are done within 10 s: %s", open).isLessThan(deadline);
 			Thread.sleep(50);
 		}
-		return db.resultQuery("SELECT type FROM notification.messages WHERE user_id = ? ORDER BY created_at, id", userId)
-			.fetch(0, String.class);
 	}
 
 	private List<String> unfinished() {
