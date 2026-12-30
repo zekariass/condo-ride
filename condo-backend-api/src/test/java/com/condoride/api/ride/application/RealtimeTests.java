@@ -303,11 +303,6 @@ class RealtimeTests extends RunningRideTest {
 		return frame.substring(frame.indexOf("\n\n") + 2);
 	}
 
-	/** What the client reports when a connection ends without a close frame. */
-	private static final int CUT_OFF = 1006;
-
-	private int cutOff;
-
 	private final class Phone implements WebSocket.Listener, AutoCloseable {
 
 		private final LinkedBlockingQueue<String> frames = new LinkedBlockingQueue<>();
@@ -371,17 +366,11 @@ class RealtimeTests extends RunningRideTest {
 
 		/**
 		 * The connection is closed with the code as its reason. The ERROR frame before it, with nothing but the code, can
-		 * be lost when the server is still busy sending. Very rarely the closing itself cannot be sent then, and Tomcat cuts
-		 * the connection (1006, no reason): refused all the same, but accepted only once in a test.
+		 * be lost when the server is still busy sending.
 		 */
 		void refused(String code) throws Exception {
 			ended();
-			if (closed.get() == CUT_OFF) {
-				assertThat(++cutOff).as("connections closed without a reason").isEqualTo(1);
-			}
-			else {
-				assertThat(reason).isEqualTo(code);
-			}
+			assertThat(reason).isEqualTo(code);
 			String frame = frames.poll();
 			if (frame != null) {
 				assertThat(frame).startsWith("ERROR").contains("message:" + code).endsWith(code);
