@@ -3,9 +3,9 @@ package com.condoride.api.identity.application;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
 
 import com.condoride.api.IntegrationTest;
+import com.condoride.api.TestNumbers;
 import com.condoride.api.identity.infrastructure.RefreshTokenStore;
 import org.jooq.DSLContext;
 import org.junit.jupiter.api.Test;
@@ -35,7 +35,7 @@ class OtpPurgeJobTests {
 		Instant now = Instant.now();
 		UUID user = UUID.randomUUID();
 		db.execute("INSERT INTO identity.users (id, phone_e164) VALUES (?, ?)", user,
-				"+2519" + ThreadLocalRandom.current().nextInt(10_000_000, 99_999_999));
+				"+2519" + TestNumbers.next());
 
 		// Long dead: both tokens expired 40 days ago.
 		UUID deadFamily = UUID.randomUUID();

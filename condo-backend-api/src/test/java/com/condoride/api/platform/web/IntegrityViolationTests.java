@@ -4,6 +4,7 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 import com.condoride.api.IntegrationTest;
+import com.condoride.api.TestNumbers;
 import org.jooq.DSLContext;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -53,7 +54,7 @@ class IntegrityViolationTests {
 
 	@Test
 	void aUniqueViolationIsInvalidStateAndLogsNoRowData(CapturedOutput output) throws Exception {
-		String phone = "+2519" + ThreadLocalRandom.current().nextInt(10_000_000, 99_999_999);
+		String phone = "+2519" + TestNumbers.next();
 		mvc.perform(post("/v1/test/integrity/unique").with(user("passenger-1"))
 			.contentType(MediaType.APPLICATION_JSON)
 			.content("{\"phone\":\"" + phone + "\"}"))

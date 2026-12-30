@@ -5,9 +5,9 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
 
 import com.condoride.api.IntegrationTest;
+import com.condoride.api.TestNumbers;
 import com.condoride.api.notification.application.MessageDelivery;
 import com.condoride.api.notification.application.Notice;
 import com.condoride.api.notification.application.Notice.At;
@@ -73,7 +73,7 @@ class MessageApiTests {
 
 	private User user(String language) {
 		UUID id = UUID.randomUUID();
-		String phone = "+2519" + ThreadLocalRandom.current().nextInt(10_000_000, 99_999_999);
+		String phone = "+2519" + TestNumbers.next();
 		db.execute("INSERT INTO identity.users (id, phone_e164, preferred_language, time_display, calendar_display) "
 				+ "VALUES (?, ?, ?, 'ETHIOPIAN', 'ETHIOPIAN')", id, phone, language);
 		return new User(id, phone, "Bearer " + tokens.issueForUser(id, List.of("PASSENGER")).value());

@@ -4,8 +4,8 @@ import java.time.Duration;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ThreadLocalRandom;
 
+import com.condoride.api.TestNumbers;
 import com.condoride.api.notification.application.Notice;
 import com.condoride.api.notification.application.Notifier;
 import org.jooq.DSLContext;
@@ -51,7 +51,7 @@ final class Reminders {
 
 	/** The same booking for so many other people, without seats. */
 	static void copies(DSLContext db, UUID bookingId, int count) {
-		int prefix = ThreadLocalRandom.current().nextInt(1000, 9999);
+		int prefix = TestNumbers.block();
 		db.execute("""
 				WITH people AS (
 				  INSERT INTO identity.users (id, phone_e164)

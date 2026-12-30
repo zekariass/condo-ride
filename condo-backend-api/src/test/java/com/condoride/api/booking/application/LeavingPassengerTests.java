@@ -7,6 +7,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import com.condoride.api.IntegrationTest;
 import com.condoride.api.StaffTokens;
 import com.condoride.api.StaffTokens.Staff;
+import com.condoride.api.TestNumbers;
 import com.condoride.api.Traces;
 import com.condoride.api.booking.application.BookingApi.Passenger;
 import com.condoride.api.booking.application.RepeatApi.Schedule;
@@ -59,7 +60,7 @@ class LeavingPassengerTests {
 	/** What only this test says. */
 	private final String mark = "mark" + ThreadLocalRandom.current().nextInt(100_000_000, 999_999_999);
 
-	private final String motherPhone = "7" + ThreadLocalRandom.current().nextInt(10_000_000, 99_999_999);
+	private final String motherPhone = "7" + TestNumbers.next();
 
 	@BeforeEach
 	void setUp() {

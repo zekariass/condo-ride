@@ -12,10 +12,10 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.concurrent.ThreadLocalRandom;
 
 import com.condoride.api.IntegrationTest;
 import com.condoride.api.StaffTokens;
+import com.condoride.api.TestNumbers;
 import com.condoride.api.platform.security.AccessTokens;
 import com.jayway.jsonpath.JsonPath;
 import org.jooq.DSLContext;
@@ -641,7 +641,7 @@ class PhoneSignInTests {
 	record Phone(String national) {
 
 		static Phone random() {
-			return new Phone("9" + ThreadLocalRandom.current().nextInt(10_000_000, 99_999_999));
+			return new Phone("9" + TestNumbers.next());
 		}
 
 		String typed() {

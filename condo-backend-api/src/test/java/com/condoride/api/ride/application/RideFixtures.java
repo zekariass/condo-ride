@@ -10,9 +10,9 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.concurrent.ThreadLocalRandom;
 
 import com.condoride.api.StaffTokens;
+import com.condoride.api.TestNumbers;
 import com.condoride.api.platform.security.AccessTokens;
 import com.condoride.api.platform.time.TimeConfig;
 import org.jooq.DSLContext;
@@ -76,7 +76,7 @@ public final class RideFixtures {
 	public Driver driver() {
 		UUID id = UUID.randomUUID();
 		db.execute("INSERT INTO identity.users (id, phone_e164, first_name, last_name) VALUES (?, ?, 'Abel', 'Tesfaye')", id,
-				"+2519" + ThreadLocalRandom.current().nextInt(10_000_000, 99_999_999));
+				"+2519" + TestNumbers.next());
 		db.execute("INSERT INTO driver.driver_profiles (user_id, operator_type, verification_status, first_name, last_name, "
 				+ "licence_grade, submitted_at, approved_at) VALUES (?, 'LICENSED_RIDE_HAILING_CAR', 'APPROVED', 'Abel', "
 				+ "'Tesfaye', '3', now(), now())", id);

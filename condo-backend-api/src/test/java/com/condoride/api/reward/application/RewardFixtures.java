@@ -6,10 +6,10 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
 
 import com.condoride.api.StaffTokens;
 import com.condoride.api.StaffTokens.Staff;
+import com.condoride.api.TestNumbers;
 import com.condoride.api.platform.security.AccessTokens;
 import com.condoride.api.platform.time.TimeConfig;
 import com.condoride.api.ride.application.PublishedRides;
@@ -88,7 +88,7 @@ final class RewardFixtures {
 	Person passenger() {
 		UUID id = UUID.randomUUID();
 		db.execute("INSERT INTO identity.users (id, phone_e164, first_name, last_name) VALUES (?, ?, 'Hana', 'Bekele')", id,
-				"+2519" + ThreadLocalRandom.current().nextInt(10_000_000, 99_999_999));
+				"+2519" + TestNumbers.next());
 		return new Person(id, "Bearer " + tokens.issueForUser(id, List.of("PASSENGER")).value());
 	}
 

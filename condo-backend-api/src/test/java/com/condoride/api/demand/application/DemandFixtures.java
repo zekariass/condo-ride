@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
+import com.condoride.api.TestNumbers;
 import com.condoride.api.platform.security.AccessTokens;
 import com.condoride.api.ride.application.RideFixtures;
 import com.condoride.api.ride.application.RideFixtures.Driver;
@@ -63,7 +64,7 @@ final class DemandFixtures {
 	Passenger passenger() {
 		UUID id = UUID.randomUUID();
 		db.execute("INSERT INTO identity.users (id, phone_e164, first_name, last_name) VALUES (?, ?, 'Hana', 'Bekele')", id,
-				"+2517" + ThreadLocalRandom.current().nextInt(10_000_000, 99_999_999));
+				"+2517" + TestNumbers.next());
 		return new Passenger(id, "Bearer " + tokens.issueForUser(id, List.of("PASSENGER")).value());
 	}
 

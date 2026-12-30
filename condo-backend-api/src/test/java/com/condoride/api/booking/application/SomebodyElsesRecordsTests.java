@@ -11,11 +11,11 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
 
 import com.condoride.api.EndpointAccessTests;
 import com.condoride.api.IntegrationTest;
 import com.condoride.api.SampleRequests;
+import com.condoride.api.TestNumbers;
 import com.condoride.api.booking.application.BookingApi.Passenger;
 import com.condoride.api.booking.application.RepeatApi.Schedule;
 import com.condoride.api.platform.security.AccessTokens;
@@ -125,7 +125,7 @@ class SomebodyElsesRecordsTests {
 				{"originPlaceId":"%s","destinationPlaceId":"%s","daysOfWeek":31,"windowStart":"06:30","windowEnd":"08:00"}"""
 			.formatted(ride.places().get(0), ride.places().get(4)), "$.id"));
 		owns(hana, "/v1/me/trusted-contacts/{id}", created("/v1/me/trusted-contacts", "{\"name\":\"Mother\",\"phone\":\"07"
-				+ ThreadLocalRandom.current().nextInt(10_000_000, 99_999_999) + "\"}", "$.id"));
+				+ TestNumbers.next() + "\"}", "$.id"));
 		owns(hana, "/v1/sos/{id}", created("/v1/sos", "{\"rideId\":\"%s\"}".formatted(ride.id()), "$.id"));
 		owns(hana, "/v1/support-cases/{id}", created("/v1/support-cases",
 				"{\"topic\":\"OTHER\",\"role\":\"PASSENGER\",\"message\":\"Hello\"}", "$.supportCase.id"));
