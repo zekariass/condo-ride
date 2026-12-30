@@ -18,7 +18,7 @@ export function Screen({ title, action, refreshControl, children }: {
     <SafeAreaView style={styles.safe} edges={['top']}>
       <ScrollView contentContainerStyle={styles.content} refreshControl={refreshControl}>
         <View style={styles.head}>
-          <AppText variant="title" accessibilityRole="header" style={styles.title}>
+          <AppText variant="page" accessibilityRole="header" style={styles.title}>
             {title}
           </AppText>
           {action}

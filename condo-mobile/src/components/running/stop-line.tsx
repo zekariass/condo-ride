@@ -9,8 +9,9 @@ import type { RunStop, RunView } from '@/running/view';
 import { colors, spacing } from '@/theme/tokens';
 import { nameOf } from '@/trips/texts';
 
-export function StopLine({ view, children, detail }: {
+export function StopLine({ view, outlined, children, detail }: {
   view: RunView;
+  outlined?: boolean;
   /** Under the name of a stop. */
   children?: (stop: RunStop) => ReactNode;
   detail?: (stop: RunStop) => string | null;
@@ -18,14 +19,14 @@ export function StopLine({ view, children, detail }: {
   const i18n = useI18n();
   const { clock, language } = i18n;
   return (
-    <Card>
+    <Card outlined={outlined}>
       {view.stops.map((stop, i) => {
         const end = i === view.stops.length - 1;
         const behind = !!stop.departedAt;
         const line = detail?.(stop);
         return (
           <View key={stop.seq} style={styles.row}>
-            <AppText variant="captionStrong" color={colors.gray} style={clock === 'ethiopian' ? styles.timeWide : styles.time}>
+            <AppText variant="caption" color={colors.gray} style={clock === 'ethiopian' ? styles.timeWide : styles.time}>
               {formatTime(stop.arrivedAt ?? stop.eta ?? stop.plannedAt, i18n)}
             </AppText>
             <View style={styles.rail}>
@@ -59,7 +60,7 @@ const styles = StyleSheet.create({
   dotFirst: { backgroundColor: colors.teal },
   dotEnd: { borderRadius: 3, borderColor: colors.amber, backgroundColor: colors.amber },
   dotBehind: { borderColor: colors.gray, backgroundColor: colors.gray },
-  line: { flex: 1, width: 3, backgroundColor: colors.tealLight },
+  line: { flex: 1, width: 2, backgroundColor: colors.tealLight },
   lineBehind: { backgroundColor: colors.line },
   // Room for a time on two lines.
   body: { flex: 1, minHeight: 52, gap: spacing.sm, paddingBottom: spacing.lg },

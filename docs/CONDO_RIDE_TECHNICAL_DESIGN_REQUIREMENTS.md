@@ -63,7 +63,7 @@ The system must be:
 | Auth | Backend-issued JWT access tokens (asymmetric signing) + rotating refresh tokens; phone OTP | Resource-server starter in repo. See Section 20. |
 | Routing / ETA / matrix | **Self-hosted OSRM or Valhalla on the OpenStreetMap Ethiopia extract** behind a `RoutingProvider` interface | **[RECOMMENDATION, OPEN D-23]** Lower cost and no foreign-currency per-request fees; validate accuracy on pilot routes. |
 | Places / geocoding | **Curated gazetteer** (communities, hubs, landmarks, aliases) in PostGIS as the primary source; third-party geocoder as fallback | **[RECOMMENDATION]** Street addressing is weak in Addis. |
-| Map display (mobile) | `react-native-maps` (Google Maps on Android) or MapLibre with OSM tiles | **[OPEN D-23]** Decide after a device and cost test. |
+| Map display (mobile) | **MapLibre React Native** with OpenStreetMap vector tiles in our own style (`condo-mobile/src/map/style.ts`) | No fees per view. Tiles come from OpenFreeMap (free, also commercially, without an availability promise) until hosting is chosen; `EXPO_PUBLIC_MAP_TILES_URL` and `EXPO_PUBLIC_MAP_GLYPHS_URL` point elsewhere (D-23, D-25). Needs a development build. Android still to be tried on a device. |
 | Admin web | Next.js (`condo-admin`) | New project (`D-15`). |
 | Public web | Next.js (`condo-website`) | In repo. |
 | Push | Expo push service or FCM/APNs direct, behind a `PushProvider` interface | |
@@ -253,7 +253,7 @@ Every change goes through `BookingTransitions`: ride locked first, conditional u
 
 ### 8.3 En-route booking rules
 
-For a ride already in progress with `en_route_booking_enabled = true`:
+For a ride already in progress with `en_route_booking_enabled = true` whose driver is online:
 
 - Pickup still ahead: `RideRuns.progress` says which stops are passed and when the vehicle reaches the others. It may ask Redis and the routing provider, and marks passed stops under the ride's lock, so it is read **before** the booking transaction locks the ride. Under the lock the ride's status and the stored `ride_stops.departed_at` are checked again: a stop passed in between refuses the request.
 - Pickup and drop-off must be enabled/permitted and in forward order on the remaining route.
@@ -270,6 +270,7 @@ For a ride already in progress with `en_route_booking_enabled = true`:
 - When the vehicle passes the pickup while a booking is `PENDING_DRIVER_APPROVAL` or `HELD`, expire it at once and release the seats (`StopPassedListener` on `RideStopPassed`); do not wait for the deadline job. A payment that succeeds later is refunded automatically, not late-confirmed.
 - No driver location for more than `condoride.ride.en-route.max-location-age` (default 60 s): hide the ride from *On the way* and refuse new requests, because reachability cannot be checked.
 - Whether the pickup is still ahead, and its ETA, come from `RideRuns.progress` (§15). It reads the database only, so it may be called with or without the ride locked. `ride_stops.departed_at` is written with the ride locked, so checking it again under the lock is final.
+- **Online and offline** is a switch of the driver (Figma D02, `ride.driver_join_pauses`; online unless they changed it). Offline, their rides on the way are neither shown nor joinable (`RIDE_NOT_BOOKABLE`, also for a quote from before). It changes nothing else: published rides can be booked, bookings stay, and requests already sent can still be answered. It stays as set until the driver changes it. `Rides.Ride.enRouteBookingEnabled` contains it, so search, details, quote and booking follow one rule.
 - One request per passenger and ride, whatever became of it (declined, timed out, withdrawn): afterwards `JOIN_REQUEST_CLOSED`. A partial unique index backs it.
 
 ### 8.4 Payment intent
@@ -380,7 +381,7 @@ Stops are on the route, so filters 2 and 6 of §9.3 have nothing to measure unti
 
 Time semantics: the pickup lies inside the window for *leave after* (target: its start) and *around* (target: its middle, so |pickup − target| ≤ half window); for *arrive by* the planned arrival at the drop-off does (target: its end).
 
-### 9.5 Ranking (Smart Search; also the default Browse sort)
+### 9.5 Ranking (Smart Search and Browse; the default order)
 
 `score = Σ wᵢ · sᵢ`, each `sᵢ ∈ [0,1]`. Weights are the rule `ranking` (§22; usual values `condoride.demand.weights`), are versioned, and the version is stored with each search for analysis.
 
@@ -397,6 +398,8 @@ Time semantics: the pickup lies inside the window for *leave after* (target: its
 Browse and Smart Search use the same factors: time, both walks, fare, reliability and occupancy fill. Route fit is the same for every ride, on its way or not, and is left out. The score shown is divided by the sum of the weights used. Reliability counts the driver's completed rides of the last 90 days; on time means that the ride started at most 5 minutes after its planned departure. For *arrive by*, time fit compares the drop-off. Occupancy fill is the share of the minimum already reached for a conditional ride (of both minimums, the lower share), otherwise, and once a ride has started, confirmed passengers ÷ offered seats.
 
 Each result returns `reasons[]` (for example `PICKUP_IN_WINDOW`, `SAME_ROUTE`, `WALK_250M`, `CHEAPEST`, `FILLS_MINIMUM`) and `tradeOffs[]` (for example `LEAVES_12_MIN_LATER`, `ADDS_4_MIN_DETOUR`). Ties are broken by earlier departure, then a stable random seed per search, to avoid always favouring the same driver. **[AGREED fairness]**
+
+The passenger can choose another order: earliest pickup, cheapest, best rated driver or most free seats (API §3.2). It is applied to the ranked list, so equal rides keep the order above, and it changes neither the scores nor which ride is the best match. The app opens the results with the earliest first (Figma P05).
 
 ### 9.6 Route alert matching
 

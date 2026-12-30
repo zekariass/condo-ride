@@ -2,25 +2,24 @@ import { useState } from 'react';
 import { RefreshControl, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 
-import type { Booking } from '@/api/booking-types';
+import { daysOf } from '@/alerts/days';
 import { usePastBookings, useUpcomingBookings } from '@/api/bookings';
 import { useRepeats } from '@/api/repeats';
 import { Loading, Notice } from '@/components/driver/parts';
 import { RepeatCard } from '@/components/repeats/parts';
 import { BookingCard } from '@/components/riding/parts';
 import { LoadFailed, Overline } from '@/components/trips/parts';
-import { Button, Chip, EmptyState, Screen } from '@/components/ui';
-import { useI18n } from '@/i18n/i18n';
-import { isoDateInAddis } from '@/lib/format';
+import { Button, EmptyState, Screen, Segments } from '@/components/ui';
+import { interpolate, useI18n } from '@/i18n/i18n';
 import { spacing } from '@/theme/tokens';
 import { useDevParams } from '@/trips/dev-params';
 import { useFresh, useNow, usePull } from '@/trips/hooks';
-import { dayText } from '@/trips/texts';
+import { daysText } from '@/trips/texts';
 
 /** P13 My Rides, upcoming with what repeats above it, and past (Figma 20:275, 78:397, 78:465, 89:460). */
 export default function MyRides() {
   const i18n = useI18n();
-  const { m } = i18n;
+  const { m, language } = i18n;
   const router = useRouter();
   const now = useNow();
   const dev = useDevParams();
@@ -38,10 +37,14 @@ export default function MyRides() {
 
   return (
     <Screen title={m.rides.title} refreshControl={<RefreshControl {...pull} />}>
-      <View style={styles.chips} accessibilityRole="radiogroup">
-        <Chip label={m.trips.upcoming} selected={scope === 'upcoming'} onPress={() => setChosen('upcoming')} />
-        <Chip label={m.trips.past} selected={scope === 'past'} onPress={() => setChosen('past')} />
-      </View>
+      <Segments
+        value={scope}
+        options={[
+          { value: 'upcoming', label: upcoming.bookings?.length ? interpolate(m.riding.upcomingCount, { count: upcoming.bookings.length }) : m.trips.upcoming },
+          { value: 'past', label: m.trips.past },
+        ]}
+        onChange={setChosen}
+      />
       {bookings ? (
         <>
           {query.isError ? <Notice tone="warning" icon="wifiOff" body={scope === 'upcoming' && bookings.length > 0 ? m.riding.offlineSaved : m.common.offline} /> : null}
@@ -58,14 +61,10 @@ export default function MyRides() {
           {bookings.length === 0 ? (
             <EmptyState icon="ticket" title={scope === 'past' ? m.riding.nonePast : m.riding.noneUpcoming} body={scope === 'past' ? m.riding.nonePastBody : m.riding.noneUpcomingBody} />
           ) : null}
-          {byDay(bookings).map(({ day, items }) => (
-            <View key={day} style={styles.group}>
-              <Overline>{dayText(day, now, m, i18n)}</Overline>
-              {items.map((booking) => (
-                <BookingCard key={booking.id} booking={booking} now={now} />
-              ))}
-            </View>
-          ))}
+          {bookings.map((booking) => {
+            const repeat = repeats?.find((one) => one.id === booking.recurringBookingId);
+            return <BookingCard key={booking.id} booking={booking} now={now} days={repeat ? daysText(daysOf(repeat.daysOfWeek), m, language) : undefined} />;
+          })}
         </>
       ) : query.isError ? (
         <LoadFailed title={m.riding.bookingsFailed} error={query.error} busy={query.isFetching} onRetry={() => void query.refetch()} />
@@ -74,24 +73,12 @@ export default function MyRides() {
       )}
       {scope === 'past' && past.hasNextPage ? <Button variant="soft" label={m.trips.more} loading={past.isFetchingNextPage} onPress={() => void past.fetchNextPage()} /> : null}
       {scope === 'upcoming' && bookings ? (
-        <Button variant={bookings.length === 0 ? 'secondary' : 'soft'} icon="search" label={m.riding.findRide} onPress={() => router.push('/riding/search')} />
+        <Button variant={bookings.length === 0 ? 'secondary' : 'white'} icon="search" label={m.riding.findRide} onPress={() => router.push('/riding/search')} />
       ) : null}
     </Screen>
   );
 }
 
-function byDay(bookings: Booking[]): { day: string; items: Booking[] }[] {
-  const groups: { day: string; items: Booking[] }[] = [];
-  for (const booking of bookings) {
-    const day = isoDateInAddis(booking.pickup.at);
-    const last = groups[groups.length - 1];
-    if (last?.day === day) last.items.push(booking);
-    else groups.push({ day, items: [booking] });
-  }
-  return groups;
-}
-
 const styles = StyleSheet.create({
-  chips: { flexDirection: 'row', gap: spacing.sm },
   group: { gap: spacing.sm },
 });

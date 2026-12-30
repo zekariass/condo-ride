@@ -1,18 +1,24 @@
-/** P09 The vehicle on its way to the passenger (Figma 18:233) and P10 on board (18:438). */
+/** P09 The vehicle on its way to the passenger (Figma 18:233) and P10 on board (18:438): the map, and what to do now. */
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { Booking } from '@/api/booking-types';
 import { useLiveRide, useUserId } from '@/api/bookings';
+import type { RideLive } from '@/api/run-types';
+import { useRoutes } from '@/api/rides';
 import { Notice } from '@/components/driver/parts';
 import { StepScreen } from '@/components/driver/step-screen';
+import { MapBanner, MapScreen, pictureOf } from '@/components/map/map-screen';
 import { useDirections } from '@/components/running/parts';
-import { EmergencyTile, SafetyTiles, SosBanner } from '@/components/safety/parts';
-import { AppText, Button, Card, StatusPill } from '@/components/ui';
+import { EmergencyTile, SafetyButton, SafetyTiles, SosBanner } from '@/components/safety/parts';
+import { Divider } from '@/components/trips/parts';
+import { AppText, Button, Icon, type IconName } from '@/components/ui';
 import { interpolate, useI18n, type I18n } from '@/i18n/i18n';
 import { formatMoney, formatTime } from '@/lib/format';
-import { followRide, OLD_AFTER_MS, type Follow } from '@/riding/follow';
-import { stopsAwayText } from '@/riding/texts';
+import { inTown, type Spot } from '@/map/geo';
+import { useMyPlace } from '@/map/my-place';
+import { tripPicture, walkTo } from '@/map/trip';
+import { approach, followRide, isBehind, OLD_AFTER_MS, shownStops, type Follow } from '@/riding/follow';
 import { useTick } from '@/running/hooks';
 import { clockText, secondsLeft } from '@/running/timing';
 import { colors, radius, spacing } from '@/theme/tokens';
@@ -20,17 +26,24 @@ import { useDevParams } from '@/trips/dev-params';
 import { useInFront } from '@/trips/hooks';
 import { nameOf } from '@/trips/texts';
 
-import { DriverCard, OtherRides, PassSheet } from './booking-parts';
 import { CancelSheet } from './cancel-sheet';
-import { VehicleLine } from './vehicle-line';
+import { OtherRides } from './other-rides';
+import { PassSheet } from './pass-sheet';
+import { ActionTile, DriverRow, SheetHead } from './sheet-parts';
+import { StopTrack } from './stop-track';
 
 type RefreshControl = React.ComponentProps<typeof StepScreen>['refreshControl'];
+
+/** Where the sheet begins, as a part of the screen (Figma: 449 and 440 of 844). */
+const COMING_TOP = 0.532;
+const ABOARD_TOP = 0.521;
 
 export function FollowRide({ booking, stale, refreshControl }: { booking: Booking; stale: boolean; refreshControl: RefreshControl }) {
   const i18n = useI18n();
   const { m } = i18n;
   const inFront = useInFront();
   const live = useLiveRide(booking.ride.id, inFront);
+  const { me } = useMyPlace();
   const now = useTick();
   const view = followRide(booking, live.data, now);
   // One missed answer is nothing to worry about; a minute without any is.
@@ -46,101 +59,162 @@ export function FollowRide({ booking, stale, refreshControl }: { booking: Bookin
       <StepScreen title={m.follow.title} refreshControl={refreshControl}>
         <SosBanner rideId={booking.ride.id} />
         <Notice title={m.follow.endingTitle} body={m.follow.endingBody} />
-        <DriverCard booking={booking} />
+        <DriverRow driver={booking.ride.driver} vehicle={booking.ride.vehicle} />
         <EmergencyTile rideId={booking.ride.id} />
       </StepScreen>
     );
   }
+  const Shown = view.phase === 'aboard' ? Aboard : Coming;
   return (
-    <StepScreen title={m.follow.title} refreshControl={refreshControl}>
-      <SosBanner rideId={booking.ride.id} />
-      {notice}
-      {view.phase === 'aboard' ? <Aboard booking={booking} view={view} /> : <Coming booking={booking} view={view} now={now} />}
-    </StepScreen>
+    <Shown
+      booking={booking}
+      view={view}
+      live={live.data}
+      now={now}
+      me={me && inTown(me) ? me : null}
+      notices={
+        <>
+          <SosBanner rideId={booking.ride.id} />
+          {notice}
+        </>
+      }
+    />
   );
 }
 
-function Coming({ booking, view, now }: { booking: Booking; view: Follow; now: number }) {
+interface Props {
+  booking: Booking;
+  view: Follow;
+  live?: RideLive;
+  now: number;
+  me: Spot | null;
+  notices: React.ReactNode;
+}
+
+/** Of the vehicle on its road; without an answer yet, the way as it was booked. */
+function useTrip({ booking, view, live, me }: Pick<Props, 'booking' | 'view' | 'live' | 'me'>) {
+  const routes = useRoutes();
+  const route = routes.data?.find((one) => one.id === booking.ride.route.id);
+  const { pickup, dropoff } = booking;
+  const stops = live?.stops.length
+    ? live.stops.map((stop) => ({ id: stop.placeId, seq: stop.seq, ...stop.location, behind: isBehind(stop) }))
+    : (route?.locations ?? []).map((stop) => ({ id: stop.placeId, seq: stop.seq, ...stop.place.location }));
+  const aboard = view.phase === 'aboard' || view.phase === 'left';
+  return tripPicture({
+    line: route?.geometry?.coordinates,
+    stops: stops.filter((stop) => stop.seq <= dropoff.seq),
+    from: pickup.location,
+    to: dropoff.location,
+    vehicle: live?.position,
+    me,
+    see: aboard ? 'rest' : live?.position ? 'meet' : 'all',
+  });
+}
+
+function Coming({ booking, view, live, now, me, notices }: Props) {
   const i18n = useI18n();
   const { m, language } = i18n;
   const userId = useUserId();
   const dev = useDevParams();
   const [showing, setShowing] = useState(dev.open === 'pass');
   const [cancelling, setCancelling] = useState(dev.open === 'cancel');
-  const walk = useDirections('foot');
-  const name = booking.ride.driver.firstName;
-  const { boarding, pickup } = booking;
+  const walkThere = useDirections('foot');
+  const trip = useTrip({ booking, view, live, me });
+  const { boarding, pickup, ride } = booking;
+  const name = ride.driver.firstName;
   const { phase } = view;
   const joined = booking.participationType === 'EN_ROUTE';
   const beThere = joined ? view.at : pickup.at;
   const heading = headline(view, booking, name, now, i18n);
   const instructions = (language === 'am' && pickup.instructionsAm) || pickup.instructionsEn;
-  const cancel = booking.cancellable && userId ? <Button variant="dangerOutline" label={m.riding.cancel} onPress={() => setCancelling(true)} /> : null;
+  const before = phase === 'ahead' || phase === 'coming';
+  const time = (at: string | number) => formatTime(new Date(at), i18n);
+
+  const tag = view.positionOld
+    ? interpolate(m.follow.seen, { time: time(view.positionAt as string) })
+    : phase === 'coming' && !view.overdue
+      ? interpolate(m.home.minutes, { minutes: `${view.approximate ? '~' : ''}${view.minutes}` })
+      : undefined;
+  const picture = pictureOf(trip, {
+    from: { name: interpolate(m.follow.yourStop, { stop: nameOf(pickup, language) }), mark: 'own' },
+    to: { name: nameOf(booking.dropoff, language) },
+    car: { label: [view.positionOld ? m.follow.vehicleOld : m.follow.vehicle, tag].filter(Boolean).join('. '), tag },
+  });
+
+  const walk = walkTo(me, pickup.location) ?? booking.walkMinutes ?? null;
+  const leaveIn = walk === null ? null : Math.floor((Date.parse(beThere) - now) / 60_000) - walk;
+  const done = approach(view, live?.startedAt, now);
+  // It counts from the planned time at the earliest.
+  const waitsUntil = Math.max(Date.parse(view.at), Date.parse(pickup.at)) + view.graceMinutes * 60_000;
   return (
     <>
-      {joined && phase === 'coming' ? <Notice tone="success" title={interpolate(m.join.acceptedTitle, { name })} body={m.join.acceptedBody} /> : null}
-
-      <Card style={phase === 'waiting' ? styles.here : styles.card}>
-        <View style={styles.top}>
-          <View style={styles.flex} accessible accessibilityLiveRegion="polite">
-            <AppText variant="title">{heading.title}</AppText>
-            <AppText variant="body" color={colors.gray}>
-              {interpolate(m.follow.at, { stop: nameOf(pickup, language) })}
-            </AppText>
+      <MapScreen
+        picture={picture}
+        sheetTop={COMING_TOP}
+        right={<SafetyButton rideId={ride.id} />}
+        footer={boarding && phase === 'waiting' ? <Button variant="secondary" icon="qr" label={m.follow.pinShow} onPress={() => setShowing(true)} /> : undefined}>
+        <SheetHead
+          title={heading.title}
+          below={heading.below}
+          aside={
+            boarding ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`${m.riding.pin}: ${[...boarding.pin].join(' ')}. ${m.follow.pinShow}`}
+                onPress={() => setShowing(true)}
+                style={({ pressed }) => [styles.pin, pressed && styles.pressed]}>
+                <AppText variant="microStrong" color={colors.teal} style={styles.pinLabel}>
+                  {m.riding.pin}
+                </AppText>
+                <AppText variant="field" color={colors.teal} style={styles.digits}>
+                  {boarding.pin}
+                </AppText>
+              </Pressable>
+            ) : null
+          }
+        />
+        {done === null ? null : (
+          <View style={styles.progress} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <View style={[styles.done, { width: `${done * 100}%` }]} />
           </View>
-          {boarding ? (
-            <Pressable accessibilityRole="button" accessibilityLabel={`${m.riding.pin}: ${[...boarding.pin].join(' ')}. ${m.follow.pinShow}`} onPress={() => setShowing(true)} style={({ pressed }) => [styles.pin, pressed && styles.pressed]}>
-              <AppText variant="micro" color={colors.tealDark}>
-                {`${m.riding.pin} · QR`}
-              </AppText>
-              <AppText variant="title" color={colors.teal} style={styles.digits}>
-                {boarding.pin}
-              </AppText>
-            </Pressable>
-          ) : null}
-        </View>
-        {heading.body ? (
-          <AppText variant="body" color={heading.urgent ? colors.amberDark : colors.dark}>
-            {heading.body}
-          </AppText>
+        )}
+        {notices}
+        {joined && phase === 'coming' ? <Notice tone="success" title={interpolate(m.join.acceptedTitle, { name })} body={m.join.acceptedBody} /> : null}
+        {heading.body ? <Notice tone="warning" icon="clock" body={heading.body} /> : null}
+        {view.lateMinutes > 0 && !view.overdue && phase === 'coming' ? (
+          <Notice tone="warning" icon="clock" title={interpolate(m.follow.lateTitle, { minutes: view.lateMinutes })} body={[m.follow.lateBody, booking.cancellable ? m.follow.lateCancel : null].filter(Boolean).join(' ')} />
         ) : null}
-        {phase === 'coming' && view.stopsAway !== null ? <StatusPill icon="live" label={stopsAwayText(view.stopsAway, m)} /> : null}
-        {instructions && phase !== 'left' ? (
-          <AppText variant="caption" color={colors.gray}>
-            {instructions}
-          </AppText>
-        ) : null}
-        {boarding && phase === 'waiting' ? <Button variant="secondary" icon="qr" label={m.follow.pinShow} onPress={() => setShowing(true)} /> : null}
-      </Card>
 
-      {view.lateMinutes > 0 && !view.overdue && phase === 'coming' ? (
-        <Notice tone="warning" icon="clock" title={interpolate(m.follow.lateTitle, { minutes: view.lateMinutes })} body={[m.follow.lateBody, booking.cancellable ? m.follow.lateCancel : null].filter(Boolean).join(' ')} />
-      ) : null}
-
-      {phase === 'ahead' || phase === 'coming' ? (
-        <>
+        {before ? (
           <View style={styles.tiles}>
             {/* Too late for that when the vehicle runs late: the notices above say what to do. */}
-            {Date.parse(beThere) > now ? <Tile tone="amber" label={m.follow.beThere} value={formatTime(beThere, i18n)} help={joined ? m.follow.beThereJoin : m.follow.beThereHelp} /> : null}
-            <Tile label={m.follow.waits} value={interpolate(m.follow.waitsMinutes, { minutes: view.graceMinutes })} help={m.follow.waitsHelp} />
+            {Date.parse(beThere) <= now ? null : leaveIn === null ? (
+              <Fact amber icon="walk" title={interpolate(m.riding.beAtStop, { time: time(beThere) })} detail={joined ? m.follow.beThereJoin : m.follow.beThereHelp} />
+            ) : (
+              <Fact amber icon="walk" title={leaveIn > 0 ? interpolate(m.follow.leaveIn, { minutes: leaveIn }) : m.follow.leaveNow} detail={interpolate(m.follow.walkToStop, { minutes: walk as number })} />
+            )}
+            <Fact icon="clock" title={interpolate(m.follow.waitsUntil, { time: time(waitsUntil) })} detail={interpolate(m.follow.graceAt, { minutes: view.graceMinutes })} />
           </View>
-          <Button variant="soft" icon="walk" label={m.follow.directions} onPress={() => walk(pickup)} />
-        </>
-      ) : null}
-
-      {view.stops.length > 0 ? (
-        <>
-          <AppText variant="heading" accessibilityRole="header">
-            {view.vehicle ? m.follow.progress : m.riding.yourStops}
+        ) : null}
+        {phase === 'coming' && (view.positionOld || !view.positionAt) ? (
+          <AppText variant="small" color={view.positionOld ? colors.amberDark : colors.gray}>
+            {view.positionOld ? interpolate(m.follow.seenOld, { time: time(view.positionAt as string), minutes: view.positionAgeMinutes }) : m.follow.noPosition}
           </AppText>
-          <VehicleLine view={view} booking={booking} />
-        </>
-      ) : null}
+        ) : null}
+        {instructions && phase !== 'left' ? (
+          <AppText variant="small" color={colors.gray}>
+            {`${nameOf(pickup, language)}: ${instructions}`}
+          </AppText>
+        ) : null}
 
-      <DriverCard booking={booking} />
-      <SafetyTiles booking={booking} />
-      {phase === 'left' ? <OtherRides booking={booking} /> : cancel}
-
+        <Divider />
+        <DriverRow driver={ride.driver} vehicle={ride.vehicle} />
+        <SafetyTiles booking={booking}>
+          {before ? <ActionTile icon="walk" label={m.follow.walkTile} onPress={() => walkThere(pickup)} /> : null}
+          {booking.cancellable && userId && phase !== 'left' ? <ActionTile danger icon="close" label={m.follow.cancelTile} onPress={() => setCancelling(true)} /> : null}
+        </SafetyTiles>
+        {phase === 'left' ? <OtherRides booking={booking} /> : null}
+      </MapScreen>
       {showing && boarding ? <PassSheet boarding={boarding} onClose={() => setShowing(false)} /> : null}
       {cancelling && booking.cancellable && userId ? <CancelSheet booking={booking} userId={userId} onClose={() => setCancelling(false)} /> : null}
     </>
@@ -148,9 +222,12 @@ function Coming({ booking, view, now }: { booking: Booking; view: Follow; now: n
 }
 
 /** What is happening and what to do about it. */
-function headline(view: Follow, booking: Booking, name: string, now: number, i18n: I18n): { title: string; body?: string; urgent?: boolean } {
-  const { m } = i18n;
+function headline(view: Follow, booking: Booking, name: string, now: number, i18n: I18n): { title: string; below?: string; body?: string } {
+  const { m, language } = i18n;
+  const stop = nameOf(booking.pickup, language);
   const time = formatTime(view.at, i18n);
+  const at = interpolate(m.follow.at, { stop });
+  const below = at.charAt(0).toUpperCase() + at.slice(1);
   switch (view.phase) {
     case 'waiting': {
       const seconds = view.waitsUntil ? secondsLeft(view.waitsUntil, now) : null;
@@ -160,103 +237,118 @@ function headline(view: Follow, booking: Booking, name: string, now: number, i18
           : seconds > 0
             ? interpolate(m.follow.waitingUntil, { name, time: formatTime(view.waitsUntil as string, i18n), left: clockText(seconds) })
             : interpolate(m.follow.waitingOver, { name });
-      return { title: m.follow.waitingTitle, body: [until, m.follow.waitingDo].filter(Boolean).join('\n'), urgent: true };
+      return { title: m.follow.waitingTitle, below, body: [until, m.follow.waitingDo].filter(Boolean).join('\n') };
     }
     case 'left':
-      return { title: m.follow.leftTitle, body: interpolate(m.follow.leftBody, { name }), urgent: true };
+      return { title: m.follow.leftTitle, below, body: interpolate(m.follow.leftBody, { name }) };
     case 'ahead':
       return view.overdue
-        ? { title: m.follow.overdueTitle, body: interpolate(m.follow.overdueStart, { time: formatTime(booking.pickup.at, i18n) }), urgent: true }
-        : { title: interpolate(m.follow.aheadTitle, { time: formatTime(booking.pickup.at, i18n) }), body: interpolate(m.follow.aheadBody, { name }) };
+        ? { title: m.follow.overdueTitle, below, body: interpolate(m.follow.overdueStart, { time: formatTime(booking.pickup.at, i18n) }) }
+        : { title: interpolate(m.follow.aheadTitle, { time: formatTime(booking.pickup.at, i18n) }), below: `${below}. ${interpolate(m.follow.aheadBody, { name })}` };
     default:
-      if (view.overdue) return { title: m.follow.overdueTitle, body: interpolate(m.follow.overdueBody, { time }), urgent: true };
+      if (view.overdue) return { title: m.follow.overdueTitle, below, body: interpolate(m.follow.overdueBody, { time }) };
       return {
         title:
           view.minutes < 1
             ? view.approximate ? m.follow.comingAboutNow : m.follow.comingNow
             : interpolate(view.approximate ? m.follow.comingAbout : m.follow.comingTitle, { minutes: view.minutes }),
-        body: view.approximate ? interpolate(m.follow.about, { time }) : time,
+        below: view.approximate ? `${below} · ${interpolate(m.follow.about, { time })}` : view.lateMinutes === 0 && booking.participationType === 'ADVANCE' ? interpolate(m.follow.atOnTime, { stop, time }) : `${below} · ${time}`,
       };
   }
 }
 
-function Tile({ label, value, help, tone }: { label: string; value: string; help: string; tone?: 'amber' }) {
-  const amber = tone === 'amber';
+function Fact({ icon, title, detail, amber }: { icon: IconName; title: string; detail: string; amber?: boolean }) {
   return (
-    <View style={[styles.tile, amber && styles.tileAmber]} accessible>
-      <AppText variant="caption" color={amber ? colors.amberDark : colors.gray}>
-        {label}
-      </AppText>
-      <AppText variant="heading" color={amber ? colors.amberDark : colors.dark}>
-        {value}
-      </AppText>
-      <AppText variant="micro" color={amber ? colors.amberDark : colors.gray}>
-        {help}
-      </AppText>
+    <View style={[styles.fact, amber && styles.factAmber]} accessible>
+      <Icon name={icon} size={20} color={amber ? colors.amberDark : colors.dark} />
+      <View style={styles.flex}>
+        <AppText variant="captionStrong" color={amber ? colors.amberDark : colors.dark}>
+          {title}
+        </AppText>
+        <AppText variant="micro" color={colors.gray} style={styles.regular}>
+          {detail}
+        </AppText>
+      </View>
     </View>
   );
 }
 
-function Aboard({ booking, view }: { booking: Booking; view: Follow }) {
+function Aboard({ booking, view, live, me, notices }: Props) {
   const i18n = useI18n();
   const { m, language } = i18n;
+  const trip = useTrip({ booking, view, live, me });
+  const { ride, dropoff } = booking;
   const amount = formatMoney(booking.fare.payable, language);
-  const stop = nameOf(booking.dropoff, language);
-  const current = view.stops.find((one) => one.arrivedAt && !one.departedAt && !one.passed);
+  const stop = nameOf(dropoff, language);
+  const current = view.stops.find((one) => one.arrivedAt && !isBehind(one));
   const time = formatTime(view.at, i18n);
-  const arrive = view.overdue || view.minutes < 1 ? m.follow.aboardDue : interpolate(view.approximate ? m.follow.aboardArriveAbout : m.follow.aboardArrive, { time, minutes: view.minutes });
-  const there = current?.seq === booking.dropoff.seq;
+  const due = view.overdue || view.minutes < 1;
+  const there = current?.seq === dropoff.seq;
   const { next } = view;
-  const nextTime = next?.eta ? (view.approximate || next.approximate ? interpolate(m.follow.about, { time: formatTime(next.eta, i18n) }) : formatTime(next.eta, i18n)) : null;
+  const nextMinutes = next?.eta && live ? Math.max(1, Math.round((Date.parse(next.eta) - Date.parse(live.serverTime)) / 60_000)) : null;
+  const detail = current
+    ? interpolate(m.follow.aboardAt, { stop: nameOf(current, language) })
+    : next && nextMinutes && next.seq !== dropoff.seq
+      ? interpolate(m.follow.aboardNext, { stop: nameOf(next, language), time: interpolate(m.home.minutes, { minutes: `${view.approximate || next.approximate ? '~' : ''}${nextMinutes}` }) })
+      : due
+        ? m.follow.aboardDue
+        : undefined;
+  const nextSeq = current?.seq ?? next?.seq;
+  const picture = pictureOf(trip, { to: { name: `${stop} · ${time}` }, car: { label: view.positionOld ? m.follow.vehicleOld : m.follow.vehicle, tag: view.positionOld ? interpolate(m.follow.seen, { time: formatTime(view.positionAt as string, i18n) }) : undefined } });
   return (
-    <>
-      <View style={styles.banner} accessible accessibilityLiveRegion="polite">
-        <AppText variant="title" color={colors.onTeal}>
-          {there ? m.follow.aboardStop : interpolate(m.follow.aboardTitle, { stop })}
-        </AppText>
-        {there ? null : (
-          <AppText variant="bodyStrong" color={colors.onTeal}>
-            {arrive}
-          </AppText>
-        )}
-        {current ? (
-          <AppText variant="body" color={colors.onTealMuted}>
-            {interpolate(m.follow.aboardAt, { stop: nameOf(current, language) })}
-          </AppText>
-        ) : next && nextTime && next.seq !== booking.dropoff.seq ? (
-          <AppText variant="body" color={colors.onTealMuted}>
-            {interpolate(m.follow.aboardNext, { stop: nameOf(next, language), time: nextTime })}
-          </AppText>
-        ) : null}
-      </View>
+    <MapScreen
+      picture={picture}
+      sheetTop={ABOARD_TOP}
+      banner={
+        <MapBanner
+          title={there ? m.follow.aboardStop : interpolate(m.follow.aboardTitle, { stop })}
+          detail={there ? undefined : detail}
+          figure={there || due ? undefined : interpolate(m.home.minutes, { minutes: `${view.approximate ? '~' : ''}${view.minutes}` })}
+          caption={interpolate(view.approximate ? m.follow.arriveAbout : m.follow.arriveAt, { time })}
+        />
+      }>
+      {notices}
       {booking.paymentMethod === 'CASH' && booking.cashCollectionStatus === 'PENDING' ? (
-        <Notice tone="warning" icon="cash" body={interpolate(m.follow.payDriver, { amount, name: booking.ride.driver.firstName })} />
+        <Notice tone="warning" icon="cash" body={interpolate(m.follow.payDriver, { amount, name: ride.driver.firstName })} />
       ) : booking.cashCollectionStatus === 'COLLECTED' ? (
         <Notice tone="success" icon="cash" body={interpolate(m.follow.paid, { amount })} />
       ) : null}
-      {view.stops.length > 0 ? <VehicleLine view={view} booking={booking} /> : null}
-      <DriverCard booking={booking}>
-        {booking.boardedAt ? (
-          <AppText variant="caption" color={colors.gray}>
-            {interpolate(m.follow.boardedAt, { time: formatTime(booking.boardedAt, i18n) })}
-          </AppText>
-        ) : null}
-      </DriverCard>
+      {view.stops.length > 1 ? (
+        <>
+          <View style={styles.part}>
+            <AppText variant="subhead" accessibilityRole="header">
+              {m.follow.tripProgress}
+            </AppText>
+            <StopTrack
+              share={current ? 1 : (view.vehicle?.share ?? 0)}
+              stops={shownStops(view.stops).map((one) => ({
+                key: String(one.seq),
+                name: nameOf(one, language),
+                time: formatTime(one.arrivedAt ?? one.eta ?? one.plannedAt, i18n),
+                state: isBehind(one) ? 'behind' : one.seq === nextSeq ? 'next' : 'ahead',
+              }))}
+            />
+          </View>
+          <Divider />
+        </>
+      ) : null}
+      <DriverRow driver={ride.driver} vehicle={ride.vehicle} detail={booking.boardedAt ? interpolate(m.follow.boardedAt, { time: formatTime(booking.boardedAt, i18n) }) : undefined} />
       <SafetyTiles booking={booking} />
-    </>
+    </MapScreen>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  card: { gap: spacing.md },
-  here: { gap: spacing.md, borderWidth: 2, borderColor: colors.amber },
-  top: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
-  pin: { alignItems: 'center', backgroundColor: colors.tealBg, borderRadius: radius.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
+  regular: { fontWeight: '400' },
+  part: { gap: spacing.md },
   pressed: { opacity: 0.7 },
-  digits: { letterSpacing: 3, marginRight: -3 },
-  tiles: { flexDirection: 'row', gap: spacing.md },
-  tile: { flex: 1, gap: spacing.xxs, padding: spacing.md, borderRadius: radius.md, backgroundColor: colors.white },
-  tileAmber: { backgroundColor: colors.amberLight },
-  banner: { gap: spacing.xs, padding: spacing.lg, borderRadius: radius.lg, backgroundColor: colors.teal },
+  pin: { minWidth: 72, alignItems: 'center', paddingHorizontal: spacing.md, paddingVertical: 7, borderRadius: radius.md, backgroundColor: colors.tealBg },
+  pinLabel: { fontSize: 10, lineHeight: 13, letterSpacing: 0.8 },
+  digits: { fontWeight: '700', letterSpacing: 1.5, marginRight: -1.5 },
+  progress: { height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: colors.line },
+  done: { height: 8, borderRadius: 4, backgroundColor: colors.teal },
+  tiles: { flexDirection: 'row', gap: 10 },
+  fact: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 55, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.button, backgroundColor: colors.bg },
+  factAmber: { backgroundColor: colors.amberLight },
 });

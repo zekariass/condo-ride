@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.ToIntFunction;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -35,6 +36,7 @@ import com.condoride.api.demand.application.SearchCommands.PaymentPreference;
 import com.condoride.api.demand.application.SearchCommands.SearchRequest;
 import com.condoride.api.demand.application.SearchCommands.Semantics;
 import com.condoride.api.demand.application.SearchCommands.SmartSearchRequest;
+import com.condoride.api.demand.application.SearchCommands.Sort;
 import com.condoride.api.demand.application.SearchCommands.Spot;
 import com.condoride.api.demand.application.SearchCommands.Tab;
 import com.condoride.api.demand.application.SearchCommands.Window;
@@ -131,13 +133,14 @@ public class RideSearches {
 
 	/** Browse. */
 	public SearchPage search(UUID passengerId, SearchRequest request) {
-		return search(passengerId, SearchPath.BROWSE, request.criteria(), request.tab(), request.limit(),
-				request.cursor());
+		return search(passengerId, SearchPath.BROWSE, request.criteria(), request.tab(), request.sort(),
+				request.limit(), request.cursor());
 	}
 
 	/** The same rides in the same order, with what speaks for and against each of them. */
 	public SearchPage smartSearch(UUID passengerId, SmartSearchRequest request) {
-		return search(passengerId, SearchPath.SMART_SEARCH, request.criteria(), null, request.limit(), request.cursor());
+		return search(passengerId, SearchPath.SMART_SEARCH, request.criteria(), null, request.sort(),
+				request.limit(), request.cursor());
 	}
 
 	/**
@@ -147,18 +150,22 @@ public class RideSearches {
 	 */
 	public SearchPage smartSearchAgain(UUID passengerId, UUID searchId, Integer limit, String cursor) {
 		limitRate(passengerId);
-		Criteria criteria = searches.find(searchId, passengerId, SearchPath.SMART_SEARCH)
-			.map(search -> json.readValue(search.criteria(), Logged.class).criteria())
+		Logged logged = searches.find(searchId, passengerId, SearchPath.SMART_SEARCH)
+			.map(search -> json.readValue(search.criteria(), Logged.class))
 			.orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
-		return page(new Asked(passengerId, SearchPath.SMART_SEARCH, criteria, null, limit(limit),
-				fingerprint(null, criteria)), cursor);
+		return page(asked(passengerId, SearchPath.SMART_SEARCH, logged, limit), cursor);
 	}
 
-	private SearchPage search(UUID passengerId, SearchPath path, Criteria criteria, Tab tab, Integer limit,
+	private SearchPage search(UUID passengerId, SearchPath path, Criteria criteria, Tab tab, Sort sort, Integer limit,
 			String cursor) {
 		limitRate(passengerId);
 		validate(criteria);
-		return page(new Asked(passengerId, path, criteria, tab, limit(limit), fingerprint(tab, criteria)), cursor);
+		return page(asked(passengerId, path, new Logged(tab, sort, criteria), limit), cursor);
+	}
+
+	private Asked asked(UUID passengerId, SearchPath path, Logged wanted, Integer limit) {
+		return new Asked(passengerId, path, wanted.criteria(), wanted.tab(),
+				wanted.sort() == null ? Sort.BEST_MATCH : wanted.sort(), limit(limit), fingerprint(wanted));
 	}
 
 	private void limitRate(UUID passengerId) {
@@ -209,16 +216,36 @@ public class RideSearches {
 			.order(matches.values().stream().map(match -> entry(match, window, starts, rated)).toList(), wish,
 					weights, searchId)
 			.stream()
+			.sorted(by(asked.sort(), matches))
 			.limit(properties.maxResults())
 			.toList();
 		Set<UUID> served = routes.between(ends.origins().keySet(), ends.destinations().keySet());
 		searches.insert(searchId, asked.passengerId(), asked.path(),
-				json.writeValueAsString(new Logged(asked.tab(), coarse(asked.criteria(), window))),
+				json.writeValueAsString(new Logged(asked.tab(), asked.sort(), coarse(asked.criteria(), window))),
 				weights.version(), matches.size(), json.writeValueAsString(order), served.size(),
 				clock.instant());
 		searches.insertRoutes(searchId, asked.passengerId(), served, asked.criteria().seats(), window.start(),
 				window.end());
 		return page(searchId, asked, window, order, 0, matches, starts);
+	}
+
+	/** Equal ones stay as the ranking has them. */
+	private Comparator<Ranked> by(Sort sort, Map<UUID, Match> matches) {
+		return switch (sort) {
+			case BEST_MATCH -> (one, other) -> 0;
+			case EARLIEST -> Comparator.comparing(ranked -> matches.get(ranked.rideId()).offered().pickupAt());
+			case CHEAPEST -> Comparator.comparingLong(ranked -> matches.get(ranked.rideId()).fareMinor());
+			case MOST_SEATS -> Comparator
+				.comparingInt((Ranked ranked) -> matches.get(ranked.rideId()).offered().section().seatsFree())
+				.reversed();
+			case TOP_RATED -> {
+				Map<UUID, Double> averages = ratings.averages(drivers(matches.values()));
+				yield Comparator
+					.comparingDouble(
+							(Ranked ranked) -> averages.getOrDefault(matches.get(ranked.rideId()).ride().driverId(), 0.0))
+					.reversed();
+			}
+		};
 	}
 
 	private Weights weights() {
@@ -288,8 +315,15 @@ public class RideSearches {
 		EmptyState empty = page.isEmpty()
 				? new EmptyState("NO_MATCH", helpful(asked.criteria(), window, asked.tab())) : null;
 		Explanations explanations = new Explanations(window, asked.criteria().seats(), matches.values(), starts,
-				order.size() > 1 ? order.getFirst().rideId() : null);
-		return new SearchPage(searchId, results(page, matches, explanations, asked.explained()), empty, nextCursor);
+				order.size() > 1 ? best(order) : null);
+		int rideCount = (int) order.stream().filter(ranked -> matches.containsKey(ranked.rideId())).count();
+		return new SearchPage(searchId, rideCount, results(page, matches, explanations, asked.explained()), empty, nextCursor);
+	}
+
+	/** Whatever the order. */
+	private static UUID best(List<Ranked> order) {
+		// Of equal ones the first, on every page.
+		return order.stream().reduce((one, other) -> other.score() > one.score() ? other : one).orElseThrow().rideId();
 	}
 
 	private List<RideResult> results(List<Ranked> page, Map<UUID, Match> matches, Explanations explanations,
@@ -304,6 +338,7 @@ public class RideSearches {
 			.collect(Collectors.toSet()));
 		Map<UUID, Double> averages = ratings
 			.averages(shown.stream().map(match -> match.ride().driverId()).collect(Collectors.toSet()));
+		ToIntFunction<String> waitMinutes = sections.waitMinutes();
 		return page.stream().map(ranked -> {
 			Match match = matches.get(ranked.rideId());
 			Offered offered = match.offered();
@@ -318,10 +353,12 @@ public class RideSearches {
 							offered.dropoffAt()),
 					OfferedSections.vehicle(offered.vehicle()),
 					new ResultDriver(offered.driverFirstName(), true, averages.get(ride.driverId())),
-					offered.section().seatsFree(), offered.price().farePerSeat(), offered.price().total(),
+					ride.seatsTotal(), offered.section().seatsFree(), offered.price().farePerSeat(), offered.price().total(),
 					offered.paymentMethods(), ride.departureCommitment(),
 					OfferedSections.conditional(ride, offered.onTheWay(), match.confirmed()),
-					offered.onTheWay() ? offered.joining().enRoute() : null, sections.tabs(ride, offered.onTheWay(), true),
+					offered.onTheWay() ? offered.joining().enRoute() : null,
+					offered.onTheWay() ? offered.joining().near() : null,
+					waitMinutes.applyAsInt(ride.vehicleCategoryCode()), sections.tabs(ride, offered.onTheWay(), true),
 					explained ? Math.round(ranked.score() * 100) / 100.0 : null,
 					explained ? explanations.allReasons(match) : explanations.reasons(match),
 					explained ? explanations.tradeOffs(match) : null);
@@ -409,12 +446,11 @@ public class RideSearches {
 				new LatLng(Math.round(spot.point().lat() * 1000) / 1000.0, Math.round(spot.point().lng() * 1000) / 1000.0));
 	}
 
-	/** Ties a cursor to the criteria and tab it was made for. */
-	private String fingerprint(Tab tab, Criteria criteria) {
+	/** Ties a cursor to the criteria, tab and sort it was made for. */
+	private String fingerprint(Logged wanted) {
 		try {
 			byte[] hash = MessageDigest.getInstance("SHA-256")
-				.digest(json.writeValueAsString(new Logged(tab, criteria))
-					.getBytes(StandardCharsets.UTF_8));
+				.digest(json.writeValueAsString(wanted).getBytes(StandardCharsets.UTF_8));
 			return HexFormat.of().formatHex(hash, 0, 8);
 		}
 		catch (NoSuchAlgorithmException ex) {
@@ -435,12 +471,13 @@ public class RideSearches {
 				ratings.count(), ratings.stars(), match.fill());
 	}
 
-	/** {@code demand.match_searches.criteria}. */
-	record Logged(Tab tab, Criteria criteria) {
+	/** {@code demand.match_searches.criteria}. @param sort {@code null} in older ones and for the best match first */
+	record Logged(Tab tab, Sort sort, Criteria criteria) {
 	}
 
-	/** One request. @param fingerprint ties its cursors to the criteria and the tab */
-	private record Asked(UUID passengerId, SearchPath path, Criteria criteria, Tab tab, int limit, String fingerprint) {
+	/** One request. @param fingerprint ties its cursors to the criteria, the tab and the sort */
+	private record Asked(UUID passengerId, SearchPath path, Criteria criteria, Tab tab, Sort sort, int limit,
+			String fingerprint) {
 
 		boolean explained() {
 			return path == SearchPath.SMART_SEARCH;

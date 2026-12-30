@@ -28,6 +28,7 @@ import com.condoride.api.demand.application.DiscoveryViews.PassengerStop;
 import com.condoride.api.demand.application.DiscoveryViews.ResultDriver;
 import com.condoride.api.demand.application.DiscoveryViews.ResultRoute;
 import com.condoride.api.demand.application.DiscoveryViews.RideDetails;
+import com.condoride.api.demand.application.OfferedSections.Offered;
 import com.condoride.api.driver.application.PublishEligibility;
 import com.condoride.api.driver.application.PublishEligibility.Blocker;
 import com.condoride.api.driver.application.PublishEligibility.Standing;
@@ -160,10 +161,10 @@ public class RideReads {
 				OfferedSections.vehicle(vehicles.find(ride.vehicleId()).orElseThrow()),
 				new ResultDriver(standing.driverFirstName(), blocker != Blocker.DRIVER_NOT_APPROVED,
 						ratings.averages(List.of(ride.driverId())).get(ride.driverId())),
-				section.seatsFree(), price.farePerSeat(), price.total(), paymentMethods,
+				offer.seatsTotal(), section.seatsFree(), price.farePerSeat(), price.total(), paymentMethods,
 				ride.departureCommitment(),
 				OfferedSections.conditional(offer, underWay, bookings.confirmed(List.of(rideId)).get(rideId)),
-				joinable ? joined.enRoute() : null,
+				joinable ? joined.enRoute() : null, sections.waitMinutes().applyAsInt(offer.vehicleCategoryCode()),
 				open || joinable ? sections.tabs(offer, joinable, section.seatsFree() >= seats) : List.of(), List.of(),
 				ride.status(), reason == null, reason, joinable, joinable ? joined.near() : null, ride.bookingCutoffAt(),
 				stops(ride, stopPlaces), routes.geometry(ride.routeVersionId()),
@@ -220,62 +221,85 @@ public class RideReads {
 		List<Section> departures = search.departures(passengerId, versions, start,
 				first.plusDays(days).atStartOfDay(TimeConfig.ADDIS_ABABA).toInstant(), MAX_DEPARTURES);
 		// Whatever is on its way belongs to today, also when it left before midnight.
-		Map<UUID, Integer> joinable = new HashMap<>();
+		Map<UUID, Joinable> joinable = new HashMap<>();
 		if (!first.isAfter(today) && first.plusDays(days).isAfter(today)) {
-			List<Section> onTheWay = search.departuresOnTheWay(passengerId, versions, MAX_DEPARTURES);
-			joinable.putAll(joinable(passengerId, onTheWay));
+			joinable.putAll(joinable(passengerId, search.departuresOnTheWay(passengerId, versions, MAX_DEPARTURES)));
 			// A ride that started since the first query counts as started.
 			departures = Stream
-				.concat(onTheWay.stream().filter(section -> joinable.containsKey(section.ride().id())),
+				.concat(joinable.values().stream().map(Joinable::section),
 						departures.stream().filter(section -> !joinable.containsKey(section.ride().id())))
 				.sorted(Comparator.comparing((Section section) -> section.ride().departureAt())
 					.thenComparing(section -> section.ride().id()))
 				.toList();
 		}
-		return sections.valid(departures, 1).stream().map(offered -> {
-			Offer ride = offered.section().ride();
-			Integer seatsFromNextStop = joinable.get(ride.id());
-			boolean onTheWay = seatsFromNextStop != null;
-			return new Departure(ride.id(), ride.departureAt(), ride.vehicleCategoryCode(),
-					onTheWay ? seatsFromNextStop : offered.section().seatsFree(), offered.price().farePerSeat(),
-					ride.departureCommitment(), onTheWay);
+		List<Offered> valid = sections.valid(departures, 1);
+		if (valid.isEmpty()) {
+			return List.of();
+		}
+		Map<UUID, StopPlace> stopPlaces = places.findAll(valid.stream()
+			.flatMap(offered -> Stream.of(offered.section().pickup().placeId(), offered.section().dropoff().placeId()))
+			.collect(Collectors.toSet()));
+		Map<UUID, Double> averages = ratings
+			.averages(valid.stream().map(offered -> offered.section().ride().driverId()).collect(Collectors.toSet()));
+		return valid.stream().map(offered -> {
+			Joinable joined = joinable.get(offered.rideId());
+			return departure(joined == null ? offered : offered.joinedAs(joined.joining()), stopPlaces, averages);
 		}).toList();
 	}
 
-	/** The rides that can be joined at some stop, with the free seats from the first such stop to the end. */
-	private Map<UUID, Integer> joinable(UUID passengerId, List<Section> onTheWay) {
+	private static Departure departure(Offered offered, Map<UUID, StopPlace> stopPlaces, Map<UUID, Double> averages) {
+		Section section = offered.section();
+		Offer ride = section.ride();
+		return new Departure(ride.id(), ride.departureAt(),
+				OfferedSections.stop(section.pickup(), stopPlaces.get(section.pickup().placeId()), null,
+						offered.pickupAt()),
+				OfferedSections.stop(section.dropoff(), stopPlaces.get(section.dropoff().placeId()), null,
+						offered.dropoffAt()),
+				OfferedSections.vehicle(offered.vehicle()),
+				new ResultDriver(offered.driverFirstName(), true, averages.get(ride.driverId())), ride.seatsTotal(),
+				section.seatsFree(), offered.price().farePerSeat(), ride.departureCommitment(), offered.onTheWay(),
+				offered.onTheWay() ? offered.joining().enRoute() : null,
+				offered.onTheWay() ? offered.joining().near() : null);
+	}
+
+	/** The rides that can be joined at some stop: from the first such stop as far as there is a seat. */
+	private Map<UUID, Joinable> joinable(UUID passengerId, List<Section> onTheWay) {
 		if (onTheWay.isEmpty()) {
 			return Map.of();
 		}
-		Map<UUID, Ride> found = rides
-			.findAll(onTheWay.stream().map(section -> section.ride().id()).collect(Collectors.toSet()));
-		// From every pickup to the next drop-off: when that cannot be joined, nor can any longer section from there.
-		List<Section> shortest = found.values().stream().flatMap(ride -> shortest(ride).stream()).toList();
-		Map<JoinableRides.Section, Answer> answers = ask(passengerId, shortest, 1);
-		Map<UUID, Integer> joinable = new HashMap<>();
-		for (Section section : shortest) {
-			if (answers.get(OfferedSections.asked(section)).yes()) {
-				Ride ride = found.get(section.ride().id());
-				joinable.putIfAbsent(ride.id(),
-						seatsFree(ride, section.pickup().seq(), ride.stops().getLast().seq()));
+		List<Section> choices = rides
+			.findAll(onTheWay.stream().map(section -> section.ride().id()).collect(Collectors.toSet()))
+			.values()
+			.stream()
+			.flatMap(ride -> choices(ride).stream())
+			.toList();
+		Map<JoinableRides.Section, Answer> answers = ask(passengerId, choices, 1);
+		Map<UUID, Joinable> joinable = new HashMap<>();
+		for (Section section : choices) {
+			Answer answer = answers.get(OfferedSections.asked(section));
+			if (answer.yes()) {
+				joinable.putIfAbsent(section.ride().id(), new Joinable(section, answer.joining()));
 			}
 		}
 		return joinable;
 	}
 
-	/** In the order of the pickups. */
-	private static List<Section> shortest(Ride ride) {
-		List<Section> sections = new ArrayList<>();
+	/** From every pickup, in order, to every later drop-off, the last one first. */
+	private static List<Section> choices(Ride ride) {
+		List<Section> choices = new ArrayList<>();
 		for (Stop pickup : ride.stops()) {
 			if (pickup.pickup()) {
 				ride.stops()
+					.reversed()
 					.stream()
 					.filter(stop -> stop.dropoff() && stop.seq() > pickup.seq())
-					.findFirst()
-					.ifPresent(dropoff -> sections.add(section(ride, pickup, dropoff)));
+					.forEach(dropoff -> choices.add(section(ride, pickup, dropoff)));
 			}
 		}
-		return sections;
+		return choices;
+	}
+
+	private record Joinable(Section section, Joining joining) {
 	}
 
 	private Ride visible(UUID passengerId, UUID rideId) {

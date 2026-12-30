@@ -28,14 +28,15 @@ import { useSettled } from '@/trips/hooks';
 import { daysText, timeText } from '@/trips/texts';
 
 const FIRST_DAYS = 3;
+const FRIDAY = 5;
 
-type Params = { rideId?: string; pickup?: string; dropoff?: string; seats?: string };
+type Params = { rideId?: string; pickup?: string; dropoff?: string; seats?: string; weekdays?: string };
 type From = Required<Omit<NewRepeatPreview, 'daysOfWeek'>>;
 
 /** P16a A seat on every ride of a driver's repeating trip (Figma 89:2). */
 export default function NewRepeatScreen() {
   const { m } = useI18n();
-  const { rideId, pickup, dropoff, seats } = useLocalSearchParams<Params>();
+  const { rideId, pickup, dropoff, seats, weekdays } = useLocalSearchParams<Params>();
   const dev = useDevParams();
   const userId = useUserId();
   if (!rideId || !pickup || !dropoff || !userId) {
@@ -46,10 +47,10 @@ export default function NewRepeatScreen() {
     );
   }
   const from = { rideId, pickupPlaceId: pickup, dropoffPlaceId: dropoff, seats: Math.min(MAX_SEATS, Math.max(1, Number(seats) || 1)) };
-  return <Form key={`${rideId}${dev.link ?? ''}`} from={from} userId={userId} />;
+  return <Form key={`${rideId}${dev.link ?? ''}`} from={from} weekdays={!!weekdays} userId={userId} />;
 }
 
-function Form({ from, userId }: { from: From; userId: string }) {
+function Form({ from, weekdays, userId }: { from: From; weekdays: boolean; userId: string }) {
   const i18n = useI18n();
   const { m, language } = i18n;
   const router = useRouter();
@@ -68,6 +69,12 @@ function Form({ from, userId }: { from: From; userId: string }) {
   const wanted = useSettled(chosen.days && maskOf(chosen.days), 300);
   const query = useRepeatPreview(wanted === 0 ? null : { ...from, ...(wanted === null ? {} : { daysOfWeek: wanted }) });
   const preview = query.data;
+  // Asked for with the search; the driver may not drive on all of them, or on others too.
+  if (weekdays && preview && chosen.days === null) {
+    const driven = daysOf(preview.scheduleDays);
+    const asked = driven.filter((day) => day <= FRIDAY);
+    setChosen({ ...chosen, days: asked.length > 0 ? asked : driven });
+  }
   const none = chosen.days?.length === 0;
   // The price shown is still that of the days chosen before.
   const reading = query.isFetching || (chosen.days && maskOf(chosen.days)) !== wanted;

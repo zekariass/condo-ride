@@ -15,6 +15,8 @@ export type NewRide = Schemas['NewRide'];
 /** `seatsBooked` is the highest seatsReserved over the segments. */
 export type DriverRide = Schemas['DriverRide'];
 export type RideStatus = DriverRide['status'];
+/** The driver's switch: offline, nobody new can ask to join a trip on its way. */
+export type DriverAvailability = Schemas['DriverAvailability'];
 
 /** ISO weekdays (Monday = 1); `departureTime` is `HH:mm`, Addis Ababa wall clock. */
 export type NewSchedule = Schemas['NewRecurringSchedule'];

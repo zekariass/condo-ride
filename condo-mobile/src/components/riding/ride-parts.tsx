@@ -1,21 +1,20 @@
 /** Shared by the screen of a ride that is booked (P06) and of one that is joined on its way (P12). */
-import type { ComponentProps } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { RideDetails } from '@/api/booking-types';
 import type { Section } from '@/api/bookings';
-import type { StepScreen } from '@/components/driver/step-screen';
-import { Divider, KeyValue, OptionRow, Overline, RoundButton, Sheet } from '@/components/trips/parts';
-import { AppText, Avatar, Button, Card, StatusPill } from '@/components/ui';
+import { Divider, OptionRow, Overline, RoundButton, Sheet } from '@/components/trips/parts';
+import { AppText, Avatar, Button, Icon, Plate, SeatIndicator, StatusPill } from '@/components/ui';
 import { interpolate, useI18n } from '@/i18n/i18n';
-import { formatMoney, formatTime } from '@/lib/format';
+import { formatTime } from '@/lib/format';
 import { isOnTheWay } from '@/riding/join';
 import { MAX_SEATS } from '@/riding/search';
 import { colourOf, freeText } from '@/riding/texts';
-import { colors, spacing } from '@/theme/tokens';
+import { colors, radius, spacing } from '@/theme/tokens';
 import { nameOf } from '@/trips/texts';
 
-import { Score, SeatsLine } from './parts';
+import { SeatsLine } from './parts';
+import { Stars } from './sheet-parts';
 
 export interface RideViewProps {
   ride: RideDetails;
@@ -24,42 +23,56 @@ export interface RideViewProps {
   busy: boolean;
   stale: boolean;
   onSection: (section: Section) => void;
-  refreshControl: ComponentProps<typeof StepScreen>['refreshControl'];
 }
 
-/** Who drives what, and how many seats. */
-export function RideDriverCard({ ride, seats, busy, onSeats }: { ride: RideDetails; seats: number; busy: boolean; onSeats: (seats: number) => void }) {
+/** Who drives what (Figma 17:2). */
+export function RideDriverCard({ ride }: { ride: RideDetails }) {
   const { m, language } = useI18n();
+  const { driver, vehicle } = ride;
   return (
-    <Card style={styles.card}>
+    <View style={styles.card}>
       <View style={styles.row}>
-        <Avatar name={ride.driver.firstName} />
-        <View style={styles.flex}>
-          <AppText variant="bodyStrong">{ride.driver.firstName}</AppText>
-        <Score rating={ride.driver.rating} />
-          <AppText variant="caption" color={colors.gray}>
-            {`${ride.vehicle.make} ${ride.vehicle.model} · ${colourOf(ride.vehicle, language)}`}
-          </AppText>
-          <AppText variant="caption" color={colors.gray}>
-            {ride.vehicle.plateMasked}
-          </AppText>
+        <Avatar name={driver.firstName} size={52} />
+        <View style={styles.text}>
+          <View style={styles.name}>
+            <AppText variant="name" style={styles.shrink}>
+              {driver.firstName}
+            </AppText>
+            {driver.verified ? <StatusPill icon="shield" label={m.riding.verified} /> : null}
+          </View>
+          <Stars rating={driver.rating} />
         </View>
-        {ride.driver.verified ? <StatusPill icon="shield" label={m.riding.verified} /> : null}
       </View>
       <Divider />
       <View style={styles.row}>
-        <View style={styles.flex}>
-          <AppText variant="bodyStrong">{m.riding.seats}</AppText>
-          <AppText variant="caption" color={colors.gray}>
-            {interpolate(m.riding.onYourSection, { free: freeText(ride.seatsAvailable, m) })}
-          </AppText>
+        <View style={styles.car}>
+          <Icon name={vehicle.categoryCode === 'CAR' ? 'car' : 'bus'} size={24} />
         </View>
-        <RoundButton icon="minus" label={m.trips.fewer} disabled={seats <= 1} onPress={() => onSeats(seats - 1)} />
-        <SeatsLine seats={seats} />
-        <RoundButton icon="plus" label={m.trips.moreSeats} disabled={seats >= Math.min(ride.seatsAvailable, MAX_SEATS)} onPress={() => onSeats(seats + 1)} />
+        <View style={styles.text}>
+          <AppText variant="labelStrong">{`${vehicle.make} ${vehicle.model} · ${colourOf(vehicle, language)}`}</AppText>
+          <Plate text={vehicle.plateMasked} />
+        </View>
+        <SeatIndicator total={ride.seatsTotal} free={ride.seatsAvailable} label={interpolate(m.home.seatsLeft, { free: ride.seatsAvailable, total: ride.seatsTotal })} />
       </View>
-      {seats > 1 ? <KeyValue strong label={`${seats} × ${formatMoney(ride.farePerSeat, language)}`} value={busy ? '…' : formatMoney(ride.total, language)} /> : null}
-    </Card>
+    </View>
+  );
+}
+
+/** For themselves and people with them. */
+export function SeatsRow({ ride, seats, onSeats }: { ride: RideDetails; seats: number; onSeats: (seats: number) => void }) {
+  const { m } = useI18n();
+  return (
+    <View style={styles.row}>
+      <View style={styles.flex}>
+        <AppText variant="subhead">{m.riding.seats}</AppText>
+        <AppText variant="small" color={colors.gray}>
+          {interpolate(m.riding.onYourSection, { free: freeText(ride.seatsAvailable, m) })}
+        </AppText>
+      </View>
+      <RoundButton icon="minus" label={m.trips.fewer} disabled={seats <= 1} onPress={() => onSeats(seats - 1)} />
+      <SeatsLine seats={seats} />
+      <RoundButton icon="plus" label={m.trips.moreSeats} disabled={seats >= Math.min(ride.seatsAvailable, MAX_SEATS)} onPress={() => onSeats(seats + 1)} />
+    </View>
   );
 }
 
@@ -89,6 +102,10 @@ export function StopsSheet({ ride, onSelect, onClose }: { ride: RideDetails; onS
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  card: { gap: spacing.md },
+  shrink: { flexShrink: 1 },
+  card: { gap: spacing.md, padding: 14, borderRadius: radius.lg, backgroundColor: colors.bg },
+  text: { flex: 1, gap: 5, alignItems: 'flex-start' },
+  name: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
+  car: { width: 52, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
 });

@@ -117,7 +117,7 @@ Shapes: bilingual names are `nameEn` / `nameAm`; points are `{lat, lng}`; route 
 | GET | `/v1/pickup-zones?communityId=` | ACTIVE pickup-zone groupings `[{id, communityId, nameEn, nameAm, centroid, status, placeIds}]`; exact places remain authoritative |
 | GET | `/v1/routes?communityId=` | ACTIVE routes that have a version in effect, as `RouteDetail` (see §2.9): direction, reverse-route link, current version, geometry, ordered locations and service windows |
 | GET | `/v1/routes/{id}/locations` | Ordered locations of the current version of an ACTIVE route: `[{seq, placeId, place:{nameEn, nameAm, type, location}, offsetM, typicalOffsetS, pickupAllowed, dropoffAllowed}]`; `NOT_FOUND` for other routes |
-| GET | `/v1/routes/{id}/timeline` | **Route timeline view**: departures of an ACTIVE route that can be booked, and rides on their way that can be joined, with seats and full-route fare (§3.2.1) |
+| GET | `/v1/routes/{id}/timeline` | **Route timeline view**: departures of an ACTIVE route that can be booked, and rides on their way that can be joined, each with driver, vehicle, seats and fare, as shown on Home (§3.2.1) |
 | GET | `/v1/routes/{id}/peak` | The peak hours of an ACTIVE route that are going on or come next, and how many people look for a ride then (§3.16) |
 | GET | `/v1/vehicle-categories` | Active categories `[{code, nameEn, nameAm, defaultMaxSeats}]`, smallest first (ETag). `defaultMaxSeats` is a default only; each vehicle's capacity comes from verification |
 | POST | `/v1/communities/{id}/membership` | Join a community |
@@ -126,7 +126,7 @@ Shapes: bilingual names are `nameEn` / `nameAm`; points are `{lat, lng}`; route 
 
 | Method | Path | Purpose |
 |---|---|---|
-| POST | `/v1/rides/search` | **Browse rides**: filters `tab=NEW\|SCHEDULED\|DEPARTING_SOON\|ON_THE_WAY\|AVAILABLE_SEATS` (§3.2) |
+| POST | `/v1/rides/search` | **Browse rides**: filters `tab=NEW\|SCHEDULED\|DEPARTING_SOON\|ON_THE_WAY\|AVAILABLE_SEATS` and the order (§3.2) |
 | POST | `/v1/rides/smart-search` | **Smart search**: ranked published and active rides with trade-off explanations |
 | GET | `/v1/rides/smart-search/{searchId}` | The same search again with its stored criteria: ranked anew, under a new `searchId` (§3.3) |
 | GET | `/v1/rides/{rideId}` | Ride details for a passenger: route, section, fare, seats, whether and why not it can be booked; for rides on their way also waiting time and ETA (§3.2.1) |
@@ -192,6 +192,7 @@ Route alerts are managed through `/v1/me/saved-routes` (§2.1). When a matching 
 | PATCH | `/v1/driver/vehicles/{id}` | Any member of the POST body → Vehicle, while PENDING or REJECTED (REJECTED returns to PENDING); otherwise `INVALID_STATE`. Absent members stay; `colourAm: ""` clears it. Only the driver who registered the vehicle: another driver of it gets `NOT_OWNER`, anyone else `NOT_FOUND` |
 | PATCH | `/v1/driver/preferences` | Notification preferences, default vehicle, pickup/detour limits |
 | POST | `/v1/driver/locations` | `{rideId, points:[{lat, lng, recordedAt, headingDeg?, speedMps?, accuracyM?}]}`, 1–50 points in any order → 204. For the driver's own ride in `READY_TO_DEPART` or `IN_PROGRESS`, otherwise `NOT_FOUND` / `INVALID_STATE`: stop sending then. Repeating a batch is harmless. Points that cannot count (older than 24 h or than boarding, more than 2 minutes in the future) are ignored without an error. `RATE_LIMITED`: 60 per driver and minute |
+| GET/PUT | `/v1/driver/availability` | `{online}` → the same. Offline, nobody new can ask to join the driver's rides on their way; published rides, bookings and requests already sent are not affected (technical design §8.3). Online unless changed. Setting it twice is harmless |
 | POST | `/v1/driver/rides` **(I)** | **Publish a ride** on a registered route → 201 DriverRide (§3.10) |
 | POST | `/v1/driver/recurring-schedules` **(I)** | Create a schedule, optionally with a linked but independent return → 201 `{schedule: Schedule, returnSchedule?: Schedule}` |
 | GET | `/v1/driver/recurring-schedules` | → `[Schedule]`, oldest first |
@@ -734,11 +735,12 @@ Anything else is `VALIDATION_FAILED` with `errors[{field}]`, for example `criter
 
 ### 3.2 Browse — `POST /v1/rides/search`
 
-Request: `{ "criteria": {…}, "tab": "DEPARTING_SOON", "limit": 20, "cursor": "…" }`. Only `criteria` is required; `limit` is 1–50 (default 20). The order is always best match first (technical design §9.5). Answers `200`. At most 60 searches per user and minute, pages included (`RATE_LIMITED`).
+Request: `{ "criteria": {…}, "tab": "DEPARTING_SOON", "sort": "EARLIEST", "limit": 20, "cursor": "…" }`. Only `criteria` is required; `limit` is 1–50 (default 20). Answers `200`. At most 60 searches per user and minute, pages included (`RATE_LIMITED`).
 
 ```json
 {
   "searchId": "0193…",
+  "rideCount": 4,
   "items": [{
     "candidateType": "PUBLISHED_RIDE",
     "rideId": "0193…",
@@ -747,6 +749,7 @@ Request: `{ "criteria": {…}, "tab": "DEPARTING_SOON", "limit": 20, "cursor": "
     "dropoff": { "seq": 4, "placeId": "…", "nameEn": "Bole Medhanialem", "nameAm": "…", "location": { "lat": 8.9958, "lng": 38.7890 }, "walkMeters": 380, "at": "2026-12-08T05:10:00Z" },
     "vehicle": { "categoryCode": "CAR", "make": "Toyota", "model": "Vitz", "colourEn": "White", "colourAm": "ነጭ", "plateMasked": "3-AA••••7" },
     "driver":  { "firstName": "Dawit", "verified": true },
+    "seatsTotal": 4,
     "seatsAvailable": 3,
     "farePerSeat": { "amountMinor": 9000, "currency": "ETB" },
     "total":       { "amountMinor": 18000, "currency": "ETB" },
@@ -758,6 +761,7 @@ Request: `{ "criteria": {…}, "tab": "DEPARTING_SOON", "limit": 20, "cursor": "
       "confirmedPassengers": 1,
       "committedRevenue": { "amountMinor": 9000, "currency": "ETB" }
     },
+    "waitMinutes": 3,
     "tabs": ["DEPARTING_SOON", "AVAILABLE_SEATS"],
     "reasons": ["PICKUP_IN_WINDOW", "WALK_240M", "FILLS_MINIMUM"]
   }],
@@ -765,7 +769,9 @@ Request: `{ "criteria": {…}, "tab": "DEPARTING_SOON", "limit": 20, "cursor": "
 }
 ```
 
-- **One result per ride**, on its best pair of stops: the least walking, then the earliest. `pickup.at` is the planned departure there, `dropoff.at` the planned arrival. `seatsAvailable` counts on that section only.
+- **One result per ride**, on its best pair of stops: the least walking, then the earliest. `pickup.at` is the planned departure there, `dropoff.at` the planned arrival. `seatsAvailable` counts on that section only; `seatsTotal` is what the driver offers. `waitMinutes` is how long the driver waits at the stop.
+- **Order** (`sort`): `BEST_MATCH` (default, technical design §9.5), `EARLIEST` (at the pickup), `CHEAPEST`, `TOP_RATED` (drivers without a shown rating last) or `MOST_SEATS` (free on the section). Rides that are equal stay in the order of the best match.
+- **`rideCount`**: the rides of the whole search that can still be booked, on this page or another, at most 100.
 - **Two kinds**: `candidateType` is `PUBLISHED_RIDE` before the ride starts and `EN_ROUTE_RIDE` once it is on its way (below).
 - **Only rides that can be booked now**: `PUBLISHED` or `READY_TO_DEPART` before the cutoff, or on their way and joinable; enough seats on every requested section, stops this ride serves, and driver, vehicle, documents and route still valid on the departure day. Drivers do not see their own rides. A ride whose section has no fare is left out.
 - **Tabs**: `NEW` published in the last 12 hours; `DEPARTING_SOON` departs within 30 minutes; `SCHEDULED` departs later than that; `ON_THE_WAY` started and joinable; `AVAILABLE_SEATS` every result. A ride on its way is never in `DEPARTING_SOON` or `SCHEDULED`. Without `tab`: every ride that fits. Each item lists its own `tabs`.
@@ -773,14 +779,16 @@ Request: `{ "criteria": {…}, "tab": "DEPARTING_SOON", "limit": 20, "cursor": "
 - **`driver.rating`** is the average of the stars with one decimal, absent while the driver has fewer than 5 ratings.
 - **`reasons`**: `PICKUP_IN_WINDOW` or `ARRIVES_IN_WINDOW`, `WALK_<metres>M` (to the pickup), `CHEAPEST` (when fares differ), `FILLS_MINIMUM` (these seats complete the minimum of a conditional ride). Ignore unknown ones.
 - **No results**: `items` is empty and `emptyState` is `{ "code": "NO_MATCH", "actions": ["WIDEN_WINDOW", "INCREASE_WALK"] }`, with only the actions that can still help: in `ON_THE_WAY`, `WIDEN_WINDOW` only when the window starts later than now. `CREATE_ROUTE_ALERT` comes first when both ends are places (an alert cannot be made from a point).
-- **Paging**: send the same `criteria` and `tab` with `cursor`; a cursor for other criteria, or of another user, is `VALIDATION_FAILED`. All pages follow the order of the first one and share its `searchId`, so nothing is repeated or skipped. Seats, fares and validity are read again, and a ride that can no longer be booked is dropped, so a page may end the list early. A ride that has started since then comes as `EN_ROUTE_RIDE` if it can be joined, except in `DEPARTING_SOON` and `SCHEDULED`. One search pages through at most 100 rides.
+- **Paging**: send the same `criteria`, `tab` and `sort` with `cursor`; a cursor for another request, or of another user, is `VALIDATION_FAILED`. All pages follow the order of the first one and share its `searchId`, so nothing is repeated or skipped. Seats, fares and validity are read again, and a ride that can no longer be booked is dropped, so a page may end the list early. A ride that has started since then comes as `EN_ROUTE_RIDE` if it can be joined, except in `DEPARTING_SOON` and `SCHEDULED`. One search pages through at most 100 rides.
 
 **Rides on their way** (`EN_ROUTE_RIDE`). Booking one asks the driver, who has to accept (§3.5, §3.11). The item has the same members, plus
 
 ```json
-"enRoute": { "estimatedPickupAt": "2026-12-08T04:33:00Z", "waitingTimeMinutes": 8, "stopsAway": 2 }
+"enRoute": { "estimatedPickupAt": "2026-12-08T04:33:00Z", "waitingTimeMinutes": 8, "stopsAway": 2 },
+"position": { "lat": 9.021, "lng": 38.871 }
 ```
 
+- `position` is where the vehicle is to three decimals (about 100 m), for the map. The exact one is only for people on the ride (`live`, §2.3).
 - `pickup.at` and `dropoff.at` are the current estimates, and the search window is compared with them.
 - Listed only when a request could be made now: the ride takes passengers on its way, the vehicle's position is known and recent, it reaches the pickup in 180 s or more, and enough seats are free on the section. Not for its driver, nor for a passenger who has a booking on it or has already asked, whatever became of the request.
 - Search does not check whether the passenger travels elsewhere at that time or whether the driver may take cash; the quote and the booking do, as for other rides.
@@ -794,7 +802,7 @@ Request: `{ "criteria": {…}, "tab": "DEPARTING_SOON", "limit": 20, "cursor": "
 | `status` | Ride status. `candidateType` is `EN_ROUTE_RIDE` exactly while it is `IN_PROGRESS` |
 | `bookable`, `notBookableReason` | The reason is present exactly when `bookable` is false: `OWN_RIDE`, `ALREADY_ASKED` (started, and the caller has a booking on it or asked to join it before), `NOT_AVAILABLE` (started and takes nobody on its way, or driver, vehicle, documents or route no longer valid), `CUTOFF_PASSED` (not started), `CASH_NOT_AVAILABLE` (the ride can only be paid in cash, and its driver owes too much commission to take it at present), `NOT_REACHABLE` (started: the pickup is passed or less than 180 s away, or the vehicle's position is not known) or `FULL` (not enough seats for this section), checked in this order |
 | `needsDriverApproval` | Booking now asks the driver instead of confirming at once: the ride is on its way and `bookable` |
-| `enRoute`, `position` | Only when `needsDriverApproval`. `enRoute` as in §3.2; `position` `{lat, lng}` is where the vehicle is to three decimals (about 100 m). The exact one is only for people on the ride (`live`, §2.3) |
+| `enRoute`, `position` | Only when `needsDriverApproval`. As in §3.2 |
 | `bookingCutoffAt` | |
 | `stops` | As below |
 | `geometry` | GeoJSON line of the ride's route version |
@@ -806,11 +814,17 @@ A place where this ride does not collect, or does not drop off after the pickup,
 
 `GET /v1/rides/{rideId}/stops` → `[{seq, placeId, nameEn, nameAm, location, instructionsEn?, instructionsAm?, plannedArrivalAt, plannedDepartureAt, pickup, dropoff, seatsFreeFromHere?}]` in order, with the same visibility. `seatsFreeFromHere` counts on the way to the next stop and is absent at the last one.
 
-`GET /v1/routes/{id}/timeline?from=&days=` → `[{rideId, departureAt, vehicleCategoryCode, seatsAvailable, farePerSeatFullRoute, departureCommitment, onTheWay}]`, soonest first. `from` is a calendar day in Addis Ababa (`2026-12-08`, default today) and `days` 1–7 (default 2) counts from it. Only rides that can be booked (as in search), on any version of the route. `seatsAvailable` is over the whole route: 0 when only shorter sections still have seats. `onTheWay: true` marks rides that have started and that the caller can ask to join at a later stop; they come with today, and their `seatsAvailable` counts from the first such stop to the end. `NOT_FOUND` for a route that is not ACTIVE.
+`GET /v1/routes/{id}/timeline?from=&days=` → `[{rideId, departureAt, pickup, dropoff, vehicle, driver, seatsTotal, seatsAvailable, farePerSeat, departureCommitment, onTheWay, enRoute?, position?}]`, soonest departure first: the ride cards of Home. `from` is a calendar day in Addis Ababa (`2026-12-08`, default today) and `days` 1–7 (default 2) counts from it. Only rides that can be booked (as in search), on any version of the route.
+
+- `pickup`, `dropoff`, `vehicle` and `driver` are those of a search result (§3.2), without `walkMeters`. The section is from the ride's first pickup to its last drop-off, as the ride's own details show it without a wish.
+- `seatsTotal` is what the driver offers, `seatsAvailable` what is free on that section: 0 when only shorter sections still have seats. `farePerSeat` is for that section.
+- `onTheWay: true` marks rides that have started and that the caller can ask to join; they come with today, and exactly they have `enRoute` (§3.2) and `position` (to three decimals, about 100 m, as in the details). Their section begins at the next stop where the caller can join and goes as far as a seat is free; its times are estimates.
+
+`NOT_FOUND` for a route that is not ACTIVE.
 
 ### 3.3 Smart search — `POST /v1/rides/smart-search`
 
-Request: `{ "criteria": {…}, "limit": 20, "cursor": "…" }`. Criteria, paging, limits and the answer are those of Browse (§3.2) without a tab: published rides and rides on their way together, with the same hard filters and the same order. Each item has, in addition:
+Request: `{ "criteria": {…}, "sort": "EARLIEST", "limit": 20, "cursor": "…" }`. Criteria, order, paging, limits and the answer are those of Browse (§3.2) without a tab: published rides and rides on their way together, with the same hard filters. Each item has, in addition:
 
 ```json
 "score": 0.92,
@@ -819,10 +833,10 @@ Request: `{ "criteria": {…}, "limit": 20, "cursor": "…" }`. Criteria, paging
 ```
 
 - **`score`**: 0–1, two decimals, only for comparing the results of one search.
-- **`reasons`** beyond those of §3.2: `BEST_MATCH` (the first result, when there are at least two), `RELIABLE_DRIVER` (on-time rate of 0.9 or more from at least 10 completed rides).
+- **`reasons`** beyond those of §3.2: `BEST_MATCH` (the highest score, whatever the order, when there are at least two results), `RELIABLE_DRIVER` (on-time rate of 0.9 or more from at least 10 completed rides).
 - **`tradeOffs`** compare with what was asked for, and with the best value among the results. At most 3, the most important first: `LEAVES_<n>_MIN_EARLIER` / `LEAVES_<n>_MIN_LATER` (5 minutes or more from the wanted time; for `ARRIVE_BY` `ARRIVES_<n>_MIN_EARLIER`), `WALK_<metres>M` (300 m or more to the pickup, and more than the least), `COSTS_<santim>_MORE` (per seat, than the cheapest), `ONLY_WITH_<n>_RIDERS` (conditional, still short of its minimum), `NEEDS_DRIVER_APPROVAL` (on its way). Ignore unknown ones.
 - A walk is either a reason or a trade-off, never both.
-- **`GET /v1/rides/smart-search/{searchId}`** runs the stored criteria again. `NOT_FOUND` for another passenger's search, a Browse search or one that has been purged; `VALIDATION_FAILED` on `criteria.window.end` once its window is over. Points were stored to about 100 m, so an app that still has the exact criteria should send them again instead. It takes `limit`; a `nextCursor` of its answer is sent as `cursor` together with the `searchId` of that answer.
+- **`GET /v1/rides/smart-search/{searchId}`** runs the stored criteria again, in the same order. `NOT_FOUND` for another passenger's search, a Browse search or one that has been purged; `VALIDATION_FAILED` on `criteria.window.end` once its window is over. Points were stored to about 100 m, so an app that still has the exact criteria should send them again instead. It takes `limit`; a `nextCursor` of its answer is sent as `cursor` together with the `searchId` of that answer.
 - **No driver dispatch.** Smart search ranks existing rides; it does not contact or dispatch drivers. **Nothing in this response is a booking.** **[AGREED]**
 
 ### 3.4 Route alerts

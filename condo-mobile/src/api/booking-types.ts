@@ -12,15 +12,16 @@ export type SearchWindow = Schemas['RideSearchWindow'];
 export type WindowSemantics = NonNullable<SearchWindow['semantics']>;
 export type SearchPoint = Schemas['RideSearchSpot'];
 export type SearchTab = Schemas['RideSearchTab'];
-/** A cursor goes only with the criteria and tab of the page it came from. */
+export type SearchSort = Schemas['RideSearchSort'];
+/** A cursor goes only with the criteria, tab and sort of the page it came from. */
 export type SearchRequest = Schemas['RideSearchRequest'];
-/** `emptyState` is also on a later page that turns out empty. */
+/** `rideCount`: of the whole search. `emptyState` is also on a later page that turns out empty. */
 export type SearchPage = Schemas['RideSearchPage'];
 export type EmptyAction = Schemas['RideSearchEmptyState']['actions'][number];
 
 /**
  * `seatsAvailable` is on the requested section; walking distances are approximate. EN_ROUTE_RIDE: already on its way,
- * with `enRoute`; `pickup.at` and `dropoff.at` are estimates then.
+ * with `enRoute` and roughly its `position`; `pickup.at` and `dropoff.at` are estimates then.
  */
 export type RideResult = Schemas['RideResult'];
 /** Estimates of now, for the passenger's own pickup stop. */
@@ -32,7 +33,7 @@ export type PassengerRideStop = Schemas['PassengerRideStop'];
 /** `needsDriverApproval`, with `enRoute`: the ride can be joined on its way. */
 export type RideDetails = Schemas['RideDetails'];
 export type NotBookableReason = NonNullable<RideDetails['notBookableReason']>;
-/** Seats and fare are for the full route. `onTheWay`: it has left and can still be joined at a later stop. */
+/** Seats, fare and times are from `pickup` to `dropoff`. `onTheWay`: it has left and can still be joined, at `pickup`. */
 export type TimelineRide = Schemas['RouteDeparture'];
 
 export type QuoteRequest = Schemas['NewFareQuote'];

@@ -87,6 +87,8 @@ interface Ride {
   repeatable?: boolean;
 }
 
+type LatLng = Place['location'];
+
 const MINUTE = 60_000;
 const RESULTS_PER_PAGE = 4;
 
@@ -140,6 +142,20 @@ function sectionEnd(ride: Ride, placeId: string, walkMeters?: number): SectionEn
 /** As the server: from three minutes before the vehicle gets there nobody can ask any more. */
 const reachable = (ride: Ride, placeId: string) => ride.underway === undefined || end(ride, placeId)!.at - Date.now() > 3 * MINUTE;
 
+/** Along the road between the two stops it is between, as far as the time says. */
+function positionOf(ride: Ride): LatLng {
+  const line = ride.route.geometry!.coordinates;
+  const stops = ride.route.locations;
+  const nearest = ({ lat, lng }: LatLng) => line.reduce((best, [x, y], i) => (Math.hypot(x - lng, y - lat) < Math.hypot(line[best][0] - lng, line[best][1] - lat) ? i : best), 0);
+  const i = Math.max(0, stops.findLastIndex((stop) => end(ride, stop.placeId)!.at <= Date.now()));
+  const [from, to] = [stops[i], stops[Math.min(i + 1, stops.length - 1)]];
+  const [left, due] = [end(ride, from.placeId)!.at, end(ride, to.placeId)!.at];
+  const along = nearest(from.place.location) + (nearest(to.place.location) - nearest(from.place.location)) * Math.min(1, Math.max(0, (Date.now() - left) / (due - left || 1)));
+  const [a, b] = [line[Math.floor(along)], line[Math.ceil(along)]];
+  const part = along % 1;
+  return { lat: a[1] + (b[1] - a[1]) * part, lng: a[0] + (b[0] - a[0]) * part };
+}
+
 function enRoute(ride: Ride, placeId: string): EnRoute {
   const { stop, at } = end(ride, placeId)!;
   const ahead = ride.route.locations.filter((one) => one.seq < stop.seq && end(ride, one.placeId)!.at > Date.now());
@@ -147,10 +163,15 @@ function enRoute(ride: Ride, placeId: string): EnRoute {
 }
 
 const fare = (from: number, to: number) => 900 + 900 * (to - from);
-const vehicleOf = (ride: Ride) =>
-  ride.van
-    ? { categoryCode: 'MINIBUS', make: 'Toyota', model: 'HiAce', colourEn: 'Blue and white', colourAm: 'ሰማያዊ እና ነጭ' }
-    : { categoryCode: 'CAR', make: 'Toyota', model: 'Vitz', colourEn: 'White', colourAm: 'ነጭ' };
+const CARS = [
+  { categoryCode: 'CAR', make: 'Toyota', model: 'Vitz', colourEn: 'Silver', colourAm: 'ብርማ' },
+  { categoryCode: 'CAR', make: 'Suzuki', model: 'Dzire', colourEn: 'White', colourAm: 'ነጭ' },
+];
+const second = (ride: Ride) => ride.id.length % 2 === 0;
+const vehicleOf = (ride: Ride) => (ride.van ? { categoryCode: 'MINIBUS', make: 'Toyota', model: 'HiAce', colourEn: 'Blue and white', colourAm: 'ሰማያዊ እና ነጭ' } : CARS[Number(second(ride))]);
+const driverOf = (ride: Ride) =>
+  ride.van ? { firstName: 'Mulugeta', verified: true, rating: 4.8 } : second(ride) ? { firstName: 'Meron', verified: true, rating: 4.9 } : { firstName: 'Abebe', verified: true };
+const seatsOf = (ride: Ride) => (ride.van ? 12 : 4);
 const routeOf = ({ id: routeId, code, nameEn, nameAm, directionType }: Route) => ({ id: routeId, code, nameEn, nameAm, directionType });
 
 function result(ride: Ride, from: string, to: string, seats: number, walkMeters?: number): RideResult {
@@ -162,14 +183,16 @@ function result(ride: Ride, from: string, to: string, seats: number, walkMeters?
   if (ride.isNew) tabs.push('NEW');
   return {
     candidateType: underway ? 'EN_ROUTE_RIDE' : 'PUBLISHED_RIDE',
-    ...(underway && reachable(ride, from) ? { enRoute: enRoute(ride, from) } : {}),
+    ...(underway && reachable(ride, from) ? { enRoute: enRoute(ride, from), position: positionOf(ride) } : {}),
     rideId: ride.id,
     route: routeOf(ride.route),
     pickup,
     dropoff,
     vehicle: { ...vehicleOf(ride), plateMasked: '3-AA••••3' },
-    driver: { firstName: ride.van ? 'Mulugeta' : 'Abebe', verified: true, ...(ride.van ? { rating: 4.8 } : {}) },
+    driver: driverOf(ride),
+    seatsTotal: seatsOf(ride),
     seatsAvailable: ride.free,
+    waitMinutes: ride.van ? 5 : 3,
     farePerSeat,
     total: etb(farePerSeat.amountMinor * seats),
     paymentMethods: ['CASH'],
@@ -215,7 +238,7 @@ function details(ride: Ride, from: string, to: string, seats: number): RideDetai
     bookingCutoffAt: iso(ride.departureAt - 10 * MINUTE),
     repeatable: ride.repeatable ?? false,
     stops,
-    geometry: { type: 'LineString', coordinates: [[38.8, 9.02], [38.76, 9.01]] },
+    geometry: ride.route.geometry!,
     cancellationPolicy: { freeUntilMinutes: 60, feePercent: 50, cashFree: true },
   };
 }
@@ -340,9 +363,9 @@ function reset(name: Scenario): void {
   }
   startRoad();
   rides = [
-    ride('joinable', out, Date.now() - 4 * MINUTE, { underway: 2, van: true, free: 3 }),
+    ride('joinable', out, Date.now() - 4 * MINUTE, { underway: 2, free: 2 }),
     ride('joinlate', out, Date.now() - 12 * MINUTE, { underway: 0, free: 1 }),
-    ride('soon', out, soon + 35 * MINUTE, { van: true, free: 5 }),
+    ride('soon', out, soon + 35 * MINUTE),
     ride('conditional', out, soon + 100 * MINUTE, { van: true, free: 9, isNew: true, conditional: { minimumPassengers: 6 } }),
     ride('revenue', out, soon + 125 * MINUTE, { van: true, free: 8, conditional: { minimumRevenue: 30000 } }),
     ride('car', out, soon + 150 * MINUTE, { free: 1 }),
@@ -392,6 +415,17 @@ function reset(name: Scenario): void {
   ];
 }
 
+function sorted(found: SmartResult[], sort: SearchRequest['sort']): SmartResult[] {
+  const by: Partial<Record<NonNullable<SearchRequest['sort']>, (ride: SmartResult) => number>> = {
+    EARLIEST: (ride) => Date.parse(ride.pickup.at),
+    CHEAPEST: (ride) => ride.farePerSeat.amountMinor,
+    TOP_RATED: (ride) => -(ride.driver.rating ?? 0),
+    MOST_SEATS: (ride) => -ride.seatsAvailable,
+  };
+  const key = sort && by[sort];
+  return key ? [...found].sort((a, b) => key(a) - key(b)) : found;
+}
+
 /** What the server would say about each of the rides found, compared with the others and with what was asked for. */
 function ranked(found: RideResult[], wanted: number | null): SmartResult[] {
   const cheapest = Math.min(...found.map((ride) => ride.farePerSeat.amountMinor));
@@ -424,7 +458,7 @@ function ranked(found: RideResult[], wanted: number | null): SmartResult[] {
   });
 }
 
-function search({ criteria, tab, cursor }: SearchRequest, smart = false): Response {
+function search({ criteria, tab, sort, cursor }: SearchRequest, smart = false): Response {
   const placeOf = (point: SearchPoint) => point.placeId ?? '';
   const [from, to] = [placeOf(criteria.origin), placeOf(criteria.destination)];
   const window = criteria.window;
@@ -437,8 +471,8 @@ function search({ criteria, tab, cursor }: SearchRequest, smart = false): Respon
     const found = result(ride, from, to, criteria.seats, ride.van ? 350 : undefined);
     return tab && !found.tabs.includes(tab) ? [] : [found];
   });
-  // As the server: a cursor belongs to its criteria and tab.
-  const same = JSON.stringify([criteria, tab]);
+  // As the server: a cursor belongs to its criteria, tab and sort.
+  const same = JSON.stringify([criteria, tab, sort]);
   const page: { same: string; start: number } = cursor ? JSON.parse(cursor) : { same, start: 0 };
   if (page.same !== same) return problem(400, 'VALIDATION_FAILED');
   const next = page.start + RESULTS_PER_PAGE;
@@ -447,7 +481,8 @@ function search({ criteria, tab, cursor }: SearchRequest, smart = false): Respon
   const actions = [...(places ? ['CREATE_ROUTE_ALERT'] : []), ...(length < 6 * 24 * 60 * MINUTE ? ['WIDEN_WINDOW'] : []), ...((criteria.maxWalkMeters ?? 500) < 2000 ? ['INCREASE_WALK'] : [])];
   return json({
     searchId: '44444444-4444-4444-8444-444444444444',
-    items: (smart ? ranked(fits, window ? Date.parse(window.start) : null) : fits).slice(page.start, next),
+    rideCount: fits.length,
+    items: sorted(smart ? ranked(fits, window ? Date.parse(window.start) : null) : fits, sort).slice(page.start, next),
     ...(fits.length <= page.start ? { emptyState: { code: 'NO_MATCH', actions } } : {}),
     // A full page may be followed by an empty one, which also says so in `emptyState`.
     ...(next <= fits.length ? { nextCursor: JSON.stringify({ same, start: next }) } : {}),
@@ -595,15 +630,26 @@ export async function answerRiding(request: Request): Promise<Response | null> {
   if (timeline) {
     const departures = rides.filter((ride) => ride.route.id === timeline[1] && !ride.notBookable && ride.departureAt < Date.now() + 2 * 24 * 60 * MINUTE);
     return json(
-      departures.map((ride) => ({
-        rideId: ride.id,
-        departureAt: iso(ride.departureAt),
-        vehicleCategoryCode: vehicleOf(ride).categoryCode,
-        seatsAvailable: ride.free,
-        farePerSeatFullRoute: etb(fare(1, ride.route.locations.length)),
-        departureCommitment: ride.conditional ? 'CONDITIONAL' : 'GUARANTEED',
-        onTheWay: ride.underway !== undefined,
-      })),
+      departures.flatMap((ride) => {
+        const stops = ride.route.locations;
+        const pickup = stops.slice(0, -1).find((stop) => reachable(ride, stop.placeId));
+        if (!pickup) return [];
+        const { enRoute, ...shown } = result(ride, pickup.placeId, stops[stops.length - 1].placeId, 1);
+        return {
+          rideId: ride.id,
+          departureAt: iso(ride.departureAt),
+          pickup: shown.pickup,
+          dropoff: shown.dropoff,
+          vehicle: shown.vehicle,
+          driver: shown.driver,
+          seatsTotal: seatsOf(ride),
+          seatsAvailable: ride.free,
+          farePerSeat: shown.farePerSeat,
+          departureCommitment: shown.departureCommitment,
+          onTheWay: enRoute !== undefined,
+          ...(enRoute ? { enRoute, position: positionOf(ride) } : {}),
+        };
+      }),
     );
   }
   if (rideId) {

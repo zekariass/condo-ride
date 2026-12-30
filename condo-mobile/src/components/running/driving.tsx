@@ -1,10 +1,11 @@
-/** D05 On the way to the next stop (Figma 24:132), without the map (W-9): the stop, its riders and the line of stops. */
-import { StyleSheet, View } from 'react-native';
+/** D05 On the way to the next stop (Figma 24:132): over the map the way there, on the sheet the stop and who waits. */
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { AppText, Button, Card } from '@/components/ui';
+import type { JoinRequest } from '@/api/run-types';
 import { Overline } from '@/components/trips/parts';
+import { AppText, Avatar, Icon, StatusPill } from '@/components/ui';
 import { interpolate, useI18n } from '@/i18n/i18n';
-import { formatTime } from '@/lib/format';
+import { formatMoney, formatTime } from '@/lib/format';
 import { minutesText, minutesTo, riderName, seatsAndFare } from '@/running/texts';
 import { gettingOnAt, missingAt, type RunStop, type RunView } from '@/running/view';
 import { colors, radius, shadow, spacing } from '@/theme/tokens';
@@ -14,39 +15,89 @@ import { MissingRider } from './at-stop';
 import { RiderRow, useDirections } from './parts';
 import { StopLine } from './stop-line';
 
-export function NextStop({ view, stop, now }: { view: RunView; stop: RunStop; now: number }) {
-  const i18n = useI18n();
-  const { m, language } = i18n;
+/** Later than planned by less than this is on time. */
+const LATE_MINUTES = 3;
+
+/** "200 m", "2.4 km". */
+export function distanceText(metres: number, m: ReturnType<typeof useI18n>['m']): string {
+  if (metres < 1000) return interpolate(m.riding.metres, { count: Math.max(10, Math.round(metres / 10) * 10) });
+  const km = metres / 1000;
+  return interpolate(m.riding.km, { count: km < 10 ? km.toFixed(1) : String(Math.round(km)) });
+}
+
+/** Over the map: how far it still is. The phone's maps app, one tap away, says where to turn. */
+export function WayThere({ stop, metres }: { stop: RunStop; metres: number | null }) {
+  const { m, language } = useI18n();
   const open = useDirections();
-  const starting = view.status === 'READY_TO_DEPART' && stop.seq === view.first.seq;
+  const name = nameOf(stop, language);
+  const directions = interpolate(m.run.directionsTo, { stop: name });
   return (
-    <View style={styles.banner}>
-      <View style={styles.row}>
-        <View style={styles.flex}>
-          <AppText variant="captionStrong" color={colors.onTealMuted}>
-            {starting ? m.run.firstStop : m.run.nextStop}
-          </AppText>
-          <AppText variant="title" color={colors.onTeal} accessibilityRole="header">
-            {nameOf(stop, language)}
-          </AppText>
-        </View>
-        <View style={styles.eta}>
-          {stop.eta ? (
-            <AppText variant="title" color={colors.onTeal}>
-              {minutesText(minutesTo(stop.eta, now), m)}
-            </AppText>
-          ) : null}
-          <AppText variant="caption" color={colors.onTealMuted} align="right">
-            {interpolate(stop.eta ? m.run.around : m.run.planned, { time: formatTime(stop.eta ?? stop.plannedAt, i18n) })}
-          </AppText>
-        </View>
+    <Pressable accessibilityRole="button" accessibilityLabel={directions} disabled={!stop.location} onPress={() => open(stop)} style={({ pressed }) => [styles.banner, pressed && styles.pressed]}>
+      <View style={styles.turn}>
+        <Icon name="directions" size={28} color={colors.onTeal} />
       </View>
-      {stop.location ? <Button variant="outlineOnTeal" icon="directions" label={m.run.directions} onPress={() => open(stop)} /> : null}
+      <View style={styles.flex}>
+        <AppText variant="clock" color={colors.onTeal} numberOfLines={1} adjustsFontSizeToFit>
+          {metres === null ? name : distanceText(metres, m)}
+        </AppText>
+        <AppText variant="label" color={colors.tealLight} numberOfLines={1} style={styles.regular}>
+          {metres === null ? m.run.directions : directions}
+        </AppText>
+      </View>
+      {stop.location ? <Icon name="chevronRight" size={16} color={colors.tealLight} /> : null}
+    </Pressable>
+  );
+}
+
+/** Over the map, for some seconds: who has just been accepted. */
+export function Accepted({ request }: { request: JoinRequest }) {
+  const { m, language } = useI18n();
+  const name = riderName(request, m);
+  return (
+    <View style={styles.accepted} accessible accessibilityLiveRegion="polite">
+      <Avatar name={name} size={34} />
+      <View style={styles.flex}>
+        <AppText variant="labelStrong">{interpolate(m.run.acceptedTitle, { amount: formatMoney(request.payable, language) })}</AppText>
+        <AppText variant="small" color={colors.gray}>
+          {interpolate(m.run.acceptedBody, { name, stop: nameOf(request.pickup, language) })}
+        </AppText>
+      </View>
+      <StatusPill dot tone="teal" label={m.run.youAccepted} />
     </View>
   );
 }
 
-export function Driving({ view, stop, now }: { view: RunView; stop: RunStop; now: number }) {
+/** What the sheet begins with: the stop and when they are there. */
+export function NextStop({ view, stop, metres, now }: { view: RunView; stop: RunStop; metres: number | null; now: number }) {
+  const i18n = useI18n();
+  const { m, language } = i18n;
+  const starting = view.status === 'READY_TO_DEPART' && stop.seq === view.first.seq;
+  const late = stop.eta ? Math.round((Date.parse(stop.eta) - Date.parse(stop.plannedAt)) / 60_000) : 0;
+  const state = !stop.eta || starting ? interpolate(m.run.planned, { time: formatTime(stop.plannedAt, i18n) }) : late >= LATE_MINUTES ? interpolate(m.run.late, { minutes: late }) : m.run.onTime;
+  return (
+    <View style={styles.head}>
+      <View style={styles.flex}>
+        <Overline>{starting ? m.run.firstStop : m.run.nextStop}</Overline>
+        <AppText variant="title" accessibilityRole="header">
+          {nameOf(stop, language)}
+        </AppText>
+      </View>
+      <View style={styles.eta}>
+        {stop.eta ? (
+          <AppText variant="title" color={colors.teal}>
+            {minutesText(minutesTo(stop.eta, now), m)}
+          </AppText>
+        ) : null}
+        <AppText variant="small" color={late >= LATE_MINUTES ? colors.amberDark : colors.gray} align="right">
+          {[metres === null ? null : distanceText(metres, m), state].filter(Boolean).join(' · ')}
+        </AppText>
+      </View>
+    </View>
+  );
+}
+
+/** Who gets on and off at the stop they drive to. */
+export function Waiting({ view, stop, now }: { view: RunView; stop: RunStop; now: number }) {
   const i18n = useI18n();
   const { m } = i18n;
   const behind = Math.max(0, ...view.stops.filter((s) => s.departedAt).map((s) => s.seq));
@@ -54,45 +105,55 @@ export function Driving({ view, stop, now }: { view: RunView; stop: RunStop; now
   const missing = behind > 0 ? missingAt(view, behind) : [];
   const on = gettingOnAt(view, stop.seq).filter((p) => p.status === 'CONFIRMED' && !missing.includes(p));
   const off = view.passengers.filter((p) => p.status === 'BOARDED' && p.dropoffSeq <= stop.seq);
+  return (
+    <>
+      {missing.length > 0 ? (
+        <View style={styles.missing}>
+          <Overline>{m.run.missingTitle}</Overline>
+          {missing.map((p) => (
+            <MissingRider key={p.bookingId} view={view} rider={p} now={now} />
+          ))}
+        </View>
+      ) : null}
+      {on.length + off.length > 0 ? (
+        <View style={styles.riders}>
+          {on.map((p) => (
+            <RiderRow key={p.bookingId} rider={p} title={interpolate(m.run.pickUp, { name: riderName(p, m) })} detail={seatsAndFare(p, m, i18n)} />
+          ))}
+          {off.map((p) => (
+            <RiderRow key={p.bookingId} rider={p} title={interpolate(m.run.dropOff, { name: riderName(p, m) })} detail={seatsAndFare(p, m, i18n)} />
+          ))}
+        </View>
+      ) : (
+        <AppText variant="caption" color={colors.gray}>
+          {m.run.nobodyHere}
+        </AppText>
+      )}
+    </>
+  );
+}
+
+/** Further down the sheet: every stop, with how many get on and off. */
+export function AllStops({ view }: { view: RunView }) {
+  const { m } = useI18n();
   const detail = (s: RunStop) => {
     if (s.departedAt) return m.run.behind;
     const getsOn = view.passengers.filter((p) => p.status === 'CONFIRMED' && p.pickupSeq === s.seq).length;
     const getsOff = view.passengers.filter((p) => (p.status === 'CONFIRMED' || p.status === 'BOARDED') && p.dropoffSeq === s.seq).length;
     return [getsOn ? `${m.run.getsOn}: ${getsOn}` : null, getsOff ? `${m.run.getsOff}: ${getsOff}` : null].filter(Boolean).join(' · ') || null;
   };
-  return (
-    <>
-      <NextStop view={view} stop={stop} now={now} />
-      {missing.length > 0 ? (
-        <Card style={styles.card}>
-          <Overline>{m.run.missingTitle}</Overline>
-          {missing.map((p) => (
-            <MissingRider key={p.bookingId} view={view} rider={p} now={now} />
-          ))}
-        </Card>
-      ) : null}
-      <Card style={styles.card}>
-        {on.map((p) => (
-          <RiderRow key={p.bookingId} rider={p} title={interpolate(m.run.pickUp, { name: riderName(p, m) })} detail={seatsAndFare(p, m, i18n)} />
-        ))}
-        {off.map((p) => (
-          <RiderRow key={p.bookingId} rider={p} title={interpolate(m.run.dropOff, { name: riderName(p, m) })} detail={seatsAndFare(p, m, i18n)} />
-        ))}
-        {on.length + off.length === 0 ? (
-          <AppText variant="caption" color={colors.gray}>
-            {m.run.nobodyHere}
-          </AppText>
-        ) : null}
-      </Card>
-      <StopLine view={view} detail={detail} />
-    </>
-  );
+  return <StopLine view={view} outlined detail={detail} />;
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  banner: { backgroundColor: colors.tealDark, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.md, ...shadow.card },
-  row: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
+  regular: { fontWeight: '400' },
+  pressed: { opacity: 0.85 },
+  banner: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: radius.lg, backgroundColor: colors.tealDark, ...shadow.float },
+  turn: { width: 52, height: 52, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.onTealSoft },
+  accepted: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: spacing.md, borderRadius: 14, borderLeftWidth: 4, borderLeftColor: colors.amber, backgroundColor: colors.white, ...shadow.float },
+  head: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.md },
   eta: { alignItems: 'flex-end', flexShrink: 1 },
-  card: { gap: spacing.md },
+  riders: { gap: spacing.md, padding: spacing.md, borderRadius: 14, backgroundColor: colors.bg },
+  missing: { gap: spacing.md, padding: spacing.md, borderRadius: 14, borderWidth: 1, borderColor: colors.line },
 });

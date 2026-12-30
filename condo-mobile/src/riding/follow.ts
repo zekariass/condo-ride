@@ -1,7 +1,6 @@
 /**
- * Following a booked ride (P09, P10): where the vehicle is between the stops and what the passenger does now. The app
- * has no map (W-9), so a position becomes a place on the line between two stops. What is not known for certain is
- * marked: a position turns old after a minute, also when it is this phone that has lost its connection.
+ * Following a booked ride (P09, P10): where the vehicle is between the stops and what the passenger does now, in words
+ * and on the line of stops; the map draws the position itself. What is not known for certain is marked: a position turns old after a minute, also when it is this phone that has lost its connection.
  */
 import type { Booking } from '@/api/booking-types';
 import type { LiveStop, RideLive } from '@/api/run-types';
@@ -52,7 +51,7 @@ export interface Follow {
   /** Stops before the pickup that are still ahead of the vehicle. */
   stopsAway: number | null;
   next: LiveStop | null;
-  /** From the last stop behind the vehicle to the drop-off. */
+  /** From where they get on to where they get off. */
   stops: LiveStop[];
   /** On the line: at a stop (`share` 0) or part of the way to the one after it; `afterSeq` null = before the first stop. */
   vehicle: { afterSeq: number | null; share: number; old: boolean } | null;
@@ -120,7 +119,6 @@ export function followRide(booking: Followed, live: RideLive | undefined, now: n
 
   const reached = all.findLastIndex((stop) => behind(stop) || standing(stop));
   const last = all.findIndex((stop) => stop.seq === booking.dropoff.seq);
-  const from = Math.max(0, aboard || phase === 'left' ? reached : Math.min(reached, all.findIndex((stop) => stop.seq === booking.pickup.seq)));
   const next = all[reached + 1] ?? null;
 
   return {
@@ -134,13 +132,29 @@ export function followRide(booking: Followed, live: RideLive | undefined, now: n
     graceMinutes: live?.waitMinutes ?? usualWait(booking.ride.vehicle.categoryCode),
     stopsAway: pickup && !behind(pickup) && !standing(pickup) ? all.filter((stop) => stop.seq < pickup.seq && !behind(stop)).length : null,
     next,
-    stops: last < 0 ? [] : all.slice(from, last + 1),
+    stops: last < 0 ? [] : all.slice(Math.max(0, all.findIndex((stop) => stop.seq === booking.pickup.seq)), last + 1),
     vehicle: vehicleOn(all, reached, position, positionOld),
     positionAt: position?.recordedAt ?? null,
     positionOld,
     positionAgeMinutes: position ? Math.max(1, Math.round((now - Date.parse(position.recordedAt)) / MINUTE)) : 0,
   };
 }
+
+/** As many as fit side by side: from the last one behind on, and always where they get off. */
+export function shownStops(stops: LiveStop[], most = 5): LiveStop[] {
+  if (stops.length <= most) return stops;
+  const start = Math.max(0, Math.min(stops.findLastIndex(behind), stops.length - most));
+  return [...stops.slice(start, start + most - 1), stops[stops.length - 1]];
+}
+
+/** How much of the time from setting off to the pickup stop is over, 0–1; null when that says nothing. */
+export function approach(view: Pick<Follow, 'phase' | 'at' | 'overdue'>, startedAt: string | null | undefined, now: number): number | null {
+  if (view.phase !== 'coming' || view.overdue || !startedAt) return null;
+  const [from, to] = [Date.parse(startedAt), Date.parse(view.at)];
+  return to > from ? Math.min(1, Math.max(0.04, (now - from) / (to - from))) : 1;
+}
+
+export const isBehind = (stop: LiveStop) => behind(stop);
 
 function vehicleOn(stops: LiveStop[], reached: number, position: Point | null, old: boolean): Follow['vehicle'] {
   const here = stops[reached];

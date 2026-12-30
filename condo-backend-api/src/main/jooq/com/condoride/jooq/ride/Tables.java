@@ -4,6 +4,7 @@
 package com.condoride.jooq.ride;
 
 
+import com.condoride.jooq.ride.tables.DriverJoinPauses;
 import com.condoride.jooq.ride.tables.RecurringScheduleLocations;
 import com.condoride.jooq.ride.tables.RecurringSchedules;
 import com.condoride.jooq.ride.tables.RideLocationPoints;
@@ -20,6 +21,11 @@ import com.condoride.jooq.ride.tables.Rides;
  */
 @SuppressWarnings({ "all", "unchecked", "rawtypes", "this-escape" })
 public class Tables {
+
+    /**
+     * The table <code>ride.driver_join_pauses</code>.
+     */
+    public static final DriverJoinPauses DRIVER_JOIN_PAUSES = DriverJoinPauses.DRIVER_JOIN_PAUSES;
 
     /**
      * The table <code>ride.recurring_schedule_locations</code>.

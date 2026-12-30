@@ -405,7 +405,7 @@ A core feature from the MVP: Condo Ride is **not only for rides booked in advanc
 
 **The driver must accept every en-route booking.** It is never added automatically. Before a ride starts (`PUBLISHED` or `READY_TO_DEPART`), a booking is an `ADVANCE` booking and confirms instantly, because the driver accepted bookings by publishing the ride.
 
-This is not on-demand matching: the ride keeps its platform route, stops and fares, and the passenger chooses the ride. Joining is on by default for every ride; the driver can turn it off for a ride, and operations can turn it off for a route.
+This is not on-demand matching: the ride keeps its platform route, stops and fares, and the passenger chooses the ride. Joining is on by default for every ride; the driver can turn it off for a ride, and operations can turn it off for a route. On the driver's home the switch "You're online" does it for all their rides at once: offline, nobody new can ask to join on the way, while published rides can still be booked and booked passengers keep their seats.
 
 **What passengers see for en-route rides:**
 

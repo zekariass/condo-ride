@@ -38,10 +38,13 @@ class RidePersonalData implements PersonalData {
 
 	private final RouteCatalog routes;
 
-	RidePersonalData(DSLContext db, ScheduleStore schedules, RouteCatalog routes) {
+	private final JoinPauseStore pauses;
+
+	RidePersonalData(DSLContext db, ScheduleStore schedules, RouteCatalog routes, JoinPauseStore pauses) {
 		this.db = db;
 		this.schedules = schedules;
 		this.routes = routes;
+		this.pauses = pauses;
 	}
 
 	@Override
@@ -58,6 +61,7 @@ class RidePersonalData implements PersonalData {
 
 	@Override
 	public void erase(UUID userId, Instant now) {
+		pauses.resume(userId);
 		db.update(RECURRING_SCHEDULES)
 			.set(RECURRING_SCHEDULES.STATUS, ScheduleStatus.ENDED.name())
 			.set(RECURRING_SCHEDULES.UPDATED_AT, now)

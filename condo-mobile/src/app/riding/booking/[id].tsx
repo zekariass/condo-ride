@@ -1,30 +1,31 @@
 import { useRef, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ApiError } from '@/api/client';
-import type { Booking, BookingEnd } from '@/api/booking-types';
+import type { Booking } from '@/api/booking-types';
 import { useBooking, useUserId } from '@/api/bookings';
 import { Loading, Notice } from '@/components/driver/parts';
 import { StepScreen } from '@/components/driver/step-screen';
 import { BookingRepeat, RepeatOffer } from '@/components/repeats/parts';
 import { Arrived } from '@/components/riding/arrived';
-import { DriverCard, OtherRides } from '@/components/riding/booking-parts';
 import { CancelSheet } from '@/components/riding/cancel-sheet';
 import { FollowRide } from '@/components/riding/follow-ride';
 import { JoinEnded, JoinWaiting } from '@/components/riding/join-answer';
 import { LeaveReminder } from '@/components/riding/leave-reminder';
-import { QrCode } from '@/components/riding/qr-code';
+import { OtherRides } from '@/components/riding/other-rides';
+import { Ticket } from '@/components/riding/ticket';
 import { GetHelp } from '@/components/support/parts';
 import { Divider, KeyValue, LoadFailed } from '@/components/trips/parts';
 import { AppText, Button, Card, EmptyState, Icon, StatusPill } from '@/components/ui';
 import { interpolate, useI18n } from '@/i18n/i18n';
-import { formatMoney, formatTime, isoDateInAddis } from '@/lib/format';
+import { formatMoney, isoDateInAddis } from '@/lib/format';
+import { addToCalendar, calendarEntry } from '@/riding/calendar';
 import { bookingPollMs, followable } from '@/riding/follow';
 import { joinState } from '@/riding/join';
-import { bookingStatus, cancelledText, seatsText } from '@/riding/texts';
+import { bookingStatus, cancelledText, carText } from '@/riding/texts';
 import { serverNow } from '@/running/clock';
 import { colors, spacing } from '@/theme/tokens';
 import { useDevParams } from '@/trips/dev-params';
@@ -55,25 +56,20 @@ export default function BookingScreen() {
   if (booking && !missing) {
     const shared = { booking, stale: query.isError, refreshControl };
     const asked = joinState(booking);
-    if (asked === 'waiting') return <JoinWaiting key={dev.link} {...shared} />;
-    if (asked) return <JoinEnded booking={booking} state={asked} refreshControl={refreshControl} />;
+    if (asked === 'waiting') return <JoinWaiting key={dev.link} booking={booking} stale={query.isError} />;
+    if (asked) return <JoinEnded key={dev.link} booking={booking} state={asked} />;
     if (booking.status === 'COMPLETED') return <Arrived {...shared} />;
     const follows = followable(booking, serverNow());
     // Asked for and accepted: the vehicle is on its way already.
     const celebrates = !!booked && booking.status === 'CONFIRMED' && booking.participationType === 'ADVANCE';
     if (follows && !celebrates) return <FollowRide key={dev.link} {...shared} />;
-    const details = <Details key={dev.link} booking={booking} stale={query.isError} justBooked={celebrates} />;
     if (celebrates) {
-      return (
-        <Booked booking={booking} earlier={booked === 'earlier'} onFollow={follows ? () => router.setParams({ booked: undefined }) : undefined} refreshControl={refreshControl}>
-          {details}
-        </Booked>
-      );
+      return <Booked key={dev.link} booking={booking} earlier={booked === 'earlier'} onFollow={follows ? () => router.setParams({ booked: undefined }) : undefined} refreshControl={refreshControl} />;
     }
     return (
       <StepScreen title={m.riding.bookingTitle} refreshControl={refreshControl}>
         <Status booking={booking} />
-        {details}
+        <Details key={dev.link} booking={booking} stale={query.isError} />
       </StepScreen>
     );
   }
@@ -108,18 +104,15 @@ function Status({ booking }: { booking: Booking }) {
   );
 }
 
-function Booked({ booking, earlier, onFollow, refreshControl, children }: {
+function Booked({ booking, earlier, onFollow, refreshControl }: {
   booking: Booking;
   earlier: boolean;
   /** The ride leaves soon enough to be followed. */
   onFollow?: () => void;
   refreshControl: React.ComponentProps<typeof ScrollView>['refreshControl'];
-  children: React.ReactNode;
 }) {
-  const i18n = useI18n();
-  const { m, language } = i18n;
+  const { m } = useI18n();
   const router = useRouter();
-  const now = useNow();
   const { top, bottom } = useSafeAreaInsets();
   const dev = useDevParams();
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
@@ -129,103 +122,127 @@ function Booked({ booking, earlier, onFollow, refreshControl, children }: {
     <View style={styles.booked}>
       {/* Not under the screens opened from here, which are light. */}
       {focused ? <StatusBar style="light" /> : null}
+      {/* Pulled down, there is teal above it too. */}
+      <View style={styles.above} />
       <ScrollView
         ref={scroll}
         onContentSizeChange={dev.scroll === 'end' ? () => scroll.current?.scrollToEnd({ animated: false }) : undefined}
         contentContainerStyle={{ paddingBottom: spacing.xl + bottom }}
         refreshControl={refreshControl}>
-        <View style={[styles.hero, { paddingTop: top + spacing.sm }]}>
+        <View style={[styles.hero, { paddingTop: top + spacing.xs }]}>
+          <View style={[styles.circle, styles.circleRight]} />
+          <View style={[styles.circle, styles.circleLeft]} />
+          <DottedWay />
           <Pressable accessibilityRole="button" accessibilityLabel={m.drive.close} onPress={close} style={styles.close}>
-            <Icon name="close" size={22} color={colors.onTeal} />
+            <Icon name="close" size={20} color={colors.onTeal} />
           </Pressable>
           <View style={styles.tick}>
-            <Icon name="tick" size={30} color={colors.teal} />
+            <Icon name="tick" size={28} color={colors.teal} />
           </View>
           <AppText variant="display" color={colors.onTeal} align="center" accessibilityRole="header">
             {earlier ? m.riding.earlierTitle : booking.seats === 1 ? m.riding.bookedTitle : m.riding.bookedTitleMany}
           </AppText>
-          <AppText variant="body" color={colors.onTealMuted} align="center">
-            {earlier ? m.riding.earlierBody : interpolate(m.riding.bookedBody, { amount: formatMoney(booking.fare.payable, language) })}
-          </AppText>
-          <AppText variant="bodyStrong" color={colors.onTeal} align="center">
-            {`${dayText(isoDateInAddis(booking.pickup.at), now, m, i18n)}, ${formatTime(booking.pickup.at, i18n)}`}
+          <AppText variant="label" color={colors.tealLight} align="center" style={styles.regular}>
+            {earlier ? m.riding.earlierBody : interpolate(m.riding.bookedNotify, { name: booking.ride.driver.firstName })}
           </AppText>
         </View>
         <View style={styles.sheet}>
-          {onFollow ? <Button icon="live" label={m.follow.followLive} onPress={onFollow} /> : null}
-          {children}
-          <Button variant="secondary" label={m.riding.seeBookings} onPress={close} />
+          <Ticket booking={booking} lifted />
+          <LeaveReminder booking={booking} />
+          <View style={styles.buttons}>
+            {onFollow ? <Button variant="secondary" icon="send" label={m.follow.followLive} onPress={onFollow} /> : <Button variant="secondary" icon="ticket" label={m.riding.seeBookings} onPress={close} />}
+            <CalendarButton booking={booking} />
+          </View>
+          <RepeatOffer booking={booking} />
+          <Cancel booking={booking} />
         </View>
       </ScrollView>
     </View>
   );
 }
 
-function Details({ booking, stale, justBooked }: { booking: Booking; stale: boolean; justBooked: boolean }) {
-  const i18n = useI18n();
-  const { m, language } = i18n;
-  const userId = useUserId();
-  const dev = useDevParams();
-  const [cancelling, setCancelling] = useState(dev.open === 'cancel');
-  const { route } = booking.ride;
+/** A way across the teal, in amber dots (Figma 18:2). */
+function DottedWay() {
+  const { width } = useWindowDimensions();
+  const count = Math.ceil(width / 10);
+  return (
+    <View style={styles.way} pointerEvents="none">
+      {Array.from({ length: count }, (_, i) => (
+        <View key={i} style={[styles.dot, { left: i * 10, top: 14 - 12 * Math.sin((i / count) * 2 * Math.PI - 0.6) }]} />
+      ))}
+    </View>
+  );
+}
+
+function Details({ booking, stale }: { booking: Booking; stale: boolean }) {
+  const { m, language } = useI18n();
+  const upcoming = booking.status === 'CONFIRMED';
   return (
     <>
       {stale ? <Notice tone="warning" icon="wifiOff" body={booking.boarding ? m.riding.offlineSaved : m.common.offline} /> : null}
       <Ended booking={booking} />
-
-      <Card style={styles.card}>
-        <View style={styles.codes}>
-          <View style={styles.flex} accessible>
-            <AppText variant="caption" color={colors.gray}>
-              {m.riding.code}
-            </AppText>
-            <AppText variant="title" selectable>
-              {booking.code}
-            </AppText>
-          </View>
-          {booking.boarding ? (
-            <View style={styles.pin} accessible accessibilityLabel={`${m.riding.pin}: ${[...booking.boarding.pin].join(' ')}`}>
-              <AppText variant="caption" color={colors.gray}>
-                {m.riding.pin}
-              </AppText>
-              <AppText variant="title" color={colors.teal} style={styles.digits}>
-                {booking.boarding.pin}
-              </AppText>
-            </View>
-          ) : null}
-        </View>
-        {booking.boarding ? (
-          <>
-            <Divider />
-            <QrCode payload={booking.boarding.qrPayload} label={m.riding.qrLabel} />
-            <AppText variant="caption" color={colors.gray} align="center">
-              {m.riding.showDriver}
-            </AppText>
-          </>
-        ) : null}
-      </Card>
-
-      <Card style={styles.card}>
-        <End label={m.riding.getOn} end={booking.pickup} />
-        <End label={m.riding.getOff} end={booking.dropoff} last />
-      </Card>
-
-      <DriverCard booking={booking} />
+      <Ticket booking={booking} />
+      {lostToday(booking) ? <OtherRides booking={booking} /> : null}
       <LeaveReminder booking={booking} />
-      {justBooked ? <RepeatOffer booking={booking} /> : <BookingRepeat booking={booking} />}
-
       <Card style={styles.card}>
-        <KeyValue label={m.trips.route} value={`${route.code} · ${nameOf(route, language)}`} />
-        <KeyValue label={m.riding.seats} value={seatsText(booking.seats, m)} />
+        <KeyValue label={m.trips.route} value={nameOf(booking.ride.route, language)} />
         <KeyValue label={m.trips.payment} value={booking.paymentMethod === 'CASH' ? m.riding.cash : m.trips.paymentGateway} />
         <Divider />
-        <KeyValue strong label={booking.status === 'CONFIRMED' ? m.riding.youPay : m.riding.fare} value={formatMoney(booking.fare.payable, language)} />
+        <KeyValue strong label={upcoming ? m.riding.youPay : m.riding.fare} value={formatMoney(booking.fare.payable, language)} />
       </Card>
+      <BookingRepeat booking={booking} />
+      {upcoming ? <CalendarButton booking={booking} /> : null}
+      <Cancel booking={booking} />
+      <GetHelp booking={booking.id} />
+    </>
+  );
+}
 
-      {booking.cancellable ? <Button variant="dangerOutline" label={m.riding.cancel} onPress={() => setCancelling(true)} /> : null}
-      {lostToday(booking) ? <OtherRides booking={booking} /> : null}
-      {justBooked ? null : <GetHelp booking={booking.id} />}
-      {cancelling && booking.cancellable && userId ? <CancelSheet booking={booking} userId={userId} onClose={() => setCancelling(false)} /> : null}
+function Cancel({ booking }: { booking: Booking }) {
+  const { m } = useI18n();
+  const userId = useUserId();
+  const dev = useDevParams();
+  const [cancelling, setCancelling] = useState(dev.open === 'cancel');
+  if (!booking.cancellable || !userId) return null;
+  return (
+    <>
+      <Button variant="dangerGhost" label={m.riding.cancel} onPress={() => setCancelling(true)} />
+      {cancelling ? <CancelSheet booking={booking} userId={userId} onClose={() => setCancelling(false)} /> : null}
+    </>
+  );
+}
+
+/** For the calendar of the phone, which also works without this app. */
+function CalendarButton({ booking }: { booking: Booking }) {
+  const i18n = useI18n();
+  const { m, language } = i18n;
+  const [failed, setFailed] = useState(false);
+  const add = async () => {
+    const { ride, pickup, dropoff } = booking;
+    setFailed(false);
+    try {
+      const entry = calendarEntry(
+        booking,
+        {
+          title: `Condo Ride: ${nameOf(pickup, language)} → ${nameOf(dropoff, language)}`,
+          place: [nameOf(pickup, language), (language === 'am' && pickup.instructionsAm) || pickup.instructionsEn].filter(Boolean).join(', '),
+          notes: [`${ride.driver.firstName} · ${carText(ride.vehicle, language)}`, ride.vehicle.plate, `${m.riding.code}: ${booking.code}`].filter(Boolean).join('\n'),
+        },
+        new Date(),
+      );
+      await addToCalendar(entry, m.riding.addCalendar);
+    } catch {
+      setFailed(true);
+    }
+  };
+  return (
+    <>
+      <Button variant="white" icon="calendar" label={m.riding.addCalendar} onPress={() => void add()} />
+      {failed ? (
+        <AppText variant="caption" color={colors.danger} align="center" accessibilityRole="alert" accessibilityLiveRegion="polite">
+          {m.riding.calendarFailed}
+        </AppText>
+      ) : null}
     </>
   );
 }
@@ -243,6 +260,8 @@ function Ended({ booking }: { booking: Booking }) {
   return <Notice tone="danger" icon="info" title={why} body={booking.cancelReason === 'RIDE_NOT_OPERATED' ? m.follow.notRunBody : m.riding.cancelledBody} />;
 }
 
+/** The ticket lies this much over the teal. */
+const LAPS = 50;
 const LOST_MS = 12 * 3_600_000;
 
 /** The ride was taken from them not long ago: they still have to get there. */
@@ -251,41 +270,21 @@ function lostToday(booking: Booking): boolean {
   return lost && Math.abs(Date.parse(booking.pickup.at) - serverNow()) < LOST_MS;
 }
 
-function End({ label, end, last }: { label: string; end: BookingEnd; last?: boolean }) {
-  const i18n = useI18n();
-  const { language } = i18n;
-  const instructions = (language === 'am' && end.instructionsAm) || end.instructionsEn;
-  return (
-    <View style={styles.stop} accessible>
-      <View style={[styles.bar, last && styles.barEnd]} />
-      <View style={styles.flex}>
-        <AppText variant="caption" color={colors.gray}>
-          {label}
-        </AppText>
-        <AppText variant="heading">{`${formatTime(end.at, i18n)} · ${nameOf(end, language)}`}</AppText>
-        {instructions ? (
-          <AppText variant="caption" color={colors.gray}>
-            {instructions}
-          </AppText>
-        ) : null}
-      </View>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  regular: { fontWeight: '400' },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   card: { gap: spacing.md },
-  codes: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
-  pin: { alignItems: 'flex-end' },
-  digits: { letterSpacing: 5, marginRight: -5 },
-  stop: { flexDirection: 'row', gap: spacing.md },
-  bar: { width: 4, borderRadius: 2, backgroundColor: colors.teal },
-  barEnd: { backgroundColor: colors.amber },
   booked: { flex: 1, backgroundColor: colors.bg },
-  hero: { backgroundColor: colors.teal, alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.xl, paddingBottom: spacing.xxxl * 2 },
+  above: { position: 'absolute', top: 0, left: 0, right: 0, height: 200, backgroundColor: colors.teal },
+  hero: { backgroundColor: colors.teal, alignItems: 'center', gap: spacing.xs + spacing.xxs, paddingHorizontal: spacing.xl, paddingBottom: spacing.xxl + LAPS, overflow: 'hidden' },
+  circle: { position: 'absolute', backgroundColor: colors.onTealFaint },
+  circleRight: { width: 180, height: 180, borderRadius: 90, top: -50, right: -40 },
+  circleLeft: { width: 140, height: 140, borderRadius: 70, bottom: -20, left: -40 },
+  way: { position: 'absolute', left: 0, right: 0, bottom: LAPS + spacing.xs, height: 28 },
+  dot: { position: 'absolute', width: 4, height: 4, borderRadius: 2, backgroundColor: colors.amber, opacity: 0.55 },
   close: { alignSelf: 'flex-start', width: 44, height: 44, marginLeft: -spacing.md, alignItems: 'center', justifyContent: 'center' },
-  tick: { width: 60, height: 60, borderRadius: 30, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
-  sheet: { marginTop: -spacing.xxxl, paddingHorizontal: spacing.xl, gap: spacing.lg },
+  tick: { width: 64, height: 64, borderRadius: 32, marginTop: -spacing.sm, marginBottom: spacing.sm, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
+  sheet: { marginTop: -LAPS, paddingHorizontal: spacing.xl, gap: spacing.md },
+  buttons: { gap: 10, marginTop: spacing.xs },
 });

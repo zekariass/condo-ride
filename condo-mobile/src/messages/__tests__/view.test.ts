@@ -17,7 +17,7 @@ it('groups by the day in Addis Ababa', () => {
   const groups = groupMessages(items);
   expect(groups.map(({ day, items: { length } }) => [day, length])).toEqual([['2026-12-25', 1], ['2026-12-24', 2]]);
   expect(groups.map(({ day }) => messageDay(day, now, en, english))).toEqual(['Today', 'Yesterday']);
-  expect(messageDay('2026-12-21', now, en, english)).toBe('Mon 21 Dec 2026');
+  expect(messageDay('2026-12-21', now, en, english)).toBe('Mon 21 Dec');
 });
 
 it.each([

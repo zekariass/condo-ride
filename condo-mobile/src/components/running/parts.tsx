@@ -5,7 +5,7 @@ import { Alert, Linking, Platform, Pressable, StyleSheet, View } from 'react-nat
 import type { ManifestPassenger } from '@/api/run-types';
 import { Notice } from '@/components/driver/parts';
 import { Sheet } from '@/components/trips/parts';
-import { AppText, Avatar, Button, Card, Icon, type IconName } from '@/components/ui';
+import { AppText, Avatar, Button, Icon, type IconName } from '@/components/ui';
 import { interpolate, useI18n } from '@/i18n/i18n';
 import { formatMoney } from '@/lib/format';
 import { allowLocation, record, runQueue } from '@/running/runs';
@@ -15,17 +15,7 @@ import { refusalText, riderName, seatsAndFare } from '@/running/texts';
 import { problemsOf, type RunStop, type RunView } from '@/running/view';
 import { colors, radius, spacing, touchTarget } from '@/theme/tokens';
 
-/** Runs an action that is written to the phone first, and says so when that fails: nothing is shown as done then. */
-export function useKeep(): (action: () => void) => void {
-  const { m } = useI18n();
-  return (action) => {
-    try {
-      action();
-    } catch {
-      Alert.alert(m.run.notKept);
-    }
-  };
-}
+import { useKeep } from './keep';
 
 export function SmallButton({ label, tone = 'soft', icon, disabled, hint, onPress }: {
   label: string;
@@ -69,10 +59,10 @@ export function RiderRow({ rider, title, detail, tone = 'gray', right, children 
   return (
     <View style={styles.rider}>
       <View style={styles.riderTop}>
-        <Avatar name={name} size={36} />
+        <Avatar name={name} size={34} />
         <View style={styles.flex}>
-          <AppText variant="bodyStrong">{title ?? name}</AppText>
-          <AppText variant="caption" color={color}>
+          <AppText variant="labelStrong">{title ?? name}</AppText>
+          <AppText variant="small" color={color}>
             {detail ?? seatsAndFare(rider, i18n.m, i18n)}
           </AppText>
         </View>
@@ -151,12 +141,12 @@ export function CashButtons({ rideId, rider }: { rideId: string; rider: Manifest
   );
 }
 
-/** Said all the time while it is shared, and when it is not although it should be. */
-export function LocationNotice({ rideId }: { rideId: string }) {
+/** Said all the time while it is shared; `trouble`: only that it is not, although it should be. */
+export function LocationNotice({ rideId, trouble }: { rideId: string; trouble?: boolean }) {
   const { m } = useI18n();
   const sharing = useSharing();
   const [settings, setSettings] = useState(false);
-  if (sharing === 'sharing') return <Notice icon="location" body={m.run.sharing} />;
+  if (!trouble) return sharing === 'sharing' ? <Notice icon="location" body={m.run.sharing} /> : null;
   if (sharing !== 'denied') return null;
   return (
     <View style={styles.notice}>
@@ -203,7 +193,7 @@ export function Problems({ view, actions }: { view: RunView; actions: StoredActi
     // After five wrong codes the server refuses the right one too: only the check by hand is left.
     const codeRefused = cause.code === 'CODE_INVALID' && rider?.status === 'CONFIRMED' ? rider : null;
     return (
-      <Card key={key} style={styles.problem}>
+      <View key={key} style={styles.problem}>
         <Notice tone="danger" title={title} body={body} />
         {open.map((p) => (
           <RiderRow key={p.bookingId} rider={p} detail={`${riderName({ code: p.code }, m)} · ${seatsAndFare(p, m, i18n)}`}>
@@ -230,12 +220,12 @@ export function Problems({ view, actions }: { view: RunView; actions: StoredActi
         ) : (
           <Button variant="soft" label={m.run.gotIt} onPress={() => keep(() => runQueue.dismiss(rideId, ids))} />
         )}
-      </Card>
+      </View>
     );
   });
 }
 
-/** The phone's own maps app does the navigation; the app has no map yet (W-9). */
+/** The phone's own maps app says where to turn: the map in the app only shows the way. */
 export function useDirections(by: 'car' | 'foot' = 'car'): (stop: Pick<RunStop, 'location'>) => void {
   const { m } = useI18n();
   return ({ location }) => {
@@ -282,5 +272,5 @@ const styles = StyleSheet.create({
   cash: { width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   link: { minHeight: touchTarget - 4, justifyContent: 'center', paddingHorizontal: spacing.sm },
   notice: { gap: spacing.sm },
-  problem: { gap: spacing.md, padding: spacing.md },
+  problem: { gap: spacing.sm },
 });

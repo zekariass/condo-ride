@@ -6,11 +6,11 @@ import type { Money, QuoteRequest, RideDetails } from '@/api/booking-types';
 import { useRideDetails, useUserId } from '@/api/bookings';
 import { Loading, Notice } from '@/components/driver/parts';
 import { StepScreen } from '@/components/driver/step-screen';
-import { JoinNote, Section } from '@/components/riding/parts';
-import { Divider, KeyValue, Overline } from '@/components/trips/parts';
-import { AppText, Button, Card, Icon, StatusPill } from '@/components/ui';
+import { Hint } from '@/components/riding/sheet-parts';
+import { Divider, KeyValue } from '@/components/trips/parts';
+import { AppText, Button, Card, Icon, Radio, RouteLine, StatusPill } from '@/components/ui';
 import { interpolate, useI18n } from '@/i18n/i18n';
-import { formatMoney, isoDateInAddis } from '@/lib/format';
+import { formatMoney, formatTime, isoDateInAddis } from '@/lib/format';
 import { isOnTheWay } from '@/riding/join';
 import { bookingRefusal, conditionText, fareLineName, freeUntilText, seatsText } from '@/riding/texts';
 import { useBookingForm, type BookingFormInput } from '@/riding/use-booking-form';
@@ -19,7 +19,7 @@ import { rideSearchStore } from '@/storage/ride-search';
 import { colors, spacing } from '@/theme/tokens';
 import { useDevParams } from '@/trips/dev-params';
 import { useNow } from '@/trips/hooks';
-import { dayText } from '@/trips/texts';
+import { dayAndDate, nameOf } from '@/trips/texts';
 
 type Params = { rideId?: string; pickup?: string; dropoff?: string; seats?: string; seen?: string; searchId?: string };
 
@@ -92,14 +92,15 @@ function Confirm({ request, ride, seen, pending, searchId, userId }: Pick<Bookin
         {ride ? (
           <>
             <View style={styles.row}>
+              <Icon name="calendar" size={16} color={colors.teal} />
               <AppText variant="captionStrong" color={colors.teal} style={styles.flex}>
-                {dayText(isoDateInAddis(ride.pickup.at), now, m, i18n)}
+                {dayAndDate(isoDateInAddis(ride.pickup.at), now, m, i18n)}
               </AppText>
               <AppText variant="caption" color={colors.gray}>
                 {seatsText(request.seats, m)}
               </AppText>
             </View>
-            <Section from={ride.pickup} to={ride.dropoff} />
+            <RouteLine from={nameOf(ride.pickup, language)} to={nameOf(ride.dropoff, language)} times={[formatTime(ride.pickup.at, i18n), formatTime(ride.dropoff.at, i18n)]} />
           </>
         ) : (
           <Loading />
@@ -109,24 +110,29 @@ function Confirm({ request, ride, seen, pending, searchId, userId }: Pick<Bookin
       {condition && !asking ? <Notice tone="warning" title={condition.title} body={`${condition.body} ${m.riding.conditionNoCharge}`} /> : null}
 
       <Card style={styles.card}>
-        <Overline>{m.trips.payment}</Overline>
-        <View style={styles.row} accessible>
-          <Icon name="cash" size={24} color={colors.success} />
+        <AppText variant="subhead" accessibilityRole="header">
+          {m.riding.payHow}
+        </AppText>
+        <View style={styles.pay} accessible accessibilityRole="radio" accessibilityState={{ selected: true }}>
+          <View style={styles.cash}>
+            <Icon name="cash" size={20} color={colors.white} />
+          </View>
           <View style={styles.flex}>
-            <AppText variant="bodyStrong">{m.riding.cash}</AppText>
-            <AppText variant="caption" color={colors.gray}>
-              {m.trips.cashHelp}
+            <AppText variant="labelStrong">{m.riding.cash}</AppText>
+            <AppText variant="small" color={colors.gray}>
+              {m.riding.payOnBoard}
             </AppText>
           </View>
+          <Radio on />
         </View>
       </Card>
 
       {quote ? (
-        <Card style={styles.card}>
+        <Card style={styles.fare}>
           <View style={styles.row}>
-            <View style={styles.flex}>
-              <Overline>{m.riding.farePerSeat}</Overline>
-            </View>
+            <AppText variant="subhead" accessibilityRole="header" style={styles.flex}>
+              {request.seats > 1 ? m.riding.farePerSeat : m.riding.fare}
+            </AppText>
             {!unanswered && left !== null ? <StatusPill tone={left < 60 ? 'amber' : 'teal'} label={interpolate(m.riding.heldFor, { time: formatCountdown(left) })} /> : null}
           </View>
           {quote.lines.map((line) => (
@@ -138,18 +144,20 @@ function Confirm({ request, ride, seen, pending, searchId, userId }: Pick<Bookin
           ) : null}
           {quote.tax.amountMinor > 0 ? <KeyValue label={m.riding.tax} value={money(quote.tax)} /> : null}
           <Divider />
-          <KeyValue strong label={m.riding.youPay} value={money(quote.payable)} />
+          <KeyValue strong label={m.riding.total} value={money(quote.payable)} />
         </Card>
       ) : null}
 
-      {asking ? <JoinNote name={ride?.driver.firstName} /> : ride ? (
-        <Notice
-          body={[
+      {asking ? (
+        <Hint icon="hourglass">{`${interpolate(m.join.note, { name: ride?.driver.firstName ?? m.join.theDriver })} ${m.join.once}`}</Hint>
+      ) : ride ? (
+        <Hint icon="info">
+          {[
             freeUntilText(ride.pickup.at, ride.cancellationPolicy.freeUntilMinutes, now, m, i18n),
             ride.cancellationPolicy.cashFree ? m.riding.cashNoFee : interpolate(m.riding.feeAfter, { percent: ride.cancellationPolicy.feePercent }),
-            m.riding.beOnTime,
+            interpolate(m.riding.beOnTime, { minutes: ride.waitMinutes }),
           ].join(' ')}
-        />
+        </Hint>
       ) : null}
     </StepScreen>
   );
@@ -158,5 +166,8 @@ function Confirm({ request, ride, seen, pending, searchId, userId }: Pick<Bookin
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   card: { gap: spacing.md },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  fare: { gap: 10 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  pay: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  cash: { width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.success },
 });

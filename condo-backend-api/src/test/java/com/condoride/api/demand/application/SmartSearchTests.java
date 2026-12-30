@@ -256,6 +256,50 @@ class SmartSearchTests {
 	}
 
 	@Test
+	void thePassengerChoosesTheOrder() throws Exception {
+		Driver[] drivers = { driver(), driver(), driver() };
+		UUID first = demand.published(drivers[0], morning(1), 3);
+		UUID dearer = demand.publish(drivers[1], ride(drivers[1], demand.route, morning(1).plusSeconds(1200), 2)
+			.replace(demand.route.versionId().toString(), longer().toString()));
+		UUID last = demand.published(drivers[2], morning(1).plusSeconds(2400), 4);
+		rated(drivers[1], 4);
+		rated(drivers[2], 5);
+		Map<String, List<UUID>> orders = Map.of("BEST_MATCH", List.of(first, last, dearer), "EARLIEST",
+				List.of(first, dearer, last), "CHEAPEST", List.of(first, last, dearer), "TOP_RATED",
+				List.of(last, dearer, first), "MOST_SEATS", List.of(last, first, dearer));
+		List<String> best = ids(body(demand.smart(hana, criteria, null)));
+		for (var order : orders.entrySet()) {
+			String sort = "\"sort\":\"" + order.getKey() + "\"";
+			String found = body(demand.smart(hana, criteria, sort).andExpect(status().isOk())
+				.andExpect(jsonPath("$.rideCount").value(3)));
+			assertThat(ids(found)).as(order.getKey())
+				.isEqualTo(order.getKey().equals("BEST_MATCH") ? best : order.getValue().stream().map(UUID::toString).toList());
+			// Best is best, wherever it stands.
+			assertThat(reasons(found, UUID.fromString(best.getFirst()))).contains("BEST_MATCH");
+			assertThat(ids(body(demand.send(hana, post("/v1/rides/search"),
+					"{\"criteria\":" + criteria + ",\"tab\":\"SCHEDULED\"," + sort + "}"))))
+				.isEqualTo(ids(found));
+		}
+		demand.smart(hana, criteria, "\"sort\":\"NEAREST\"").andExpect(status().isBadRequest());
+
+		String most = "\"sort\":\"MOST_SEATS\",";
+		String page = body(demand.smart(hana, criteria, most + "\"limit\":1")
+			.andExpect(jsonPath("$.items[0].seatsTotal").value(4))
+			.andExpect(jsonPath("$.items[0].seatsAvailable").value(4))
+			.andExpect(jsonPath("$.items[0].waitMinutes").value(3))
+			.andExpect(jsonPath("$.items[0].driver.rating").value(5.0)));
+		demand.smart(hana, criteria, cursor(page, 1)).andExpect(status().isBadRequest());
+		// Its order stays; how many there are is counted again.
+		db.execute("UPDATE ride.ride_segments SET seats_reserved = 3 WHERE ride_id = ?", last);
+		db.execute("UPDATE ride.ride_segments SET seats_reserved = capacity_seats WHERE ride_id = ?", dearer);
+		demand.smart(hana, criteria, most + cursor(page, 1))
+			.andExpect(jsonPath("$.rideCount").value(2))
+			.andExpect(jsonPath("$.items[0].rideId").value(first.toString()))
+			.andExpect(jsonPath("$.nextCursor").doesNotExist());
+		assertThat(ids(body(again(hana, searchId(page), "")))).containsExactly(first.toString(), last.toString());
+	}
+
+	@Test
 	void aSearchCanBeRunAgain() throws Exception {
 		demand.published(driver(), morning(1), 3);
 		String first = body(demand.smart(hana, criteria, null));
@@ -303,13 +347,22 @@ class SmartSearchTests {
 			demand.published(driver(), morning(1).plusSeconds(i * 420), 3);
 		}
 		int six = queries.of(() -> demand.smart(hana, criteria, null).andExpect(jsonPath("$.items.length()").value(6)));
-		assertThat(six).isEqualTo(one).isLessThanOrEqualTo(32);
+		assertThat(six).isEqualTo(one).isLessThanOrEqualTo(33);
 	}
 
 	// ------------------------------------------------------------------------------------------------ helpers
 
 	private Driver driver() {
 		return demand.rides.driver();
+	}
+
+	/** As many times as it takes for passengers to see an average. */
+	private void rated(Driver driver, int stars) throws Exception {
+		UUID booking = demand.booked(demand.passenger(), demand.published(driver, morning(5), 3), 0, 4, 1);
+		for (int i = 0; i < 5; i++) {
+			db.execute("INSERT INTO safety.ratings (id, booking_id, rater_user_id, ratee_user_id, stars) VALUES (?, ?, ?, ?, ?)",
+					UUID.randomUUID(), booking, demand.passenger().id(), driver.id(), stars);
+		}
 	}
 
 	/** The same stops on a road twice as long. */

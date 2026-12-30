@@ -45,19 +45,28 @@ let schedules: Schedule[] = [];
 let answered = new Map<string, unknown>();
 let lostOne = false;
 let serial = 0;
+/** Kept while the app runs, as on the server. */
+let online = true;
 
 const uuid = () => `22222222-2222-4222-8222-${String(++serial).padStart(12, '0')}`;
 const etb = (amountMinor: number) => ({ amountMinor, currency: 'ETB' });
 
-type Place = [id: string, en: string, am: string];
+type Place = [id: string, en: string, am: string, lat: number, lng: number];
 const PLACES: Record<string, Place> = {
-  ayat: ['p-ayat', 'Ayat Gate 2', 'አያት በር 2'],
-  ayatSq: ['p-ayat-sq', 'Ayat Square', 'አያት አደባባይ'],
-  cmc: ['p-cmc', 'CMC', 'ሲኤምሲ'],
-  megenagna: ['p-megenagna', 'Megenagna', 'መገናኛ'],
-  meskel: ['p-meskel', 'Meskel Square', 'መስቀል አደባባይ'],
-  summit: ['p-summit', 'Summit', 'ሰሚት'],
-  bole: ['p-bole', 'Bole Medhanialem', 'ቦሌ መድኃኔዓለም'],
+  ayat: ['p-ayat', 'Ayat Gate 2', 'አያት በር 2', 9.0206, 38.8786],
+  ayatSq: ['p-ayat-sq', 'Ayat Square', 'አያት አደባባይ', 9.0214, 38.864],
+  cmc: ['p-cmc', 'CMC', 'ሲኤምሲ', 9.0218, 38.8412],
+  megenagna: ['p-megenagna', 'Megenagna', 'መገናኛ', 9.0199, 38.8019],
+  meskel: ['p-meskel', 'Meskel Square', 'መስቀል አደባባይ', 9.011, 38.7613],
+  summit: ['p-summit', 'Summit', 'ሰሚት', 8.9983, 38.8557],
+  bole: ['p-bole', 'Bole Medhanialem', 'ቦሌ መድኃኔዓለም', 8.9958, 38.787],
+};
+
+/** Along the roads, simplified. */
+const LINES: Record<string, number[][]> = {
+  'r-12': [[38.8786,9.0206],[38.8793,9.0206],[38.8793,9.0216],[38.864,9.0214],[38.8596,9.0207],[38.8534,9.021],[38.8522,9.0216],[38.8512,9.0211],[38.8412,9.0218],[38.8312,9.0219],[38.8264,9.0203],[38.8267,9.0259],[38.8182,9.024],[38.8134,9.0214],[38.8102,9.0215],[38.8079,9.0206],[38.8019,9.0199],[38.7896,9.0215],[38.7811,9.0236],[38.7765,9.0236],[38.7707,9.0202],[38.7693,9.0104],[38.7592,9.0116],[38.7613,9.011]],
+  'r-12b': [[38.7613,9.011],[38.7729,9.0101],[38.7813,9.0142],[38.8017,9.0192],[38.8019,9.0199],[38.8083,9.0204],[38.8224,9.0188],[38.8308,9.0217],[38.8412,9.0218],[38.851,9.0208],[38.8523,9.0202],[38.8535,9.0207],[38.864,9.0214],[38.8758,9.0208],[38.8792,9.0213],[38.8786,9.0206]],
+  'r-07': [[38.8557,8.9983],[38.856,9.0011],[38.8588,9.0022],[38.8602,9.003],[38.86,9.0033],[38.8575,9.0019],[38.8554,9.0014],[38.8448,9.0022],[38.8408,9.0017],[38.8379,9.0005],[38.8335,8.9976],[38.8313,8.9949],[38.8298,8.9911],[38.8165,9.004],[38.8142,9.0036],[38.8122,9.004],[38.8122,9.0126],[38.8032,9.017],[38.8019,9.0189],[38.8019,9.0199],[38.7988,9.0207],[38.7948,9.0211],[38.7954,9.0145],[38.7971,9.0117],[38.7937,9.0051],[38.7893,9.0056],[38.7892,9.004],[38.787,8.9984],[38.7881,8.9963],[38.787,8.9958]],
 };
 
 function route(id: string, code: string, stops: [keyof typeof PLACES, number][], reverseRouteId?: string, extra: Partial<Route> = {}): Route {
@@ -72,6 +81,7 @@ function route(id: string, code: string, stops: [keyof typeof PLACES, number][],
     stopCount: stops.length,
     reverseRouteId,
     serviceWindows: [],
+    geometry: { type: 'LineString', coordinates: LINES[id] },
     currentVersion: {
       id: `${id}-v1`,
       version: 1,
@@ -87,7 +97,7 @@ function route(id: string, code: string, stops: [keyof typeof PLACES, number][],
       typicalOffsetS: minutes * 60,
       pickupAllowed: i < stops.length - 1,
       dropoffAllowed: i > 0,
-      place: { nameEn: PLACES[key][1], nameAm: PLACES[key][2], type: i === 0 ? 'HUB' : 'STOP', location: { lat: 9.02, lng: 38.8 } },
+      place: { nameEn: PLACES[key][1], nameAm: PLACES[key][2], type: i === 0 ? 'HUB' : 'STOP', location: { lat: PLACES[key][3], lng: PLACES[key][4] } },
     })),
     ...extra,
   } as Route;
@@ -290,7 +300,7 @@ export async function answerTrips(request: Request): Promise<Response | null> {
   const { pathname, searchParams } = new URL(request.url);
   const body = <T>() => request.clone().json() as Promise<T>;
   const [, resource, id, action] = /^\/v1\/driver\/(rides|recurring-schedules)(?:\/([^/]+))?(?:\/(cancel))?$/.exec(pathname) ?? [];
-  if (!resource && pathname !== '/v1/routes' && pathname !== '/v1/driver/earnings/estimate' && pathname !== '/v1/driver/demand') return null;
+  if (!resource && pathname !== '/v1/routes' && pathname !== '/v1/driver/earnings/estimate' && pathname !== '/v1/driver/demand' && pathname !== '/v1/driver/availability') return null;
   // Long enough to see the waiting states.
   await new Promise((resolve) => setTimeout(resolve, 400));
   if (scenario === 'down') throw new TypeError('Network request failed');
@@ -299,6 +309,14 @@ export async function answerTrips(request: Request): Promise<Response | null> {
   if (pathname === '/v1/driver/earnings/estimate') {
     if (scenario === 'nofare') return problem(409, 'FARE_NOT_AVAILABLE');
     return json(estimate(await body<RideDraft>()));
+  }
+
+  if (pathname === '/v1/driver/availability') {
+    if (request.method === 'PUT') {
+      if (scenario === 'offline') throw new TypeError('Network request failed');
+      online = (await body<{ online: boolean }>()).online;
+    }
+    return json({ online });
   }
 
   if (pathname === '/v1/driver/demand') return json(scenario === 'busy' || scenario === 'none' ? [demand()] : []);

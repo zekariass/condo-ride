@@ -1,7 +1,7 @@
 import type { ManifestPassenger, RunEventDetail, RunRide } from '@/api/run-types';
 
 import type { Snapshot, StoredAction } from '../store';
-import { gettingOffAt, gettingOnAt, missingAt, noShowFrom, openPassengers, problemsOf, runView } from '../view';
+import { gettingOffAt, gettingOnAt, missingAt, noShowFrom, openAt, openPassengers, problemsOf, runView } from '../view';
 import { at, RIDE, rider, snapshot } from './support';
 
 let serial = 0;
@@ -96,4 +96,21 @@ it('puts the refusals of one rider together, with the first cause', () => {
     board('b', 4),
   ]);
   expect(problems.map((p) => [p.cause.code, p.ids.length])).toEqual([['INVALID_STATE', 1], ['CODE_INVALID', 2]]);
+});
+
+it('shows the seats that are free from the next stop to the end', () => {
+  const stop = (seq: number, departedAt?: string) => ({ ...viewOf([], []).stops[0], seq, pickup: seq < 4, departedAt });
+  const open = (taken: number[], departed = 0, enRouteBookingEnabled = true) => {
+    const { ride } = viewOf([], []);
+    const segments = taken.map((seatsReserved, i) => ({ seq: i + 1, startSeq: i + 1, endSeq: i + 2, capacitySeats: 4, seatsReserved }));
+    return openAt({ ride: { ...ride, segments, enRouteBookingEnabled }, stops: [1, 2, 3, 4].map((seq) => stop(seq, seq <= departed ? at(0) : undefined)) });
+  };
+  expect(open([2, 3, 3])).toEqual({ seq: 1, seats: 1 });
+  // Full at first: from the third stop.
+  expect(open([4, 4, 2])).toEqual({ seq: 3, seats: 2 });
+  // Full later: at least for the first part.
+  expect(open([1, 4, 4])).toEqual({ seq: 1, seats: 3 });
+  expect(open([1, 4, 4], 1)).toBeNull();
+  expect(open([4, 4, 4])).toBeNull();
+  expect(open([0, 0, 0], 0, false)).toBeNull();
 });

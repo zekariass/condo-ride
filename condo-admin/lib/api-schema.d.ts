@@ -2525,6 +2525,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/driver/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether passengers may ask to join my rides on their way */
+        get: operations["getMyAvailability"];
+        /** Go online or offline; offline, only new requests to join on the way stop */
+        put: operations["setMyAvailability"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/driver/bookings/{id}/accept": {
         parameters: {
             query?: never;
@@ -4582,6 +4600,10 @@ export interface components {
         DriverApplicationRequest: {
             operatorType: string;
         };
+        DriverAvailability: {
+            /** @description Passengers may ask to join my rides on their way; published rides can be booked either way */
+            online: boolean;
+        };
         DriverAward: {
             amount?: components["schemas"]["Money"] | null;
             /** Format: date-time */
@@ -6486,12 +6508,16 @@ export interface components {
             route: components["schemas"]["RideResultRoute"];
             /** Format: int32 */
             seatsAvailable: number;
+            /** Format: int32 */
+            seatsTotal: number;
             /** @enum {string} */
             status: "DRAFT" | "PUBLISHED" | "READY_TO_DEPART" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | "NOT_OPERATED";
             stops: components["schemas"]["PassengerRideStop"][];
             tabs: components["schemas"]["RideSearchTab"][];
             total: components["schemas"]["Money"];
             vehicle: components["schemas"]["RideResultVehicle"];
+            /** Format: int32 */
+            waitMinutes: number;
         };
         RideDraft: {
             /** Format: date-time */
@@ -6631,6 +6657,7 @@ export interface components {
             farePerSeat: components["schemas"]["Money"];
             paymentMethods: ("CASH" | "GATEWAY")[];
             pickup: components["schemas"]["RideResultStop"];
+            position?: components["schemas"]["LatLng"] | null;
             reasons: string[];
             /** Format: uuid */
             rideId: string;
@@ -6639,10 +6666,14 @@ export interface components {
             score?: number | null;
             /** Format: int32 */
             seatsAvailable: number;
+            /** Format: int32 */
+            seatsTotal: number;
             tabs: components["schemas"]["RideSearchTab"][];
             total: components["schemas"]["Money"];
             tradeOffs?: string[] | null;
             vehicle: components["schemas"]["RideResultVehicle"];
+            /** Format: int32 */
+            waitMinutes: number;
         };
         RideResultDriver: {
             firstName: string;
@@ -6720,21 +6751,27 @@ export interface components {
             emptyState?: components["schemas"]["RideSearchEmptyState"] | null;
             items: components["schemas"]["RideResult"][];
             nextCursor?: string | null;
+            /** Format: int32 */
+            rideCount: number;
             /** Format: uuid */
             searchId: string;
         };
         RideSearchRequest: {
             criteria: components["schemas"]["RideSearchCriteria"];
-            /** @description nextCursor of the previous page; send the same criteria and tab with it */
+            /** @description nextCursor of the previous page; send the same criteria, tab and sort with it */
             cursor?: string | null;
             /**
              * Format: int32
              * @description Default 20
              */
             limit?: number | null;
+            /** @description Default BEST_MATCH; rides that are equal in it stay in that order */
+            sort?: components["schemas"]["RideSearchSort"] | null;
             /** @description Absent: every ride that fits */
             tab?: components["schemas"]["RideSearchTab"] | null;
         };
+        /** @enum {string} */
+        RideSearchSort: "BEST_MATCH" | "EARLIEST" | "CHEAPEST" | "TOP_RATED" | "MOST_SEATS";
         RideSearchSpot: {
             /** Format: uuid */
             placeId?: string | null;
@@ -6814,13 +6851,20 @@ export interface components {
             departureAt: string;
             /** @enum {string} */
             departureCommitment: "GUARANTEED" | "CONDITIONAL";
-            farePerSeatFullRoute: components["schemas"]["Money"];
+            driver: components["schemas"]["RideResultDriver"];
+            dropoff: components["schemas"]["RideResultStop"];
+            enRoute?: components["schemas"]["BookingEnRoute"] | null;
+            farePerSeat: components["schemas"]["Money"];
             onTheWay: boolean;
+            pickup: components["schemas"]["RideResultStop"];
+            position?: components["schemas"]["LatLng"] | null;
             /** Format: uuid */
             rideId: string;
             /** Format: int32 */
             seatsAvailable: number;
-            vehicleCategoryCode: string;
+            /** Format: int32 */
+            seatsTotal: number;
+            vehicle: components["schemas"]["RideResultVehicle"];
         };
         RouteDetail: {
             code: string;
@@ -7172,13 +7216,15 @@ export interface components {
         };
         SmartSearchRequest: {
             criteria: components["schemas"]["RideSearchCriteria"];
-            /** @description nextCursor of the previous page; send the same criteria with it */
+            /** @description nextCursor of the previous page; send the same criteria and sort with it */
             cursor?: string | null;
             /**
              * Format: int32
              * @description Default 20
              */
             limit?: number | null;
+            /** @description Default BEST_MATCH; rides that are equal in it stay in that order */
+            sort?: components["schemas"]["RideSearchSort"] | null;
         };
         Sos: {
             closed: boolean;
@@ -11567,6 +11613,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DriverProfile"];
+                };
+            };
+        };
+    };
+    getMyAvailability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverAvailability"];
+                };
+            };
+        };
+    };
+    setMyAvailability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DriverAvailability"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverAvailability"];
                 };
             };
         };

@@ -1,6 +1,6 @@
 /** What the passenger is looking for, and the request it becomes (product requirements §10.3). */
 import type { SearchEmptyAction } from '@/api/alert-types';
-import type { Place, SearchCriteria, SearchTab, WindowSemantics } from '@/api/booking-types';
+import type { Place, SearchCriteria, SearchSort, SearchTab, WindowSemantics } from '@/api/booking-types';
 import { addDays, addisInstant } from '@/lib/addis-time';
 import { isoDateInAddis } from '@/lib/format';
 
@@ -20,6 +20,8 @@ export interface RideSearch {
   /** Days looked at from `date` on, when there is no time. */
   days: number;
   walkMeters: number;
+  /** The seat is wanted every weekday: the ride chosen is repeated instead of booked once. */
+  weekdays?: boolean;
 }
 
 export const MAX_SEATS = 12;
@@ -36,6 +38,9 @@ const AROUND: Record<WindowSemantics, [number, number]> = {
 
 /** Shown as tabs. AVAILABLE_SEATS is not: every result has the seats asked for. */
 export const TABS: readonly SearchTab[] = ['ON_THE_WAY', 'DEPARTING_SOON', 'SCHEDULED', 'NEW'];
+
+/** In the order of Figma P05; the first is what everybody sees at first. */
+export const SORTS: readonly SearchSort[] = ['EARLIEST', 'CHEAPEST', 'TOP_RATED', 'MOST_SEATS', 'BEST_MATCH'];
 
 export function newSearch(now: Date): RideSearch {
   return { from: null, to: null, date: isoDateInAddis(now), time: null, semantics: 'LEAVE_AFTER', seats: 1, days: 1, walkMeters: WALK_STEPS[0] };

@@ -1,31 +1,54 @@
 /** On a ride: share it, call for help, and see that a call for help is on (Figma 18:438, P17). */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 
 import type { Booking } from '@/api/booking-types';
-import { AppText, Card, Icon, ListRow, type IconName } from '@/components/ui';
+import { MapButton } from '@/components/riding/home-parts';
+import { ActionTile, Tiles } from '@/components/riding/sheet-parts';
+import { AppText, Card, Icon, ListRow } from '@/components/ui';
 import { interpolate, useI18n } from '@/i18n/i18n';
 import { formatTime } from '@/lib/format';
 import { useSos } from '@/safety/keeper';
-import { colors, radius, spacing, touchTarget } from '@/theme/tokens';
+import { colors, radius, shadow, spacing } from '@/theme/tokens';
 import { useDevParams } from '@/trips/dev-params';
 
 import { ShareSheet } from './share-sheet';
 
 const openEmergency = (router: ReturnType<typeof useRouter>, rideId: string) => router.push({ pathname: '/safety/emergency', params: { ride: rideId } });
 
-/** For the passenger: from the booking until they have got off. */
-export function SafetyTiles({ booking }: { booking: Booking }) {
+/** On the map of a ride (Figma 18:233). */
+export function SafetyButton({ rideId }: { rideId: string }) {
+  const { m } = useI18n();
+  const router = useRouter();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={m.safety.safety} onPress={() => openEmergency(router, rideId)} style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
+      <Icon name="shield" size={18} color={colors.danger} />
+      <AppText variant="labelStrong" color={colors.danger}>
+        {m.safety.safety}
+      </AppText>
+    </Pressable>
+  );
+}
+
+/** The same for the driver, who has no room for the word (Figma 24:132). */
+export function EmergencyButton({ rideId }: { rideId: string }) {
+  const { m } = useI18n();
+  const router = useRouter();
+  return <MapButton icon="alert" label={m.safety.emergency} tone={colors.danger} onPress={() => openEmergency(router, rideId)} />;
+}
+
+/** For the passenger: from the booking until they have got off. `children`: what else can be done, between or instead of calling for help. */
+export function SafetyTiles({ booking, children }: { booking: Booking; children?: ReactNode }) {
   const { m } = useI18n();
   const router = useRouter();
   const [sharing, setSharing] = useState(useDevParams().open === 'share');
   return (
     <>
-      <View style={styles.tiles}>
-        <Tile icon="share" label={m.safety.shareTile} onPress={() => setSharing(true)} />
-        <Tile danger icon="alert" label={m.safety.emergency} onPress={() => openEmergency(router, booking.ride.id)} />
-      </View>
+      <Tiles>
+        <ActionTile icon="share" label={m.safety.shareTile} onPress={() => setSharing(true)} />
+        {children ?? <ActionTile danger icon="alert" label={m.safety.emergency} onPress={() => openEmergency(router, booking.ride.id)} />}
+      </Tiles>
       {sharing ? <ShareSheet bookingId={booking.id} onClose={() => setSharing(false)} /> : null}
     </>
   );
@@ -35,21 +58,9 @@ export function EmergencyTile({ rideId }: { rideId: string }) {
   const { m } = useI18n();
   const router = useRouter();
   return (
-    <View style={styles.tiles}>
-      <Tile danger icon="alert" label={m.safety.emergency} onPress={() => openEmergency(router, rideId)} />
-    </View>
-  );
-}
-
-function Tile({ icon, label, danger, onPress }: { icon: IconName; label: string; danger?: boolean; onPress: () => void }) {
-  const color = danger ? colors.danger : colors.dark;
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [styles.tile, danger && styles.tileDanger, pressed && styles.pressed]}>
-      <Icon name={icon} size={20} color={color} />
-      <AppText variant="captionStrong" color={color} align="center">
-        {label}
-      </AppText>
-    </Pressable>
+    <Tiles>
+      <ActionTile danger icon="alert" label={m.safety.emergency} onPress={() => openEmergency(router, rideId)} />
+    </Tiles>
   );
 }
 
@@ -90,9 +101,7 @@ export function TrustedContactsRow() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  tiles: { flexDirection: 'row', gap: spacing.md },
-  tile: { flex: 1, minHeight: touchTarget + 16, alignItems: 'center', justifyContent: 'center', gap: spacing.xs, padding: spacing.sm, borderRadius: radius.md, backgroundColor: colors.white },
-  tileDanger: { backgroundColor: colors.dangerLight },
+  button: { height: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: spacing.lg, borderRadius: 22, backgroundColor: colors.white, ...shadow.float },
   pressed: { opacity: 0.7 },
   banner: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg, borderRadius: radius.md, backgroundColor: colors.danger },
   row: { padding: 0, overflow: 'hidden' },

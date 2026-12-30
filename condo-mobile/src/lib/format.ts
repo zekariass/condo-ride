@@ -73,17 +73,19 @@ const WEEKDAYS_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
  * Date of an instant in Addis Ababa, with weekday.
  * ethiopian (am): "ረቡዕ ታኅሣሥ 15 2019" · ethiopian (en): "Wed 15 Tahsas 2019" · gregorian (en): "Wed 24 Dec 2026"
  */
-export function formatDate(instant: Date | string, prefs: Pick<DisplayPrefs, 'calendar' | 'language'>): string {
+export function formatDate(instant: Date | string, prefs: Pick<DisplayPrefs, 'calendar' | 'language'>, withYear = true): string {
   const { date, weekday } = addisParts(toDate(instant));
   const am = prefs.language === 'am';
   const wd = am ? WEEKDAYS_AM[weekday] : WEEKDAYS_EN[weekday];
   if (prefs.calendar === 'ethiopian') {
     const eth = gregorianToEthiopian(date);
     const month = (am ? ETH_MONTHS_AM : ETH_MONTHS_EN)[eth.month - 1];
-    return am ? `${wd} ${month} ${eth.day} ${eth.year}` : `${wd} ${eth.day} ${month} ${eth.year}`;
+    const ethDay = am ? `${wd} ${month} ${eth.day}` : `${wd} ${eth.day} ${month}`;
+    return withYear ? `${ethDay} ${eth.year}` : ethDay;
   }
   const month = (am ? GREG_MONTHS_AM : GREG_MONTHS_EN)[date.month - 1];
-  return am ? `${wd} ${month} ${date.day} ${date.year}` : `${wd} ${date.day} ${month} ${date.year}`;
+  const day = am ? `${wd} ${month} ${date.day}` : `${wd} ${date.day} ${month}`;
+  return withYear ? `${day} ${date.year}` : day;
 }
 
 const WEEKDAY_LETTERS_AM = ['እ', 'ሰ', 'ማ', 'ረ', 'ሐ', 'ዓ', 'ቅ'];

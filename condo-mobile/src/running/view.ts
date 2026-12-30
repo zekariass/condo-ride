@@ -191,6 +191,18 @@ export function gettingOffAt(view: RunView, seq: number): ManifestPassenger[] {
 export const owesCash = (p: ManifestPassenger) =>
   p.paymentMethod === 'CASH' && p.cashCollectionStatus === 'PENDING' && (p.status === 'BOARDED' || p.status === 'COMPLETED');
 
+/**
+ * Where somebody could still get on: the next stop after which a seat is free. Counted are the seats free from there to
+ * the end, as on Today; more may be free for a part of the way.
+ */
+export function openAt({ ride, stops }: Pick<RunView, 'ride' | 'stops'>): { seq: number; seats: number } | null {
+  if (!ride.enRouteBookingEnabled) return null;
+  const free = (from: number) => ride.segments.filter(({ startSeq }) => startSeq >= from).map((s) => s.capacitySeats - s.seatsReserved);
+  const stop = stops.find(({ seq, pickup, departedAt }) => pickup && !departedAt && (free(seq)[0] ?? 0) > 0);
+  if (!stop) return null;
+  return { seq: stop.seq, seats: Math.min(...free(stop.seq)) || free(stop.seq)[0] };
+}
+
 /** What still keeps the trip from being completed. Riders on board whose cash is recorded are closed by completing. */
 export function openPassengers(view: RunView): ManifestPassenger[] {
   return view.passengers.filter((p) => p.status === 'CONFIRMED' || owesCash(p));

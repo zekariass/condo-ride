@@ -14,6 +14,7 @@ import com.condoride.jooq.identity.tables.Users.UsersPath;
 import com.condoride.jooq.reward.tables.DriverAwards.DriverAwardsPath;
 import com.condoride.jooq.reward.tables.Progress.ProgressPath;
 import com.condoride.jooq.reward.tables.QualifyingRides.QualifyingRidesPath;
+import com.condoride.jooq.ride.tables.DriverJoinPauses.DriverJoinPausesPath;
 import com.condoride.jooq.ride.tables.RecurringSchedules.RecurringSchedulesPath;
 import com.condoride.jooq.ride.tables.Rides.RidesPath;
 import com.condoride.jooq.settlement.tables.CashLimits.CashLimitsPath;
@@ -312,6 +313,19 @@ public class DriverProfiles extends TableImpl<DriverProfilesRecord> {
             _qualifyingRides = new QualifyingRidesPath(this, null, com.condoride.jooq.reward.Keys.QUALIFYING_RIDES__QUALIFYING_RIDES_DRIVER_FKEY.getInverseKey());
 
         return _qualifyingRides;
+    }
+
+    private transient DriverJoinPausesPath _driverJoinPauses;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>ride.driver_join_pauses</code> table
+     */
+    public DriverJoinPausesPath driverJoinPauses() {
+        if (_driverJoinPauses == null)
+            _driverJoinPauses = new DriverJoinPausesPath(this, null, com.condoride.jooq.ride.Keys.DRIVER_JOIN_PAUSES__DRIVER_JOIN_PAUSES_DRIVER_FKEY.getInverseKey());
+
+        return _driverJoinPauses;
     }
 
     private transient RecurringSchedulesPath _recurringSchedules;

@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import { useUpcomingRides } from '@/api/rides';
 import { runKeys } from '@/api/runs';
+import type { Spot } from '@/map/geo';
 
 import { serverNow } from './clock';
 import { fetchRun, locationSharer, runningRide, runQueue, runStore } from './runs';
@@ -49,6 +50,26 @@ export function useRun(rideId: string) {
   const query = useRunQuery(rideId, RUNNING_POLL_MS);
   const view = useMemo(() => runView(local), [local]);
   return { view, actions: local.actions, completion: local.completion, query };
+}
+
+/** Who is on a trip that is still ahead; also for the lists, where the trip has not been opened. */
+export function useRiders(rideId: string) {
+  const local = useLocalRun(rideId);
+  useRunQuery(rideId, WAITING_POLL_MS);
+  return useMemo(() => runView(local), [local]);
+}
+
+/** Where the phone is, while it shares that; looked at every other second. */
+export function usePosition(): Spot | null {
+  const [at, setAt] = useState<Spot | null>(() => locationSharer.recent() ?? null);
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const next = locationSharer.recent() ?? null;
+      setAt((old) => (old && next && old.lat === next.lat && old.lng === next.lng ? old : next));
+    }, 2000);
+    return () => clearInterval(timer);
+  }, []);
+  return at;
 }
 
 /** Mounted once for a signed-in driver: keeps the running trip fresh, its position shared and the queue moving. */

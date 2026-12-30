@@ -45,7 +45,11 @@ public interface Rides {
 	 */
 	void release(UUID rideId, int fromStopSeq, int toStopSeq, int seats);
 
-	/** @param minimumJourneyRevenue and {@code conditionalDeadlineAt}, {@code minimumPassengers}: CONDITIONAL only */
+	/**
+	 * @param enRouteBookingEnabled whether passengers may ask to join on the way now: allowed for this ride, and its
+	 * driver is online
+	 * @param minimumJourneyRevenue and {@code conditionalDeadlineAt}, {@code minimumPassengers}: CONDITIONAL only
+	 */
 	record Ride(UUID id, UUID driverId, UUID vehicleId, String vehicleCategoryCode, UUID routeVersionId,
 			String directionType, RideStatus status, Instant departureAt, Instant arrivalAt, Instant bookingCutoffAt,
 			int seatsTotal, boolean cashAllowed, boolean digitalAllowed, boolean enRouteBookingEnabled,

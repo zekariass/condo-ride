@@ -2,8 +2,9 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 
 import { api, unwrap } from './client';
+import { optimistically } from './optimistic';
 import { queryClient } from './queries';
-import type { DriverRide, NewRide, NewSchedule, RideDraft, SchedulePatch } from './ride-types';
+import type { DriverAvailability, DriverRide, NewRide, NewSchedule, RideDraft, SchedulePatch } from './ride-types';
 
 const PAGE = 50;
 const MAX_PAGES = 10;
@@ -41,6 +42,9 @@ export const rideApi = {
   /** Peak hours that lack seats and at which the driver is free, the best one first. */
   demand: () => unwrap(api.GET('/v1/driver/demand')),
 
+  availability: () => unwrap(api.GET('/v1/driver/availability')),
+  setAvailability: (online: boolean) => unwrap(api.PUT('/v1/driver/availability', { body: { online } })),
+
   schedules: () => unwrap(api.GET('/v1/driver/recurring-schedules')),
   schedule: (id: string) => unwrap(api.GET('/v1/driver/recurring-schedules/{id}', { params: { path: { id } } })),
   createSchedule: (body: NewSchedule, key: string) =>
@@ -58,6 +62,7 @@ export const rideKeys = {
   /** With the trips: a new one at that time answers it. */
   demand: ['driver', 'rides', 'demand'] as const,
   ride: (id: string) => ['driver', 'rides', 'one', id] as const,
+  availability: ['driver', 'availability'] as const,
   schedules: ['driver', 'schedules'] as const,
   scheduleList: ['driver', 'schedules', 'list'] as const,
   schedule: (id: string) => ['driver', 'schedules', 'one', id] as const,
@@ -76,6 +81,22 @@ export function useUpcomingRides() {
 
 export function useDemand() {
   return useQuery({ queryKey: rideKeys.demand, queryFn: rideApi.demand, staleTime: STALE });
+}
+
+export function useAvailability() {
+  return useQuery({ queryKey: rideKeys.availability, queryFn: rideApi.availability, staleTime: STALE });
+}
+
+/** Whether new riders can ask to join on the way. Until the server said otherwise they can. */
+export const useOnline = () => useAvailability().data?.online ?? true;
+
+export async function goOnline(online: boolean): Promise<void> {
+  const answer = await optimistically<DriverAvailability, DriverAvailability>(queryClient, rideKeys.availability, {
+    change: () => ({ online }),
+    undo: () => ({ online: !online }),
+    send: () => rideApi.setAvailability(online),
+  });
+  queryClient.setQueryData(rideKeys.availability, answer);
 }
 
 export function usePastRides(enabled: boolean) {

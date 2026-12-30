@@ -467,8 +467,8 @@ class RideDiscoveryTests {
 		}
 		int ten = queries.of(() -> ids(search(between(0, 4, 1)), 10));
 		int tenDepartures = queries.of(() -> timeline("").andExpect(jsonPath("$.length()").value(10)));
-		assertThat(ten).isEqualTo(one).isLessThanOrEqualTo(32);
-		assertThat(tenDepartures).isEqualTo(oneDeparture).isLessThanOrEqualTo(21);
+		assertThat(ten).isEqualTo(one).isLessThanOrEqualTo(33);
+		assertThat(tenDepartures).isEqualTo(oneDeparture).isLessThanOrEqualTo(23);
 	}
 
 	@Test
@@ -481,8 +481,8 @@ class RideDiscoveryTests {
 		}
 		int six = queries.of(() -> ids(search(between(1, 4, 1)), 6));
 		int sixDepartures = queries.of(() -> timeline("").andExpect(jsonPath("$.length()").value(6)));
-		assertThat(six).isEqualTo(one).isLessThanOrEqualTo(52);
-		assertThat(sixDepartures).isEqualTo(oneDeparture).isLessThanOrEqualTo(50);
+		assertThat(six).isEqualTo(one).isLessThanOrEqualTo(54);
+		assertThat(sixDepartures).isEqualTo(oneDeparture).isLessThanOrEqualTo(53);
 	}
 
 	/** Started 5 minutes ago, 10 minutes away from stop 1, as the ride module stores it. */
@@ -668,9 +668,18 @@ class RideDiscoveryTests {
 		timeline("").andExpect(status().isOk())
 			.andExpect(jsonPath("$.length()").value(1))
 			.andExpect(jsonPath("$[0].rideId").value(tomorrow.toString()))
-			.andExpect(jsonPath("$[0].vehicleCategoryCode").value("CAR"))
+			.andExpect(jsonPath("$[0].vehicle.categoryCode").value("CAR"))
+			.andExpect(jsonPath("$[0].vehicle.plateMasked").value(org.hamcrest.Matchers.containsString("••••")))
+			.andExpect(jsonPath("$[0].driver.firstName").isNotEmpty())
+			.andExpect(jsonPath("$[0].driver.rating").doesNotExist())
+			.andExpect(jsonPath("$[0].pickup.placeId").value(route.places().getFirst().toString()))
+			.andExpect(jsonPath("$[0].dropoff.placeId").value(route.places().getLast().toString()))
+			.andExpect(jsonPath("$[0].seatsTotal").value(3))
 			.andExpect(jsonPath("$[0].seatsAvailable").value(3))
-			.andExpect(jsonPath("$[0].farePerSeatFullRoute.currency").value("ETB"));
+			.andExpect(jsonPath("$[0].farePerSeat.currency").value("ETB"))
+			.andExpect(jsonPath("$[0].onTheWay").value(false))
+			.andExpect(jsonPath("$[0].enRoute").doesNotExist())
+			.andExpect(jsonPath("$[0].position").doesNotExist());
 		timeline("?days=3").andExpect(jsonPath("$[*].rideId",
 				org.hamcrest.Matchers.contains(tomorrow.toString(), next.toString())));
 		timeline("?days=1&from=" + today().plusDays(2)).andExpect(jsonPath("$[*].rideId",
@@ -687,6 +696,22 @@ class RideDiscoveryTests {
 
 		db.execute("UPDATE geo.routes SET status = 'PAUSED' WHERE id = ?", route.id());
 		timeline("").andExpect(status().isNotFound());
+	}
+
+	@Test
+	void theTimelineGoesFromTheFirstPickupToTheLastDropoffOfTheRide() throws Exception {
+		UUID id = published(driver, morning(1), 3);
+		String serves = "UPDATE ride.ride_service_locations SET is_initial_collection = false, pickup_enabled = ?, "
+				+ "dropoff_enabled = ? WHERE ride_id = ? AND place_id = ?";
+		db.execute(serves, false, true, id, route.places().getFirst());
+		db.execute(serves, true, false, id, route.places().getLast());
+		String card = body(timeline("").andExpect(jsonPath("$[0].pickup.placeId").value(route.places().get(1).toString()))
+			.andExpect(jsonPath("$[0].dropoff.placeId").value(route.places().get(3).toString())));
+		// The ride's own screen opens on the same section and fare.
+		mvc.perform(get("/v1/rides/" + id).header(HttpHeaders.AUTHORIZATION, bearer))
+			.andExpect(jsonPath("$.pickup.at").value(JsonPath.<String>read(card, "$[0].pickup.at")))
+			.andExpect(jsonPath("$.farePerSeat.amountMinor")
+				.value(JsonPath.<Integer>read(card, "$[0].farePerSeat.amountMinor")));
 	}
 
 	@Test

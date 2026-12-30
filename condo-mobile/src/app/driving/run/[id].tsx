@@ -6,18 +6,22 @@ import { useLocalSearchParams } from 'expo-router';
 import { ApiError } from '@/api/client';
 import type { StoredAction } from '@/running/store';
 import { Loading, Notice } from '@/components/driver/parts';
-import { StepScreen } from '@/components/driver/step-screen';
+import { StepScreen, useLeave } from '@/components/driver/step-screen';
+import { MapScreen } from '@/components/map/map-screen';
+import { MapButton } from '@/components/riding/home-parts';
 import { AtStop } from '@/components/running/at-stop';
-import { Driving, NextStop } from '@/components/running/driving';
+import { Accepted, AllStops, NextStop, Waiting, WayThere } from '@/components/running/driving';
 import { JoinRequestPanel, useRequests, type Decided } from '@/components/running/join-request';
+import { useKeep } from '@/components/running/keep';
 import { ManifestList } from '@/components/running/manifest';
-import { LocationNotice, Problems, SyncNotice, useKeep } from '@/components/running/parts';
+import { LocationNotice, Problems, SyncNotice } from '@/components/running/parts';
+import { useRunMap } from '@/components/running/run-map';
 import { Summary } from '@/components/running/summary';
-import { EmergencyTile, SosBanner } from '@/components/safety/parts';
+import { EmergencyButton, EmergencyTile, SosBanner } from '@/components/safety/parts';
 import { DriverSeats, LoadFailed, Sheet } from '@/components/trips/parts';
-import { AppText, Button, EmptyState } from '@/components/ui';
+import { AppText, Button, EmptyState, Icon } from '@/components/ui';
 import { interpolate, useI18n } from '@/i18n/i18n';
-import { formatMoney, formatTime } from '@/lib/format';
+import { formatTime, isoDateInAddis } from '@/lib/format';
 import { useRun, useTick } from '@/running/hooks';
 import { allowLocation, record, runQueue } from '@/running/runs';
 import { riderName } from '@/running/texts';
@@ -26,9 +30,13 @@ import { missingAt, openPassengers, type RunView } from '@/running/view';
 import { colors, spacing } from '@/theme/tokens';
 import { useDevParams } from '@/trips/dev-params';
 import { usePull } from '@/trips/hooks';
-import { nameOf } from '@/trips/texts';
+import { dayText, nameOf } from '@/trips/texts';
 
 const DECIDED_MS = 8_000;
+/** Where the sheet begins, as a part of the screen (Figma D05 555, D06 362 of 844). */
+const DRIVING_TOP = 0.62;
+const STOP_TOP = 0.43;
+const REQUEST_TOP = 0.2;
 
 /** D04, D05, D05a, D06 and the summary: one screen that follows the trip from the first look at the riders to the end. */
 export default function RunScreen() {
@@ -77,6 +85,7 @@ function Run({ view, actions, refreshControl }: {
   const keep = useKeep();
   const now = useTick();
   const { ride, phase, current, next } = view;
+  const leave = useLeave();
   const [showList, setShowList] = useState(dev.open === 'list');
   const [ending, setEnding] = useState(dev.open === 'complete');
   const [decided, setDecided] = useState<Decided | null>(null);
@@ -93,7 +102,6 @@ function Run({ view, actions, refreshControl }: {
   const request = requests.find((item) => item.bookingId === shownId) ?? requests[0];
   if ((request?.bookingId ?? null) !== shownId) setShownId(request?.bookingId ?? null);
 
-  const running = view.status === 'READY_TO_DEPART' || view.status === 'IN_PROGRESS';
   const stillOn = view.passengers.filter((p) => p.status === 'BOARDED');
   const complete = () =>
     keep(() => {
@@ -106,7 +114,7 @@ function Run({ view, actions, refreshControl }: {
     if (phase === 'ahead') {
       const from = readyFrom(ride);
       return {
-        label: m.run.ready,
+        label: m.run.startTrip,
         not: now < from ? interpolate(m.run.readyFrom, { time: time(from) }) : null,
         onPress: () =>
           keep(() => {
@@ -146,27 +154,22 @@ function Run({ view, actions, refreshControl }: {
 
   // Everybody got off before the last stop, and nobody waits further on.
   const canEndHere = view.status === 'IN_PROGRESS' && phase === 'driving' && view.expected === 0 && openPassengers(view).length === 0;
-  const subtitle = interpolate(m.run.subtitle, { code: ride.route.code, time: `${formatTime(ride.departureAt, i18n)} · ${nameOf(ride.route, language)}` });
+  const subtitle = interpolate(m.run.subtitle, { code: ride.route.code, time: `${dayText(isoDateInAddis(ride.departureAt), new Date(now), m, i18n)} ${formatTime(ride.departureAt, i18n)} · ${nameOf(ride.route, language)}` });
 
-  const footer = request ? (
-    <JoinRequestPanel
-      key={request.bookingId}
-      view={view}
-      request={request}
-      more={requests.length - 1}
-      now={now}
-      onDecided={setDecided}
-    />
-  ) : main ? (
+  const stop = phase === 'driving' ? next : phase === 'atStop' ? current : undefined;
+  const { picture, metres } = useRunMap(view, stop);
+  const seats = (
+    <View style={styles.onBoard}>
+      <Icon name="people" size={16} color={colors.gray} />
+      <AppText variant="caption" color={colors.gray} style={styles.flex}>
+        {interpolate(m.run.onBoard, { count: view.onBoard, total: ride.seatsTotal })}
+      </AppText>
+      <DriverSeats booked={view.onBoard} total={ride.seatsTotal} />
+    </View>
+  );
+  const footer = main ? (
     <>
-      {phase === 'ahead' ? null : (
-        <View style={styles.onBoard}>
-          <AppText variant="caption" color={colors.gray} style={styles.flex}>
-            {interpolate(m.run.onBoard, { count: view.onBoard, total: ride.seatsTotal })}
-          </AppText>
-          <DriverSeats booked={view.onBoard} total={ride.seatsTotal} />
-        </View>
-      )}
+      {phase === 'driving' ? seats : null}
       {main.not ? (
         <AppText variant="caption" color={colors.amberDark}>
           {main.not}
@@ -177,24 +180,10 @@ function Run({ view, actions, refreshControl }: {
     </>
   ) : undefined;
 
-  return (
-    <StepScreen title={phase === 'ahead' ? m.run.manifest : phase === 'driving' ? m.trips.statusInProgress : m.trips.trip} subtitle={subtitle} footer={footer} refreshControl={refreshControl}>
-      {running ? <KeepAwake /> : null}
-      <SosBanner rideId={ride.id} />
-      <SyncNotice />
-      {phase === 'over' ? null : <Problems view={view} actions={actions} />}
-      {decided ? <DecidedNotice {...decided} /> : null}
-      {phase === 'over' ? <Over view={view} actions={actions} /> : null}
-      {phase === 'driving' && next ? view.status === 'READY_TO_DEPART' ? <NextStop view={view} stop={next} now={now} /> : <Driving view={view} stop={next} now={now} /> : null}
-      {phase === 'atStop' && current ? <AtStop view={view} stop={current} now={now} /> : null}
-      {phase === 'ahead' || (phase === 'driving' && view.status === 'READY_TO_DEPART') ? <ManifestList view={view} /> : null}
-      {phase === 'ahead' ? <Notice icon="location" body={m.run.readyNote} /> : null}
-      {running ? <LocationNotice rideId={ride.id} /> : null}
-      {view.status === 'IN_PROGRESS' || phase === 'atStop' ? <Button variant="ghost" icon="people" label={m.run.manifest} onPress={() => setShowList(true)} /> : null}
-      {running ? <EmergencyTile rideId={ride.id} /> : null}
-
+  const sheets = (
+    <>
       {showList ? (
-        <Sheet title={m.run.manifest} onClose={() => setShowList(false)} footer={<Button variant="soft" label={m.run.back} onPress={() => setShowList(false)} />}>
+        <Sheet gray title={m.run.manifest} onClose={() => setShowList(false)} footer={<Button variant="soft" label={m.run.back} onPress={() => setShowList(false)} />}>
           <ManifestList view={view} />
         </Sheet>
       ) : null}
@@ -213,22 +202,73 @@ function Run({ view, actions, refreshControl }: {
           </AppText>
         </Sheet>
       ) : null}
-    </StepScreen>
+    </>
   );
-}
 
-function DecidedNotice({ decision, request }: Decided) {
-  const { m, language } = useI18n();
-  if (decision === 'accepted') {
+  if (!stop) {
     return (
-      <Notice
-        tone="success"
-        title={interpolate(m.run.acceptedTitle, { amount: formatMoney(request.payable, language) })}
-        body={interpolate(m.run.acceptedBody, { name: riderName(request, m), stop: nameOf(request.pickup, language) })}
-      />
+      <StepScreen title={m.run.manifest} subtitle={subtitle} footer={footer} refreshControl={refreshControl}>
+        <SosBanner rideId={ride.id} />
+        <SyncNotice />
+        {phase === 'over' ? <Over view={view} actions={actions} /> : <Problems view={view} actions={actions} />}
+        {phase === 'ahead' ? (
+          <>
+            <ManifestList view={view} />
+            <Notice icon="location" body={m.run.readyNote} />
+          </>
+        ) : null}
+        {sheets}
+      </StepScreen>
     );
   }
-  return decision === 'gone' ? <Notice tone="warning" body={m.run.requestGone} /> : null;
+
+  const accepted = decided?.decision === 'accepted' ? <Accepted request={decided.request} /> : null;
+  return (
+    <>
+      <KeepAwake />
+      <MapScreen
+        picture={picture}
+        // A request is seen whole at once: its sheet is as high as it needs to be.
+        sheetTop={request ? REQUEST_TOP : phase === 'driving' ? DRIVING_TOP : STOP_TOP}
+        typed={phase === 'atStop'}
+        banner={
+          <View style={styles.over} pointerEvents="box-none">
+            {phase === 'driving' ? <WayThere stop={stop} metres={metres} /> : null}
+            {accepted}
+            <View style={styles.back} pointerEvents="box-none">
+              <MapButton icon="back" label={m.drive.back} onPress={leave} />
+            </View>
+          </View>
+        }
+        buttons={<EmergencyButton rideId={ride.id} />}
+        footer={request ? undefined : footer}>
+        <SosBanner rideId={ride.id} />
+        {request ? (
+          <JoinRequestPanel key={request.bookingId} view={view} request={request} more={requests.length - 1} now={now} onDecided={setDecided} />
+        ) : (
+          <>
+            <SyncNotice />
+            <Problems view={view} actions={actions} />
+            {decided?.decision === 'gone' ? <Notice tone="warning" body={m.run.requestGone} /> : null}
+            <LocationNotice rideId={ride.id} trouble />
+            {phase === 'driving' ? (
+              <>
+                <NextStop view={view} stop={stop} metres={metres} now={now} />
+                <Waiting view={view} stop={stop} now={now} />
+                <AllStops view={view} />
+              </>
+            ) : (
+              <AtStop view={view} stop={stop} now={now} />
+            )}
+            <Button variant="soft" icon="list" label={m.run.manifest} onPress={() => setShowList(true)} />
+            <LocationNotice rideId={ride.id} />
+            <EmergencyTile rideId={ride.id} />
+          </>
+        )}
+      </MapScreen>
+      {sheets}
+    </>
+  );
 }
 
 /** Cancelled, or closed because nobody started it. Actions that were still waiting can never count. */
@@ -250,5 +290,7 @@ function Over({ view, actions }: { view: RunView; actions: StoredAction[] }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  over: { gap: 10 },
+  back: { flexDirection: 'row' },
   onBoard: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
 });

@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.ToIntFunction;
 import java.util.stream.Collectors;
 
 import com.condoride.api.booking.application.CashEligibility;
@@ -36,6 +37,7 @@ import com.condoride.api.ride.application.RideSearch.Point;
 import com.condoride.api.ride.application.RideSearch.Section;
 import com.condoride.api.ride.application.RideTypes.DepartureCommitment;
 import com.condoride.api.ride.application.RideTypes.PaymentMethod;
+import com.condoride.api.ride.application.StopWaits;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -58,16 +60,19 @@ class OfferedSections {
 
 	private final CashEligibility cash;
 
+	private final StopWaits waits;
+
 	private final DemandProperties properties;
 
 	private final Clock clock;
 
 	OfferedSections(PublishEligibility eligibility, RouteCatalog routes, Fares fares, CashEligibility cash,
-			DemandProperties properties, Clock clock) {
+			StopWaits waits, DemandProperties properties, Clock clock) {
 		this.eligibility = eligibility;
 		this.routes = routes;
 		this.fares = fares;
 		this.cash = cash;
+		this.waits = waits;
 		this.properties = properties;
 		this.clock = clock;
 	}
@@ -107,6 +112,11 @@ class OfferedSections {
 								section.pickup().seq(), section.dropoff().seq()));
 		}
 		return offered;
+	}
+
+	/** How long the driver waits at a stop, by vehicle category code. */
+	ToIntFunction<String> waitMinutes() {
+		return waits.minutes();
 	}
 
 	static JoinableRides.Section asked(Section section) {
