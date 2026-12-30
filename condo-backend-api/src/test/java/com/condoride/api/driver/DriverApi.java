@@ -7,6 +7,7 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 import com.condoride.api.StaffTokens;
+import com.condoride.api.TestNumbers;
 import com.condoride.api.platform.security.AccessTokens;
 import com.condoride.api.platform.storage.InMemoryObjectStorage;
 import com.condoride.api.platform.time.TimeConfig;
@@ -61,7 +62,7 @@ final class DriverApi {
 	/** An account that has not applied. */
 	Driver user() {
 		UUID id = UUID.randomUUID();
-		String phone = "+2519" + ThreadLocalRandom.current().nextInt(10_000_000, 99_999_999);
+		String phone = "+2519" + TestNumbers.next();
 		db.execute("INSERT INTO identity.users (id, phone_e164, first_name, last_name) VALUES (?, ?, 'Hana', 'Bekele')", id,
 				phone);
 		db.execute("INSERT INTO identity.user_roles (user_id, role) VALUES (?, 'PASSENGER')", id);
@@ -117,7 +118,7 @@ final class DriverApi {
 		String body = body(as(driver, post("/v1/driver/vehicles"), """
 				{"categoryCode":"%s","plateCode":"3","plateRegion":"AA","plateNumber":"B%05d","make":"Toyota",
 				 "model":"Corolla","colourEn":"White","colourAm":"ነጭ","modelYear":2018,"relation":"%s"}"""
-			.formatted(category, ThreadLocalRandom.current().nextInt(100_000), relation)).andExpect(status().isCreated()));
+			.formatted(category, TestNumbers.next() % 100_000, relation)).andExpect(status().isCreated()));
 		return UUID.fromString(JsonPath.read(body, "$.id"));
 	}
 

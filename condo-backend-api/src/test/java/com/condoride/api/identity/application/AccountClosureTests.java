@@ -8,10 +8,10 @@ import java.util.Properties;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
-import java.util.concurrent.ThreadLocalRandom;
 import java.util.regex.Pattern;
 
 import com.condoride.api.IntegrationTest;
+import com.condoride.api.TestNumbers;
 import com.condoride.api.Traces;
 import com.condoride.api.driver.domain.DocumentType;
 import com.condoride.api.settlement.application.WalletViews.TransactionType;
@@ -58,7 +58,7 @@ class AccountClosureTests {
 	@Autowired
 	AccountClosures closures;
 
-	private final String phone = "9" + ThreadLocalRandom.current().nextInt(10_000_000, 99_999_999);
+	private final String phone = "9" + TestNumbers.next();
 
 	private final String device = "test-" + UUID.randomUUID();
 

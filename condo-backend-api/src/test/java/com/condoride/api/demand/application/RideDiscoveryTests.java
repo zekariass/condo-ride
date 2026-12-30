@@ -12,6 +12,7 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 import com.condoride.api.IntegrationTest;
+import com.condoride.api.TestNumbers;
 import com.condoride.api.admin.application.Rules;
 import com.condoride.api.booking.application.CancellationTerms;
 import com.condoride.api.booking.application.JoinableRides;
@@ -165,7 +166,7 @@ class RideDiscoveryTests {
 		driver = fixtures.driver();
 		passenger = UUID.randomUUID();
 		db.execute("INSERT INTO identity.users (id, phone_e164) VALUES (?, ?)", passenger,
-				"+2517" + ThreadLocalRandom.current().nextInt(10_000_000, 99_999_999));
+				"+2517" + TestNumbers.next());
 		bearer = "Bearer " + tokens.issueForUser(passenger, List.of("PASSENGER")).value();
 		// The shared fixtures put every route in the same streets; searching by distance needs a place of its own.
 		lat = ThreadLocalRandom.current().nextDouble(1, 14);

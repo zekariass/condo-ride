@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import com.condoride.api.TestNumbers;
 import com.condoride.api.geo.application.Actor;
 import com.condoride.api.geo.application.CommunityService;
 import com.condoride.api.geo.application.GeoCommands.LocationInput;
@@ -91,7 +92,7 @@ class PricingFixture {
 	UUID passenger() {
 		UUID id = UUID.randomUUID();
 		db.execute("INSERT INTO identity.users (id, phone_e164) VALUES (?, ?)", id,
-				"+2519" + String.format("%08d", Math.floorMod(id.getMostSignificantBits(), 100_000_000L)));
+				"+2519" + TestNumbers.next());
 		return id;
 	}
 

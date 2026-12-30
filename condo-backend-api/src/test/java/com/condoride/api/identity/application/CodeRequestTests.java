@@ -4,10 +4,10 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import com.condoride.api.IntegrationTest;
+import com.condoride.api.TestNumbers;
 import com.condoride.api.admin.application.AppConfigProperties;
 import com.condoride.api.identity.application.PhoneSignIn.CodeSent;
 import com.condoride.api.identity.application.PhoneSignIn.Verification;
@@ -121,7 +121,7 @@ class CodeRequestTests {
 
 	@Test
 	void aCodeThatCannotBeSentLeavesTheOpenCodeWorking() throws Exception {
-		String national = "9" + ThreadLocalRandom.current().nextInt(10_000_000, 99_999_999);
+		String national = "9" + TestNumbers.next();
 		String device = "test-" + UUID.randomUUID();
 		CodeSent first = signIn.requestCode("0" + national, device, "am", "127.0.0.1");
 		String firstCode = codeSentTo("+251" + national);

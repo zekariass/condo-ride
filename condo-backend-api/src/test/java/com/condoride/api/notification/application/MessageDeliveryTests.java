@@ -13,10 +13,10 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Function;
 
 import com.condoride.api.IntegrationTest;
+import com.condoride.api.TestNumbers;
 import com.condoride.api.notification.application.Notice.At;
 import com.condoride.api.notification.application.Notice.Code;
 import com.condoride.api.notification.application.Notice.Count;
@@ -115,7 +115,7 @@ class MessageDeliveryTests {
 		UUID id = UUID.randomUUID();
 		db.execute("INSERT INTO identity.users (id, phone_e164, preferred_language, time_display) "
 				+ "VALUES (?, ?, 'en', 'INTERNATIONAL')", id,
-				"+2519" + ThreadLocalRandom.current().nextInt(10_000_000, 99_999_999));
+				"+2519" + TestNumbers.next());
 		return id;
 	}
 

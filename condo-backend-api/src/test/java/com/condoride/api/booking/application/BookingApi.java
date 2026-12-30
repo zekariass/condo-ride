@@ -9,9 +9,9 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.BooleanSupplier;
 
+import com.condoride.api.TestNumbers;
 import com.condoride.api.platform.security.AccessTokens;
 import com.condoride.api.ride.application.PublishedRides;
 import com.condoride.api.ride.application.PublishedRides.Published;
@@ -55,7 +55,7 @@ final class BookingApi {
 	Passenger passenger() {
 		UUID id = UUID.randomUUID();
 		db.execute("INSERT INTO identity.users (id, phone_e164, first_name, last_name) VALUES (?, ?, 'Hana', 'Bekele')", id,
-				"+2519" + ThreadLocalRandom.current().nextInt(10_000_000, 99_999_999));
+				"+2519" + TestNumbers.next());
 		return new Passenger(id, "Bearer " + tokens.issueForUser(id, List.of("PASSENGER")).value());
 	}
 

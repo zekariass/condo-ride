@@ -3,11 +3,11 @@ package com.condoride.api.booking.application;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
-import java.util.concurrent.ThreadLocalRandom;
 
 import com.condoride.api.IntegrationTest;
 import com.condoride.api.StaffTokens;
 import com.condoride.api.StaffTokens.Staff;
+import com.condoride.api.TestNumbers;
 import com.condoride.api.booking.application.BookingApi.Passenger;
 import com.condoride.api.platform.security.AccessTokens;
 import com.condoride.api.ride.application.PublishedRides.Published;
@@ -233,7 +233,7 @@ class CallForHelpTests {
 
 	/** @return the number of the new contact */
 	private String trust(Passenger user, String name) throws Exception {
-		String phone = "+2517" + ThreadLocalRandom.current().nextInt(10_000_000, 99_999_999);
+		String phone = "+2517" + TestNumbers.next();
 		api.send(user, post("/v1/me/trusted-contacts"),
 				"{\"name\":\"%s\",\"phone\":\"0%s\"}".formatted(name, phone.substring(4)))
 			.andExpect(status().isCreated())

@@ -9,6 +9,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ScheduledFuture;
 
 import com.condoride.api.platform.web.problem.ErrorCode;
+import jakarta.websocket.Session;
+import org.apache.tomcat.websocket.Constants;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -20,6 +22,7 @@ import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.WebSocketHandler;
 import org.springframework.web.socket.WebSocketMessage;
 import org.springframework.web.socket.WebSocketSession;
+import org.springframework.web.socket.adapter.NativeWebSocketSession;
 import org.springframework.web.socket.handler.WebSocketHandlerDecorator;
 import org.springframework.web.socket.handler.WebSocketSessionDecorator;
 
@@ -29,6 +32,9 @@ class RealtimeSessions {
 
 	/** Tells the app to get a new token and connect again. */
 	static final CloseStatus TOKEN_EXPIRED = new CloseStatus(4401, "TOKEN_EXPIRED");
+
+	/** A {@code Long}, as Tomcat ignores any other type. */
+	private static final Long CLOSE_TIMEOUT_MS = 2_000L;
 
 	private static final Logger log = LoggerFactory.getLogger(RealtimeSessions.class);
 
@@ -60,6 +66,7 @@ class RealtimeSessions {
 			public void afterConnectionEstablished(WebSocketSession session) throws Exception {
 				Connection connection = new Connection(session);
 				connections.put(session.getId(), connection);
+				allowTimeToClose(session);
 				super.afterConnectionEstablished(new WebSocketSessionDecorator(session) {
 					@Override
 					public void close(CloseStatus status) throws IOException {
@@ -91,6 +98,18 @@ class RealtimeSessions {
 				super.afterConnectionClosed(session, status);
 			}
 		};
+	}
+
+	/**
+	 * Tomcat gives any closing but a normal one 50 ms, and sleeps as long when another thread is still sending: the
+	 * connection would then be cut without the reason.
+	 */
+	private static void allowTimeToClose(WebSocketSession session) {
+		if (session instanceof NativeWebSocketSession container
+				&& container.getNativeSession(Session.class) instanceof Session nativeSession) {
+			nativeSession.getUserProperties()
+				.put(Constants.ABNORMAL_SESSION_CLOSE_SEND_TIMEOUT_PROPERTY, CLOSE_TIMEOUT_MS);
+		}
 	}
 
 	/**

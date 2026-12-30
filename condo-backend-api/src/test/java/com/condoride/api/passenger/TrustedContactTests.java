@@ -2,9 +2,9 @@ package com.condoride.api.passenger;
 
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
 
 import com.condoride.api.IntegrationTest;
+import com.condoride.api.TestNumbers;
 import com.condoride.api.platform.security.AccessTokens;
 import com.jayway.jsonpath.JsonPath;
 import org.jooq.DSLContext;
@@ -46,7 +46,7 @@ class TrustedContactTests {
 	@BeforeEach
 	void setUp() {
 		userId = UUID.randomUUID();
-		own = "+2519" + ThreadLocalRandom.current().nextInt(10_000_000, 99_999_999);
+		own = "+2519" + TestNumbers.next();
 		db.execute("INSERT INTO identity.users (id, phone_e164) VALUES (?, ?)", userId, own);
 	}
 
@@ -82,7 +82,7 @@ class TrustedContactTests {
 
 		UUID other = UUID.randomUUID();
 		db.execute("INSERT INTO identity.users (id, phone_e164) VALUES (?, ?)", other,
-				"+2519" + ThreadLocalRandom.current().nextInt(10_000_000, 99_999_999));
+				"+2519" + TestNumbers.next());
 		mvc.perform(delete(PATH + "/" + second).header(HttpHeaders.AUTHORIZATION,
 				"Bearer " + tokens.issueForUser(other, List.of("PASSENGER")).value()));
 		assertThat(names()).containsExactly("Father");

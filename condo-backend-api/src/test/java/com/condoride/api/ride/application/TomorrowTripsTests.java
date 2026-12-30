@@ -5,9 +5,9 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Collections;
 import java.util.List;
-import java.util.concurrent.ThreadLocalRandom;
 
 import com.condoride.api.IntegrationTest;
+import com.condoride.api.TestNumbers;
 import com.condoride.api.geo.application.PlaceService;
 import com.condoride.api.notification.StoredMessages;
 import com.condoride.api.notification.application.Notifier;
@@ -143,7 +143,7 @@ class TomorrowTripsTests {
 				INSERT INTO ride.ride_stops
 				SELECT (jsonb_populate_record(s, jsonb_build_object('ride_id', p.id))).*
 				FROM people p, ride.ride_stops s WHERE s.ride_id = ?""",
-				ThreadLocalRandom.current().nextInt(1000, 9999), others, ride.driverId(), ride.id(), ride.id());
+				TestNumbers.block(), others, ride.driverId(), ride.id(), ride.id());
 		try {
 			together(Collections.nCopies(2, () -> {
 				runAt("19:00");

@@ -135,9 +135,14 @@ alerts() {
     sleep 2
   done
   expect "every line of runbooks §2 causes its alert" "" "$missing"
-  compose exec -T prometheus wget -qO- http://127.0.0.1:9090/api/v1/targets | grep -q '"health":"down"' && expect "monitoring gets all numbers" yes no
-  expect "monitoring sees the database, Redis and both instances" "1 1 2" "$(for q in pg_up redis_up 'count(traefik_service_server_up{service="api@file"}==1)'; do
-    compose exec -T prometheus promtool query instant http://127.0.0.1:9090 "$q" | sed -n 's/.*=> \([0-9]*\).*/\1/p'; done | xargs)"
+  # The numbers are collected every 15 seconds, and an instance that has just started is in them a little later.
+  for _ in $(seq 30); do
+    seen="$(for q in pg_up redis_up 'count(traefik_service_server_up{service="api@file"}==1)' 'count(up==0) or vector(0)'; do
+      compose exec -T prometheus promtool query instant http://127.0.0.1:9090 "$q" | sed -n 's/.*=> \([0-9]*\).*/\1/p'; done | xargs)"
+    [ "$seen" != "1 1 2 0" ] || break
+    sleep 2
+  done
+  expect "monitoring sees the database, Redis and both instances, and gets all numbers" "1 1 2 0" "$seen"
   docker run --rm --entrypoint amtool -v "$PWD/monitoring/alertmanager.yml:/a.yml:ro" prom/alertmanager:v0.35.1 check-config /a.yml >/dev/null || expect "alertmanager.yml is valid" yes no
   expect "a call for help reaches the safety desk" safety-desk "$(docker run --rm --entrypoint amtool -v "$PWD/monitoring/alertmanager.yml:/a.yml:ro" prom/alertmanager:v0.35.1 config routes test --config.file=/a.yml severity=sos)"
 }

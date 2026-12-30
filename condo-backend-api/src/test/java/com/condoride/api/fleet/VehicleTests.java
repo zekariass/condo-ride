@@ -5,10 +5,10 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
-import java.util.concurrent.ThreadLocalRandom;
 
 import com.condoride.api.IntegrationTest;
 import com.condoride.api.StaffTokens;
+import com.condoride.api.TestNumbers;
 import com.condoride.api.fleet.application.Vehicles;
 import com.condoride.api.fleet.application.Vehicles.VehicleView;
 import com.condoride.api.platform.security.AccessTokens;
@@ -340,7 +340,7 @@ class VehicleTests {
 	private Driver driver() {
 		UUID id = UUID.randomUUID();
 		db.execute("INSERT INTO identity.users (id, phone_e164) VALUES (?, ?)", id,
-				"+2519" + "%08d".formatted(ThreadLocalRandom.current().nextInt(100_000_000)));
+				"+2519" + TestNumbers.next());
 		return new Driver(id, tokens.issueForUser(id, List.of("PASSENGER")).value());
 	}
 
@@ -365,7 +365,7 @@ class VehicleTests {
 	}
 
 	private static String digits() {
-		return "%06d".formatted(ThreadLocalRandom.current().nextInt(1_000_000));
+		return "%06d".formatted(TestNumbers.next() % 1_000_000);
 	}
 
 	private static String number() {
