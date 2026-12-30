@@ -1,6 +1,7 @@
 package com.condoride.api.booking.application;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Collections;
@@ -99,10 +100,11 @@ class TomorrowRidesTests {
 
 	@Test
 	void runsAtSevenInTheEveningInAddisAbaba() throws Exception {
-		Instant noon = Instant.parse("2026-12-28T09:00:00Z");
+		// A trigger never fires before it was made: the day has to be ahead.
+		Instant noon = RideFixtures.addis(RideFixtures.today().plusDays(1), "12:00");
 		for (String group : List.of("booking", "ride")) {
 			assertThat(scheduler.getTrigger(TriggerKey.triggerKey("tomorrow-reminders", group))
-				.getFireTimeAfter(Date.from(noon)).toInstant()).isEqualTo(Instant.parse("2026-12-28T16:00:00Z"));
+				.getFireTimeAfter(Date.from(noon)).toInstant()).isEqualTo(noon.plus(Duration.ofHours(7)));
 			assertThat(scheduler.getJobDetail(org.quartz.JobKey.jobKey("tomorrow-reminders", group)).requestsRecovery())
 				.isTrue();
 		}
