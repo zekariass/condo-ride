@@ -21,9 +21,8 @@ it('tells a request from a booking', () => {
 });
 
 it('never calls a waiting request booked', () => {
-  const { sent, waitingTitle, waitingBody, held, timeLeft, button, canClose, offline } = en.join;
-  // "not a booking" is the one place for the word.
-  expect([sent, waitingTitle, waitingBody.replace('not a booking', ''), held, timeLeft, button, canClose, offline].join(' ')).not.toMatch(/book/i);
+  const { sent, waitingTitle, held, timeLeft, button, canClose, offline } = en.join;
+  expect([sent, waitingTitle, held, timeLeft, button, canClose, offline].join(' ')).not.toMatch(/book/i);
   expect(en.join.note).toMatch(/Nothing is booked and you pay nothing until then/);
 });
 

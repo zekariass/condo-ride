@@ -69,7 +69,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "While you drive a trip, Condo Ride shares your location with the riders booked on it.",
+          "locationWhenInUsePermission": "Condo Ride shows where you are on the map. While you drive a trip, it shares your location with the riders booked on it.",
           "locationAlwaysAndWhenInUsePermission": false,
           "locationAlwaysPermission": false,
           "motionUsagePermission": false,
@@ -81,6 +81,15 @@
         {
           "color": "#0D7377",
           "defaultChannel": "default"
+        }
+      ],
+      "@maplibre/maplibre-react-native",
+      [
+        "expo-dev-client",
+        {
+          "skipOnboarding": true,
+          "showMenuAtLaunch": false,
+          "toolsButton": false
         }
       ]
     ],

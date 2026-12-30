@@ -11,8 +11,15 @@ import { colors, spacing } from '@/theme/tokens';
 import { useDevParams } from '@/trips/dev-params';
 
 interface Props {
-  title: string;
+  /** In the middle, without anything under or beside it. Without one the content says what this is. */
+  title?: string;
   subtitle?: string;
+  /** Opposite the back button. */
+  aside?: ReactNode;
+  /** A cross instead of the arrow: this is the end of something. */
+  closes?: boolean;
+  onLeave?: () => void;
+  white?: boolean;
   /** 0–1. */
   progress?: number;
   action?: { label: string; onPress: () => void; disabled?: boolean; loading?: boolean };
@@ -28,9 +35,11 @@ interface Props {
   children: ReactNode;
 }
 
-export function StepScreen({ title, subtitle, progress, action, footer, error, refreshControl, topOn, endOn, children }: Props) {
+export function StepScreen({ title, subtitle, aside, closes, onLeave, white, progress, action, footer, error, refreshControl, topOn, endOn, children }: Props) {
   const { m } = useI18n();
-  const goBack = useLeave();
+  const back = useLeave();
+  const goBack = onLeave ?? back;
+  const middle = !subtitle && !aside && progress === undefined;
   const { bottom } = useSafeAreaInsets();
   const dev = useDevParams();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -46,22 +55,25 @@ export function StepScreen({ title, subtitle, progress, action, footer, error, r
   }, [toEnd]);
   const hasFooter = !!action || !!footer || !!error;
   return (
-    <SafeAreaView edges={['top']} style={styles.safe}>
+    <SafeAreaView edges={['top']} style={[styles.safe, white && styles.white]}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.header}>
-          <Pressable accessibilityRole="button" accessibilityLabel={m.drive.back} hitSlop={8} onPress={goBack} style={styles.back}>
-            <Icon name="back" size={24} />
+          <Pressable accessibilityRole="button" accessibilityLabel={closes ? m.drive.close : m.drive.back} hitSlop={8} onPress={goBack} style={styles.back}>
+            <Icon name={closes ? 'close' : 'back'} size={closes ? 20 : 24} />
           </Pressable>
           <View style={styles.flex}>
-            <AppText variant="heading" accessibilityRole="header">
-              {title}
-            </AppText>
+            {title ? (
+              <AppText variant="heading" accessibilityRole="header" align={middle ? 'center' : 'left'}>
+                {title}
+              </AppText>
+            ) : null}
             {subtitle ? (
               <AppText variant="caption" color={colors.gray}>
                 {subtitle}
               </AppText>
             ) : null}
           </View>
+          {aside ?? (middle ? <View style={styles.back} /> : null)}
         </View>
         {progress !== undefined ? (
           <View style={styles.progressTrack} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -98,7 +110,7 @@ export function StepScreen({ title, subtitle, progress, action, footer, error, r
 }
 
 /** Back, or to the first tab when the screen was opened directly. */
-function useLeave(): () => void {
+export function useLeave(): () => void {
   const router = useRouter();
   const { session } = useSession();
   const driving = session.status === 'signedIn' && session.mode === 'driver';
@@ -107,18 +119,17 @@ function useLeave(): () => void {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
+  white: { backgroundColor: colors.white },
   flex: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.md, minHeight: 56 },
   back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   progressTrack: { height: 6, borderRadius: 3, backgroundColor: colors.line, marginHorizontal: spacing.xl, overflow: 'hidden' },
   progressFill: { height: 6, borderRadius: 3, backgroundColor: colors.teal },
-  content: { padding: spacing.xl, paddingTop: spacing.lg, gap: spacing.lg },
+  content: { padding: spacing.xl, paddingTop: spacing.md, gap: spacing.md },
   footer: {
     backgroundColor: colors.white,
     paddingHorizontal: spacing.xl,
-    paddingTop: spacing.md,
+    paddingTop: 14,
     gap: spacing.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.line,
   },
 });

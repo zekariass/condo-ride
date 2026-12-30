@@ -52,7 +52,7 @@ class UsualRideTests {
 
 	private Driver driver;
 
-	/** An hour ago by the clock, so that today's has passed; on a day like tomorrow. */
+	/** An hour ago by the clock, or midnight, so that today's has passed; on a day like tomorrow. */
 	private Instant rode;
 
 	private Instant again;
@@ -62,7 +62,9 @@ class UsualRideTests {
 		demand = new DemandFixtures(mvc, db, tokens);
 		hana = demand.passenger();
 		driver = demand.rides.driver();
-		LocalTime time = LocalTime.now(TimeConfig.ADDIS_ABABA).minusHours(1).truncatedTo(ChronoUnit.MINUTES);
+		LocalTime now = LocalTime.now(TimeConfig.ADDIS_ABABA);
+		// In the first hour of a day, an hour ago was yesterday: that time of today is still to come.
+		LocalTime time = now.getHour() == 0 ? LocalTime.MIDNIGHT : now.minusHours(1).truncatedTo(ChronoUnit.MINUTES);
 		LocalDate tomorrow = today().plusDays(1);
 		LocalDate day = today().minusDays(1);
 		while (weekend(day) != weekend(tomorrow)) {

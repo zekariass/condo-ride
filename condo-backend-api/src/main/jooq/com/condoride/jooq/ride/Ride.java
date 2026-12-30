@@ -5,6 +5,7 @@ package com.condoride.jooq.ride;
 
 
 import com.condoride.jooq.DefaultCatalog;
+import com.condoride.jooq.ride.tables.DriverJoinPauses;
 import com.condoride.jooq.ride.tables.RecurringScheduleLocations;
 import com.condoride.jooq.ride.tables.RecurringSchedules;
 import com.condoride.jooq.ride.tables.RideLocationPoints;
@@ -36,6 +37,11 @@ public class Ride extends SchemaImpl {
      * The reference instance of <code>ride</code>
      */
     public static final Ride RIDE = new Ride();
+
+    /**
+     * The table <code>ride.driver_join_pauses</code>.
+     */
+    public final DriverJoinPauses DRIVER_JOIN_PAUSES = DriverJoinPauses.DRIVER_JOIN_PAUSES;
 
     /**
      * The table <code>ride.recurring_schedule_locations</code>.
@@ -98,6 +104,7 @@ public class Ride extends SchemaImpl {
     @Override
     public final List<Table<?>> getTables() {
         return Arrays.asList(
+            DriverJoinPauses.DRIVER_JOIN_PAUSES,
             RecurringScheduleLocations.RECURRING_SCHEDULE_LOCATIONS,
             RecurringSchedules.RECURRING_SCHEDULES,
             RideLocationPoints.RIDE_LOCATION_POINTS,

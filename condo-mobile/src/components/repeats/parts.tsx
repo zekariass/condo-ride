@@ -23,20 +23,22 @@ export interface RepeatFrom {
   pickup: string;
   dropoff: string;
   seats: number;
+  /** Monday to Friday is what they asked for. */
+  weekdays?: boolean;
 }
 
-function useRepeatForm() {
+export function useRepeatForm() {
   const router = useRouter();
-  return ({ seats, ...from }: RepeatFrom) => router.push({ pathname: '/riding/repeat/new', params: { ...from, seats: String(seats) } });
+  return ({ seats, weekdays, ...from }: RepeatFrom) => router.push({ pathname: '/riding/repeat/new', params: { ...from, seats: String(seats), ...(weekdays ? { weekdays: '1' } : {}) } });
 }
 
 const fromBooking = ({ ride, pickup, dropoff, seats }: Booking): RepeatFrom => ({ rideId: ride.id, pickup: pickup.placeId, dropoff: dropoff.placeId, seats });
 
 /** On a ride that belongs to a driver's repeating trip. */
-export function RepeatLink({ from }: { from: RepeatFrom }) {
+export function RepeatLink({ from, outlined }: { from: RepeatFrom; outlined?: boolean }) {
   const { m } = useI18n();
   const open = useRepeatForm();
-  return <LinkCard icon="repeat" title={m.repeat.title} detail={m.repeat.linkBody} onPress={() => open(from)} />;
+  return <LinkCard outlined={outlined} icon="repeat" title={m.repeat.title} detail={m.repeat.linkBody} onPress={() => open(from)} />;
 }
 
 /** On a booking: the way to repeat it, or to what it is a day of. */

@@ -18,22 +18,26 @@ public final class SearchCommands {
 	/** Metres. */
 	public static final int MAX_WALK = 2000;
 
+	private static final String SORT = "Default BEST_MATCH; rides that are equal in it stay in that order";
+
 	private SearchCommands() {
 	}
 
 	@Schema(name = "RideSearchRequest")
 	public record SearchRequest(@NotNull @Valid Criteria criteria,
 			@Schema(types = { "string", "null" }, description = "Absent: every ride that fits") Tab tab,
+			@Schema(types = { "string", "null" }, description = SORT) Sort sort,
 			@Schema(types = { "integer", "null" }, description = "Default 20") @Min(1) @Max(50) Integer limit,
 			@Schema(types = { "string", "null" },
-					description = "nextCursor of the previous page; send the same criteria and tab with it") String cursor) {
+					description = "nextCursor of the previous page; send the same criteria, tab and sort with it") String cursor) {
 	}
 
 	@Schema(name = "SmartSearchRequest")
 	public record SmartSearchRequest(@NotNull @Valid Criteria criteria,
+			@Schema(types = { "string", "null" }, description = SORT) Sort sort,
 			@Schema(types = { "integer", "null" }, description = "Default 20") @Min(1) @Max(50) Integer limit,
 			@Schema(types = { "string", "null" },
-					description = "nextCursor of the previous page; send the same criteria with it") String cursor) {
+					description = "nextCursor of the previous page; send the same criteria and sort with it") String cursor) {
 	}
 
 	@Schema(name = "RideSearchCriteria")
@@ -74,6 +78,14 @@ public final class SearchCommands {
 	public enum Tab {
 
 		NEW, SCHEDULED, DEPARTING_SOON, ON_THE_WAY, AVAILABLE_SEATS
+
+	}
+
+	/** TOP_RATED: by the average that passengers see; drivers without one come last. MOST_SEATS: free on the section. */
+	@Schema(name = "RideSearchSort", enumAsRef = true)
+	public enum Sort {
+
+		BEST_MATCH, EARLIEST, CHEAPEST, TOP_RATED, MOST_SEATS
 
 	}
 

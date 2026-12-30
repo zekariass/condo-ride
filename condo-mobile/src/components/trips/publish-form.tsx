@@ -38,7 +38,7 @@ import {
 import { useDevParams } from '@/trips/dev-params';
 import { useNow, useSettled } from '@/trips/hooks';
 import { findRide, findSchedule, sameRequest, submitTrip, type Attempt, type Published } from '@/trips/submit';
-import { daysText, fullDay, nameOf, refusalOf, timeText, tripLine } from '@/trips/texts';
+import { dayText, daysText, fullDay, nameOf, refusalOf, timeText, tripLine } from '@/trips/texts';
 import { conflictingRide } from '@/trips/view';
 
 import { DriverSeats, Divider, OptionRow, Overline, RoundButton, Sheet, SwitchRow, TimeStepper } from './parts';
@@ -236,36 +236,40 @@ export function PublishForm({ userId, routes, vehicles, initial, pending }: {
       />
 
       <Card style={styles.card}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={m.trips.departureDay}
-          accessibilityValue={{ text: fullDay(trip.firstDate, i18n) }}
-          onPress={() => setOpen('date')}
-          style={styles.row}>
-          <View style={styles.flex}>
+        <View style={styles.row}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={m.trips.departureDay}
+            accessibilityValue={{ text: fullDay(trip.firstDate, i18n) }}
+            hitSlop={8}
+            onPress={() => setOpen('date')}
+            style={({ pressed }) => [styles.day, pressed && styles.pressed]}>
             <Overline>{trip.repeats ? m.trips.firstDay : m.trips.departure}</Overline>
-            <AppText variant="bodyStrong">{fullDay(trip.firstDate, i18n)}</AppText>
+            <AppText variant="labelStrong" color={colors.teal}>
+              {dayText(trip.firstDate, now, m, i18n)}
+            </AppText>
+          </Pressable>
+          <View style={styles.time}>
+            <TimeStepper
+              label={m.trips.departureTime}
+              value={timeText(draft.time, i18n)}
+              onEarlier={() => change({ time: stepTime(draft.time, STEP_MINUTES, -1) })}
+              onLater={() => change({ time: stepTime(draft.time, STEP_MINUTES, 1) })}
+              onOpen={() => setOpen('time')}
+            />
           </View>
-          <Icon name="calendar" size={20} color={colors.teal} />
-        </Pressable>
-        <TimeStepper
-          label={m.trips.departureTime}
-          value={timeText(draft.time, i18n)}
-          onEarlier={() => change({ time: stepTime(draft.time, STEP_MINUTES, -1) })}
-          onLater={() => change({ time: stepTime(draft.time, STEP_MINUTES, 1) })}
-          onOpen={() => setOpen('time')}
-        />
+        </View>
         {timeProblem ? (
-          <AppText variant="caption" color={trip.problem === 'past' ? colors.danger : colors.amberDark} align="center" accessibilityLiveRegion="polite">
+          <AppText variant="small" color={trip.problem === 'past' ? colors.danger : colors.amberDark} accessibilityLiveRegion="polite">
             {timeProblem}
           </AppText>
         ) : null}
-        <AppText variant="caption" color={colors.gray} align="center">
+        <AppText variant="small" color={colors.gray}>
           {arrival ? interpolate(m.trips.arrives, { time: formatTime(arrival, i18n) }) : m.trips.addisTime}
         </AppText>
         <Divider />
         <View style={styles.repeat}>
-          <AppText variant="captionStrong">{m.trips.repeat}</AppText>
+          <AppText variant="labelStrong">{m.trips.repeat}</AppText>
           <DayChips days={draft.days} onChange={(days) => change({ days })} />
           {trip.repeats ? null : (
             <AppText variant="caption" color={colors.gray}>
@@ -455,7 +459,10 @@ const styles = StyleSheet.create({
   refusal: { gap: spacing.sm },
   card: { padding: spacing.md + spacing.xxs, gap: spacing.md },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: touchTarget },
-  repeat: { gap: spacing.sm },
+  day: { flex: 1, gap: spacing.xxs },
+  time: { flex: 2 },
+  pressed: { opacity: 0.6 },
+  repeat: { gap: 10 },
   seats: { flex: 1, gap: spacing.xs + spacing.xxs },
   start: { alignSelf: 'flex-start' },
   count: { minWidth: 24 },

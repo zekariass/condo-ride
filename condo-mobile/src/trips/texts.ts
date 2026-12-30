@@ -22,7 +22,21 @@ export function dayText(isoDate: string, now: Date, m: Messages, prefs: DisplayP
   const today = isoDateInAddis(now);
   if (isoDate === today) return m.trips.today;
   if (isoDate === addDays(today, 1)) return m.trips.tomorrow;
-  return fullDay(isoDate, prefs);
+  return plainDay(isoDate, now, prefs);
+}
+
+/** Nobody needs to be told the year of a day this near. */
+const SAME_YEAR_MS = 180 * 86_400_000;
+
+function plainDay(isoDate: string, now: Date, prefs: DisplayPrefs): string {
+  const noon = `${isoDate}T09:00:00Z`;
+  return formatDate(noon, prefs, Math.abs(Date.parse(noon) - now.getTime()) > SAME_YEAR_MS);
+}
+
+/** "Today · Thu 24 Dec". */
+export function dayAndDate(isoDate: string, now: Date, m: Messages, prefs: DisplayPrefs): string {
+  const [day, date] = [dayText(isoDate, now, m, prefs), plainDay(isoDate, now, prefs)];
+  return day === date ? date : `${day} · ${date}`;
 }
 
 /** The peak hours of a route: until when, once they have begun. */

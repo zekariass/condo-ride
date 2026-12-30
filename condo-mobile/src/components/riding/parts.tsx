@@ -2,19 +2,16 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 
-import type { SmartResult } from '@/api/alert-types';
 import type { Booking, PassengerRideStop, TimelineRide } from '@/api/booking-types';
-import { Notice } from '@/components/driver/parts';
 import { Divider, Overline } from '@/components/trips/parts';
-import { AppText, Card, Icon, StatusPill } from '@/components/ui';
+import { AppText, Avatar, Button, Card, Icon, RouteLine, StatusPill } from '@/components/ui';
 import { interpolate, useI18n } from '@/i18n/i18n';
 import { formatMoney, formatTime, isoDateInAddis } from '@/lib/format';
 import { serverNow } from '@/running/clock';
 import { followable } from '@/riding/follow';
-import { pillsOf } from '@/riding/pills';
-import { awayText, bookingStatus, colourOf, conditionTitle, freeText, seatsText, walkText } from '@/riding/texts';
+import { bookingStatus, carText, freeText, seatsText, walkText } from '@/riding/texts';
 import { colors, radius, spacing, touchTarget } from '@/theme/tokens';
-import { dayText, nameOf } from '@/trips/texts';
+import { dayAndDate, dayText, nameOf } from '@/trips/texts';
 
 /** The teal ring where the passenger gets on, the amber square where they get off. */
 export function StopMark({ end }: { end?: boolean }) {
@@ -61,65 +58,6 @@ export function Section({ from, to, times = true }: { from: End; to: End; times?
   );
 }
 
-export function RideCard({ ride, now, anyTime, onPress }: { ride: SmartResult; now: Date; anyTime?: boolean; onPress: () => void }) {
-  const i18n = useI18n();
-  const { m, language } = i18n;
-  const day = dayText(isoDateInAddis(ride.pickup.at), now, m, i18n);
-  // Already on its way: its times are estimates, and a seat can only be asked for.
-  const away = ride.enRoute ? awayText(ride.enRoute.waitingTimeMinutes, m) : null;
-  const time = away ? interpolate(m.run.around, { time: formatTime(ride.pickup.at, i18n) }) : formatTime(ride.pickup.at, i18n);
-  const pills = pillsOf(ride, m, language, anyTime);
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${away ? `${away}. ${m.join.ask}. ` : ''}${day}, ${time}. ${nameOf(ride.pickup, language)} – ${nameOf(ride.dropoff, language)}. ${formatMoney(ride.farePerSeat, language)} ${m.trips.perSeat}. ${freeText(ride.seatsAvailable, m)}${pills.map(({ label }) => `. ${label}`).join('')}`}
-      onPress={onPress}>
-      <Card style={styles.card}>
-        {away ? <StatusPill icon="live" label={away} /> : null}
-        <View style={styles.spreadTop}>
-          <View style={styles.flex}>
-            <AppText variant="title">{time}</AppText>
-            <AppText variant="caption" color={colors.gray}>
-              {away ? `${m.join.ask} · ${ride.route.code}` : `${day} · ${ride.route.code}`}
-            </AppText>
-          </View>
-          <View style={styles.end}>
-            <AppText variant="heading" color={colors.teal}>
-              {formatMoney(ride.farePerSeat, language)}
-            </AppText>
-            <AppText variant="micro" color={colors.gray}>
-              {m.trips.perSeat}
-            </AppText>
-          </View>
-        </View>
-        {ride.conditionalDeparture ? <StatusPill tone="amber" label={conditionTitle(ride.conditionalDeparture, m)} /> : null}
-        {pills.length > 0 ? (
-          <View style={styles.pills}>
-            {pills.map(({ label, tone }) => (
-              <StatusPill key={label} tone={tone} label={label} />
-            ))}
-          </View>
-        ) : null}
-        <Section from={ride.pickup} to={ride.dropoff} times={false} />
-        <Divider />
-        <View style={styles.spread}>
-          <View style={styles.flex}>
-            <AppText variant="captionStrong">{ride.driver.verified ? `${ride.driver.firstName} · ${m.riding.verified}` : ride.driver.firstName}</AppText>
-            <Score rating={ride.driver.rating} />
-            <AppText variant="caption" color={colors.gray}>
-              {`${ride.vehicle.make} ${ride.vehicle.model} · ${colourOf(ride.vehicle, language)}`}
-            </AppText>
-          </View>
-          <AppText variant="captionStrong" color={colors.teal}>
-            {freeText(ride.seatsAvailable, m)}
-          </AppText>
-          <Icon name="chevronRight" size={16} color={colors.gray} />
-        </View>
-      </Card>
-    </Pressable>
-  );
-}
-
 export function DepartureRow({ ride, now, onPress }: { ride: TimelineRide; now: Date; onPress: () => void }) {
   const i18n = useI18n();
   const { m, language } = i18n;
@@ -132,7 +70,7 @@ export function DepartureRow({ ride, now, onPress }: { ride: TimelineRide; now: 
     ride.departureCommitment === 'CONDITIONAL' ? m.riding.conditional : null,
   ].filter(Boolean).join(' · ');
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${time}. ${detail}. ${formatMoney(ride.farePerSeatFullRoute, language)}`} onPress={onPress} style={styles.departure}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${time}. ${detail}. ${formatMoney(ride.farePerSeat, language)}`} onPress={onPress} style={styles.departure}>
       <View style={styles.flex}>
         {ride.onTheWay ? <StatusPill icon="live" label={time} /> : <AppText variant="bodyStrong">{time}</AppText>}
         <AppText variant="caption" color={colors.gray}>
@@ -140,7 +78,7 @@ export function DepartureRow({ ride, now, onPress }: { ride: TimelineRide; now: 
         </AppText>
       </View>
       <AppText variant="bodyStrong" color={colors.teal}>
-        {formatMoney(ride.farePerSeatFullRoute, language)}
+        {formatMoney(ride.farePerSeat, language)}
       </AppText>
       <Icon name="chevronRight" size={16} color={colors.gray} />
     </Pressable>
@@ -152,59 +90,51 @@ export function useOpenBooking(): (booking: Booking) => void {
   return (booking) => router.push({ pathname: '/riding/booking/[id]', params: { id: booking.id } });
 }
 
-export function BookingCard({ booking, now, next }: { booking: Booking; now: Date; /** The next ride on Home: framed, with its day. */ next?: boolean }) {
+/** `days`: on which it repeats. `next`: the next ride on Home, framed. */
+export function BookingCard({ booking, now, days, next }: { booking: Booking; now: Date; days?: string; next?: boolean }) {
   const i18n = useI18n();
   const { m, language } = i18n;
   const open = useOpenBooking();
   const status = bookingStatus(booking, m);
-  const day = dayText(isoDateInAddis(booking.pickup.at), now, m, i18n);
+  const repeats = booking.status === 'CONFIRMED' && !!booking.recurringBookingId;
+  const pill = repeats ? { tone: 'amber' as const, label: days ? `${m.riding.repeats} ${days}` : m.riding.repeats } : status;
+  const day = isoDateInAddis(booking.pickup.at);
   const time = formatTime(booking.pickup.at, i18n);
-  const more =
-    booking.status === 'PENDING_DRIVER_APPROVAL'
-      ? m.follow.cardWaiting
-      : booking.status === 'BOARDED'
-        ? m.follow.cardAboard
-        : followable(booking, serverNow())
-          ? m.follow.card
-          : booking.canRate
-            ? m.rate.prompt
-            : null;
+  const { driver, vehicle } = booking.ride;
+  const waiting = booking.status === 'PENDING_DRIVER_APPROVAL';
+  const live = !waiting && (booking.status === 'BOARDED' || followable(booking, serverNow()));
+  const more = waiting ? m.follow.cardWaiting : live ? null : booking.canRate ? m.rate.prompt : repeats ? m.riding.autoBooked : null;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${day}, ${time}. ${nameOf(booking.pickup, language)} – ${nameOf(booking.dropoff, language)}. ${status.label}${more ? `. ${more}` : ''}`}
-      onPress={() => open(booking)}>
+      accessibilityLabel={[`${dayText(day, now, m, i18n)}, ${time}`, `${nameOf(booking.pickup, language)} – ${nameOf(booking.dropoff, language)}`, status.label, repeats ? pill.label : null, live ? m.follow.card : more, formatMoney(booking.fare.payable, language)].filter(Boolean).join('. ')}
+      onPress={() => open(booking)}
+      style={({ pressed }) => pressed && styles.pressed}>
       <Card style={next ? styles.next : styles.card}>
         <View style={styles.spreadTop}>
           <View style={styles.flex}>
-            <AppText variant="title">{time}</AppText>
-            {next ? (
-              <AppText variant="caption" color={colors.gray}>
-                {day}
-              </AppText>
-            ) : null}
+            <Overline>{dayAndDate(day, now, m, i18n)}</Overline>
+            <AppText variant="figure">{time}</AppText>
           </View>
-          <StatusPill tone={status.tone} label={status.label} />
+          <StatusPill dot tone={pill.tone} label={pill.label} />
         </View>
-        <Section from={booking.pickup} to={booking.dropoff} times={false} />
-        <Divider />
-        <View style={styles.spread}>
-          <AppText variant="captionStrong" color={colors.gray} style={styles.flex}>
-            {`${booking.code} · ${seatsText(booking.seats, m)}`}
-          </AppText>
-          <AppText variant="bodyStrong" color={colors.teal}>
-            {formatMoney(booking.fare.payable, language)}
-          </AppText>
-        </View>
-        {more ? (
-          <View style={styles.more}>
-            <Icon name={booking.canRate ? 'star' : booking.status === 'PENDING_DRIVER_APPROVAL' ? 'hourglass' : 'live'} size={18} color={colors.teal} />
-            <AppText variant="captionStrong" color={colors.teal} style={styles.flex}>
-              {more}
+        <RouteLine
+          from={nameOf(booking.pickup, language)}
+          to={nameOf(booking.dropoff, language)}
+          aside={
+            <AppText variant="subhead" color={colors.teal}>
+              {formatMoney(booking.fare.payable, language)}
             </AppText>
-            <Icon name="chevronRight" size={16} color={colors.teal} />
-          </View>
-        ) : null}
+          }
+        />
+        <Divider />
+        <View style={styles.foot}>
+          {more ? <Icon name={waiting ? 'hourglass' : booking.canRate ? 'star' : 'repeat'} size={18} color={booking.canRate ? colors.teal : colors.gray} /> : <Avatar name={driver.firstName} size={32} />}
+          <AppText variant={booking.canRate && more ? 'smallStrong' : 'small'} color={booking.canRate && more ? colors.teal : colors.gray} style={styles.flex}>
+            {more ?? [driver.firstName, carText(vehicle, language), booking.seats > 1 ? seatsText(booking.seats, m) : null].filter(Boolean).join(' · ')}
+          </AppText>
+          {live ? <Button small variant="secondary" label={m.riding.track} onPress={() => open(booking)} /> : <Icon name="chevronRight" size={14} color={colors.gray} />}
+        </View>
       </Card>
     </Pressable>
   );
@@ -223,13 +153,7 @@ export function Score({ rating }: { rating?: number | null }) {
   );
 }
 
-/** Said wherever a passenger can ask: who decides, how long it takes and that it costs nothing until then. */
-export function JoinNote({ name }: { name?: string }) {
-  const { m } = useI18n();
-  return <Notice tone="warning" icon="hourglass" body={`${interpolate(m.join.note, { name: name ?? m.join.theDriver })} ${m.join.once}`} />;
-}
-
-/** Every stop of the ride as a line; the passenger's section stands out. */
+/** Every stop of the ride as a line; the passenger's section stands out (Figma 17:2). */
 export function StopsLine({ stops, from, to }: { stops: PassengerRideStop[]; from: number; to: number }) {
   const i18n = useI18n();
   const { m, language, clock } = i18n;
@@ -238,8 +162,7 @@ export function StopsLine({ stops, from, to }: { stops: PassengerRideStop[]; fro
       {stops.map((stop, i) => {
         const inside = stop.seq >= from && stop.seq <= to;
         const own = stop.seq === from || stop.seq === to;
-        const instructions = (language === 'am' && stop.instructionsAm) || stop.instructionsEn;
-        const detail = stop.seq === from ? [m.riding.youGetOn, instructions].filter(Boolean).join(' · ') : stop.seq === to ? m.riding.youGetOff : null;
+        const instructions = stop.seq === from ? (language === 'am' && stop.instructionsAm) || stop.instructionsEn : null;
         return (
           <View key={stop.seq} style={styles.stop} accessible>
             <AppText variant="captionStrong" color={colors.gray} style={clock === 'ethiopian' ? styles.stopTimeWide : styles.stopTime}>
@@ -251,15 +174,16 @@ export function StopsLine({ stops, from, to }: { stops: PassengerRideStop[]; fro
               <View style={[styles.line, i === stops.length - 1 && styles.hidden, stop.seq >= from && stop.seq < to && styles.lineOn]} />
             </View>
             <View style={styles.stopText}>
-              <AppText variant={own ? 'bodyStrong' : 'body'} color={own ? colors.dark : colors.gray}>
+              <AppText variant={own ? 'labelStrong' : 'label'} color={inside ? colors.dark : colors.gray} style={own ? null : styles.regular}>
                 {nameOf(stop, language)}
               </AppText>
-              {detail ? (
-                <AppText variant="caption" color={colors.gray}>
-                  {detail}
+              {instructions ? (
+                <AppText variant="small" color={colors.gray}>
+                  {instructions}
                 </AppText>
               ) : null}
             </View>
+            {own ? <StatusPill tone={stop.seq === to ? 'amber' : 'teal'} label={stop.seq === to ? m.riding.dropoff : m.riding.pickup} /> : null}
           </View>
         );
       })}
@@ -267,13 +191,13 @@ export function StopsLine({ stops, from, to }: { stops: PassengerRideStop[]; fro
   );
 }
 
-/** Heading of a card with a way to change what it shows. */
-export function CardHead({ title, action, onPress }: { title: string; action?: string; onPress?: () => void }) {
+/** Heading of a part of a sheet or card, with a way to change what it shows. */
+export function PartHead({ title, action, onPress }: { title: string; action?: string; onPress?: () => void }) {
   return (
     <View style={styles.spread}>
-      <View style={styles.flex}>
-        <Overline>{title}</Overline>
-      </View>
+      <AppText variant="subhead" accessibilityRole="header" style={styles.flex}>
+        {title}
+      </AppText>
       {action ? (
         <Pressable accessibilityRole="button" accessibilityLabel={`${action}: ${title}`} hitSlop={14} onPress={onPress}>
           <AppText variant="captionStrong" color={colors.teal}>
@@ -296,12 +220,11 @@ export function SeatsLine({ seats }: { seats: number }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  end: { alignItems: 'flex-end' },
-  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs + spacing.xxs },
   card: { gap: spacing.md },
   next: { gap: spacing.md, borderWidth: 1.5, borderColor: colors.teal },
   score: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  more: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.tealBg, borderRadius: radius.sm, padding: spacing.sm },
+  pressed: { opacity: 0.8 },
+  foot: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 36 },
   spread: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   spreadTop: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
   section: { gap: spacing.sm },
@@ -310,12 +233,13 @@ const styles = StyleSheet.create({
   mark: { width: 12, height: 12, borderRadius: 6, borderWidth: 3, borderColor: colors.teal, backgroundColor: colors.white },
   markEnd: { borderRadius: 2, borderColor: colors.amber, backgroundColor: colors.amber },
   departure: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: touchTarget + spacing.md, paddingVertical: spacing.sm },
-  stop: { flexDirection: 'row', gap: spacing.md, minHeight: 40 },
-  stopTime: { width: 42, alignSelf: 'center' },
+  regular: { fontWeight: '400' },
+  stop: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 32 },
+  stopTime: { width: 40 },
   /** "10:45 afternoon" goes on two lines. */
-  stopTimeWide: { width: 70, alignSelf: 'center' },
+  stopTimeWide: { width: 70 },
   stopText: { flex: 1, justifyContent: 'center', paddingVertical: spacing.xs },
-  rail: { width: 12, alignItems: 'center' },
+  rail: { width: 12, alignSelf: 'stretch', alignItems: 'center' },
   line: { flex: 1, width: 3, backgroundColor: colors.line },
   lineOn: { backgroundColor: colors.teal },
   hidden: { opacity: 0 },

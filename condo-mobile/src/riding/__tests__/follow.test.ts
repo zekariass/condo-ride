@@ -1,7 +1,7 @@
 import type { Booking } from '@/api/booking-types';
 import type { LiveStop, RideLive } from '@/api/run-types';
 
-import { bookingPollMs, followable, followRide } from '../follow';
+import { approach, bookingPollMs, followable, followRide, shownStops } from '../follow';
 
 const MINUTE = 60_000;
 const NOW = Date.parse('2026-12-25T04:30:00Z');
@@ -46,7 +46,7 @@ it('puts the vehicle between the stop behind it and the next one', () => {
   expect(view).toMatchObject({ phase: 'coming', minutes: 10, approximate: false, stopsAway: 1, lateMinutes: 0, positionOld: false });
   expect(view.vehicle).toMatchObject({ afterSeq: 1, old: false });
   expect(view.vehicle?.share).toBeCloseTo(0.25);
-  expect(view.stops.map((stop) => stop.seq)).toEqual([1, 2, 3, 4]);
+  expect(view.stops.map((stop) => stop.seq)).toEqual([3, 4]);
 });
 
 it('draws it before the first stop while the driver is still on the way there', () => {
@@ -108,4 +108,24 @@ it('asks often only while something can change', () => {
   expect(bookingPollMs(booking({ status: 'BOARDED' }), NOW)).toBe(15_000);
   for (const status of ['COMPLETED', 'NO_SHOW', 'REJECTED', 'EXPIRED', 'CANCELLED'] as const) expect(bookingPollMs(booking({ status }), NOW)).toBe(false);
   expect(bookingPollMs(undefined, NOW)).toBe(false);
+});
+
+it('shows at most five stops: from the last one behind on, and always the end', () => {
+  const stops = (count: number, gone: number) =>
+    Array.from({ length: count }, (_, i) => ({ seq: i + 1, ...(i < gone ? { arrivedAt: at(-5), departedAt: at(-4) } : {}), passed: i < gone })) as LiveStop[];
+  const shown = (count: number, gone: number) => shownStops(stops(count, gone)).map((stop) => stop.seq);
+  expect(shown(4, 2)).toEqual([1, 2, 3, 4]);
+  expect(shown(9, 0)).toEqual([1, 2, 3, 4, 9]);
+  expect(shown(9, 4)).toEqual([4, 5, 6, 7, 9]);
+  expect(shown(9, 8)).toEqual([5, 6, 7, 8, 9]);
+});
+
+it('measures the way to the pickup stop in time, and says nothing when that means nothing', () => {
+  const coming = { phase: 'coming', at: at(10), overdue: false } as const;
+  expect(approach(coming, at(-10), NOW)).toBeCloseTo(0.5);
+  expect(approach(coming, at(0), NOW)).toBeCloseTo(0.04);
+  expect(approach(coming, at(-10), NOW + 60 * MINUTE)).toBe(1);
+  expect(approach(coming, null, NOW)).toBeNull();
+  expect(approach({ ...coming, overdue: true }, at(-10), NOW)).toBeNull();
+  expect(approach({ ...coming, phase: 'ahead' }, at(-10), NOW)).toBeNull();
 });

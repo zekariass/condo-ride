@@ -6,14 +6,21 @@ import Storage from 'expo-sqlite/kv-store';
 
 import type { BookingAttempt } from '@/riding/book';
 import type { RepeatAttempt } from '@/repeats/submit';
-import type { RecentTrip } from '@/riding/search';
+import type { PlaceRef, RecentTrip } from '@/riding/search';
 
 const KEY = 'riding.v1';
+
+export interface SavedPlaces {
+  home?: PlaceRef;
+  work?: PlaceRef;
+}
 
 interface Stored {
   userId: string;
   recents: RecentTrip[];
   routeId?: string;
+  /** Only on this phone: where somebody lives and works is not sent anywhere until they search from there. */
+  places?: SavedPlaces;
   attempt: BookingAttempt | null;
   repeat?: RepeatAttempt | null;
 }
@@ -43,6 +50,8 @@ export const rideSearchStore = {
   setRecents: (userId: string, recents: RecentTrip[]) => writeIfPossible(userId, { recents }),
   routeId: (userId: string) => read(userId).routeId,
   setRouteId: (userId: string, routeId: string) => writeIfPossible(userId, { routeId }),
+  places: (userId: string): SavedPlaces => read(userId).places ?? {},
+  setPlace: (userId: string, which: keyof SavedPlaces, place: PlaceRef) => writeIfPossible(userId, { places: { ...read(userId).places, [which]: place } }),
   attempt: (userId: string) => read(userId).attempt,
   /** Throws when it cannot be written: a booking is not sent without its key on the phone. */
   setAttempt: (userId: string, attempt: BookingAttempt | null) => write(userId, { attempt }),

@@ -8,6 +8,10 @@ const ICONS = {
   back: { ios: 'arrow.left', android: 'arrow_back', web: 'arrow_back' },
   home: { ios: 'house', android: 'home', web: 'home' },
   ticket: { ios: 'ticket', android: 'confirmation_number', web: 'confirmation_number' },
+  menu: { ios: 'line.3.horizontal', android: 'menu', web: 'menu' },
+  locate: { ios: 'scope', android: 'my_location', web: 'my_location' },
+  sliders: { ios: 'slider.horizontal.3', android: 'tune', web: 'tune' },
+  chevronDown: { ios: 'chevron.down', android: 'keyboard_arrow_down', web: 'keyboard_arrow_down' },
   bell: { ios: 'bell', android: 'notifications', web: 'notifications' },
   person: { ios: 'person', android: 'person', web: 'person' },
   calendar: { ios: 'calendar', android: 'calendar_today', web: 'calendar_today' },
@@ -54,6 +58,11 @@ const ICONS = {
   help: { ios: 'questionmark.circle', android: 'help', web: 'help' },
   send: { ios: 'paperplane', android: 'send', web: 'send' },
   hourglass: { ios: 'hourglass', android: 'hourglass_top', web: 'hourglass_top' },
+  receipt: { ios: 'doc.plaintext', android: 'receipt_long', web: 'receipt_long' },
+  list: { ios: 'list.bullet', android: 'format_list_bulleted', web: 'format_list_bulleted' },
+  qrSmall: { ios: 'qrcode', android: 'qr_code', web: 'qr_code' },
+  sun: { ios: 'sun.max', android: 'light_mode', web: 'light_mode' },
+  chart: { ios: 'chart.bar', android: 'bar_chart', web: 'bar_chart' },
   logout: { ios: 'rectangle.portrait.and.arrow.right', android: 'logout', web: 'logout' },
 } as const satisfies Record<string, SymbolViewProps['name']>;
 

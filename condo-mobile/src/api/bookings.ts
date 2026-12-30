@@ -6,7 +6,7 @@ import { savedBookings } from '@/riding/saved-bookings';
 import type { HeldQuote } from '@/riding/quote';
 import { useSession } from '@/session/session';
 
-import type { Booking, NewBooking, NewRating, QuoteRequest, RideDetails, SearchCriteria, SearchTab } from './booking-types';
+import type { Booking, NewBooking, NewRating, QuoteRequest, RideDetails, SearchCriteria, SearchSort, SearchTab } from './booking-types';
 import type { FoundPage } from './alert-types';
 import { api, clockOffset, unwrap } from './client';
 import { optimistically } from './optimistic';
@@ -40,10 +40,10 @@ async function timed<T extends object>(result: Promise<{ data?: T; error?: unkno
 export const bookingApi = {
   places: (query: string) => unwrap(api.GET('/v1/places', { params: { query: { query, limit: 20 } } })),
 
-  search: (criteria: SearchCriteria, tab?: SearchTab, cursor?: string) =>
-    unwrap(api.POST('/v1/rides/search', { body: { criteria, limit: RESULTS, ...(tab ? { tab } : {}), ...(cursor ? { cursor } : {}) } })),
-  smartSearch: (criteria: SearchCriteria, cursor?: string) =>
-    unwrap(api.POST('/v1/rides/smart-search', { body: { criteria, limit: RESULTS, ...(cursor ? { cursor } : {}) } })),
+  search: (criteria: SearchCriteria, tab?: SearchTab, sort?: SearchSort, cursor?: string) =>
+    unwrap(api.POST('/v1/rides/search', { body: { criteria, limit: RESULTS, ...(tab ? { tab } : {}), ...(sort ? { sort } : {}), ...(cursor ? { cursor } : {}) } })),
+  smartSearch: (criteria: SearchCriteria, sort?: SearchSort, cursor?: string) =>
+    unwrap(api.POST('/v1/rides/smart-search', { body: { criteria, limit: RESULTS, ...(sort ? { sort } : {}), ...(cursor ? { cursor } : {}) } })),
   ride: (rideId: string, section: Section) => unwrap(api.GET('/v1/rides/{rideId}', { params: { path: { rideId }, query: section } })),
   timeline: (id: string) => unwrap(api.GET('/v1/routes/{id}/timeline', { params: { path: { id }, query: { days: 2 } } })),
   peak: (id: string) => unwrap(api.GET('/v1/routes/{id}/peak', { params: { path: { id } } })),
@@ -80,7 +80,7 @@ export const bookingApi = {
 export const bookingKeys = {
   all: ['passenger'] as const,
   places: (query: string) => ['passenger', 'places', query] as const,
-  search: (criteria: SearchCriteria | null, tab?: SearchTab | 'SMART') => ['passenger', 'search', criteria, tab] as const,
+  search: (criteria: SearchCriteria | null, tab?: SearchTab | 'SMART', sort?: SearchSort) => ['passenger', 'search', criteria, tab, sort] as const,
   rides: ['passenger', 'ride'] as const,
   ride: (id: string, section: Section) => ['passenger', 'ride', id, section] as const,
   timelines: ['passenger', 'timeline'] as const,
@@ -121,22 +121,28 @@ export function usePlaces(query: string) {
 }
 
 /**
- * Another page keeps the criteria and the tab; changing either is another key, so it starts without a cursor. `SMART`:
- * every ride that fits, with what speaks for it and what is different from what was asked for.
+ * Another page keeps the criteria, the tab and the order; changing one of them is another key, so it starts without a
+ * cursor, and shows what was found before until it is there. `SMART`: every ride that fits, with what speaks for it and
+ * what is different from what was asked for. `watching`: the screen is in front, and rides on their way come closer.
  */
-export function useRideSearch(criteria: SearchCriteria | null, tab?: SearchTab | 'SMART') {
+export function useRideSearch(criteria: SearchCriteria | null, tab?: SearchTab | 'SMART', sort?: SearchSort, watching = false) {
   return useInfiniteQuery({
-    queryKey: bookingKeys.search(criteria, tab),
+    queryKey: bookingKeys.search(criteria, tab, sort),
     queryFn: async ({ pageParam }): Promise<FoundPage> => {
       const wanted = criteria as SearchCriteria;
-      return tab === 'SMART' ? bookingApi.smartSearch(wanted, pageParam) : bookingApi.search(wanted, tab, pageParam);
+      return tab === 'SMART' ? bookingApi.smartSearch(wanted, sort, pageParam) : bookingApi.search(wanted, tab, sort, pageParam);
     },
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (page) => page.nextCursor ?? undefined,
     enabled: criteria !== null,
     staleTime: STALE,
+    placeholderData: (previous, query) => (query?.queryKey[2] === criteria ? previous : undefined),
+    refetchInterval: ({ state }) => (watching && state.data?.pages.some((page) => page.items.some((ride) => ride.enRoute)) ? SEARCH_MS : false),
   });
 }
+
+/** Every search is kept by the server, so less often than a timeline. */
+const SEARCH_MS = 60_000;
 
 /** `everyMs`: a ride on its way comes closer while it is looked at. */
 export function useRideDetails(id: string, section: Section, everyMs?: (ride: RideDetails | undefined) => number | false) {
@@ -150,13 +156,17 @@ export function useRideDetails(id: string, section: Section, everyMs?: (ride: Ri
   });
 }
 
-/** Departures of several routes, in their order. */
-export function useTimelines(routeIds: string[]) {
+/** Vehicles on their way send a position every few seconds; their cards count minutes. */
+const TIMELINE_MS = 30_000;
+
+/** Departures of several routes, in their order; read again and again only while `watching`: the screen is in front. */
+export function useTimelines(routeIds: string[], watching = false) {
   return useQueries({
     queries: routeIds.map((routeId) => ({
       queryKey: bookingKeys.timeline(routeId),
       queryFn: () => bookingApi.timeline(routeId),
       staleTime: STALE,
+      refetchInterval: watching ? TIMELINE_MS : (false as const),
     })),
   });
 }

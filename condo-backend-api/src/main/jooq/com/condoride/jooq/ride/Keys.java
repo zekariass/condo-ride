@@ -14,6 +14,7 @@ import com.condoride.jooq.geo.tables.Places;
 import com.condoride.jooq.geo.tables.RouteVersions;
 import com.condoride.jooq.geo.tables.records.PlacesRecord;
 import com.condoride.jooq.geo.tables.records.RouteVersionsRecord;
+import com.condoride.jooq.ride.tables.DriverJoinPauses;
 import com.condoride.jooq.ride.tables.RecurringScheduleLocations;
 import com.condoride.jooq.ride.tables.RecurringSchedules;
 import com.condoride.jooq.ride.tables.RideLocationPoints;
@@ -23,6 +24,7 @@ import com.condoride.jooq.ride.tables.RideServiceLocations;
 import com.condoride.jooq.ride.tables.RideStatusHistory;
 import com.condoride.jooq.ride.tables.RideStops;
 import com.condoride.jooq.ride.tables.Rides;
+import com.condoride.jooq.ride.tables.records.DriverJoinPausesRecord;
 import com.condoride.jooq.ride.tables.records.RecurringScheduleLocationsRecord;
 import com.condoride.jooq.ride.tables.records.RecurringSchedulesRecord;
 import com.condoride.jooq.ride.tables.records.RideLocationPointsRecord;
@@ -52,6 +54,7 @@ public class Keys {
     // UNIQUE and PRIMARY KEY definitions
     // -------------------------------------------------------------------------
 
+    public static final UniqueKey<DriverJoinPausesRecord> DRIVER_JOIN_PAUSES_PKEY = Internal.createUniqueKey(DriverJoinPauses.DRIVER_JOIN_PAUSES, DSL.name("driver_join_pauses_pkey"), new TableField[] { DriverJoinPauses.DRIVER_JOIN_PAUSES.DRIVER_ID }, true);
     public static final UniqueKey<RecurringScheduleLocationsRecord> RECURRING_SCHEDULE_LOCATIONS_PKEY = Internal.createUniqueKey(RecurringScheduleLocations.RECURRING_SCHEDULE_LOCATIONS, DSL.name("recurring_schedule_locations_pkey"), new TableField[] { RecurringScheduleLocations.RECURRING_SCHEDULE_LOCATIONS.SCHEDULE_ID, RecurringScheduleLocations.RECURRING_SCHEDULE_LOCATIONS.PLACE_ID }, true);
     public static final UniqueKey<RecurringSchedulesRecord> RECURRING_SCHEDULES_PKEY = Internal.createUniqueKey(RecurringSchedules.RECURRING_SCHEDULES, DSL.name("recurring_schedules_pkey"), new TableField[] { RecurringSchedules.RECURRING_SCHEDULES.ID }, true);
     public static final UniqueKey<RideLocationPointsRecord> RIDE_LOCATION_POINTS_PKEY = Internal.createUniqueKey(RideLocationPoints.RIDE_LOCATION_POINTS, DSL.name("ride_location_points_pkey"), new TableField[] { RideLocationPoints.RIDE_LOCATION_POINTS.RIDE_ID, RideLocationPoints.RIDE_LOCATION_POINTS.RECORDED_AT }, true);
@@ -68,6 +71,7 @@ public class Keys {
     // FOREIGN KEY definitions
     // -------------------------------------------------------------------------
 
+    public static final ForeignKey<DriverJoinPausesRecord, DriverProfilesRecord> DRIVER_JOIN_PAUSES__DRIVER_JOIN_PAUSES_DRIVER_FKEY = Internal.createForeignKey(DriverJoinPauses.DRIVER_JOIN_PAUSES, DSL.name("driver_join_pauses_driver_fkey"), new TableField[] { DriverJoinPauses.DRIVER_JOIN_PAUSES.DRIVER_ID }, com.condoride.jooq.driver.Keys.DRIVER_PROFILES_PKEY, new TableField[] { DriverProfiles.DRIVER_PROFILES.USER_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<RecurringScheduleLocationsRecord, PlacesRecord> RECURRING_SCHEDULE_LOCATIONS__RECURRING_SCHEDULE_LOCATIONS_PLACE_FKEY = Internal.createForeignKey(RecurringScheduleLocations.RECURRING_SCHEDULE_LOCATIONS, DSL.name("recurring_schedule_locations_place_fkey"), new TableField[] { RecurringScheduleLocations.RECURRING_SCHEDULE_LOCATIONS.PLACE_ID }, com.condoride.jooq.geo.Keys.PLACES_PKEY, new TableField[] { Places.PLACES.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<RecurringScheduleLocationsRecord, RecurringSchedulesRecord> RECURRING_SCHEDULE_LOCATIONS__RECURRING_SCHEDULE_LOCATIONS_SCHEDULE_FKEY = Internal.createForeignKey(RecurringScheduleLocations.RECURRING_SCHEDULE_LOCATIONS, DSL.name("recurring_schedule_locations_schedule_fkey"), new TableField[] { RecurringScheduleLocations.RECURRING_SCHEDULE_LOCATIONS.SCHEDULE_ID }, Keys.RECURRING_SCHEDULES_PKEY, new TableField[] { RecurringSchedules.RECURRING_SCHEDULES.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<RecurringSchedulesRecord, DriverProfilesRecord> RECURRING_SCHEDULES__RECURRING_SCHEDULES_DRIVER_FKEY = Internal.createForeignKey(RecurringSchedules.RECURRING_SCHEDULES, DSL.name("recurring_schedules_driver_fkey"), new TableField[] { RecurringSchedules.RECURRING_SCHEDULES.DRIVER_ID }, com.condoride.jooq.driver.Keys.DRIVER_PROFILES_PKEY, new TableField[] { DriverProfiles.DRIVER_PROFILES.USER_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);

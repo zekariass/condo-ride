@@ -3,17 +3,16 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 
 import type { Message } from '@/api/message-types';
-import { openedMessage, useNewestMessages } from '@/api/messages';
+import { openedMessage } from '@/api/messages';
 import { Divider } from '@/components/trips/parts';
 import { AppText, Card, Icon, ListRow } from '@/components/ui';
-import { interpolate, useI18n } from '@/i18n/i18n';
+import { useI18n } from '@/i18n/i18n';
 import { destinationOf } from '@/messages/target';
 import { sentText, signOf } from '@/messages/view';
 import { usePushState } from '@/push/keeper';
 import { push } from '@/push/push';
 import { targets } from '@/push/targets';
 import { colors, radius, spacing, touchTarget } from '@/theme/tokens';
-import { useFresh } from '@/trips/hooks';
 
 /** `withDay`: the messages are not under the name of their day. */
 export function MessageList({ messages, now, withDay }: { messages: Message[]; now: Date; withDay?: boolean }) {
@@ -84,25 +83,6 @@ export function PushNotice({ driving }: { driving?: boolean }) {
   );
 }
 
-/** On the driver's Today. */
-export function MessagesBell() {
-  const { m } = useI18n();
-  const router = useRouter();
-  const newest = useNewestMessages();
-  useFresh(newest.refetch);
-  const unread = newest.data?.unread ?? 0;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={unread > 0 ? interpolate(m.messages.openUnread, { count: unread }) : m.messages.title}
-      onPress={() => router.push('/messages')}
-      style={styles.bell}>
-      <Icon name="bell" size={24} />
-      {unread > 0 ? <View style={styles.bellDot} /> : null}
-    </Pressable>
-  );
-}
-
 export function MessageSettingsRow() {
   const { m } = useI18n();
   const router = useRouter();
@@ -123,7 +103,5 @@ const styles = StyleSheet.create({
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.teal },
   notice: { gap: spacing.xs, padding: spacing.lg, borderRadius: radius.md, backgroundColor: colors.amberLight },
   turnOn: { alignSelf: 'flex-start', paddingVertical: spacing.xs },
-  bell: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  bellDot: { position: 'absolute', top: 8, right: 8, width: 11, height: 11, borderRadius: 6, borderWidth: 1.5, borderColor: colors.bg, backgroundColor: colors.teal },
   settings: { padding: 0, overflow: 'hidden' },
 });

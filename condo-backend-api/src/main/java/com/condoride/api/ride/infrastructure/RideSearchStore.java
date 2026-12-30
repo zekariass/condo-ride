@@ -32,6 +32,7 @@ import org.jooq.impl.DSL;
 
 import org.springframework.stereotype.Repository;
 
+import static com.condoride.jooq.ride.Tables.DRIVER_JOIN_PAUSES;
 import static com.condoride.jooq.ride.Tables.RIDES;
 import static com.condoride.jooq.ride.Tables.RIDE_SEGMENTS;
 import static com.condoride.jooq.ride.Tables.RIDE_SERVICE_LOCATIONS;
@@ -154,6 +155,7 @@ public class RideSearchStore {
 		return wholeRoutes(onTheWay(passengerId), routeVersionIds, limit);
 	}
 
+	/** From the first pickup of the ride to its last drop-off. */
 	private List<Section> wholeRoutes(Condition condition, Collection<UUID> routeVersionIds, int limit) {
 		RideStops start = RIDE_STOPS.as("start");
 		RideStops end = RIDE_STOPS.as("end");
@@ -184,10 +186,22 @@ public class RideSearchStore {
 			.from(RIDES)
 			.join(PICKUP)
 			.on(PICKUP.RIDE_ID.eq(RIDES.ID))
-			.and(PICKUP.SEQ.eq((short) 0))
+			.and(PICKUP.SEQ.eq(DSL.select(DSL.min(start.SEQ))
+				.from(start)
+				.join(PICKUP_SERVICE)
+				.on(PICKUP_SERVICE.RIDE_ID.eq(start.RIDE_ID))
+				.and(PICKUP_SERVICE.PLACE_ID.eq(start.PLACE_ID))
+				.and(PICKUP_SERVICE.PICKUP_ENABLED.isTrue())
+				.where(start.RIDE_ID.eq(RIDES.ID))))
 			.join(DROPOFF)
 			.on(DROPOFF.RIDE_ID.eq(RIDES.ID))
-			.and(DROPOFF.SEQ.eq(DSL.select(DSL.max(RIDE_STOPS.SEQ)).from(RIDE_STOPS).where(RIDE_STOPS.RIDE_ID.eq(RIDES.ID))))
+			.and(DROPOFF.SEQ.eq(DSL.select(DSL.max(end.SEQ))
+				.from(end)
+				.join(DROPOFF_SERVICE)
+				.on(DROPOFF_SERVICE.RIDE_ID.eq(end.RIDE_ID))
+				.and(DROPOFF_SERVICE.PLACE_ID.eq(end.PLACE_ID))
+				.and(DROPOFF_SERVICE.DROPOFF_ENABLED.isTrue())
+				.where(end.RIDE_ID.eq(RIDES.ID))))
 			.crossJoin(freeSeats(PICKUP.SEQ, DROPOFF.SEQ))
 			.where(condition)
 			.and(RIDES.ROUTE_VERSION_ID.eq(any(routeVersionIds)))
@@ -232,11 +246,12 @@ public class RideSearchStore {
 			.and(notDrivenBy(passengerId));
 	}
 
-	/** Started, taking requests, and driven by somebody else. */
+	/** Started, taking requests, and driven by somebody else who is online. */
 	private static Condition onTheWay(UUID passengerId) {
 		// As in the partial index rides_en_route_idx.
 		return RIDES.STATUS.eq(DSL.inline(RideStatus.IN_PROGRESS.name()))
 			.and(DSL.condition(RIDES.EN_ROUTE_BOOKING_ENABLED))
+			.andNotExists(DSL.selectOne().from(DRIVER_JOIN_PAUSES).where(DRIVER_JOIN_PAUSES.DRIVER_ID.eq(RIDES.DRIVER_ID)))
 			.and(notDrivenBy(passengerId));
 	}
 

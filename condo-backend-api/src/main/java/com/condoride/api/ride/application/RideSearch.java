@@ -61,7 +61,8 @@ public class RideSearch {
 
 	/**
 	 * Rides of these route versions that depart from {@code from} until before {@code to} and still have a seat between
-	 * some pickup and drop-off, soonest first. The section is the whole route, which may have no seat left itself.
+	 * some pickup and drop-off, soonest first. The section is from the first pickup to the last drop-off, which may have no
+	 * seat left itself.
 	 */
 	public List<Section> departures(UUID passengerId, Collection<UUID> routeVersionIds, Instant from, Instant to,
 			int limit) {

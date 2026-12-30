@@ -125,7 +125,7 @@ export function JoinRequestPanel({ view, request, more, now, onDecided }: {
     <View style={styles.panel} accessibilityLiveRegion="assertive">
       <View style={styles.top}>
         <View style={styles.flex}>
-          <AppText variant="captionStrong" color={left <= 30 ? colors.danger : colors.gray}>
+          <AppText variant="microStrong" color={left <= 30 ? colors.danger : colors.gray} style={styles.overline}>
             {interpolate(m.run.requestOverline, { time: clockText(left) })}
           </AppText>
           <AppText variant="title" accessibilityRole="header">
@@ -136,7 +136,7 @@ export function JoinRequestPanel({ view, request, more, now, onDecided }: {
           <AppText variant="title" color={colors.teal}>
             {`+${formatMoney(request.payable, language)}`}
           </AppText>
-          <AppText variant="caption" color={colors.gray} align="right">
+          <AppText variant="small" color={colors.gray} align="right">
             {ahead}
           </AppText>
         </View>
@@ -194,13 +194,14 @@ function BigButton({ label, primary, busy, disabled, onPress }: { label: string;
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  overline: { textTransform: 'uppercase', letterSpacing: 0.6 },
   panel: { gap: spacing.md },
   top: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
   right: { alignItems: 'flex-end', flexShrink: 1 },
-  rider: { backgroundColor: colors.bg, borderRadius: radius.md, padding: spacing.md },
+  rider: { backgroundColor: colors.bg, borderRadius: 14, padding: spacing.md },
   seats: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   choice: { flexDirection: 'row', gap: spacing.md },
-  big: { flex: 1, height: 72, borderRadius: radius.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
+  big: { flex: 1, height: 72, borderRadius: radius.button, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
   accept: { backgroundColor: colors.teal },
   decline: { backgroundColor: colors.bg },
   faded: { opacity: 0.6 },

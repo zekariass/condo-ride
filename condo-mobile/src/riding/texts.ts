@@ -1,11 +1,12 @@
 /** Searches, rides and bookings in words: when, conditions, statuses, reasons and refusals. */
 import { windowText } from '@/alerts/window';
 import { ApiError, NETWORK_ERROR } from '@/api/client';
-import type { Booking, ConditionalDeparture, NotBookableReason } from '@/api/booking-types';
+import type { Booking, ConditionalDeparture, NotBookableReason, RideResult, SearchCriteria } from '@/api/booking-types';
 import type { IconName } from '@/components/ui';
 import { driverErrorMessage } from '@/driver/texts';
 import { interpolate } from '@/i18n/i18n';
 import type { Messages } from '@/i18n/en';
+import { timeInAddis } from '@/lib/addis-time';
 import { formatDate, formatMoney, formatTime, isoDateInAddis, type DisplayPrefs, type Language } from '@/lib/format';
 import { outcomeUnknown } from '@/trips/submit';
 import { dayText, timeText } from '@/trips/texts';
@@ -18,9 +19,10 @@ const METRES_PER_MINUTE = 80;
 
 export const walkMinutes = (metres: number) => Math.ceil(metres / METRES_PER_MINUTE);
 
+export const worthWalking = (metres: number | null | undefined): metres is number => metres != null && metres >= METRES_PER_MINUTE / 2;
+
 export function walkText(metres: number | null | undefined, m: Messages): string | null {
-  if (metres == null || metres < METRES_PER_MINUTE / 2) return null;
-  return interpolate(m.riding.walk, { minutes: walkMinutes(metres) });
+  return !worthWalking(metres) ? null : interpolate(m.riding.walk, { minutes: walkMinutes(metres) });
 }
 
 export function seatsText(count: number, m: Messages): string {
@@ -45,8 +47,46 @@ export function searchText(search: RideSearch, now: Date, m: Messages, prefs: Di
   return [day, when, seatsText(search.seats, m)].join(' · ');
 }
 
+/** Under the number of rides found: the time they were looked for in. */
+export function windowLine(search: RideSearch, window: SearchCriteria['window'], now: Date, m: Messages, prefs: DisplayPrefs): string {
+  const day = dayText(search.date, now, m, prefs);
+  if (!search.time || !window) return `${day} · ${search.days > 1 ? interpolate(m.riding.andDays, { count: search.days - 1 }) : m.riding.anyTime}`;
+  const when = windowText(timeInAddis(window.start), timeInAddis(window.end), prefs);
+  return interpolate(m.riding.nearestStop, { when: search.semantics === 'ARRIVE_BY' ? interpolate(m.riding.arriving, { when }) : when });
+}
+
+/** "3 min walk to pickup · driver waits 3 min"; a stop nobody has to walk to is not worth a word. */
+export function walkLine({ pickup, dropoff, waitMinutes }: Pick<RideResult, 'pickup' | 'dropoff' | 'waitMinutes'>, m: Messages): string | undefined {
+  const [to, after] = [pickup.walkMeters, dropoff.walkMeters].map((metres) => (worthWalking(metres) ? walkMinutes(metres) : null));
+  const waits = { minutes: waitMinutes };
+  if (!to && !after) return waitMinutes > 0 ? interpolate(m.riding.driverWaitsOnly, waits) : undefined;
+  return [
+    to ? interpolate(m.riding.walkToPickup, { minutes: to }) : null,
+    waitMinutes > 0 ? interpolate(m.riding.driverWaits, waits) : null,
+    after ? interpolate(m.riding.walkAfter, { minutes: after }) : null,
+  ].filter(Boolean).join(' · ');
+}
+
 export function colourOf(vehicle: { colourEn: string; colourAm?: string | null }, language: Language): string {
   return (language === 'am' && vehicle.colourAm) || vehicle.colourEn;
+}
+
+/** Parts in a row, of which any may come first. */
+export function sentence(parts: (string | null | undefined)[]): string {
+  const text = parts.filter(Boolean).join(' · ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** "16 km" is not divided at the end of a line. */
+export const together = (text: string) => text.replaceAll(' ', '\u00A0');
+
+/** As it is looked for at the stop: "Silver Toyota Vitz". */
+export function carText(vehicle: { colourEn: string; colourAm?: string | null; make: string; model: string }, language: Language): string {
+  return `${colourOf(vehicle, language)} ${vehicle.make} ${vehicle.model}`;
+}
+
+export function seatsFreeText(count: number, m: Messages): string {
+  return count === 1 ? m.join.seatOpenOne : interpolate(m.join.seatsOpen, { count });
 }
 
 /** Said before booking, with the numbers it depends on (product requirements §13.7). */
@@ -144,11 +184,6 @@ export function cancelledText({ cancelledBy, cancelReason }: Pick<Booking, 'canc
   if (cancelReason === 'RIDE_NOT_OPERATED') return m.follow.notRunTitle;
   if (cancelReason === 'RIDE_CANCELLED') return m.riding.cancelledRide;
   return m.riding.cancelledByUs;
-}
-
-/** The pill of a ride that has left, by when it reaches the passenger's stop. */
-export function awayText(minutes: number, m: Messages): string {
-  return minutes < 1 ? m.join.awayNow : interpolate(m.join.away, { minutes });
 }
 
 export function stopsAwayText(count: number, m: Messages): string {

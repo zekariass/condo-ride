@@ -4,8 +4,8 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import type { ManifestPassenger, RunEventDetail } from '@/api/run-types';
 import { Notice } from '@/components/driver/parts';
-import { Divider, Overline, Sheet } from '@/components/trips/parts';
-import { AppText, Button, Card, Icon, StatusPill } from '@/components/ui';
+import { Overline, Sheet } from '@/components/trips/parts';
+import { AppText, Button, Icon, StatusPill } from '@/components/ui';
 import { interpolate, useI18n } from '@/i18n/i18n';
 import { formatTime } from '@/lib/format';
 import { checkPin, checkQr, PIN_LENGTH, type CodeCheck } from '@/running/boarding';
@@ -18,7 +18,8 @@ import { colors, fontFamily, radius, spacing, touchTarget, typography } from '@/
 import { nameOf } from '@/trips/texts';
 import { useDevParams } from '@/trips/dev-params';
 
-import { ByHandSheet, CashButtons, DoneMark, RiderRow, SmallButton, useKeep } from './parts';
+import { ByHandSheet, CashButtons, DoneMark, RiderRow, SmallButton } from './parts';
+import { useKeep } from './keep';
 import { WaitRing } from './ring';
 import { Scanner } from './scanner';
 
@@ -41,10 +42,20 @@ export function MissingRider({ view, rider, now }: { view: RunView; rider: Manif
       <RiderRow
         rider={rider}
         tone="amber"
-        detail={left ? `${m.run.notHere} · ${interpolate(m.run.noShowFrom, { time: clockText(left) })}` : m.run.notHere}>
-        <SmallButton label={m.run.byHand} hint={m.run.byHandTitle} onPress={() => setAsking('byHand')} />
-        <SmallButton tone="outline" label={m.run.noShow} disabled={left !== 0} onPress={() => setAsking('noShow')} />
-      </RiderRow>
+        detail={left ? `${m.run.notHere} · ${interpolate(m.run.noShowFrom, { time: clockText(left) })}` : m.run.notHere}
+        right={
+          <>
+            <Pressable accessibilityRole="button" accessibilityHint={m.run.byHandTitle} hitSlop={{ top: 6, bottom: 6 }} onPress={() => setAsking('byHand')} style={({ pressed }) => [styles.byHand, pressed && styles.pressed]}>
+              <AppText variant="captionStrong" color={colors.teal}>
+                {m.run.byHand}
+              </AppText>
+            </Pressable>
+            <View>
+              <SmallButton tone="outline" label={m.run.noShow} disabled={left !== 0} onPress={() => setAsking('noShow')} />
+            </View>
+          </>
+        }
+      />
       {asking === 'byHand' ? (
         <ByHandSheet rider={rider} onClose={() => setAsking(null)} onConfirm={() => send({ type: 'BOARDED', bookingId: rider.bookingId, method: 'MANUAL' })} />
       ) : null}
@@ -114,11 +125,11 @@ function CheckIn({ view, stop }: { view: RunView; stop: RunStop }) {
   return (
     <View style={styles.checkIn}>
       <View style={styles.spread}>
-        <AppText variant="bodyStrong" style={styles.flex}>
+        <AppText variant="labelStrong" style={styles.flex}>
           {m.run.enterPin}
         </AppText>
-        <Pressable accessibilityRole="button" onPress={() => setScanning(true)} style={styles.scan}>
-          <Icon name="qr" size={18} color={colors.teal} />
+        <Pressable accessibilityRole="button" hitSlop={10} onPress={() => setScanning(true)} style={styles.scan}>
+          <Icon name="qrSmall" size={18} color={colors.teal} />
           <AppText variant="captionStrong" color={colors.teal}>
             {m.run.scan}
           </AppText>
@@ -240,6 +251,7 @@ export function AtStop({ view, stop, now }: { view: RunView; stop: RunStop; now:
           ) : null}
           {on.length > 0 ? (
             <StatusPill
+              dot
               tone={waiting ? 'teal' : 'success'}
               label={interpolate(m.run.checkedIn, { count: on.filter((p) => p.status === 'BOARDED' || p.status === 'COMPLETED').length, total: on.length })}
             />
@@ -248,26 +260,20 @@ export function AtStop({ view, stop, now }: { view: RunView; stop: RunStop; now:
       </View>
       {waiting ? <CheckIn view={view} stop={stop} /> : null}
       {on.length > 0 ? (
-        <Card style={styles.card}>
-          <Overline>{m.run.gettingOn}</Overline>
-          {on.map((rider, i) => (
-            <View key={rider.bookingId} style={styles.card}>
-              {i > 0 ? <Divider /> : null}
-              <OnRow view={view} rider={rider} now={now} />
-            </View>
+        <View style={styles.riders}>
+          {off.length > 0 ? <Overline>{m.run.gettingOn}</Overline> : null}
+          {on.map((rider) => (
+            <OnRow key={rider.bookingId} view={view} rider={rider} now={now} />
           ))}
-        </Card>
+        </View>
       ) : null}
       {off.length > 0 ? (
-        <Card style={styles.card}>
+        <View style={styles.riders}>
           <Overline>{m.run.gettingOff}</Overline>
-          {off.map((rider, i) => (
-            <View key={rider.bookingId} style={styles.card}>
-              {i > 0 ? <Divider /> : null}
-              <OffRow view={view} rider={rider} />
-            </View>
+          {off.map((rider) => (
+            <OffRow key={rider.bookingId} view={view} rider={rider} />
           ))}
-        </Card>
+        </View>
       ) : null}
       {on.length + off.length === 0 ? <Notice body={m.run.nobodyHere} /> : null}
     </>
@@ -278,9 +284,11 @@ const styles = StyleSheet.create({
   flex: { flex: 1, gap: spacing.xs },
   top: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
   spread: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  card: { gap: spacing.md },
-  checkIn: { backgroundColor: colors.white, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.md, borderWidth: 1, borderColor: colors.line },
-  scan: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: touchTarget - 4, paddingHorizontal: spacing.xs },
+  riders: { gap: 14 },
+  byHand: { minHeight: 36, justifyContent: 'center' },
+  pressed: { opacity: 0.6 },
+  checkIn: { backgroundColor: colors.bg, borderRadius: radius.lg, padding: 14, gap: 10 },
+  scan: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 28, paddingHorizontal: spacing.xs },
   boxes: { flexDirection: 'row', gap: spacing.sm },
   box: {
     flex: 1,

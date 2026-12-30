@@ -5830,6 +5830,52 @@
         "tags" : [ "Driver onboarding" ]
       }
     },
+    "/v1/driver/availability" : {
+      "get" : {
+        "operationId" : "getMyAvailability",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DriverAvailability"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Whether passengers may ask to join my rides on their way",
+        "tags" : [ "Driver rides" ]
+      },
+      "put" : {
+        "operationId" : "setMyAvailability",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DriverAvailability"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DriverAvailability"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Go online or offline; offline, only new requests to join on the way stop",
+        "tags" : [ "Driver rides" ]
+      }
+    },
     "/v1/driver/bookings/{id}/accept" : {
       "post" : {
         "operationId" : "acceptJoinRequest",
@@ -10864,6 +10910,16 @@
         },
         "required" : [ "operatorType" ]
       },
+      "DriverAvailability" : {
+        "type" : "object",
+        "properties" : {
+          "online" : {
+            "type" : "boolean",
+            "description" : "Passengers may ask to join my rides on their way; published rides can be booked either way"
+          }
+        },
+        "required" : [ "online" ]
+      },
       "DriverAward" : {
         "type" : "object",
         "properties" : {
@@ -15870,6 +15926,10 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "seatsTotal" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "status" : {
             "type" : "string",
             "enum" : [ "DRAFT", "PUBLISHED", "READY_TO_DEPART", "IN_PROGRESS", "COMPLETED", "CANCELLED", "NOT_OPERATED" ]
@@ -15891,9 +15951,13 @@
           },
           "vehicle" : {
             "$ref" : "#/components/schemas/RideResultVehicle"
+          },
+          "waitMinutes" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         },
-        "required" : [ "bookable", "bookingCutoffAt", "cancellationPolicy", "candidateType", "departureCommitment", "driver", "dropoff", "farePerSeat", "geometry", "needsDriverApproval", "paymentMethods", "pickup", "reasons", "repeatable", "rideId", "route", "seatsAvailable", "status", "stops", "tabs", "total", "vehicle" ]
+        "required" : [ "bookable", "bookingCutoffAt", "cancellationPolicy", "candidateType", "departureCommitment", "driver", "dropoff", "farePerSeat", "geometry", "needsDriverApproval", "paymentMethods", "pickup", "reasons", "repeatable", "rideId", "route", "seatsAvailable", "seatsTotal", "status", "stops", "tabs", "total", "vehicle", "waitMinutes" ]
       },
       "RideDraft" : {
         "type" : "object",
@@ -16287,6 +16351,13 @@
           "pickup" : {
             "$ref" : "#/components/schemas/RideResultStop"
           },
+          "position" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/LatLng"
+            }, {
+              "type" : "null"
+            } ]
+          },
           "reasons" : {
             "type" : "array",
             "items" : {
@@ -16308,6 +16379,10 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "seatsTotal" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "tabs" : {
             "type" : "array",
             "items" : {
@@ -16325,9 +16400,13 @@
           },
           "vehicle" : {
             "$ref" : "#/components/schemas/RideResultVehicle"
+          },
+          "waitMinutes" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         },
-        "required" : [ "candidateType", "departureCommitment", "driver", "dropoff", "farePerSeat", "paymentMethods", "pickup", "reasons", "rideId", "route", "seatsAvailable", "tabs", "total", "vehicle" ]
+        "required" : [ "candidateType", "departureCommitment", "driver", "dropoff", "farePerSeat", "paymentMethods", "pickup", "reasons", "rideId", "route", "seatsAvailable", "seatsTotal", "tabs", "total", "vehicle", "waitMinutes" ]
       },
       "RideResultDriver" : {
         "type" : "object",
@@ -16534,12 +16613,16 @@
           "nextCursor" : {
             "type" : [ "string", "null" ]
           },
+          "rideCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "searchId" : {
             "type" : "string",
             "format" : "uuid"
           }
         },
-        "required" : [ "items", "searchId" ]
+        "required" : [ "items", "rideCount", "searchId" ]
       },
       "RideSearchRequest" : {
         "type" : "object",
@@ -16549,7 +16632,7 @@
           },
           "cursor" : {
             "type" : [ "string", "null" ],
-            "description" : "nextCursor of the previous page; send the same criteria and tab with it"
+            "description" : "nextCursor of the previous page; send the same criteria, tab and sort with it"
           },
           "limit" : {
             "type" : [ "integer", "null" ],
@@ -16557,6 +16640,14 @@
             "description" : "Default 20",
             "maximum" : 50,
             "minimum" : 1
+          },
+          "sort" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/RideSearchSort"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "Default BEST_MATCH; rides that are equal in it stay in that order"
           },
           "tab" : {
             "anyOf" : [ {
@@ -16568,6 +16659,10 @@
           }
         },
         "required" : [ "criteria" ]
+      },
+      "RideSearchSort" : {
+        "type" : "string",
+        "enum" : [ "BEST_MATCH", "EARLIEST", "CHEAPEST", "TOP_RATED", "MOST_SEATS" ]
       },
       "RideSearchSpot" : {
         "type" : "object",
@@ -16754,11 +16849,34 @@
             "type" : "string",
             "enum" : [ "GUARANTEED", "CONDITIONAL" ]
           },
-          "farePerSeatFullRoute" : {
+          "driver" : {
+            "$ref" : "#/components/schemas/RideResultDriver"
+          },
+          "dropoff" : {
+            "$ref" : "#/components/schemas/RideResultStop"
+          },
+          "enRoute" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/BookingEnRoute"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "farePerSeat" : {
             "$ref" : "#/components/schemas/Money"
           },
           "onTheWay" : {
             "type" : "boolean"
+          },
+          "pickup" : {
+            "$ref" : "#/components/schemas/RideResultStop"
+          },
+          "position" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/LatLng"
+            }, {
+              "type" : "null"
+            } ]
           },
           "rideId" : {
             "type" : "string",
@@ -16768,11 +16886,15 @@
             "type" : "integer",
             "format" : "int32"
           },
-          "vehicleCategoryCode" : {
-            "type" : "string"
+          "seatsTotal" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "vehicle" : {
+            "$ref" : "#/components/schemas/RideResultVehicle"
           }
         },
-        "required" : [ "departureAt", "departureCommitment", "farePerSeatFullRoute", "onTheWay", "rideId", "seatsAvailable", "vehicleCategoryCode" ]
+        "required" : [ "departureAt", "departureCommitment", "driver", "dropoff", "farePerSeat", "onTheWay", "pickup", "rideId", "seatsAvailable", "seatsTotal", "vehicle" ]
       },
       "RouteDetail" : {
         "type" : "object",
@@ -17701,7 +17823,7 @@
           },
           "cursor" : {
             "type" : [ "string", "null" ],
-            "description" : "nextCursor of the previous page; send the same criteria with it"
+            "description" : "nextCursor of the previous page; send the same criteria and sort with it"
           },
           "limit" : {
             "type" : [ "integer", "null" ],
@@ -17709,6 +17831,14 @@
             "description" : "Default 20",
             "maximum" : 50,
             "minimum" : 1
+          },
+          "sort" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/RideSearchSort"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "Default BEST_MATCH; rides that are equal in it stay in that order"
           }
         },
         "required" : [ "criteria" ]

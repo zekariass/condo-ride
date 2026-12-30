@@ -23,7 +23,7 @@ export function UsualRideCard({ offer, now }: { offer: UsualRideOffer; now: Date
       params: { rideId: ride.rideId, pickup: ride.pickup.placeId, dropoff: ride.dropoff.placeId, seats: String(seats), seen: String(ride.total.amountMinor) },
     });
   return (
-    <Card style={styles.card}>
+    <Card outlined style={styles.card}>
       <View style={styles.spread}>
         <AppText variant="heading" style={styles.flex}>
           {when}

@@ -8,7 +8,7 @@ import { AppText, Icon } from '@/components/ui';
 import { interpolate, useI18n } from '@/i18n/i18n';
 import { timeInAddis } from '@/lib/addis-time';
 import { formatMoney, isoDateInAddis } from '@/lib/format';
-import { colors, radius, spacing, touchTarget } from '@/theme/tokens';
+import { colors, radius, spacing } from '@/theme/tokens';
 import { useFresh } from '@/trips/hooks';
 import { dayText } from '@/trips/texts';
 
@@ -24,8 +24,7 @@ export function DemandCard({ now }: { now: Date }) {
   const { estimate } = prompt;
   const title = interpolate(m.trips.demandTitle, { route: prompt.route.code });
   const lines = [
-    `${dayText(isoDateInAddis(prompt.start), now, m, i18n)} ${windowText(timeInAddis(prompt.start), timeInAddis(prompt.end), i18n)}`,
-    interpolate(m.trips.demandPeople, { count: prompt.peopleWaiting }),
+    `${interpolate(m.trips.demandPeople, { count: prompt.peopleWaiting })} · ${dayText(isoDateInAddis(prompt.start), now, m, i18n)} ${windowText(timeInAddis(prompt.start), timeInAddis(prompt.end), i18n)}`,
     ...(estimate
       ? [interpolate(estimate.riders === 1 ? m.trips.demandNetOne : m.trips.demandNet, { amount: formatMoney(estimate.driverNet, language), riders: estimate.riders })]
       : []),
@@ -36,9 +35,9 @@ export function DemandCard({ now }: { now: Date }) {
         <Icon name="bolt" size={18} color={colors.white} />
       </View>
       <View style={styles.text} accessible accessibilityLabel={[title, ...lines].join('. ')}>
-        <AppText variant="bodyStrong">{title}</AppText>
+        <AppText variant="labelStrong">{title}</AppText>
         {lines.map((line) => (
-          <AppText key={line} variant="caption" color={colors.amberDark}>
+          <AppText key={line} variant="small" color={colors.amberDark}>
             {line}
           </AppText>
         ))}
@@ -46,6 +45,7 @@ export function DemandCard({ now }: { now: Date }) {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={m.trips.demandAdd}
+        hitSlop={6}
         onPress={() => router.push({ pathname: '/driving/publish', params: { routeId: prompt.route.id, departureAt: prompt.suggestedDepartureAt } })}
         style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
         <AppText variant="captionStrong" color={colors.white}>
@@ -58,8 +58,8 @@ export function DemandCard({ now }: { now: Date }) {
 
 const styles = StyleSheet.create({
   card: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderRadius: radius.lg, backgroundColor: colors.amberLight },
-  bolt: { width: 36, height: 36, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.amber },
+  bolt: { width: 40, height: 40, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.amber },
   text: { flex: 1, gap: spacing.xxs },
-  button: { minHeight: touchTarget, justifyContent: 'center', paddingHorizontal: spacing.md, borderRadius: radius.md, backgroundColor: colors.dark },
+  button: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 10, backgroundColor: colors.dark },
   pressed: { opacity: 0.85 },
 });

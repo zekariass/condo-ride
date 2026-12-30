@@ -4,6 +4,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -12,6 +13,7 @@ import com.condoride.api.platform.money.Money;
 import com.condoride.api.platform.web.problem.ApiException;
 import com.condoride.api.platform.web.problem.ErrorCode;
 import com.condoride.api.ride.application.RideTypes.DepartureCommitment;
+import com.condoride.api.ride.infrastructure.JoinPauseStore;
 import com.condoride.api.ride.infrastructure.RideStore;
 import com.condoride.jooq.ride.tables.records.RideSegmentsRecord;
 import com.condoride.jooq.ride.tables.records.RideServiceLocationsRecord;
@@ -27,8 +29,11 @@ class RideInventory implements Rides {
 
 	private final RideStore store;
 
-	RideInventory(RideStore store) {
+	private final JoinPauseStore pauses;
+
+	RideInventory(RideStore store, JoinPauseStore pauses) {
 		this.store = store;
+		this.pauses = pauses;
 	}
 
 	@Override
@@ -89,13 +94,18 @@ class RideInventory implements Rides {
 		Map<UUID, List<RideServiceLocationsRecord>> locations = store.serviceLocations(ids);
 		Map<UUID, List<RideStopsRecord>> stops = store.stops(ids);
 		Map<UUID, List<RideSegmentsRecord>> segments = store.segments(ids);
+		// Only asked for rides on their way: the switch says nothing about the others.
+		Set<UUID> offline = pauses.paused(rides.stream()
+			.filter(ride -> RideStatus.IN_PROGRESS.name().equals(ride.getStatus()))
+			.map(RidesRecord::getDriverId)
+			.collect(Collectors.toSet()));
 		return rides.stream()
-			.map(ride -> view(ride, locations.getOrDefault(ride.getId(), List.of()),
+			.map(ride -> view(ride, !offline.contains(ride.getDriverId()), locations.getOrDefault(ride.getId(), List.of()),
 					stops.getOrDefault(ride.getId(), List.of()), segments.getOrDefault(ride.getId(), List.of())))
 			.collect(Collectors.toMap(Ride::id, Function.identity()));
 	}
 
-	private static Ride view(RidesRecord ride, List<RideServiceLocationsRecord> serviceLocations,
+	private static Ride view(RidesRecord ride, boolean online, List<RideServiceLocationsRecord> serviceLocations,
 			List<RideStopsRecord> rideStops, List<RideSegmentsRecord> rideSegments) {
 		Map<UUID, RideServiceLocationsRecord> locations = serviceLocations.stream()
 			.collect(Collectors.toMap(RideServiceLocationsRecord::getPlaceId, Function.identity()));
@@ -111,7 +121,7 @@ class RideInventory implements Rides {
 		return new Ride(ride.getId(), ride.getDriverId(), ride.getVehicleId(), ride.getVehicleCategoryCode(),
 				ride.getRouteVersionId(), ride.getRouteDirectionType(), RideStatus.valueOf(ride.getStatus()),
 				ride.getDepartureAt(), ride.getArrivalAt(), ride.getBookingCutoffAt(), ride.getSeatsTotal(),
-				ride.getCashAllowed(), ride.getDigitalAllowed(), ride.getEnRouteBookingEnabled(),
+				ride.getCashAllowed(), ride.getDigitalAllowed(), online && ride.getEnRouteBookingEnabled(),
 				DepartureCommitment.valueOf(ride.getDepartureCommitment()),
 				ride.getMinPassengers() == null ? null : ride.getMinPassengers().intValue(),
 				ride.getMinJourneyRevenueMinor() == null ? null

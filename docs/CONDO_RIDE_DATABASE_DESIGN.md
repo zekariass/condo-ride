@@ -378,7 +378,7 @@ CREATE TABLE driver.availability_windows (
   CHECK ((kind='RECURRING' AND days_of_week IS NOT NULL) OR (kind='ONE_OFF' AND on_date IS NOT NULL))
 );
 
-CREATE TABLE driver.driver_presence (                 -- not created yet; the position of a running ride is in ride.ride_positions (§7)
+CREATE TABLE driver.driver_presence (                 -- not created yet; the position of a running ride is in ride.ride_positions, offline in ride.driver_join_pauses (§7)
   driver_id          uuid PRIMARY KEY REFERENCES driver.driver_profiles(user_id),
   state              text NOT NULL CHECK (state IN ('OFFLINE','AVAILABLE','ON_RIDE')),
   vehicle_id         uuid REFERENCES fleet.vehicles(id),
@@ -559,7 +559,7 @@ CREATE TABLE geo.route_peak_windows (
 
 ## 7. Rides
 
-Created by `V13__ride.sql` (M3a). `V16__ride_operations.sql` (M3c) adds the last block of columns of `rides`, two indexes, `ride_positions` and `ride_location_points`.
+Created by `V13__ride.sql` (M3a). `V16__ride_operations.sql` (M3c) adds the last block of columns of `rides`, two indexes, `ride_positions` and `ride_location_points`. `V34__driver_join_pauses.sql` adds the driver's switch.
 
 ```sql
 CREATE TABLE ride.recurring_schedules (
@@ -688,6 +688,12 @@ CREATE TABLE ride.ride_segments (                          -- authoritative segm
   CHECK (seq = start_seq AND end_seq = start_seq + 1),
   CHECK (end_offset_m >= start_offset_m),                   -- equal when two route locations share an offset (§6)
   CHECK (seats_reserved BETWEEN 0 AND capacity_seats)       -- ★ never overbook a route section
+);
+
+-- The driver's switch (technical design §8.3). A row = offline: nobody new can ask to join a ride on its way.
+CREATE TABLE ride.driver_join_pauses (
+  driver_id uuid PRIMARY KEY REFERENCES driver.driver_profiles(user_id),   -- deleted when the account is erased
+  paused_at timestamptz NOT NULL
 );
 
 CREATE TABLE ride.ride_status_history (

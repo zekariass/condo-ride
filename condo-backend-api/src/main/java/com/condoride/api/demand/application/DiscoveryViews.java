@@ -25,8 +25,9 @@ public final class DiscoveryViews {
 	private DiscoveryViews() {
 	}
 
+	/** @param rideCount rides of the whole search that can still be booked, on this page or another */
 	@Schema(name = "RideSearchPage")
-	public record SearchPage(UUID searchId, List<RideResult> items, @Schema(nullable = true) EmptyState emptyState,
+	public record SearchPage(UUID searchId, int rideCount, List<RideResult> items, @Schema(nullable = true) EmptyState emptyState,
 			@Schema(types = { "string", "null" }) String nextCursor) {
 	}
 
@@ -46,10 +47,13 @@ public final class DiscoveryViews {
 	/**
 	 * One ride on the best pickup and drop-off for the search.
 	 *
+	 * @param seatsTotal what the driver offers
 	 * @param seatsAvailable on the whole section from pickup to drop-off
 	 * @param total for the seats asked for
 	 * @param conditionalDeparture for CONDITIONAL departures that have not started; show it before booking
 	 * @param enRoute only for EN_ROUTE_RIDE; booking it asks the driver, who has to accept
+	 * @param position roughly where the vehicle is, exactly when there is {@code enRoute}
+	 * @param waitMinutes how long the driver waits at the stop
 	 * @param score 0…1, only for comparing the results of one search; only in smart search, like {@code tradeOffs}
 	 * @param reasons PICKUP_IN_WINDOW, ARRIVES_IN_WINDOW, WALK_&lt;metres&gt;M, CHEAPEST, FILLS_MINIMUM, and in smart
 	 * search BEST_MATCH and RELIABLE_DRIVER; ignore others
@@ -58,10 +62,10 @@ public final class DiscoveryViews {
 	@Schema(name = "RideResult")
 	public record RideResult(CandidateType candidateType, UUID rideId,
 			ResultRoute route, ResultStop pickup, ResultStop dropoff, ResultVehicle vehicle, ResultDriver driver,
-			int seatsAvailable, Money farePerSeat, Money total, List<PaymentMethod> paymentMethods,
+			int seatsTotal, int seatsAvailable, Money farePerSeat, Money total, List<PaymentMethod> paymentMethods,
 			DepartureCommitment departureCommitment, @Schema(nullable = true) ConditionalDeparture conditionalDeparture,
-			@Schema(nullable = true) EnRoute enRoute, List<Tab> tabs,
-			@Schema(types = { "number", "null" }) Double score, List<String> reasons,
+			@Schema(nullable = true) EnRoute enRoute, @Schema(nullable = true) LatLng position, int waitMinutes,
+			List<Tab> tabs, @Schema(types = { "number", "null" }) Double score, List<String> reasons,
 			@Schema(types = { "array", "null" }) List<String> tradeOffs) {
 	}
 
@@ -124,9 +128,9 @@ public final class DiscoveryViews {
 	@Schema(name = "RideDetails")
 	public record RideDetails(CandidateType candidateType, UUID rideId,
 			ResultRoute route, ResultStop pickup, ResultStop dropoff, ResultVehicle vehicle, ResultDriver driver,
-			int seatsAvailable, Money farePerSeat, Money total, List<PaymentMethod> paymentMethods,
+			int seatsTotal, int seatsAvailable, Money farePerSeat, Money total, List<PaymentMethod> paymentMethods,
 			DepartureCommitment departureCommitment, @Schema(nullable = true) ConditionalDeparture conditionalDeparture,
-			@Schema(nullable = true) EnRoute enRoute, List<Tab> tabs, List<String> reasons, RideStatus status,
+			@Schema(nullable = true) EnRoute enRoute, int waitMinutes, List<Tab> tabs, List<String> reasons, RideStatus status,
 			boolean bookable, @Schema(types = { "string", "null" }) NotBookableReason notBookableReason,
 			boolean needsDriverApproval, @Schema(nullable = true) LatLng position, Instant bookingCutoffAt,
 			List<PassengerStop> stops, LineGeometry geometry, CancellationPolicy cancellationPolicy,
@@ -168,13 +172,22 @@ public final class DiscoveryViews {
 	}
 
 	/**
-	 * @param seatsAvailable over the whole route, or for a ride on its way from the next stop where it can be joined to
-	 * the last one; 0 when only shorter sections still have seats
-	 * @param onTheWay started, and the caller can ask to join it at a later stop
+	 * One card on Home. The section is from the ride's first pickup to its last drop-off; for a ride on its way from the
+	 * next stop where the caller can join it, as far as there is a seat.
+	 *
+	 * @param pickup like {@code dropoff} with the planned time, or the estimate for a ride on its way
+	 * @param seatsTotal what the driver offers
+	 * @param seatsAvailable on that section; 0 when only shorter sections still have seats
+	 * @param farePerSeat for that section
+	 * @param onTheWay started, and the caller can ask to join it: exactly then there are {@code enRoute} and
+	 * {@code position}
+	 * @param position roughly where the vehicle is
 	 */
 	@Schema(name = "RouteDeparture")
-	public record Departure(UUID rideId, Instant departureAt, String vehicleCategoryCode, int seatsAvailable,
-			Money farePerSeatFullRoute, DepartureCommitment departureCommitment, boolean onTheWay) {
+	public record Departure(UUID rideId, Instant departureAt, ResultStop pickup, ResultStop dropoff,
+			ResultVehicle vehicle, ResultDriver driver, int seatsTotal, int seatsAvailable, Money farePerSeat,
+			DepartureCommitment departureCommitment, boolean onTheWay, @Schema(nullable = true) EnRoute enRoute,
+			@Schema(nullable = true) LatLng position) {
 	}
 
 }

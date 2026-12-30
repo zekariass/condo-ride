@@ -10,7 +10,7 @@ import { daysOf, maskOf } from '@/alerts/days';
 import { Loading, Notice } from '@/components/driver/parts';
 import { StepScreen } from '@/components/driver/step-screen';
 import { DayRow, ReleaseNotes, todayInAddis, UntilChoice, Way } from '@/components/repeats/parts';
-import { sameTrip } from '@/components/riding/booking-parts';
+import { sameTrip } from '@/components/riding/other-rides';
 import { Divider, LoadFailed, Overline, Sheet } from '@/components/trips/parts';
 import { DayChips } from '@/components/trips/publish-cards';
 import { AppText, Button, Card, EmptyState, StatusPill } from '@/components/ui';

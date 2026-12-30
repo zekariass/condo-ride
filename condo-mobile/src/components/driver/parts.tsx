@@ -8,7 +8,7 @@ import { colors, fontFamily, radius, spacing, touchTarget, typography } from '@/
 
 const NOTICE = {
   info: { bg: colors.tealBg, fg: colors.tealDark, icon: 'info' },
-  warning: { bg: colors.amberLight, fg: colors.amberDark, icon: 'info' },
+  warning: { bg: colors.amberLight, fg: colors.amberInk, icon: 'info' },
   danger: { bg: colors.dangerLight, fg: colors.danger, icon: 'alert' },
   success: { bg: colors.successLight, fg: colors.success, icon: 'tick' },
 } as const;

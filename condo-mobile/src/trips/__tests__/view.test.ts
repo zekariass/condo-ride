@@ -73,8 +73,11 @@ describe('words', () => {
     const lateEvening = new Date('2026-12-25T21:30:00Z');
     expect(dayText('2026-12-26', lateEvening, en, EN)).toBe('Today');
     expect(dayText('2026-12-26', NOW, en, EN)).toBe('Tomorrow');
-    expect(dayText('2026-12-28', NOW, en, EN)).toBe('Mon 28 Dec 2026');
-    expect(dayText('2026-12-28', NOW, am, AM)).toBe('ሰኞ ታኅሣሥ 19 2019');
+    expect(dayText('2026-12-28', NOW, en, EN)).toBe('Mon 28 Dec');
+    expect(dayText('2026-12-28', NOW, am, AM)).toBe('ሰኞ ታኅሣሥ 19');
+    expect(dayText('2027-01-04', NOW, en, EN)).toBe('Mon 4 Jan');
+    // So far away that the year has to be said.
+    expect(dayText('2027-09-06', NOW, en, EN)).toBe('Mon 6 Sep 2027');
   });
 
   it('counts down only in the last hour', () => {

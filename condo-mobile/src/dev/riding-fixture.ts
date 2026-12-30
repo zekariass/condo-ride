@@ -6,7 +6,7 @@
  * - `lang=am|en`, `clock=ethiopian|international`, `calendar=ethiopian|gregorian`: on this phone only.
  * - `tab=home|rides|account` goes to a tab. `keep=clear` forgets recent searches and an unanswered booking.
  * - `open`, `press`, `scroll` are read by the screens (src/trips/dev-params.ts): search `open=from|to|date|time&q=ayat`,
- *   results `open=ON_THE_WAY|DEPARTING_SOON|SCHEDULED|NEW`, ride `open=stops`, confirm `press=book|twice`, booking
+ *   results `open=which`, `open=ON_THE_WAY|DEPARTING_SOON|SCHEDULED|NEW` or `open=CHEAPEST|TOP_RATED|MOST_SEATS|BEST_MATCH`, ride `open=stops`, confirm `press=book|twice`, booking
  *   `open=cancel&press=cancel`, My rides `open=past`. `n=<anything>` starts again.
  * - `repeats=<scenario>` for repeating bookings: repeat-answers.ts, where its links are. It chooses `rides=busy` when nothing is
  *   chosen.

@@ -26,10 +26,12 @@ import org.springframework.test.web.servlet.ResultActions;
 import static com.condoride.api.booking.application.BookingApi.body;
 import static com.condoride.api.booking.application.BookingApi.outcome;
 import static com.condoride.api.booking.application.BookingApi.read;
+import static com.condoride.api.booking.application.BookingApi.refused;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -92,7 +94,9 @@ class RidesOnTheWayTests {
 			.andExpect(jsonPath("$.items[0].enRoute.stopsAway").value(2))
 			.andExpect(jsonPath("$.items[0].seatsAvailable").value(3))
 			.andExpect(jsonPath("$.items[0].tabs", contains("NEW", "ON_THE_WAY", "AVAILABLE_SEATS")))
-			.andExpect(jsonPath("$.items[0].position").doesNotExist()));
+			// Roughly, as in its details: the exact one is for people on the ride.
+			.andExpect(jsonPath("$.items[0].position.lat").value(9.01))
+			.andExpect(jsonPath("$.items[0].position.lng").value(38.7)));
 		Instant pickup = Instant.parse(JsonPath.read(result, "$.items[0].pickup.at"));
 		assertThat(pickup).isEqualTo(Instant.parse(JsonPath.read(result, "$.items[0].enRoute.estimatedPickupAt")))
 			.isBetween(Instant.now().plus(Duration.ofMinutes(14)), Instant.now().plus(Duration.ofMinutes(15)));
@@ -171,6 +175,49 @@ class RidesOnTheWayTests {
 		db.execute("UPDATE driver.driver_profiles SET verification_status = 'SUSPENDED', suspension_reason = 'x' "
 				+ "WHERE user_id = ?", ride.driverId());
 		agree(hana, 1, 4, 1, "NOT_AVAILABLE", "409 RIDE_NOT_BOOKABLE");
+	}
+
+	/** Offline stops new requests to join. What was asked before is answered, and rides to come stay bookable. */
+	@Test
+	void aDriverWhoIsOfflineIsAskedByNobodyNew() throws Exception {
+		Passenger driver = OnTheWay.driver(ride);
+		Passenger early = api.passenger();
+		UUID asked = api.booked(early, ride, 2, 3, 1);
+		Published later = api.rides.another(ride, Instant.now().plus(Duration.ofDays(1)), 3);
+		online(driver, null).andExpect(jsonPath("$.online").value(true));
+
+		for (int i = 0; i < 2; i++) {
+			online(driver, false).andExpect(status().isOk()).andExpect(jsonPath("$.online").value(false));
+		}
+		online(driver, null).andExpect(jsonPath("$.online").value(false));
+		agree(hana, 1, 4, 1, "NOT_AVAILABLE", "409 RIDE_NOT_BOOKABLE");
+		assertThat(found(hana, criteria(1, 4, 1, null), null)).doesNotContain(ride.id());
+		way.accept(ride, asked).andExpect(status().isOk());
+		api.quote(hana, later, 1, 4, 1).andExpect(status().isCreated());
+
+		online(driver, true).andExpect(status().isOk()).andExpect(jsonPath("$.online").value(true));
+		agree(hana, 1, 4, 1, null, "201");
+	}
+
+	/** Shown the ride, but the driver goes offline before the request is sent. */
+	@Test
+	void aPriceShownBeforeDoesNotReachADriverWhoWentOffline() throws Exception {
+		String quote = api.quoted(hana, ride, 1, 4, 1);
+		online(OnTheWay.driver(ride), false);
+		assertThat(outcome(api.book(hana, quote))).isEqualTo("409 RIDE_NOT_BOOKABLE");
+	}
+
+	@Test
+	void onlyDriversHaveTheSwitch() throws Exception {
+		online(hana, null).andExpect(status().isForbidden());
+		online(hana, false).andExpect(status().isForbidden());
+		refused(api.send(OnTheWay.driver(ride), put("/v1/driver/availability"), "{}"), 400, "VALIDATION_FAILED");
+	}
+
+	/** @param online what to set, or {@code null} to ask */
+	private ResultActions online(Passenger driver, Boolean online) throws Exception {
+		return online == null ? api.send(driver, get("/v1/driver/availability"), "")
+				: api.send(driver, put("/v1/driver/availability"), "{\"online\":" + online + "}");
 	}
 
 	/** Somebody who booked before the start is on the ride already. */
@@ -306,7 +353,16 @@ class RidesOnTheWayTests {
 		timeline(hana, "").andExpect(status().isOk())
 			.andExpect(jsonPath("$[*].rideId", contains(ride.id().toString())))
 			.andExpect(jsonPath("$[0].onTheWay").value(true))
+			.andExpect(jsonPath("$[0].enRoute.waitingTimeMinutes").isNumber())
+			.andExpect(jsonPath("$[0].pickup.seq").value(org.hamcrest.Matchers.greaterThan(0)))
 			.andExpect(jsonPath("$[0].seatsAvailable").value(3));
+		String card = timeline(hana, "").andReturn().getResponse().getContentAsString();
+		// The same section, estimate, fare and place on the map as on the ride's own screen.
+		for (String member : java.util.List.of("pickup.seq", "dropoff.seq", "farePerSeat.amountMinor", "position.lat",
+				"position.lng", "enRoute.stopsAway")) {
+			details(hana, "").andExpect(jsonPath("$." + member)
+				.value((Object) com.jayway.jsonpath.JsonPath.read(card, "$[0]." + member)));
+		}
 		timeline(hana, "?from=" + java.time.LocalDate.now(java.time.ZoneId.of("Africa/Addis_Ababa")).plusDays(1))
 			.andExpect(jsonPath("$.length()").value(0));
 		timeline(OnTheWay.driver(ride), "").andExpect(jsonPath("$.length()").value(0));
@@ -315,7 +371,8 @@ class RidesOnTheWayTests {
 		db.execute("UPDATE ride.ride_segments SET seats_reserved = 3 WHERE ride_id = ? AND seq = 0", ride.id());
 		timeline(hana, "").andExpect(jsonPath("$[0].seatsAvailable").value(3));
 		db.execute("UPDATE ride.ride_segments SET seats_reserved = 3 WHERE ride_id = ? AND seq IN (1, 2)", ride.id());
-		timeline(hana, "").andExpect(jsonPath("$[0].seatsAvailable").value(3));
+		timeline(hana, "").andExpect(jsonPath("$[0].pickup.seq").value(3))
+			.andExpect(jsonPath("$[0].seatsAvailable").value(3));
 		db.execute("UPDATE ride.ride_segments SET seats_reserved = 3 WHERE ride_id = ? AND seq = 3", ride.id());
 		timeline(hana, "").andExpect(jsonPath("$.length()").value(0));
 		db.execute("UPDATE ride.ride_segments SET seats_reserved = 0 WHERE ride_id = ?", ride.id());

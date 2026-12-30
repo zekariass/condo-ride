@@ -9,10 +9,10 @@ export default function DriverTabs() {
   const { m, language } = useI18n();
   return (
     <Tabs screenOptions={tabScreenOptions(language)}>
-      <Tabs.Screen name="today" options={{ title: m.tabs.today, tabBarIcon: ({ color }) => <Icon name="car" color={color} /> }} />
-      <Tabs.Screen name="trips" options={{ title: m.tabs.trips, tabBarIcon: ({ color }) => <Icon name="calendar" color={color} /> }} />
-      <Tabs.Screen name="earnings" options={{ title: m.tabs.earnings, tabBarIcon: ({ color }) => <Icon name="wallet" color={color} /> }} />
-      <Tabs.Screen name="profile" options={{ title: m.tabs.profile, tabBarIcon: ({ color }) => <Icon name="person" color={color} /> }} />
+      <Tabs.Screen name="today" options={{ title: m.tabs.today, tabBarIcon: ({ color }) => <Icon name="sun" color={color} /> }} />
+      <Tabs.Screen name="trips" options={{ title: m.tabs.trips, tabBarIcon: ({ color }) => <Icon name="list" color={color} /> }} />
+      <Tabs.Screen name="earnings" options={{ title: m.tabs.earnings, tabBarIcon: ({ color }) => <Icon name="chart" color={color} /> }} />
+      <Tabs.Screen name="profile" options={{ title: m.tabs.account, tabBarIcon: ({ color }) => <Icon name="person" color={color} /> }} />
     </Tabs>
   );
 }

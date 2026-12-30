@@ -167,6 +167,8 @@ POST /v1/bookings/{id}/share-links: PASSENGER
 GET /v1/communities: signed in
 POST /v1/driver/application: signed in
 POST /v1/driver/application/submit: signed in
+GET /v1/driver/availability: DRIVER
+PUT /v1/driver/availability: DRIVER
 POST /v1/driver/bookings/{id}/accept: DRIVER
 POST /v1/driver/bookings/{id}/reject: DRIVER
 GET /v1/driver/demand: DRIVER
