@@ -14,7 +14,8 @@ ARG NEXT_PUBLIC_PLAY_STORE_URL
 ARG NEXT_PUBLIC_CONTACT_EMAIL
 ARG NEXT_PUBLIC_CONTACT_PHONE
 # Without them the pages would point at localhost.
-RUN test -n "$NEXT_PUBLIC_SITE_URL" && test -n "$NEXT_PUBLIC_API_URL" && npm run build
+# Git keeps no empty folder, so public is missing while there is nothing in it.
+RUN mkdir -p public && test -n "$NEXT_PUBLIC_SITE_URL" && test -n "$NEXT_PUBLIC_API_URL" && npm run build
 
 FROM node:24-bookworm-slim
 WORKDIR /app
