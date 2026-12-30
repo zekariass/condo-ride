@@ -325,6 +325,7 @@ class RecurringScheduleTests {
 		assertThat(versionsUsed(withChoice)).containsExactly(second);
 
 		// Version 3 ends somewhere else: the last stop the driver chose is gone.
+		new StoredMessages(db).awaitListeners();
 		db.execute("UPDATE ride.rides SET schedule_id = NULL, occurrence_date = NULL, status = 'CANCELLED', cancelled_at = now(), "
 				+ "cancel_reason = 'x' WHERE schedule_id = ?", withChoice);
 		UUID third = fixtures.version(route.id(), 3, List.of(p.get(0), p.get(1), fixtures.place(9)));
