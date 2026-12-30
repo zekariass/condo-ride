@@ -1,0 +1,5 @@
+# Of one server: settings, secrets, and the instances that get requests now
+.env
+secrets/
+proxy/servers.yml
+proxy/.servers*

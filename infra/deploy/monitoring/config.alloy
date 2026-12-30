@@ -1,0 +1,80 @@
+// Reads the log of each container and the numbers of the server, the database, Redis and the proxy.
+local.file_match "containers" {
+  path_targets = [{"__path__" = "/var/lib/docker/containers/*/*-json.log"}]
+}
+
+loki.source.file "containers" {
+  targets    = local.file_match.containers.targets
+  forward_to = [loki.process.containers.receiver]
+}
+
+loki.process "containers" {
+  forward_to = [loki.write.local.receiver]
+
+  stage.json {
+    expressions = {
+      line    = "log",
+      at      = "time",
+      project = "attrs.\"com.docker.compose.project\"",
+      service = "attrs.\"com.docker.compose.service\"",
+    }
+  }
+  stage.labels {
+    values = {project = "", service = ""}
+  }
+  stage.match {
+    selector = "{project!=\"" + sys.env("PROJECT") + "\"}"
+    action   = "drop"
+  }
+  stage.timestamp {
+    source = "at"
+    format = "RFC3339Nano"
+  }
+  stage.output {
+    source = "line"
+  }
+  stage.label_drop {
+    values = ["project", "filename"]
+  }
+}
+
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}
+
+prometheus.exporter.unix "server" {
+  procfs_path    = "/host/proc"
+  sysfs_path     = "/host/sys"
+  rootfs_path    = "/host"
+  set_collectors = ["cpu", "diskstats", "filesystem", "loadavg", "meminfo", "netdev", "time"]
+}
+
+prometheus.exporter.postgres "database" {
+  data_source_names = [sys.env("POSTGRES_DSN")]
+}
+
+prometheus.exporter.redis "redis" {
+  redis_addr = "redis:6379"
+}
+
+discovery.relabel "exporters" {
+  targets = array.concat(
+    prometheus.exporter.unix.server.targets,
+    prometheus.exporter.postgres.database.targets,
+    prometheus.exporter.redis.redis.targets,
+  )
+}
+
+prometheus.scrape "exporters" {
+  targets         = discovery.relabel.exporters.output
+  scrape_interval = "15s"
+  forward_to      = [prometheus.remote_write.local.receiver]
+}
+
+prometheus.remote_write "local" {
+  endpoint {
+    url = "http://prometheus:9090/api/v1/write"
+  }
+}

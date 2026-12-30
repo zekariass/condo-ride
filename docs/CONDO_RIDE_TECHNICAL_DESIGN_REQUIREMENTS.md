@@ -807,6 +807,7 @@ One way for everything that is not an emergency: lost items, payments, trips, ac
 
 - What to do when something breaks: [runbooks](CONDO_RIDE_RUNBOOKS.md).
 - Correlation ID per request, propagated to events, journals and provider calls.
+- **Logs and numbers** (`infra/deploy/monitoring`): Loki and Prometheus for 30 days on the server, alerts through Alertmanager to Telegram without personal data, one Grafana overview. The API itself exports no metrics yet, so of the dashboards below only latency, errors and the database exist.
 - **Dashboards:** API latency and errors; booking conflicts; hold expiries; payment success rate per provider and method; webhook lag; outbox backlog; Quartz misfires; SMS delivery rate; location ingestion rate; reconciliation exceptions; route alert match rate; en-route booking acceptance rate.
 - **Alerts:** payment success rate drop, outbox backlog above threshold, reconciliation mismatch, ledger imbalance (must never happen), stale in-progress rides, calls for help (log lines that start with `SOS:`, paged to the safety desk, §15.1).
 - Logs never contain OTPs, tokens, full phone numbers, ID numbers or payout account numbers.
@@ -838,7 +839,10 @@ One instance answers about 400 mixed requests a second, whether 64 or 800 wait a
 
 - **Environments:** `local` (docker-compose: PostgreSQL+PostGIS, Redis, OSRM with an Addis extract, mock SMS, provider sandboxes), `staging` (provider sandboxes; anonymised data), `production`.
 - **CI:** build, unit and integration tests, jOOQ codegen check, OpenAPI diff check, migration dry-run, container image, deploy to staging; production deployment requires manual approval.
-- Flyway migrations run as a separate step before rollout.
+- Flyway migrations run as a separate step before rollout (`MigrateDatabase`, in the image of the API).
+- **Server** (`infra/deploy`, how to use it: its README): staging and production are one Linux server with Docker Compose. Traefik is the only way in; two API instances, replaced one after the other, the one being replaced without requests; the monitoring of §24; backups to another machine (§23). `rehearse.sh` checks all of it on one machine, also in CI. A second server for availability comes when the pilot needs it.
+- **Reachable from outside:** `/v1`, `/public/v1`, `/ws` and readiness of the API; the website; the console; signed reads and uploads of the object storage. `/admin/v1` is only for the console, inside the server. The console passes on the address of the member of staff (`X-Forwarded-For`), so that sign-in limits and the audit log see the person and not the console.
+- **Limit per address** in the proxy: 100 requests a second (300 at once) for the API. Generous, because a mobile network can stand behind one address.
 - Health and readiness endpoints via Actuator; graceful shutdown that drains WebSocket sessions.
 - Feature flags enable phased rollout per community.
 - **Hosting:** production and staging (when it contains real data) run in Ethiopia per `D-25` (data localisation, REG-08). Use a provider with an SLA, PostgreSQL point-in-time recovery, encrypted storage, and an off-site backup copy also within Ethiopia unless transfer is authorised.

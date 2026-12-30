@@ -1,5 +1,6 @@
 import "server-only";
 
+import { headers as requestHeaders } from "next/headers";
 import { redirect } from "next/navigation";
 
 import type { FieldError, Problem } from "./api-types";
@@ -50,13 +51,22 @@ function buildPath(path: string, query?: RequestOptions["query"]): string {
   return qs ? `${path}?${qs}` : path;
 }
 
+/**
+ * The address of the member of staff, for the API's sign-in limits and its audit log; otherwise everybody would count
+ * as this server. The API believes it only from the addresses in CONDO_TRUSTED_PROXIES.
+ */
+async function forwardedFor(): Promise<Record<string, string>> {
+  const address = (await requestHeaders()).get("x-forwarded-for");
+  return address ? { "X-Forwarded-For": address } : {};
+}
+
 async function send(method: Method, path: string, body: unknown, token: string | null, idempotencyKey?: string): Promise<RawResponse> {
   // NODE_ENV is repeated inline so production builds drop this branch and never bundle the mock.
   if (process.env.NODE_ENV !== "production" && MOCK_API) {
     const { handleMock } = await import("./mock/server");
     return handleMock(method, path, body, token, idempotencyKey);
   }
-  const headers: Record<string, string> = { Accept: "application/json, application/problem+json", "Accept-Language": "en" };
+  const headers: Record<string, string> = { Accept: "application/json, application/problem+json", "Accept-Language": "en", ...(await forwardedFor()) };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (token) headers.Authorization = `Bearer ${token}`;
   if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
@@ -128,7 +138,7 @@ export async function apiFile(path: string, body: unknown): Promise<ApiFile> {
   try {
     res = await fetch(`${API_URL}${path}`, {
       method: "POST",
-      headers: { Accept: "text/csv, application/problem+json", "Accept-Language": "en", "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      headers: { Accept: "text/csv, application/problem+json", "Accept-Language": "en", "Content-Type": "application/json", Authorization: `Bearer ${token}`, ...(await forwardedFor()) },
       body: JSON.stringify(body),
       cache: "no-store",
       signal: AbortSignal.timeout(FILE_TIMEOUT_MS),

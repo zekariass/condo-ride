@@ -1,6 +1,6 @@
 # Condo Ride — Runbooks
 
-**Version:** 1.0 · **Date:** 2026-12-27 · For whoever keeps the service running. What to do, in the order to do it, when something breaks. How things work is in the [technical design](CONDO_RIDE_TECHNICAL_DESIGN_REQUIREMENTS.md); this document links to it.
+**Version:** 1.0 · **Date:** 2026-12-27 · For whoever keeps the service running. What to do, in the order to do it, when something breaks. How things work is in the [technical design](CONDO_RIDE_TECHNICAL_DESIGN_REQUIREMENTS.md); this document links to it. How the server is set up, and its commands: [infra/deploy](../infra/deploy/README.md). Commands below run in that folder on the server.
 
 Names, telephone numbers and addresses in *[brackets]* are open until the hosting (`D-25`) and the safety desk (`D-20`) are decided. Fill them in before the pilot; the pilot does not start with a bracket in §1.
 
@@ -19,11 +19,12 @@ Names, telephone numbers and addresses in *[brackets]* are open until the hostin
 
 ## 2. First look
 
-1. `GET /actuator/health/liveness` and `/actuator/health/readiness` on each instance. `/actuator/health` also covers PostgreSQL and Redis.
-2. The log, from the time it began. Every problem that a user sees carries a `correlationId`; the log line has the same one.
-3. What changed last: a release, a rule in the console (Settings > Audit log), the provider.
+1. `docker compose ps`: every part, and whether it is healthy. From outside only `https://api.<domain>/actuator/health/readiness` answers.
+2. The charts and the log in Grafana (how to get there: [infra/deploy](../infra/deploy/README.md)).
+3. The log, from the time it began. Every problem that a user sees carries a `correlationId`; the log line has the same one.
+4. What changed last: a release (`deployments.log`), a rule in the console (Settings > Audit log), the provider.
 
-Log lines that monitoring must alert on:
+Log lines that the monitoring alerts on (`infra/deploy/monitoring/log-alerts.yml`; a new line here goes there too, and into `rehearse.sh`). It also alerts on what numbers show: no or only one API instance, many errors, slow answers, a full disk, database, Redis, the log archive, a missing backup, a certificate that ends (`alerts.yml`).
 
 | Line | Meaning | Go to |
 |---|---|---|
@@ -47,28 +48,29 @@ People in a car matter first.
 
 ## 4. The database is lost, or somebody destroyed data
 
-**What there must be** (technical design §23): a full backup each night and the write-ahead log archived all the time, on another machine in Ethiopia (REG-08), encrypted, kept 30 days. With `archive_timeout=60` a dead server takes at most the last minute with it. [pgBackRest](https://pgbackrest.org) does all of this; a provider's managed PostgreSQL with point-in-time recovery is as good.
+**What there must be** (technical design §23): a full backup each night and the write-ahead log archived all the time, on another machine in Ethiopia (REG-08), encrypted, kept 30 days. With `archive_timeout=60` a dead server takes at most the last minute with it. [pgBackRest](https://pgbackrest.org) does all of this in `infra/deploy` (`docker compose exec -u postgres postgres pgbackrest info` lists the backups); a provider's managed PostgreSQL with point-in-time recovery is as good.
 
-**Restore:**
+**Restore.** `./restore.sh "<moment>"` does steps 3 and 4 and says how to do step 5.
 
-1. **Stop the API** (all instances). Whatever is written from now on would be lost. Tell the safety desk (§3).
+1. **Stop the API** (all instances: `docker compose stop api-1 api-2`). Whatever is written from now on would be lost. Tell the safety desk (§3).
 2. **Choose the moment.** The server died: the latest possible. Somebody destroyed data: one second before it. The audit log and the API's log say when.
 3. **Restore beside the old database, never over it**, to that moment (`recovery_target_time`, `recovery_target_action=promote`). Keep the old one until everything is checked: what was written after the moment can only be read there.
 4. **Check** the new one. Every number must be 0:
    `psql … < infra/backup/verify.sql` and `psql … < infra/load/check.sql`.
-5. **Point the API at it** (`CONDO_DB_URL`), start one instance, and sign in to the console: open a trip, a driver with documents, and run the finance checks (Payments > Checks).
-6. Start the other instances. Tell the safety desk.
+5. **Point the API at it** (`POSTGRES_VOLUME`, as `restore.sh` says, and `./deploy.sh`), and sign in to the console: open a trip, a driver with documents, and run the finance checks (Payments > Checks).
+6. Tell the safety desk.
 7. **Afterwards:** compare with the old database what happened between the moment and the stop, above all bookings, cash collected and settlements. Finance enters missing transfers again. Passengers whose booking is gone get a call from support. If personal data was lost for good or seen by others, also §11.
 
 Accounts that were erased after the chosen moment come back with a restore, and the daily job erases them again by itself. Only a deletion that was asked for after that moment is lost: that person has to ask again.
 
 Sign-ins survive a restore only up to the chosen moment: phones that renewed their session later are signed out and ask for a code again.
 
-**Rehearse it every month**, and write down the date and the minutes it took. `infra/backup/drill.sh` plays the whole day on a developer's machine: a backup, bookings that go on, a deleted table, a dead server, the restore, all checks, and the API on top. It proves the method and the checks. It does not prove the real backups: once a month, restore the newest real one on a spare machine and run step 4.
+**Rehearse it every month**, and write down the date and the minutes it took. `infra/backup/drill.sh` plays the whole day on a developer's machine: a backup, bookings that go on, a deleted table, a dead server, the restore, all checks, and the API on top. It proves the method and the checks. It does not prove the real backups: once a month, restore the newest real one with `./restore.sh`, which checks it as in step 4.
 
 | Date | What | Database | Lost | Back after |
 |---|---|---|---|---|
 | 2026-12-27 | `drill.sh` on a developer's machine, 1.2 million rows deleted, then the server killed | 878 MB, sample data without money | nothing before the chosen second | 16 s (database), 37 s (API) |
+| 2026-12-30 | `infra/deploy/rehearse.sh` on a developer's machine: restore from the backup machine to a chosen moment, the switch to it, then a second restore | 38 MB, almost empty | nothing before the chosen moment | 10–17 s (database); with a real amount of data longer |
 
 ## 5. Keys and passwords
 
@@ -88,7 +90,7 @@ A member of staff leaves, or loses the phone with the authenticator: console, Se
 
 A request waits 5 s for a database connection and is then answered `503`. The phone may try again; nothing was done twice.
 
-1. Is it more traffic than usual, or one address? Limit that address in the reverse proxy.
+1. Is it more traffic than usual, or one address? The proxy refuses more than 100 requests a second from one address (`proxy/routes.yml`; a change counts as soon as it is saved).
 2. In PostgreSQL: `SELECT pid, now() - query_start AS since, state, wait_event_type, left(query, 100) FROM pg_stat_activity WHERE state <> 'idle' ORDER BY since DESC;`. One query that blocks the others: `SELECT pg_cancel_backend(pid)`.
 3. Disk full? Free space first; PostgreSQL stops when it cannot write its log. A failing archive (§4) also fills the disk: `SELECT * FROM pg_stat_archiver`.
 4. More instances of the API do **not** help when the database is the limit; each one brings 20 more connections (`CONDO_DB_POOL_SIZE`). `max_connections` must be larger than all pools together.
@@ -132,10 +134,12 @@ The law gives **72 hours** from the moment we know (Proclamation 1321/2024, Arts
 
 ## 12. A new version
 
+`./deploy.sh <version>` does steps 2 and 3; the version before keeps working until the new one is ready.
+
 1. All checks on GitHub are green, the security scans too.
-2. **Migrations first**, as a step of their own (`CONDO_FLYWAY_ON_STARTUP=false` in production). They only go forward, and the old version must work with the new schema: a column is removed one release after nobody uses it.
+2. **Migrations first**, as a step of their own. They only go forward, and the old version must work with the new schema: a column is removed one release after nobody uses it.
 3. Replace one instance, wait until it is ready, look at the log for five minutes, then the next. An instance that stops finishes what it is doing; phones connect to another.
-4. **Back:** start the previous version. The schema stays. Only a migration that destroyed data needs §4.
+4. **Back:** `./deploy.sh <version before>`. The schema stays. Only a migration that destroyed data needs §4.
 5. The app in the stores updates slowly. An API change must work with versions of the app that are months old, or the minimum version in the app's configuration has to be raised, which locks people out until they update.
 
 Not in the morning (5:30–9:30) or evening (16:00–20:00) peak, and not on a Friday afternoon.
