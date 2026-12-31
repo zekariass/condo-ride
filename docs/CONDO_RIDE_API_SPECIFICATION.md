@@ -139,7 +139,7 @@ Shapes: bilingual names are `nameEn` / `nameAm`; points are `{lat, lng}`; route 
 - `position` is there from `READY_TO_DEPART` until the ride ends. `stale`: older than 60 seconds.
 - `eta` is absent once the vehicle has arrived or passed. `approximate`: the planned time (shifted by the known delay) or straight lines instead of roads.
 - `waitsUntil`: until when the driver waits at the stop for missing passengers; absent until the vehicle arrives.
-- An ended ride has its status, no position and no stops. Poll every 10–15 s when the WebSocket (§3.12) is not connected.
+- An ended ride has its status, no position and no stops. Poll every 10–15 s when the WebSocket (§3.12) is not connected; the app takes twice as long when its user has chosen "Use less data" (TDR §17).
 
 Route alerts are managed through `/v1/me/saved-routes` (§2.1). When a matching ride is published, the passenger gets a message (§3.13).
 

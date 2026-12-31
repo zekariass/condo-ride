@@ -12,6 +12,7 @@ import { Loading, Notice } from '@/components/driver/parts';
 import { useLeave } from '@/components/driver/step-screen';
 import { CityMap, type CityMapRef, type MapCar } from '@/components/map/city-map';
 import { MapSheet } from '@/components/map/map-sheet';
+import { MapSource } from '@/components/map/map-source';
 import { MapButton } from '@/components/riding/home-parts';
 import { RideCard } from '@/components/riding/ride-card';
 import { LoadFailed, Sheet } from '@/components/trips/parts';
@@ -189,13 +190,7 @@ function Found({ initial, hasAlert }: { initial?: string; hasAlert: boolean }) {
           <MapSheet
             height={height}
             top={top}
-            above={
-              <Pressable accessibilityRole="button" accessibilityLabel={m.home.mapSource} accessibilityHint={m.home.mapSourceHint} hitSlop={12} onPress={() => map.current?.about()} style={styles.source}>
-                <AppText variant="micro" color={colors.gray}>
-                  {m.home.mapSource}
-                </AppText>
-              </Pressable>
-            }>
+            above={<MapSource map={map} style={styles.source} />}>
             <View style={[styles.padded, styles.title]}>
               <AppText variant="figure" accessibilityRole="header" accessibilityLiveRegion="polite">
                 {title}

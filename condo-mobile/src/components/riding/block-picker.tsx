@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BlockPickup, BlockPickupOffer, SectionEnd } from '@/api/booking-types';
 import { TextField } from '@/components/driver/parts';
 import { CityMap, HomePin, type CityMapRef } from '@/components/map/city-map';
+import { MapSource } from '@/components/map/map-source';
 import { AppText, Button } from '@/components/ui';
 import { interpolate, useI18n } from '@/i18n/i18n';
 import { formatMoney, formatTime } from '@/lib/format';
@@ -73,6 +74,7 @@ export function BlockPicker({ stop, offer, chosen, me, onSelect, onClose }: {
               cars={[]}
               way={{ line: [], from: { ...stop.location, name, detail: interpolate(m.riding.blockStop, { time: formatTime(stop.at, i18n) }) } }}
               reach={reach}
+              streets
               onMoved={Keyboard.dismiss}
               onMiddle={(middle, moved) => {
                 if (!moved) return;
@@ -87,6 +89,7 @@ export function BlockPicker({ stop, offer, chosen, me, onSelect, onClose }: {
               <HomePin off={far} />
             </View>
           </View>
+          <MapSource map={map} streets style={styles.source} />
           <View style={[styles.back, { top: insets.top + spacing.xs }]} pointerEvents="box-none">
             <MapButton icon="back" label={m.drive.back} onPress={onClose} />
             {far ? (
@@ -138,6 +141,7 @@ const styles = StyleSheet.create({
   map: { flex: 1, overflow: 'hidden', backgroundColor: colors.bg },
   middle: { ...StyleSheet.absoluteFill, alignItems: 'center' },
   foot: { height: '50%', justifyContent: 'flex-end' },
+  source: { position: 'absolute', left: spacing.xl, bottom: radius.xl + spacing.sm },
   back: { position: 'absolute', left: spacing.xl, right: spacing.xl, flexDirection: 'row', justifyContent: 'space-between' },
   // Over the edge of the map, whose middle stays under the pin.
   panel: { gap: spacing.lg, marginTop: -radius.xl, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, paddingTop: spacing.xl, paddingHorizontal: spacing.xl, backgroundColor: colors.white, ...shadow.sheet },

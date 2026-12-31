@@ -206,6 +206,13 @@ export const am: Messages = {
     terms: 'የአገልግሎት ውል',
     privacy: 'የግላዊነት ፖሊሲ',
   },
+  // DRAFT (low data): needs native review like the rest of this file.
+  lowData: {
+    title: 'አነስተኛ ዳታ ይጠቀሙ',
+    detail: 'ያለ መንገድ ካርታ፣ ቀስ ብሎ የሚታደስ',
+    note: 'ጉዞዎን፣ ማቆሚያዎቹን እና መኪኖቹን አሁንም ያያሉ። የአሽከርካሪዎች ምላሽ እና የአደጋ ጥሪ እንደ ሁልጊዜው ፈጣን ናቸው።',
+    onMap: 'ያለ መንገድ ካርታ',
+  },
   // DRAFT (M2 driver onboarding): needs native review like the rest of this file.
   drive: {
     title: 'የአሽከርካሪ ማመልከቻ',

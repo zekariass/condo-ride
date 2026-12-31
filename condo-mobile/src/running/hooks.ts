@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useUpcomingRides } from '@/api/rides';
 import { runKeys } from '@/api/runs';
 import type { Spot } from '@/map/geo';
+import { pause } from '@/storage/low-data';
 
 import { serverNow } from './clock';
 import { fetchRun, locationSharer, runningRide, runQueue, runStore } from './runs';
@@ -41,7 +42,7 @@ function useRunQuery(rideId: string | null, everyMs: number) {
     queryFn: () => fetchRun(rideId as string),
     enabled: rideId !== null,
     staleTime: 5_000,
-    refetchInterval: everyMs,
+    refetchInterval: () => pause(everyMs),
   });
 }
 

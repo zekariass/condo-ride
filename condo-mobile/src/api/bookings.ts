@@ -5,6 +5,7 @@ import { learnServerTime } from '@/running/clock';
 import { savedBookings } from '@/riding/saved-bookings';
 import type { HeldQuote } from '@/riding/quote';
 import { useSession } from '@/session/session';
+import { pause } from '@/storage/low-data';
 
 import type { Booking, NewBooking, NewRating, QuoteRequest, RideDetails, SearchCriteria, SearchSort, SearchTab } from './booking-types';
 import type { FoundPage } from './alert-types';
@@ -137,7 +138,7 @@ export function useRideSearch(criteria: SearchCriteria | null, tab?: SearchTab |
     enabled: criteria !== null,
     staleTime: STALE,
     placeholderData: (previous, query) => (query?.queryKey[2] === criteria ? previous : undefined),
-    refetchInterval: ({ state }) => (watching && state.data?.pages.some((page) => page.items.some((ride) => ride.enRoute)) ? SEARCH_MS : false),
+    refetchInterval: ({ state }) => (watching && state.data?.pages.some((page) => page.items.some((ride) => ride.enRoute)) ? pause(SEARCH_MS) : false),
   });
 }
 
@@ -152,7 +153,7 @@ export function useRideDetails(id: string, section: Section, everyMs?: (ride: Ri
     staleTime: STALE,
     // The same ride with another stop or seat count: keep the screen while its numbers are read.
     placeholderData: (previous) => (previous?.rideId === id ? previous : undefined),
-    refetchInterval: ({ state }) => everyMs?.(state.data) ?? false,
+    refetchInterval: ({ state }) => pause(everyMs?.(state.data) ?? false),
   });
 }
 
@@ -166,7 +167,7 @@ export function useTimelines(routeIds: string[], watching = false) {
       queryKey: bookingKeys.timeline(routeId),
       queryFn: () => bookingApi.timeline(routeId),
       staleTime: STALE,
-      refetchInterval: watching ? TIMELINE_MS : (false as const),
+      refetchInterval: watching ? pause(TIMELINE_MS) : (false as const),
     })),
   });
 }
@@ -186,7 +187,7 @@ export function useUsualRide() {
   return useQuery({ queryKey: bookingKeys.usual, queryFn: bookingApi.usualRide, enabled: userId !== null, staleTime: STALE });
 }
 
-/** Between 10 and 15 seconds (API specification §3.7). */
+/** Between 10 and 15 seconds, twice as long with low data (API specification §3.7). */
 const LIVE_MS = 12_000;
 
 /**
@@ -205,7 +206,7 @@ export function useLiveRide(rideId: string, watching: boolean) {
     staleTime: LIVE_MS / 2,
     // The next poll is the retry.
     retry: false,
-    refetchInterval: LIVE_MS,
+    refetchInterval: () => pause(LIVE_MS),
   });
 }
 
@@ -262,7 +263,7 @@ export function useBooking(id: string, everyMs: (booking: Booking | undefined) =
     },
     enabled: userId !== null,
     staleTime: STALE,
-    refetchInterval: ({ state }) => everyMs(state.data),
+    refetchInterval: ({ state }) => pause(everyMs(state.data)),
   });
   const saved = useSaved(userId);
   return { query, booking: query.data ?? saved.data?.find((booking) => booking.id === id) };

@@ -1,4 +1,4 @@
-import { ADDIS, bearing, between, boxAround, cameraFor, circle, distanceM, inTown, onRoad, viewAround } from '../geo';
+import { ADDIS, bearing, between, boxAround, cameraFor, circle, distanceM, inTown, namedStops, onRoad, viewAround } from '../geo';
 
 const at = (lat: number, lng: number) => ({ lat, lng });
 /** East for 5.5 km, then north. */
@@ -95,4 +95,16 @@ it('goes around a place at the same distance everywhere, and closes', () => {
   const ring = circle(at(9, 38.8), 500);
   for (const [lng, lat] of ring) expect(distanceM(at(9, 38.8), at(lat, lng))).toBeCloseTo(500, 5);
   expect(ring.at(-1)).toEqual(ring[0]);
+});
+
+it('names the stops nearest to the middle, and none over another', () => {
+  const stop = (name: string, lat: number, lng: number) => ({ name, lat, lng });
+  const view: [number, number, number, number] = [38.79, 8.99, 38.81, 9.01];
+  const middle = stop('middle', 9, 38.8);
+  const beside = stop('beside', 9.001, 38.802);
+  const above = stop('above', 9.006, 38.801);
+  const far = stop('far', 9.0, 38.83);
+  expect(namedStops([far, above, beside, stop('', 9.0001, 38.8), middle], view)).toEqual([middle, above, far]);
+  expect(namedStops([], view)).toEqual([]);
+  expect(namedStops(Array.from({ length: 40 }, (_, i) => stop(`${i}`, 9 + i / 100, 38.8)), view)).toHaveLength(12);
 });

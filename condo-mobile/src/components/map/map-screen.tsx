@@ -17,6 +17,7 @@ import { useInFront } from '@/trips/hooks';
 
 import { CityMap, type CityMapRef, type MapCar, type MapEnd, type MapHome, type MapStop, type MapWay } from './city-map';
 import { MapSheet } from './map-sheet';
+import { MapSource } from './map-source';
 
 /** Room for a name under a stop, above the sheet. */
 const LABEL = 60;
@@ -148,11 +149,7 @@ export function MapScreen({ picture, sheetTop, banner, right, buttons, footer, g
             onTop={setBegins}
             above={
               <View style={styles.above} pointerEvents="box-none">
-                <Pressable accessibilityRole="button" accessibilityLabel={m.home.mapSource} accessibilityHint={m.home.mapSourceHint} hitSlop={12} onPress={() => map.current?.about()}>
-                  <AppText variant="micro" color={colors.gray}>
-                    {m.home.mapSource}
-                  </AppText>
-                </Pressable>
+                <MapSource map={map} />
                 <View style={styles.buttons} pointerEvents="box-none">
                   {moved ? (
                     <MapButton
