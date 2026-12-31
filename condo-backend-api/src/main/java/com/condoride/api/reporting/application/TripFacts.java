@@ -28,7 +28,7 @@ import org.springframework.stereotype.Component;
 @Component
 class TripFacts {
 
-	private static final Earned NOTHING = new Earned(0, 0, 0);
+	private static final Earned NOTHING = new Earned(0, 0, 0, 0);
 
 	private final RideFigures rides;
 

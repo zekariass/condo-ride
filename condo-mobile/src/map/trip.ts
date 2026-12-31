@@ -15,6 +15,12 @@ export interface TripStop extends Spot {
   behind?: boolean;
 }
 
+/** A block where somebody is collected instead of at `from`. */
+export interface TripHome extends Spot {
+  id: string;
+  label: string;
+}
+
 export interface Trip {
   /** The whole route, if it is known. */
   line?: Line;
@@ -23,6 +29,7 @@ export interface Trip {
   to: Spot;
   vehicle?: Spot | null;
   me?: Spot | null;
+  homes?: TripHome[];
   /** `all` of the way, `meet`: the vehicle coming to `from`, `rest`: from the vehicle to `to`. */
   see: 'all' | 'meet' | 'rest';
 }
@@ -39,6 +46,7 @@ export interface TripPicture {
   vehicle: { at: Spot; heading: number | null } | null;
   me: Spot | null;
   walk: Line | null;
+  homes: TripHome[];
 }
 
 /** Minutes on foot, or null when that is not a walk. */
@@ -54,22 +62,24 @@ export const kilometres = (line: Line): string => {
 
 const same = (a: Spot, b: Spot) => distanceM(a, b) < 1;
 
-export function tripPicture({ line, stops, from, to, vehicle, me, see }: Trip): TripPicture {
+export function tripPicture({ line, stops, from, to, vehicle, me, homes = [], see }: Trip): TripPicture {
   const car = vehicle ? onRoad(vehicle, line) : null;
   const start = car && see !== 'all' ? car.at : from;
   const ahead = between(start, to, line);
   const first = stops[0];
   const behind = car && see !== 'all' && first && stops.some((stop) => stop.behind) ? between(first, car.at, line) : undefined;
-  const walks = see !== 'rest' && walkTo(me, from) !== null;
+  const shown = see === 'rest' ? [] : homes;
+  // Collected at the block, nobody walks to the stop.
+  const walks = see !== 'rest' && shown.length === 0 && walkTo(me, from) !== null;
   const seen: Spot[] = {
-    all: [...spotsOf(ahead), ...(walks ? [me!] : [])],
-    meet: [from, ...(car ? spotsOf(between(car.at, from, line)) : [to]), ...(walks ? [me!] : [])],
+    all: [...spotsOf(ahead), ...shown, ...(walks ? [me!] : [])],
+    meet: [from, ...shown, ...(car ? spotsOf(between(car.at, from, line)) : [to]), ...(walks ? [me!] : [])],
     rest: [...spotsOf(ahead), start],
   }[see];
   const cell = car ? `${Math.round(car.at.lat / STEP)},${Math.round(car.at.lng / STEP)}` : '';
   return {
     box: boxAround(seen),
-    focus: [see, from.lat, from.lng, to.lat, to.lng, cell, walks].join(' '),
+    focus: [see, from.lat, from.lng, to.lat, to.lng, cell, walks, ...shown.map((home) => home.id)].join(' '),
     from: see === 'rest' ? null : from,
     to,
     line: ahead,
@@ -79,5 +89,6 @@ export function tripPicture({ line, stops, from, to, vehicle, me, see }: Trip): 
     vehicle: car,
     me: see === 'rest' ? null : (me ?? null),
     walk: walks ? [[me!.lng, me!.lat], [from.lng, from.lat]] : null,
+    homes: shown,
   };
 }

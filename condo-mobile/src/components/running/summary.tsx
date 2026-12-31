@@ -76,6 +76,7 @@ function Earned({ completion: { earnings, passengers, noShows } }: { completion:
       </View>
       <KeyValue label={passengers === 1 ? m.run.riderCash : interpolate(m.run.ridersCash, { count: passengers })} value={formatMoney(earnings.cashFares, language)} />
       {earnings.digitalFares.amountMinor > 0 ? <KeyValue label={m.run.digitalFares} value={formatMoney(earnings.digitalFares, language)} /> : null}
+      {earnings.pickupSurcharges?.amountMinor ? <KeyValue label={m.money.fromBlock} value={formatMoney(earnings.pickupSurcharges, language)} /> : null}
       <KeyValue label={m.money.commission} value={formatMoney(less(earnings.commission), language)} />
       {noShows > 0 ? <KeyValue label={m.run.noShows} value={String(noShows)} /> : null}
     </Card>

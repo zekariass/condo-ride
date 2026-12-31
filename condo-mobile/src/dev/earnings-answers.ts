@@ -166,7 +166,7 @@ function earnings(period: EarningsPeriod, date: string, today: string): DriverEa
   return {
     period, from, to,
     net: etb(total('net')), previousNet: etb(total('net', sum(before.from, before.to))),
-    fares: etb(total('fares')), cashFares: etb(total('fares')), digitalFares: etb(0), commission: etb(total('commission')),
+    fares: etb(total('fares')), cashFares: etb(total('fares')), digitalFares: etb(0), commission: etb(total('commission')), pickupSurcharges: etb(0),
     trips: total('trips'), riders: total('riders'),
     ...(seats ? { seatFillPercent: Math.min(100, Math.round((total('riders') / seats) * 100)) } : {}),
     days: days.map((day) => ({ date: day.date, net: etb(day.net), trips: day.trips })),

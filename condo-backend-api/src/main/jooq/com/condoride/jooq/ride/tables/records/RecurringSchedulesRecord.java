@@ -325,6 +325,21 @@ public class RecurringSchedulesRecord extends UpdatableRecordImpl<RecurringSched
         return (Integer) get(19);
     }
 
+    /**
+     * Setter for <code>ride.recurring_schedules.block_pickup_enabled</code>.
+     */
+    public RecurringSchedulesRecord setBlockPickupEnabled(Boolean value) {
+        set(20, value);
+        return this;
+    }
+
+    /**
+     * Getter for <code>ride.recurring_schedules.block_pickup_enabled</code>.
+     */
+    public Boolean getBlockPickupEnabled() {
+        return (Boolean) get(20);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -348,7 +363,7 @@ public class RecurringSchedulesRecord extends UpdatableRecordImpl<RecurringSched
     /**
      * Create a detached, initialised RecurringSchedulesRecord
      */
-    public RecurringSchedulesRecord(UUID id, UUID driverId, UUID vehicleId, UUID routeVersionId, Short daysOfWeek, LocalTime departureLocalTime, String timezone, Short seatsOffered, Boolean cashAllowed, Boolean digitalAllowed, Boolean enRouteBookingEnabled, Short bookingCutoffMinutes, UUID pairedScheduleId, LocalDate validFrom, LocalDate validUntil, String lastSkipReason, String status, Instant createdAt, Instant updatedAt, Integer version) {
+    public RecurringSchedulesRecord(UUID id, UUID driverId, UUID vehicleId, UUID routeVersionId, Short daysOfWeek, LocalTime departureLocalTime, String timezone, Short seatsOffered, Boolean cashAllowed, Boolean digitalAllowed, Boolean enRouteBookingEnabled, Short bookingCutoffMinutes, UUID pairedScheduleId, LocalDate validFrom, LocalDate validUntil, String lastSkipReason, String status, Instant createdAt, Instant updatedAt, Integer version, Boolean blockPickupEnabled) {
         super(RecurringSchedules.RECURRING_SCHEDULES);
 
         setId(id);
@@ -371,6 +386,7 @@ public class RecurringSchedulesRecord extends UpdatableRecordImpl<RecurringSched
         setCreatedAt(createdAt);
         setUpdatedAt(updatedAt);
         setVersion(version);
+        setBlockPickupEnabled(blockPickupEnabled);
         resetTouchedOnNotNull();
     }
 }

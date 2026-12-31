@@ -52,8 +52,7 @@ public class EarningsStore {
 				RIDE_EARNINGS.COMPLETED_AT);
 		return db
 			.select(day, sum(RIDE_EARNINGS.CASH_FARES_MINOR), sum(RIDE_EARNINGS.DIGITAL_FARES_MINOR),
-					sum(COMMISSION),
-					DSL.count(), sum(RIDE_EARNINGS.RIDERS), sum(RIDE_EARNINGS.SEATS_OFFERED))
+					sum(RIDE_EARNINGS.PICKUP_SURCHARGES_MINOR), sum(COMMISSION), DSL.count(), sum(RIDE_EARNINGS.RIDERS), sum(RIDE_EARNINGS.SEATS_OFFERED))
 			.from(withReversed())
 			.where(RIDE_EARNINGS.DRIVER_ID.eq(driverId))
 			.and(RIDE_EARNINGS.COMPLETED_AT.ge(from))
@@ -61,29 +60,30 @@ public class EarningsStore {
 			.groupBy(day)
 			.orderBy(day)
 			.fetch(row -> new Day(row.value1(), row.value2(), row.value3(), row.value4(), row.value5(), row.value6(),
-					row.value7()));
+					row.value7(), row.value8()));
 	}
 
 	/** By ride id; rides that are not settled are left out. */
 	public Map<UUID, Earned> ofRides(Collection<UUID> rideIds) {
-		return db.select(RIDE_EARNINGS.RIDE_ID, RIDE_EARNINGS.CASH_FARES_MINOR, RIDE_EARNINGS.DIGITAL_FARES_MINOR, COMMISSION)
+		return db.select(RIDE_EARNINGS.RIDE_ID, RIDE_EARNINGS.CASH_FARES_MINOR, RIDE_EARNINGS.DIGITAL_FARES_MINOR,
+				RIDE_EARNINGS.PICKUP_SURCHARGES_MINOR, COMMISSION)
 			.from(withReversed())
 			.where(RIDE_EARNINGS.RIDE_ID.eq(DSL.any(rideIds.toArray(UUID[]::new))))
-			.fetchMap(RIDE_EARNINGS.RIDE_ID, row -> new Earned(row.value2(), row.value3(), row.value4()));
+			.fetchMap(RIDE_EARNINGS.RIDE_ID, row -> new Earned(row.value2(), row.value3(), row.value4(), row.value5()));
 	}
 
 	/** Rides completed from {@code from} on and before {@code until}, by driver id. */
 	public List<DriverTotal> byDriver(Instant from, Instant until) {
 		return db
 			.select(RIDE_EARNINGS.DRIVER_ID, DSL.count(), sum(RIDE_EARNINGS.RIDERS), sum(RIDE_EARNINGS.CASH_FARES_MINOR),
-					sum(RIDE_EARNINGS.DIGITAL_FARES_MINOR), sum(COMMISSION))
+					sum(RIDE_EARNINGS.DIGITAL_FARES_MINOR), sum(RIDE_EARNINGS.PICKUP_SURCHARGES_MINOR), sum(COMMISSION))
 			.from(withReversed())
 			.where(RIDE_EARNINGS.COMPLETED_AT.ge(from))
 			.and(RIDE_EARNINGS.COMPLETED_AT.lt(until))
 			.groupBy(RIDE_EARNINGS.DRIVER_ID)
 			.orderBy(RIDE_EARNINGS.DRIVER_ID)
 			.fetch(row -> new DriverTotal(row.value1(), row.value2(), row.value3().intValue(),
-					new Earned(row.value4(), row.value5(), row.value6())));
+					new Earned(row.value4(), row.value5(), row.value6(), row.value7())));
 	}
 
 	/** Every ride's earnings, with its liability only where that was reversed. */
@@ -114,7 +114,8 @@ public class EarningsStore {
 		return db.select(SETTLED_SINCE.AT).from(SETTLED_SINCE).fetchSingle(SETTLED_SINCE.AT);
 	}
 
-	public record Day(LocalDate date, long cashFaresMinor, long digitalFaresMinor, long commissionMinor, int trips,
+	public record Day(LocalDate date, long cashFaresMinor, long digitalFaresMinor, long pickupSurchargesMinor,
+			long commissionMinor, int trips,
 			long riders, long seatsOffered) {
 	}
 

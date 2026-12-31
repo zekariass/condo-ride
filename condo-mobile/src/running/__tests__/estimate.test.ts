@@ -14,3 +14,9 @@ it('takes the same share off the booked fares as the server does off all seats',
   expect(bookedNet([], full)).toEqual(etb(0));
   expect(bookedNet([rider(4500)], { passengerFares: etb(0), driverNet: etb(0) })).toEqual(etb(0));
 });
+
+it('takes nothing off what is paid for coming to the block', () => {
+  const full = { passengerFares: etb(18000), driverNet: etb(16200) };
+  expect(bookedNet([rider(4500), { ...rider(5500), pickupSurcharge: etb(1000) }], full)).toEqual(etb(9100));
+  expect(bookedNet([{ ...rider(5500, 'NO_SHOW'), pickupSurcharge: etb(1000) }], full)).toEqual(etb(0));
+});

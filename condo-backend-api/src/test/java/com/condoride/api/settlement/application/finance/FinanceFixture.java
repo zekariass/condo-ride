@@ -101,7 +101,8 @@ class FinanceFixture {
 
 	private void settle(UUID driverId, UUID rideId, long commission) {
 		tx.executeWithoutResult(status -> settlement.settle(new CompletedRide(rideId, driverId, Instant.now(), 4,
-				List.of(new Carried(UUID.randomUUID(), 1, Paid.CASH, Money.etb(commission * 10), Money.etb(commission))))));
+				List.of(new Carried(UUID.randomUUID(), 1, Paid.CASH, Money.etb(commission * 10), Money.etb(0),
+						Money.etb(commission))))));
 	}
 
 	/** In the driver's order of rides. */

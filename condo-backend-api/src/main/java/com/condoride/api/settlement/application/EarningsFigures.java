@@ -34,12 +34,14 @@ public class EarningsFigures {
 	 * In santim.
 	 *
 	 * @param cashFaresMinor only cash that was handed over
+	 * @param pickupSurchargesMinor for pickups from a block, without commission
 	 * @param commissionMinor what is left of it after free journeys and commission that was taken back
 	 */
-	public record Earned(long cashFaresMinor, long digitalFaresMinor, long commissionMinor) {
+	public record Earned(long cashFaresMinor, long digitalFaresMinor, long pickupSurchargesMinor,
+			long commissionMinor) {
 
 		public long netMinor() {
-			return cashFaresMinor + digitalFaresMinor - commissionMinor;
+			return cashFaresMinor + digitalFaresMinor + pickupSurchargesMinor - commissionMinor;
 		}
 
 	}

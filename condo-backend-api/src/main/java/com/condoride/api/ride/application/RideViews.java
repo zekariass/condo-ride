@@ -84,7 +84,7 @@ public final class RideViews {
 	public record DriverRide(UUID id, RideStatus status, RideRoute route, UUID routeVersionId, RideVehicle vehicle,
 			Instant departureAt, Instant arrivalAt, Instant bookingCutoffAt, int seatsTotal, int seatsBooked,
 			List<RideStop> stops, List<RideSegment> segments, List<PaymentMethod> paymentMethods,
-			boolean enRouteBookingEnabled, DepartureCommitment departureCommitment,
+			boolean enRouteBookingEnabled, boolean blockPickupEnabled, DepartureCommitment departureCommitment,
 			@Schema(types = { "integer", "null" }) Integer minimumPassengers,
 			@Schema(nullable = true) Money minimumJourneyRevenue,
 			@Schema(types = { "string", "null" }, format = "date-time") Instant conditionalDeadlineAt,
@@ -105,7 +105,7 @@ public final class RideViews {
 	@Schema(name = "RecurringSchedule")
 	public record Schedule(UUID id, ScheduleStatus status, RideRoute route, UUID routeVersionId, RideVehicle vehicle,
 			List<Integer> daysOfWeek, String departureTime, int seatsOffered, List<PaymentMethod> paymentMethods,
-			boolean enRouteBookingEnabled, int bookingCutoffMinutes, LocalDate validFrom,
+			boolean enRouteBookingEnabled, boolean blockPickupEnabled, int bookingCutoffMinutes, LocalDate validFrom,
 			@Schema(types = { "string", "null" }, format = "date") LocalDate validUntil,
 			@Schema(types = { "string", "null" }, format = "uuid") UUID pairedScheduleId, List<NextRide> nextRides,
 			@Schema(types = { "string", "null" }) String lastSkipReason) {

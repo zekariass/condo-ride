@@ -101,6 +101,7 @@ public class RecurringSchedules {
 			.setCashAllowed(true)
 			.setDigitalAllowed(false)
 			.setEnRouteBookingEnabled(!Boolean.FALSE.equals(request.enRouteBookingEnabled()))
+			.setBlockPickupEnabled(Boolean.TRUE.equals(request.blockPickupEnabled()))
 			.setBookingCutoffMinutes((short) cutoff)
 			.setValidFrom(validFrom)
 			.setValidUntil(request.validUntil())

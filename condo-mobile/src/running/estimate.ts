@@ -5,10 +5,13 @@ import type { ManifestPassenger } from '@/api/run-types';
 import type { Money } from '@/lib/format';
 
 /** In whole birr: it is an estimate. */
-export function bookedNet(passengers: Pick<ManifestPassenger, 'status' | 'payable'>[], full: { passengerFares: Money; driverNet: Money }): Money {
-  const fares = passengers.filter((p) => p.status !== 'NO_SHOW').reduce((sum, p) => sum + p.payable.amountMinor, 0);
+export function bookedNet(passengers: (Pick<ManifestPassenger, 'status' | 'payable'> & Partial<Pick<ManifestPassenger, 'pickupSurcharge'>>)[], full: { passengerFares: Money; driverNet: Money }): Money {
+  const expected = passengers.filter((p) => p.status !== 'NO_SHOW');
+  // For coming to the block: theirs without a fee. A list kept from an older version has none.
+  const surcharges = expected.reduce((sum, p) => sum + (p.pickupSurcharge?.amountMinor ?? 0), 0);
+  const fares = expected.reduce((sum, p) => sum + p.payable.amountMinor, -surcharges);
   const share = full.passengerFares.amountMinor > 0 ? full.driverNet.amountMinor / full.passengerFares.amountMinor : 0;
-  return { amountMinor: Math.round((fares * share) / 100) * 100, currency: full.passengerFares.currency };
+  return { amountMinor: Math.round((fares * share + surcharges) / 100) * 100, currency: full.passengerFares.currency };
 }
 
 /** Null while one of the two is not known: a wrong number would be worse than none. */

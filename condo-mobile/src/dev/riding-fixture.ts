@@ -6,7 +6,7 @@
  * - `lang=am|en`, `clock=ethiopian|international`, `calendar=ethiopian|gregorian`: on this phone only.
  * - `tab=home|rides|account` goes to a tab. `keep=clear` forgets recent searches and an unanswered booking.
  * - `open`, `press`, `scroll` are read by the screens (src/trips/dev-params.ts): search `open=from|to|date|time&q=ayat`,
- *   results `open=which`, `open=ON_THE_WAY|DEPARTING_SOON|SCHEDULED|NEW` or `open=CHEAPEST|TOP_RATED|MOST_SEATS|BEST_MATCH`, ride `open=stops`, confirm `press=book|twice`, booking
+ *   results `open=which`, `open=ON_THE_WAY|DEPARTING_SOON|SCHEDULED|NEW` or `open=CHEAPEST|TOP_RATED|MOST_SEATS|BEST_MATCH`, ride `open=stops|block`, confirm `press=book|twice`, booking
  *   `open=cancel&press=cancel`, My rides `open=past`. `n=<anything>` starts again.
  * - `repeats=<scenario>` for repeating bookings: repeat-answers.ts, where its links are. It chooses `rides=busy` when nothing is
  *   chosen.
@@ -20,8 +20,11 @@
  * `booking/<name>?rides=road`, with `open=pass|cancel`, and for `arrived` `open=<stars>&press=rate` (`tag=UNSAFE_DRIVING`). `rides=elsewhere`:
  * the first route has no departures.
  *
+ * Pickup from the block: the cars `soon`, `car` and `tomorrow-car` offer it; `rides=noblock` refuses it when the fare is read.
+ * On the way: `booking/<blockahead|block|blocklost|blockhere>?rides=road`.
+ *
  * Rides: soon, conditional, revenue, car, tomorrow, back, full, closed, own, gone, nofare, nocash, nocashjoin (its driver takes no
- * cash; `rides=paused` refuses the booking itself). Bookings: next, late, terms, fee,
+ * cash; `rides=paused` refuses the booking itself). Bookings: next, late, terms, fee, block (from the passenger's block),
  * past, cancelled, noshow, mine, rideoff. For example `…/--/riding/ride/conditional?rides=busy&lang=en`.
  */
 import { useEffect, useEffectEvent } from 'react';

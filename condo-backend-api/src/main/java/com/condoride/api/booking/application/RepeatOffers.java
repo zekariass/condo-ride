@@ -1,5 +1,6 @@
 package com.condoride.api.booking.application;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -185,7 +186,7 @@ class RepeatOffers {
 
 	private static Optional<Trip> trip(Ride ride, RouteVersion version, UUID pickupPlaceId, UUID dropoffPlaceId) {
 		return serves(ride, pickupPlaceId, dropoffPlaceId) ? Optional
-			.of(new Trip(ride, version.route(), stop(ride, pickupPlaceId), stop(ride, dropoffPlaceId), null))
+			.of(new Trip(ride, version.route(), stop(ride, pickupPlaceId), stop(ride, dropoffPlaceId), null, Duration.ZERO))
 				: Optional.empty();
 	}
 

@@ -147,6 +147,7 @@ function Details({ earnings: e }: { earnings: DriverEarnings }) {
       <Card style={styles.rows}>
         <KeyValue label={m.money.fares} value={formatMoney(e.cashFares, language)} />
         {e.digitalFares.amountMinor > 0 ? <KeyValue label={m.money.faresDigital} value={formatMoney(e.digitalFares, language)} /> : null}
+        {e.pickupSurcharges?.amountMinor ? <KeyValue label={m.money.fromBlock} value={formatMoney(e.pickupSurcharges, language)} /> : null}
         <KeyValue label={m.money.commission} value={formatMoney(less(e.commission), language)} />
         <Divider />
         <KeyValue strong label={m.money.yours} value={formatMoney(e.net, language)} />

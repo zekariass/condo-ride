@@ -37,7 +37,11 @@ export type NotBookableReason = NonNullable<RideDetails['notBookableReason']>;
 export type TimelineRide = Schemas['RouteDeparture'];
 
 export type QuoteRequest = Schemas['NewFareQuote'];
-/** `lines` are per seat. */
+/** Where the driver collects somebody instead of at the stop. `label`: the block, never a house number. */
+export type BlockPickup = Schemas['BlockPickup'];
+/** On a ride whose driver does that and can still take one more. `surcharge`: once per booking. */
+export type BlockPickupOffer = Schemas['BlockPickupOffer'];
+/** `lines` are per seat; `pickupAt` is at the block for a pickup from there. */
 export type FareQuote = Schemas['FareQuote'];
 
 export type NewBooking = Schemas['NewBooking'];

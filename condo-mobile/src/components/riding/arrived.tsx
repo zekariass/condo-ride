@@ -254,6 +254,7 @@ function Receipt({ booking }: { booking: Booking }) {
           <Divider />
           <KeyValue label={`${m.riding.farePerSeat} · ${seatsText(booking.seats, m)}`} value={money(fare.farePerSeat)} />
           {fare.platformDiscount.amountMinor > 0 ? <KeyValue label={m.riding.discount} value={money({ ...fare.platformDiscount, amountMinor: -fare.platformDiscount.amountMinor })} /> : null}
+          {fare.pickupSurcharge?.amountMinor ? <KeyValue label={m.riding.fromBlock} value={money(fare.pickupSurcharge)} /> : null}
           {fare.tax.amountMinor > 0 ? <KeyValue label={m.riding.tax} value={money(fare.tax)} /> : null}
           <KeyValue strong label={paidLabel(booking, m)} value={money(fare.payable)} />
           <AppText variant="caption" color={colors.gray}>

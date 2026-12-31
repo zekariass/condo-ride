@@ -71,7 +71,7 @@ final class SettlementFixtures {
 	}
 
 	static Carried carried(Paid paid, int seats, long fare, long commission) {
-		return new Carried(UUID.randomUUID(), seats, paid, Money.etb(fare), Money.etb(commission));
+		return new Carried(UUID.randomUUID(), seats, paid, Money.etb(fare), Money.etb(0), Money.etb(commission));
 	}
 
 	Settled settle(CompletedRide ride) {

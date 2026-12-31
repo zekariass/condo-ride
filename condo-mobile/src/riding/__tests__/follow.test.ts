@@ -129,3 +129,15 @@ it('measures the way to the pickup stop in time, and says nothing when that mean
   expect(approach({ ...coming, overdue: true }, at(-10), NOW)).toBeNull();
   expect(approach({ ...coming, phase: 'ahead' }, at(-10), NOW)).toBeNull();
 });
+
+it('counts to the block, not to the stop, for somebody collected there', () => {
+  // Four minutes before the stop, which is planned in ten.
+  const mine = { ...booking({ pickup: 6 }), blockPickup: { label: 'Blk 14', location: { lat: 9, lng: 38 } } };
+  expect(followRide(mine, live(), NOW)).toMatchObject({ phase: 'coming', minutes: 6, earlierMs: 4 * MINUTE, lateMinutes: 0 });
+  expect(followRide(mine, live({ eta: 7 }), NOW)).toMatchObject({ minutes: 13, lateMinutes: 7 });
+  // Without an answer the time booked is already the one at the block.
+  expect(followRide(mine, undefined, NOW)).toMatchObject({ minutes: 6, earlierMs: 0 });
+  // At the stop and on board nothing is moved.
+  expect(followRide(mine, live({ gone: 2, here: 3 }), NOW)).toMatchObject({ phase: 'waiting', at: at(-1) });
+  expect(followRide({ ...mine, status: 'BOARDED', dropoff: { ...mine.dropoff, at: at(20) } }, live({ gone: 3 }), NOW).at).toBe(at(20));
+});

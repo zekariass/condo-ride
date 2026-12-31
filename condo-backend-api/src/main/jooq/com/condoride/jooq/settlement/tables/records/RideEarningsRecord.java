@@ -233,6 +233,21 @@ public class RideEarningsRecord extends UpdatableRecordImpl<RideEarningsRecord> 
         return (Instant) get(13);
     }
 
+    /**
+     * Setter for <code>settlement.ride_earnings.pickup_surcharges_minor</code>.
+     */
+    public RideEarningsRecord setPickupSurchargesMinor(Long value) {
+        set(14, value);
+        return this;
+    }
+
+    /**
+     * Getter for <code>settlement.ride_earnings.pickup_surcharges_minor</code>.
+     */
+    public Long getPickupSurchargesMinor() {
+        return (Long) get(14);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -256,7 +271,7 @@ public class RideEarningsRecord extends UpdatableRecordImpl<RideEarningsRecord> 
     /**
      * Create a detached, initialised RideEarningsRecord
      */
-    public RideEarningsRecord(UUID rideId, UUID driverId, Instant completedAt, Integer riders, Integer seatsOffered, Long digitalFaresMinor, Long cashFaresMinor, Long commissionDigitalMinor, Long commissionCashMinor, Long waivedMinor, Long taxMinor, Long netToEarningsMinor, UUID[] journalIds, Instant computedAt) {
+    public RideEarningsRecord(UUID rideId, UUID driverId, Instant completedAt, Integer riders, Integer seatsOffered, Long digitalFaresMinor, Long cashFaresMinor, Long commissionDigitalMinor, Long commissionCashMinor, Long waivedMinor, Long taxMinor, Long netToEarningsMinor, UUID[] journalIds, Instant computedAt, Long pickupSurchargesMinor) {
         super(RideEarnings.RIDE_EARNINGS);
 
         setRideId(rideId);
@@ -273,6 +288,7 @@ public class RideEarningsRecord extends UpdatableRecordImpl<RideEarningsRecord> 
         setNetToEarningsMinor(netToEarningsMinor);
         setJournalIds(journalIds);
         setComputedAt(computedAt);
+        setPickupSurchargesMinor(pickupSurchargesMinor);
         resetTouchedOnNotNull();
     }
 }

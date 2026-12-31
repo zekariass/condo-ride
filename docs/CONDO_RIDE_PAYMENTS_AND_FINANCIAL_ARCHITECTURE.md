@@ -293,6 +293,8 @@ Expiry reverses the unused part.
 
 The driver's fare and the commission base stay at 200 because the promotion is platform-funded **[RECOMMENDATION D-09]**. A driver-funded discount reduces the fare itself in the quote and posts nothing extra.
 
+The amount for a pickup from the block (technical design §8.7) is paid on top of the fare and belongs to the driver in full. It is no part of the commission base. Paid in cash it posts nothing, like the cash fare itself: only the commission becomes a liability. `settlement.ride_earnings` keeps it apart (`pickup_surcharges_minor`). For digital payments (M6) it goes to the driver's earnings with the fare, without commission.
+
 **Promotion on cash rides (feature flag, off in MVP).** If enabled, the passenger pays 180 cash and Condo Ride owes the driver 20. Post Dr passenger promotional balance 20, Cr driver commission receivable 20 (up to the commission), with any excess credited to driver earnings payable.
 
 ### 6.9 Passenger cancellations, no-shows and refunds

@@ -12,6 +12,7 @@ import java.util.UUID;
 import org.jooq.JSONB;
 import org.jooq.Record1;
 import org.jooq.impl.UpdatableRecordImpl;
+import org.locationtech.jts.geom.Geometry;
 
 
 /**
@@ -742,6 +743,51 @@ public class BookingsRecord extends UpdatableRecordImpl<BookingsRecord> {
         return (Instant) get(47);
     }
 
+    /**
+     * Setter for <code>booking.bookings.pickup_surcharge_minor</code>.
+     */
+    public BookingsRecord setPickupSurchargeMinor(Long value) {
+        set(48, value);
+        return this;
+    }
+
+    /**
+     * Getter for <code>booking.bookings.pickup_surcharge_minor</code>.
+     */
+    public Long getPickupSurchargeMinor() {
+        return (Long) get(48);
+    }
+
+    /**
+     * Setter for <code>booking.bookings.block_label</code>.
+     */
+    public BookingsRecord setBlockLabel(String value) {
+        set(49, value);
+        return this;
+    }
+
+    /**
+     * Getter for <code>booking.bookings.block_label</code>.
+     */
+    public String getBlockLabel() {
+        return (String) get(49);
+    }
+
+    /**
+     * Setter for <code>booking.bookings.block_location</code>.
+     */
+    public BookingsRecord setBlockLocation(Geometry value) {
+        set(50, value);
+        return this;
+    }
+
+    /**
+     * Getter for <code>booking.bookings.block_location</code>.
+     */
+    public Geometry getBlockLocation() {
+        return (Geometry) get(50);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -765,7 +811,7 @@ public class BookingsRecord extends UpdatableRecordImpl<BookingsRecord> {
     /**
      * Create a detached, initialised BookingsRecord
      */
-    public BookingsRecord(UUID id, String code, UUID rideId, UUID bookerUserId, String status, String participationType, Short seats, Short pickupSeq, Short dropoffSeq, UUID pickupPlaceId, UUID dropoffPlaceId, Integer pickupRouteOffsetM, Integer dropoffRouteOffsetM, Instant pickupAt, Instant dropoffAt, String source, UUID searchId, UUID fareQuoteId, Long farePerSeatMinor, Long fareTotalMinor, Long platformDiscountMinor, Long taxMinor, Long passengerPayableMinor, String currency, UUID commissionRuleId, Integer commissionRateBps, Long commissionMinor, String paymentMethod, String paymentStatus, String cashCollectionStatus, Instant holdExpiresAt, Instant driverResponseExpiresAt, byte[] boardingPinEnc, JSONB policyVersions, Instant cancelledAt, String cancelledByType, String cancelReason, Instant createdAt, Instant confirmedAt, Integer version, Instant boardedAt, String boardingMethod, Boolean boardingOffline, Instant droppedOffAt, Instant cashRecordedAt, UUID recurringSeatBookingId, Short walkMinutes, Instant leaveRemindedAt) {
+    public BookingsRecord(UUID id, String code, UUID rideId, UUID bookerUserId, String status, String participationType, Short seats, Short pickupSeq, Short dropoffSeq, UUID pickupPlaceId, UUID dropoffPlaceId, Integer pickupRouteOffsetM, Integer dropoffRouteOffsetM, Instant pickupAt, Instant dropoffAt, String source, UUID searchId, UUID fareQuoteId, Long farePerSeatMinor, Long fareTotalMinor, Long platformDiscountMinor, Long taxMinor, Long passengerPayableMinor, String currency, UUID commissionRuleId, Integer commissionRateBps, Long commissionMinor, String paymentMethod, String paymentStatus, String cashCollectionStatus, Instant holdExpiresAt, Instant driverResponseExpiresAt, byte[] boardingPinEnc, JSONB policyVersions, Instant cancelledAt, String cancelledByType, String cancelReason, Instant createdAt, Instant confirmedAt, Integer version, Instant boardedAt, String boardingMethod, Boolean boardingOffline, Instant droppedOffAt, Instant cashRecordedAt, UUID recurringSeatBookingId, Short walkMinutes, Instant leaveRemindedAt, Long pickupSurchargeMinor, String blockLabel, Geometry blockLocation) {
         super(Bookings.BOOKINGS);
 
         setId(id);
@@ -816,6 +862,9 @@ public class BookingsRecord extends UpdatableRecordImpl<BookingsRecord> {
         setRecurringSeatBookingId(recurringSeatBookingId);
         setWalkMinutes(walkMinutes);
         setLeaveRemindedAt(leaveRemindedAt);
+        setPickupSurchargeMinor(pickupSurchargeMinor);
+        setBlockLabel(blockLabel);
+        setBlockLocation(blockLocation);
         resetTouchedOnNotNull();
     }
 }

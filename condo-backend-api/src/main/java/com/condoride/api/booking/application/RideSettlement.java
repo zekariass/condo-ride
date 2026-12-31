@@ -19,8 +19,11 @@ public interface RideSettlement {
 	record CompletedRide(UUID rideId, UUID driverId, Instant completedAt, int seatsOffered, List<Carried> bookings) {
 	}
 
-	/** @param commission from the booking's snapshot, never calculated again */
-	record Carried(UUID bookingId, int seats, Paid paid, Money fare, Money commission) {
+	/**
+	 * @param pickupSurcharge paid on top of the fare, all of it the driver's
+	 * @param commission from the booking's snapshot, never calculated again
+	 */
+	record Carried(UUID bookingId, int seats, Paid paid, Money fare, Money pickupSurcharge, Money commission) {
 	}
 
 	enum Paid {

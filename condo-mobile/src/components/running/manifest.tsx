@@ -7,7 +7,7 @@ import { AppText, Icon, StatusPill } from '@/components/ui';
 import { interpolate, useI18n } from '@/i18n/i18n';
 import { formatMoney } from '@/lib/format';
 import { useBookedNet } from '@/running/estimate';
-import { riderName, seatsAndFare, seatsText } from '@/running/texts';
+import { doorstepText, riderName, seatsAndFare, seatsText } from '@/running/texts';
 import { openAt, type RunStop, type RunView } from '@/running/view';
 import { colors, spacing } from '@/theme/tokens';
 
@@ -46,8 +46,8 @@ export function ManifestList({ view }: { view: RunView }) {
           <RiderRow
             key={p.bookingId}
             rider={p}
-            detail={[seatsAndFare(p, m, i18n), p.participationType === 'EN_ROUTE' ? m.run.joined : null].filter(Boolean).join(' · ')}
-            right={p.status === 'CONFIRMED' ? <StatusPill dot tone="teal" label={m.run.getsOn} /> : <StatusPill tone="success" icon="tick" label={m.run.isCheckedIn} />}
+            detail={[doorstepText(p, m, i18n) ?? seatsAndFare(p, m, i18n), p.blockPickup && p.seats > 1 ? seatsText(p.seats, m) : null, p.participationType === 'EN_ROUTE' ? m.run.joined : null].filter(Boolean).join(' · ')}
+            right={p.status === 'CONFIRMED' ? <StatusPill dot tone={p.blockPickup ? 'amber' : 'teal'} label={p.blockPickup ? m.run.doorstep : m.run.getsOn} /> : <StatusPill tone="success" icon="tick" label={m.run.isCheckedIn} />}
           />
         ))}
         {off.map((p) => (

@@ -8,6 +8,7 @@ import { AppText, Avatar, Button, Card, Icon, RouteLine, StatusPill } from '@/co
 import { interpolate, useI18n } from '@/i18n/i18n';
 import { formatMoney, formatTime, isoDateInAddis } from '@/lib/format';
 import { serverNow } from '@/running/clock';
+import { pickupName } from '@/riding/block';
 import { followable } from '@/riding/follow';
 import { bookingStatus, carText, freeText, seatsText, walkText } from '@/riding/texts';
 import { colors, radius, spacing, touchTarget } from '@/theme/tokens';
@@ -107,7 +108,7 @@ export function BookingCard({ booking, now, days, next }: { booking: Booking; no
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[`${dayText(day, now, m, i18n)}, ${time}`, `${nameOf(booking.pickup, language)} – ${nameOf(booking.dropoff, language)}`, status.label, repeats ? pill.label : null, live ? m.follow.card : more, formatMoney(booking.fare.payable, language)].filter(Boolean).join('. ')}
+      accessibilityLabel={[`${dayText(day, now, m, i18n)}, ${time}`, `${pickupName(booking, language)} – ${nameOf(booking.dropoff, language)}`, status.label, repeats ? pill.label : null, live ? m.follow.card : more, formatMoney(booking.fare.payable, language)].filter(Boolean).join('. ')}
       onPress={() => open(booking)}
       style={({ pressed }) => pressed && styles.pressed}>
       <Card style={next ? styles.next : styles.card}>
@@ -119,7 +120,7 @@ export function BookingCard({ booking, now, days, next }: { booking: Booking; no
           <StatusPill dot tone={pill.tone} label={pill.label} />
         </View>
         <RouteLine
-          from={nameOf(booking.pickup, language)}
+          from={pickupName(booking, language)}
           to={nameOf(booking.dropoff, language)}
           aside={
             <AppText variant="subhead" color={colors.teal}>

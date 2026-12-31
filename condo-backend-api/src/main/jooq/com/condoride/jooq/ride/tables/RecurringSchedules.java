@@ -172,6 +172,11 @@ public class RecurringSchedules extends TableImpl<RecurringSchedulesRecord> {
      */
     public final TableField<RecurringSchedulesRecord, Integer> VERSION = createField(DSL.name("version"), SQLDataType.INTEGER.nullable(false).defaultValue(DSL.field(DSL.raw("0"), SQLDataType.INTEGER)), this, "");
 
+    /**
+     * The column <code>ride.recurring_schedules.block_pickup_enabled</code>.
+     */
+    public final TableField<RecurringSchedulesRecord, Boolean> BLOCK_PICKUP_ENABLED = createField(DSL.name("block_pickup_enabled"), SQLDataType.BOOLEAN.nullable(false).defaultValue(DSL.field(DSL.raw("false"), SQLDataType.BOOLEAN)), this, "");
+
     private RecurringSchedules(Name alias, Table<RecurringSchedulesRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }

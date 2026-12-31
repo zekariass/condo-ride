@@ -7,6 +7,7 @@ import { Overline } from '@/components/trips/parts';
 import { AppText, Avatar, Plate } from '@/components/ui';
 import { interpolate, useI18n } from '@/i18n/i18n';
 import { formatMoney, formatTime, isoDateInAddis } from '@/lib/format';
+import { pickupName } from '@/riding/block';
 import { colourOf, seatsText } from '@/riding/texts';
 import { colors, radius, shadow, spacing } from '@/theme/tokens';
 import { useDevParams } from '@/trips/dev-params';
@@ -24,7 +25,7 @@ export function Ticket({ booking, lifted }: { booking: Booking; /** Over the tea
   const now = useNow();
   const dev = useDevParams();
   const [showing, setShowing] = useState(dev.open === 'pass');
-  const { boarding, pickup, dropoff, ride } = booking;
+  const { boarding, blockPickup, pickup, dropoff, ride } = booking;
   const instructions = (language === 'am' && pickup.instructionsAm) || pickup.instructionsEn;
   const minutes = Math.round((Date.parse(dropoff.at) - Date.parse(pickup.at)) / 60_000);
   const open = booking.status === 'CONFIRMED';
@@ -74,8 +75,13 @@ export function Ticket({ booking, lifted }: { booking: Booking; /** Over the tea
       <View style={styles.bottom}>
         <Stop
           label={`${m.riding.pickup} · ${dayText(isoDateInAddis(pickup.at), now, m, i18n)}`}
-          title={`${nameOf(pickup, language)} · ${formatTime(pickup.at, i18n)}`}
-          detail={[open ? interpolate(m.riding.beAtStop, { time: formatTime(pickup.at, i18n) }) : null, lifted ? null : instructions].filter(Boolean).join(' · ')}
+          title={`${pickupName(booking, language)} · ${formatTime(pickup.at, i18n)}`}
+          detail={[
+            open ? interpolate(blockPickup ? m.riding.beOutside : m.riding.beAtStop, { time: formatTime(pickup.at, i18n) }) : null,
+            blockPickup ? interpolate(m.riding.blockNear, { stop: nameOf(pickup, language) }) : lifted ? null : instructions,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
         />
         <Stop
           end

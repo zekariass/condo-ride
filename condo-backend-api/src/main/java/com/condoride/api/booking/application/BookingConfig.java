@@ -43,6 +43,11 @@ class BookingConfig {
 	}
 
 	@Bean
+	Rule blockPickupRule() {
+		return BlockPickups.rule();
+	}
+
+	@Bean
 	JobDetail holdExpiryJob() {
 		return JobBuilder.newJob(HoldExpiryJob.class).withIdentity("hold-expiry", "booking").storeDurably().build();
 	}

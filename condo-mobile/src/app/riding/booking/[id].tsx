@@ -22,6 +22,7 @@ import { Divider, KeyValue, LoadFailed } from '@/components/trips/parts';
 import { AppText, Button, Card, EmptyState, Icon, StatusPill } from '@/components/ui';
 import { interpolate, useI18n } from '@/i18n/i18n';
 import { formatMoney, isoDateInAddis } from '@/lib/format';
+import { pickupName } from '@/riding/block';
 import { addToCalendar, calendarEntry } from '@/riding/calendar';
 import { bookingPollMs, followable } from '@/riding/follow';
 import { joinState } from '@/riding/join';
@@ -224,8 +225,8 @@ function CalendarButton({ booking }: { booking: Booking }) {
       const entry = calendarEntry(
         booking,
         {
-          title: `Condo Ride: ${nameOf(pickup, language)} → ${nameOf(dropoff, language)}`,
-          place: [nameOf(pickup, language), (language === 'am' && pickup.instructionsAm) || pickup.instructionsEn].filter(Boolean).join(', '),
+          title: `Condo Ride: ${pickupName(booking, language)} → ${nameOf(dropoff, language)}`,
+          place: (booking.blockPickup ? [booking.blockPickup.label, nameOf(pickup, language)] : [nameOf(pickup, language), (language === 'am' && pickup.instructionsAm) || pickup.instructionsEn]).filter(Boolean).join(', '),
           notes: [`${ride.driver.firstName} · ${carText(ride.vehicle, language)}`, ride.vehicle.plate, `${m.riding.code}: ${booking.code}`].filter(Boolean).join('\n'),
         },
         new Date(),

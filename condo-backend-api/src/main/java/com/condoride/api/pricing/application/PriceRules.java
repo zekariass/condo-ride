@@ -178,7 +178,7 @@ class PriceRules {
 			int rateBps = commission.content().get(COMMISSION_RULES.RATE_BPS);
 			Money share = total.basisPoints(rateBps)
 				.plus(Money.etb(commission.content().get(COMMISSION_RULES.FIXED_MINOR)));
-			Price price = new Price(perSeat, total, zero, zero, total, share.isGreaterThan(total) ? total : share,
+			Price price = new Price(perSeat, total, zero, zero, zero, total, share.isGreaterThan(total) ? total : share,
 					rateBps, commission.id(), entry == null ? null : fareTable.table().id(),
 					fare.lines().stream().map(line -> new Line(line.code(), Money.etb(line.amountMinor()))).toList());
 			return Optional.of(new Priced(price, new RuleRefs(

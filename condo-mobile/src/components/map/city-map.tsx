@@ -4,11 +4,11 @@
  */
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import { Camera, GeoJSONSource, Layer, Map, Marker, type CameraRef, type MapRef, type ViewPadding } from '@maplibre/maplibre-react-native';
+import { Camera, GeoJSONSource, Layer, Map, Marker, type CameraRef, type MapRef, type ViewPadding, type ViewStateChangeEvent } from '@maplibre/maplibre-react-native';
 
-import { AppText } from '@/components/ui';
+import { AppText, Icon } from '@/components/ui';
 import { useI18n } from '@/i18n/i18n';
-import { cameraFor, ZOOM, type Box, type Line, type Spot } from '@/map/geo';
+import { cameraFor, circle, ZOOM, type Box, type Line, type Spot } from '@/map/geo';
 import { MAP_FONT, mapStyle } from '@/map/style';
 import { colors, mapColors, shadow, spacing } from '@/theme/tokens';
 
@@ -38,6 +38,12 @@ export interface MapEnd extends Spot {
   mark?: 'next' | 'own';
 }
 
+/** A block where somebody is collected instead of at the stop. */
+export interface MapHome extends Spot {
+  id: string;
+  label: string;
+}
+
 /** From where to where; the stops in between are only marked. */
 export interface MapWay {
   line: Line;
@@ -51,6 +57,8 @@ export interface CityMapRef {
   show: (box: Box) => void;
   /** Where the map comes from, which its makers ask to be told. */
   about: () => void;
+  /** What is in the middle now; null when the map does not say. */
+  middle: () => Promise<Spot | null>;
 }
 
 const points = (spots: (Spot & { name?: string; behind?: boolean })[]): GeoJSON.FeatureCollection => ({
@@ -68,7 +76,7 @@ type MapView = ReturnType<typeof cameraFor>;
 
 const ROUND = { 'line-cap': 'round', 'line-join': 'round' } as const;
 
-export function CityMap({ ref, height, start, covered, stops, way, cars, me, walk, onCar, onMoved }: {
+export function CityMap({ ref, height, start, covered, stops, way, cars, me, walk, homes, reach, onCar, onMoved, onMiddle }: {
   ref?: Ref<CityMapRef>;
   height: number;
   /** What is seen first; later the names are written towards its middle. */
@@ -81,9 +89,14 @@ export function CityMap({ ref, height, start, covered, stops, way, cars, me, wal
   me?: Spot | null;
   /** What `me` still has to walk. Given, also as null, `me` is a passenger on their way: in blue. */
   walk?: Line | null;
+  homes?: MapHome[];
+  /** Around a place, as far as somebody comes. */
+  reach?: Spot & { metres: number };
   onCar?: (id: string) => void;
   /** The person moved the map: from then on it stays where they put it. */
   onMoved?: () => void;
+  /** What is in the middle, while the map moves and when it rests. `moved`: by the person. */
+  onMiddle?: (middle: Spot, moved: boolean) => void;
 }) {
   const { language } = useI18n();
   const map = useRef<MapRef>(null);
@@ -102,6 +115,10 @@ export function CityMap({ ref, height, start, covered, stops, way, cars, me, wal
   const wayData = useMemo(() => path(way?.line), [way?.line]);
   const behindData = useMemo(() => path(way?.behind), [way?.behind]);
   const walkData = useMemo(() => path(walk ?? undefined), [walk]);
+  const reachData = useMemo<GeoJSON.FeatureCollection>(
+    () => ({ type: 'FeatureCollection', features: reach ? [{ type: 'Feature', geometry: { type: 'Polygon', coordinates: [circle(reach, reach.metres)] }, properties: {} }] : [] }),
+    [reach],
+  );
   const meColor = walk === undefined ? colors.teal : mapColors.me;
   const meData = useMemo(() => points(me ? [me] : []), [me]);
 
@@ -126,7 +143,13 @@ export function CityMap({ ref, height, start, covered, stops, way, cars, me, wal
       if (drawn.current) go(asked.current, 700);
     },
     about: () => void map.current?.showAttribution(),
+    middle: async () => {
+      const at = await map.current?.getCenter().catch(() => undefined);
+      return at ? { lat: at[1], lng: at[0] } : null;
+    },
   }));
+
+  const middleOf = ({ nativeEvent: { center, userInteraction } }: { nativeEvent: ViewStateChangeEvent }) => onMiddle?.({ lat: center[1], lng: center[0] }, userInteraction);
 
   return (
     <Map
@@ -146,8 +169,16 @@ export function CityMap({ ref, height, start, covered, stops, way, cars, me, wal
         if (!nativeEvent.userInteraction) return;
         asked.current = null;
         onMoved?.();
-      }}>
+      }}
+      onRegionIsChanging={onMiddle ? middleOf : undefined}
+      onRegionDidChange={onMiddle ? middleOf : undefined}>
       <Camera ref={camera} initialViewState={first} minZoom={ZOOM.min} maxZoom={ZOOM.max} />
+      {reach ? (
+        <GeoJSONSource key="reach" id="reach" data={reachData}>
+          <Layer id="reach-area" type="fill" paint={{ 'fill-color': colors.teal, 'fill-opacity': 0.1 }} />
+          <Layer id="reach-edge" type="line" paint={{ 'line-color': colors.teal, 'line-opacity': 0.6, 'line-width': 1.5, 'line-dasharray': [3, 3] }} />
+        </GeoJSONSource>
+      ) : null}
       {way ? (
         <GeoJSONSource key="behind" id="behind" data={behindData}>
           <Layer id="behind-edge" type="line" layout={ROUND} paint={{ 'line-color': colors.white, 'line-width': 10 }} />
@@ -188,7 +219,19 @@ export function CityMap({ ref, height, start, covered, stops, way, cars, me, wal
         <Layer id="me-ring" type="circle" paint={{ 'circle-radius': 11, 'circle-color': colors.white }} />
         <Layer id="me-dot" type="circle" paint={{ 'circle-radius': 8, 'circle-color': meColor }} />
       </GeoJSONSource>
-      {way ? <Ends middle={middle} way={way} /> : null}
+      {way ? <Ends middle={middle} way={way} homes={homes} /> : null}
+      {homes?.map((home) => (
+        <Marker key={`home ${home.id}`} id={`home ${home.id}`} lngLat={[home.lng, home.lat]} anchor="bottom">
+          <View style={styles.home} accessible accessibilityLabel={home.label}>
+            <View style={[styles.bubble, styles.homeName]}>
+              <AppText variant="smallStrong" numberOfLines={1}>
+                {home.label}
+              </AppText>
+            </View>
+            <HomePin />
+          </View>
+        </Marker>
+      ))}
       {cars.map((car) => (
         <Marker key={car.id} id={car.id} lngLat={[car.lng, car.lat]} onPress={() => onCar?.(car.id)}>
           <View style={styles.touch} accessible accessibilityRole="button" accessibilityLabel={car.label}>
@@ -197,7 +240,7 @@ export function CityMap({ ref, height, start, covered, stops, way, cars, me, wal
           </View>
         </Marker>
       ))}
-      {cars.map((car) => (car.tag ? <CarTag middle={middle} key={`${car.id} tag`} car={car} tag={car.tag} way={way} /> : null))}
+      {cars.map((car) => (car.tag ? <CarTag middle={middle} key={`${car.id} tag`} car={car} tag={car.tag} way={way} homes={homes} /> : null))}
     </Map>
   );
 }
@@ -208,8 +251,11 @@ function goesUp(end: Spot, line: Line, last: boolean): boolean {
   return near.reduce((sum, [, lat]) => sum + lat - end.lat, 0) >= 0;
 }
 
+/** Whether the name of the first stop is under it: a block north of it has its pin and its name above. */
+const nameBelow = (from: Spot, line: Line, homes?: MapHome[]) => !!homes?.some((home) => home.lat >= from.lat) || goesUp(from, line, false);
+
 /** Both ends with their names, which are written towards the middle of the map and beside the line. */
-function Ends({ way: { from, to, line }, middle }: { way: MapWay; middle: number }) {
+function Ends({ way: { from, to, line }, homes, middle }: { way: MapWay; homes?: MapHome[]; middle: number }) {
   return (
     <>
       {from ? (
@@ -228,16 +274,16 @@ function Ends({ way: { from, to, line }, middle }: { way: MapWay; middle: number
           </View>
         </Marker>
       ) : null}
-      {from?.name ? <Bubble key="from-name" id="from-name" end={from} below={goesUp(from, line, false)} right={from.lng <= middle} /> : null}
+      {from?.name ? <Bubble key="from-name" id="from-name" end={from} below={nameBelow(from, line, homes)} right={from.lng <= middle} /> : null}
       {to?.name ? <Bubble key="to-name" id="to-name" end={to} below={goesUp(to, line, true)} right={to.lng < middle} dark /> : null}
     </>
   );
 }
 
 /** Beside the car, towards the middle, and not on the side where the name of the stop is. */
-function CarTag({ car, tag, way, middle }: { car: MapCar; tag: string; way?: MapWay; middle: number }) {
+function CarTag({ car, tag, way, homes, middle }: { car: MapCar; tag: string; way?: MapWay; homes?: MapHome[]; middle: number }) {
   const left = car.lng > middle;
-  const below = !!way?.from?.name && !goesUp(way.from, way.line, false);
+  const below = !!way?.from?.name && !nameBelow(way.from, way.line, homes);
   return (
     <Marker id={`${car.id} tag`} lngLat={[car.lng, car.lat]} anchor={`${below ? 'top' : 'bottom'}-${left ? 'right' : 'left'}`} offset={[left ? 24 : -24, below ? 24 : -24]}>
       <View style={[styles.bubble, styles.bubbleDark, styles.tag]}>
@@ -266,6 +312,18 @@ function Bubble({ id, end, below, right, dark }: { id: string; end: MapEnd; belo
   );
 }
 
+/** Its foot is the place. */
+export function HomePin({ off }: { off?: boolean }) {
+  return (
+    <View style={styles.pin}>
+      <View style={[styles.pinHead, off && styles.pinOff]}>
+        <Icon name="home" size={18} color={colors.white} />
+      </View>
+      <View style={[styles.pinStem, off && styles.pinOff]} />
+    </View>
+  );
+}
+
 /** Seen from above, facing north before it is turned. */
 function Car({ heading, large }: { heading: number | null; large?: boolean }) {
   return (
@@ -286,6 +344,12 @@ const styles = StyleSheet.create({
   // Seats and minutes in one line, which is long in Amharic.
   tag: { maxWidth: 250 },
   detail: { fontSize: 10, lineHeight: 13, fontWeight: '400' },
+  home: { alignItems: 'center', gap: spacing.xxs },
+  homeName: { maxWidth: 150 },
+  pin: { alignItems: 'center' },
+  pinHead: { width: 38, height: 38, borderRadius: 19, borderWidth: 2.5, borderColor: colors.white, backgroundColor: colors.teal, alignItems: 'center', justifyContent: 'center', ...shadow.float },
+  pinStem: { width: 3, height: 12, borderBottomLeftRadius: 2, borderBottomRightRadius: 2, backgroundColor: colors.dark },
+  pinOff: { backgroundColor: colors.gray },
   touch: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   around: { position: 'absolute', width: 52, height: 52, borderRadius: 26, backgroundColor: colors.teal, opacity: 0.18 },
   ownAround: { borderRadius: 22, backgroundColor: mapColors.ownAround },

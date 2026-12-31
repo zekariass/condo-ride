@@ -6,6 +6,7 @@ import { ApiError } from '@/api/client';
 import type { Booking, Money, QuoteRequest } from '@/api/booking-types';
 import { outcomeUnknown } from '@/trips/submit';
 
+import { sameBlock } from './block';
 import { needsConsent, type HeldQuote } from './quote';
 
 /** Statuses that hold a seat: a passenger has at most one of these per ride. */
@@ -40,7 +41,7 @@ export interface BookingPorts {
 }
 
 export function sameBooking(a: QuoteRequest, b: QuoteRequest): boolean {
-  return a.rideId === b.rideId && a.pickupPlaceId === b.pickupPlaceId && a.dropoffPlaceId === b.dropoffPlaceId && a.seats === b.seats;
+  return a.rideId === b.rideId && a.pickupPlaceId === b.pickupPlaceId && a.dropoffPlaceId === b.dropoffPlaceId && a.seats === b.seats && sameBlock(a.blockPickup, b.blockPickup);
 }
 
 /** `shown` is the quote on the screen: pressing the button agreed to its amount. */

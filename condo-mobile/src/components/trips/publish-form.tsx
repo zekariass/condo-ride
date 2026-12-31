@@ -8,7 +8,7 @@ import { ApiError } from '@/api/client';
 import type { Vehicle } from '@/api/driver-types';
 import { useWallet } from '@/api/earnings';
 import { queryClient } from '@/api/queries';
-import { rideApi, rideKeys, tripsChanged, useEstimate, useUpcomingRides } from '@/api/rides';
+import { rideApi, rideKeys, tripsChanged, useBlockPickup, useEstimate, useUpcomingRides } from '@/api/rides';
 import type { Route, RouteLocation } from '@/api/ride-types';
 import { DateSheet } from '@/components/driver/date-sheet';
 import { Notice } from '@/components/driver/parts';
@@ -18,7 +18,7 @@ import { listOf, plateText } from '@/driver/texts';
 import { standingOf } from '@/earnings/standing';
 import { interpolate, useI18n } from '@/i18n/i18n';
 import { addDays, stepTime } from '@/lib/addis-time';
-import { formatTime, isoDateInAddis } from '@/lib/format';
+import { formatMoney, formatTime, isoDateInAddis } from '@/lib/format';
 import { tripDraftStore } from '@/storage/trip-draft';
 import { colors, spacing, touchTarget } from '@/theme/tokens';
 import {
@@ -91,6 +91,7 @@ export function PublishForm({ userId, routes, vehicles, initial, pending }: {
   const busy = useRef(false);
   const upcoming = useUpcomingRides();
   const wallet = useWallet();
+  const blocks = useBlockPickup().data;
   const cashPaused = wallet.data ? standingOf(wallet.data.cashEligibility) === 'paused' : false;
 
   const change = (patch: Partial<TripDraft>) => {
@@ -343,6 +344,22 @@ export function PublishForm({ userId, routes, vehicles, initial, pending }: {
       <Card style={styles.card}>
         <SwitchRow title={m.trips.join} detail={m.trips.joinHelp} value={draft.joinOnTheWay} onChange={(joinOnTheWay) => change({ joinOnTheWay })} />
         <Divider />
+        {blocks?.allowed || draft.fromBlock ? (
+          <>
+            <SwitchRow
+              title={m.trips.fromBlock}
+              detail={blocks ? interpolate(m.trips.fromBlockHelp, { metres: blocks.maxDistanceMetres, amount: formatMoney(blocks.surcharge, language).replace(' ', '\u00a0') }) : m.trips.fromBlockShort}
+              value={!!draft.fromBlock}
+              onChange={(fromBlock) => change({ fromBlock })}
+            />
+            {draft.fromBlock && blocks ? (
+              <AppText variant="small" color={colors.gray}>
+                {interpolate(m.trips.fromBlockMore, { count: blocks.maxPerRide, minutes: blocks.minutesBefore })}
+              </AppText>
+            ) : null}
+            <Divider />
+          </>
+        ) : null}
         <View style={styles.row} accessible>
           <View style={styles.flex}>
             <AppText variant="bodyStrong">{m.trips.cash}</AppText>

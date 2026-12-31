@@ -82,17 +82,17 @@ class RuleTests {
 	void theUsualValuesCountUntilSomebodyChangesThem() throws Exception {
 		read(admin.bearer(), "").andExpect(status().isOk())
 			.andExpect(jsonPath("$[*].key",
-					Matchers.contains("booking_times", "cancellation", "joining", "ranking", "waiting")))
-			.andExpect(jsonPath("$[1].version").value(1))
-			.andExpect(jsonPath("$[1].values[0].name").value("freeUntilMinutes"))
-			.andExpect(jsonPath("$[1].values[0].unit").value("MINUTES"))
-			.andExpect(jsonPath("$[1].values[0].value").value(60))
-			.andExpect(jsonPath("$[1].values[0].usual").value(60))
-			.andExpect(jsonPath("$[1].values[0].max").value(60))
-			.andExpect(jsonPath("$[1].changedBy").doesNotExist())
-			.andExpect(jsonPath("$[2].values[0].unit").value("SWITCH"))
-			.andExpect(jsonPath("$[3].version").value(3))
-			.andExpect(jsonPath("$[4].values[*].name", Matchers.contains("CAR", "MINIBUS", "MINIVAN")));
+					Matchers.contains("block_pickup", "booking_times", "cancellation", "joining", "ranking", "waiting")))
+			.andExpect(jsonPath("$[2].version").value(1))
+			.andExpect(jsonPath("$[2].values[0].name").value("freeUntilMinutes"))
+			.andExpect(jsonPath("$[2].values[0].unit").value("MINUTES"))
+			.andExpect(jsonPath("$[2].values[0].value").value(60))
+			.andExpect(jsonPath("$[2].values[0].usual").value(60))
+			.andExpect(jsonPath("$[2].values[0].max").value(60))
+			.andExpect(jsonPath("$[2].changedBy").doesNotExist())
+			.andExpect(jsonPath("$[3].values[0].unit").value("SWITCH"))
+			.andExpect(jsonPath("$[4].version").value(3))
+			.andExpect(jsonPath("$[5].values[*].name", Matchers.contains("CAR", "MINIBUS", "MINIVAN")));
 		read(admin.bearer(), "/cancellation/versions").andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
 	}
 
@@ -106,8 +106,8 @@ class RuleTests {
 			.andExpect(jsonPath("$.changedBy.id").value(admin.id().toString()))
 			.andExpect(jsonPath("$.changedBy.name").value("Test Staff"));
 		cancellation(2, 60, 50).andExpect(status().isOk()).andExpect(jsonPath("$.version").value(3));
-		read(admin.bearer(), "").andExpect(jsonPath("$[1].version").value(3))
-			.andExpect(jsonPath("$[1].changedAt").isNotEmpty());
+		read(admin.bearer(), "").andExpect(jsonPath("$[2].version").value(3))
+			.andExpect(jsonPath("$[2].changedAt").isNotEmpty());
 		read(admin.bearer(), "/cancellation/versions").andExpect(jsonPath("$[*].version", Matchers.contains(3, 2)))
 			.andExpect(jsonPath("$[1].values.feePercent").value(20));
 		assertThat(db.fetch("SELECT before::text, after::text, reason FROM admin.audit_logs "
@@ -128,6 +128,7 @@ class RuleTests {
 			cancellation  | 1 | {"freeUntilMinutes":60,"feePercent":50}  | values
 			waiting       | 1 | {"CAR":2,"MINIVAN":3,"MINIBUS":5}        | values.CAR
 			booking_times | 1 | {"cutoffMinutes":721}                    | values.cutoffMinutes
+			block_pickup  | 1 | {"allowed":1,"surchargeBirr":0,"maxDistanceMetres":500,"maxPerRide":2,"detourMinutes":4}  | values.surchargeBirr
 			joining       | 1 | {"allowed":2,"driverResponseSeconds":120,"minPickupLeadSeconds":180}  | values.allowed
 			joining       | 1 | {"allowed":1,"driverResponseSeconds":120,"minPickupLeadSeconds":119}  | values.minPickupLeadSeconds
 			ranking       | 3 | {"time":0,"originWalk":0,"destinationWalk":0,"fare":0,"reliability":0,"fill":0} | values.time
@@ -177,8 +178,8 @@ class RuleTests {
 		db.execute("INSERT INTO admin.policy_settings (id, key, version, value, reason, created_by, created_at) "
 				+ "VALUES (?, 'cancellation', 7, '{\"freeUntilMinutes\": 90, \"gone\": 1}', 'old', ?, now())",
 				UUID.randomUUID(), admin.id());
-		read(admin.bearer(), "").andExpect(jsonPath("$[1].version").value(7))
-			.andExpect(jsonPath("$[1].values[*].value", Matchers.contains(60, 50)));
+		read(admin.bearer(), "").andExpect(jsonPath("$[2].version").value(7))
+			.andExpect(jsonPath("$[2].values[*].value", Matchers.contains(60, 50)));
 	}
 
 }

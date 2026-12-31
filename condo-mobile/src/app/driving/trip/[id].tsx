@@ -115,6 +115,7 @@ function Trip({ ride, stale, refreshControl }: {
         <KeyValue label={m.trips.payment} value={ride.paymentMethods.map((p) => (p === 'CASH' ? m.trips.paymentCash : m.trips.paymentGateway)).join(' + ')} />
         <KeyValue label={m.trips.vehicle} value={`${ride.vehicle.make} ${ride.vehicle.model}\n${ride.vehicle.plate}`} />
         <KeyValue label={m.trips.joinShort} value={ride.enRouteBookingEnabled ? m.trips.on : m.trips.off} />
+        <KeyValue label={m.trips.fromBlock} value={ride.blockPickupEnabled ? m.trips.on : m.trips.off} />
       </Card>
 
       {ride.scheduleId ? (

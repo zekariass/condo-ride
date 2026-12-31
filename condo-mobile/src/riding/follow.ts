@@ -16,7 +16,7 @@ const LATE_FROM_MINUTES = 3;
 const FOLLOW_POLL_MS = 15_000;
 const ANSWER_POLL_MS = 4_000;
 
-type Followed = Pick<Booking, 'status' | 'participationType' | 'pickup' | 'dropoff' | 'ride' | 'enRoute'>;
+type Followed = Pick<Booking, 'status' | 'participationType' | 'pickup' | 'blockPickup' | 'dropoff' | 'ride' | 'enRoute'>;
 
 const RUNNING: readonly string[] = ['READY_TO_DEPART', 'IN_PROGRESS'];
 const ENDED: readonly string[] = ['COMPLETED', 'CANCELLED', 'NOT_OPERATED'];
@@ -35,13 +35,15 @@ export type Phase =
 
 export interface Follow {
   phase: Phase;
-  /** Expected at the pickup stop, or at the drop-off once on board. */
+  /** Expected at the pickup stop, or at the passenger's block before it, or at the drop-off once on board. */
   at: string;
   minutes: number;
   /** An estimate without a fresh position, or from an answer that is old by now. */
   approximate: boolean;
   /** The expected time has passed and nothing says where the vehicle is. */
   overdue: boolean;
+  /** The vehicle is at the block this long before the stop; 0 without a pickup there, and while it is not known. */
+  earlierMs: number;
   /** Against the time booked; 0 when it is not worth saying. */
   lateMinutes: number;
   /** While it waits at the pickup stop. */
@@ -110,7 +112,10 @@ export function followRide(booking: Followed, live: RideLive | undefined, now: n
 
   const target = aboard ? dropoff : pickup;
   const planned = aboard ? booking.dropoff.at : booking.pickup.at;
-  const at = target?.arrivedAt ?? target?.eta ?? (aboard ? null : booking.enRoute?.estimatedPickupAt) ?? planned;
+  // The server's estimate is for the stop.
+  const earlierMs = booking.blockPickup && pickup ? Math.max(0, Date.parse(pickup.plannedAt) - Date.parse(booking.pickup.at)) : 0;
+  const eta = target?.eta && !aboard ? new Date(Date.parse(target.eta) - earlierMs).toISOString() : target?.eta;
+  const at = target?.arrivedAt ?? eta ?? (aboard ? null : booking.enRoute?.estimatedPickupAt) ?? planned;
   const approximate = !target?.arrivedAt && (answerOld || !position || positionOld || !target?.eta || target.approximate);
   const left = Date.parse(at) - now;
   const overdue = approximate && left < -MINUTE;
@@ -127,6 +132,7 @@ export function followRide(booking: Followed, live: RideLive | undefined, now: n
     minutes: Math.max(0, Math.round(left / MINUTE)),
     approximate,
     overdue,
+    earlierMs,
     lateMinutes: phase !== 'ahead' && late >= LATE_FROM_MINUTES ? late : phase === 'ahead' && overdue ? Math.max(late, 1) : 0,
     waitsUntil: (phase === 'waiting' && pickup?.waitsUntil) || null,
     graceMinutes: live?.waitMinutes ?? usualWait(booking.ride.vehicle.categoryCode),

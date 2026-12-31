@@ -95,7 +95,8 @@ public class DriverRides {
 					request.conditionalDeadlineAt() == null ? null : stored(request.conditionalDeadlineAt()),
 					departureAt, plan.seats());
 			UUID rideId = publisher.publish(driverId, plan, new Offer(true, false,
-					!Boolean.FALSE.equals(request.enRouteBookingEnabled()), cutoff, policy, null, null));
+					!Boolean.FALSE.equals(request.enRouteBookingEnabled()),
+					Boolean.TRUE.equals(request.blockPickupEnabled()), cutoff, policy, null, null));
 			return views.ride(rides.find(rideId).orElseThrow());
 		});
 	}

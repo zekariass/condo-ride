@@ -27,7 +27,7 @@ class AppConfigTests {
 			.andExpect(jsonPath("$.languages[0]").value("am"))
 			.andExpect(jsonPath("$.languages[1]").value("en"))
 			.andExpect(jsonPath("$.defaultLanguage").value("am"))
-			.andExpect(jsonPath("$.features.doorstep_pickup").value(false))
+			.andExpect(jsonPath("$.features.doorstep_pickup").doesNotExist())
 			.andExpect(jsonPath("$.features.digital_payments").value(false))
 			.andExpect(jsonPath("$.emergencyNumbers[0].key").value("police"))
 			.andExpect(jsonPath("$.policies.termsVersion").exists())

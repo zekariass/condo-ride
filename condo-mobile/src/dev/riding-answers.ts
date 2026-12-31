@@ -3,6 +3,7 @@
  * passenger's screens. Reached only through src/dev, so it is not in production bundles.
  */
 import type {
+  BlockPickupOffer,
   Booking,
   BookingEnd,
   CancellationPreview,
@@ -65,6 +66,8 @@ const SCENARIOS = [
   /** Joining is refused: asked before, or the vehicle is too close by now. */
   'asked',
   'toolate',
+  /** The driver can no longer come to the block. */
+  'noblock',
   /** The usual route has no departures, another one has. */
   'elsewhere',
   /** Nothing can be read or sent. */
@@ -120,6 +123,10 @@ const PLACES: Place[] = [...new Map(ROUTES.flatMap((route) => route.locations.ma
   pickupAllowed: true,
   dropoffAllowed: true,
 }));
+
+/** What the server says of a car that has not left; its driver collects people at their blocks. */
+const OFFER: BlockPickupOffer = { surcharge: etb(1000), maxDistanceMetres: 500, minutesBefore: 4 };
+const offerOf = (ride: Ride) => (ride.van || ride.underway !== undefined ? undefined : OFFER);
 
 const end = (ride: Ride, placeId: string) => {
   const stop = ride.route.locations.find((location) => location.placeId === placeId);
@@ -237,6 +244,7 @@ function details(ride: Ride, from: string, to: string, seats: number): RideDetai
     ...(notBookable === 'CASH_NOT_AVAILABLE' ? { paymentMethods: [] } : {}),
     bookingCutoffAt: iso(ride.departureAt - 10 * MINUTE),
     repeatable: ride.repeatable ?? false,
+    blockPickup: offerOf(ride),
     stops,
     geometry: ride.route.geometry!,
     cancellationPolicy: { freeUntilMinutes: 60, feePercent: 50, cashFree: true },
@@ -258,6 +266,8 @@ function bookingFor(ride: Ride, from: string, to: string, seats: number, extra: 
   const farePerSeat = etb(fare(end(ride, from)!.stop.seq, end(ride, to)!.stop.seq));
   const total = etb(farePerSeat.amountMinor * seats);
   const place = (placeId: string): BookingEnd => ({ ...sectionEnd(ride, placeId) });
+  const surcharge = etb(extra.blockPickup ? OFFER.surcharge.amountMinor : 0);
+  const early = extra.blockPickup ? OFFER.minutesBefore * MINUTE : 0;
   return {
     id: bookingId,
     code: `CR-7KQ${2 + (++serial % 8)}M`,
@@ -270,10 +280,10 @@ function bookingFor(ride: Ride, from: string, to: string, seats: number, extra: 
       vehicle: { ...vehicleOf(ride), plate: extra.status && UNCONFIRMED.includes(extra.status) ? undefined : PLATE },
       driver: { firstName: ride.van ? 'Mulugeta' : 'Abebe' },
     },
-    pickup: { ...place(from), instructionsEn: 'Beside the pharmacy, across from the gate', instructionsAm: 'ከፋርማሲው አጠገብ፣ ከበሩ ፊት ለፊት' },
+    pickup: { ...place(from), at: iso(end(ride, from)!.at - early), instructionsEn: 'Beside the pharmacy, across from the gate', instructionsAm: 'ከፋርማሲው አጠገብ፣ ከበሩ ፊት ለፊት' },
     dropoff: place(to),
     seats,
-    fare: { farePerSeat, total, platformDiscount: etb(0), tax: etb(0), payable: total },
+    fare: { farePerSeat, total, platformDiscount: etb(0), tax: etb(0), pickupSurcharge: surcharge, payable: etb(total.amountMinor + surcharge.amountMinor) },
     paymentMethod: 'CASH',
     paymentStatus: 'NOT_REQUIRED',
     cashCollectionStatus: 'PENDING',
@@ -406,6 +416,7 @@ function reset(name: Scenario): void {
     bookingFor(ride(id(), out, soon + 30 * MINUTE, { van: true }), 'p-ayat', 'p-megenagna', 1, { id: 'late' }),
     bookingFor(ride(id(), back, tomorrow(1, '17:45'), { van: true }), 'p-megenagna', 'p-ayat', 2, { id: 'next' }),
     bookingFor(ride(id(), other, tomorrow(2, '08:00')), 'p-summit', 'p-bole', 1, { id: 'terms' }),
+    bookingFor(ride(id(), out, tomorrow(4, '07:30')), 'p-ayat', 'p-megenagna', 1, { id: 'block', blockPickup: { label: 'Site 2, Blk 14', location: { lat: 9.0249, lng: 38.8733 } } }),
     bookingFor(ride(id(), out, tomorrow(3, '07:30')), 'p-ayat', 'p-meskel', 1, { id: 'fee', paymentMethod: 'GATEWAY', paymentStatus: 'PAID' }),
     past(1, { id: 'past', status: 'COMPLETED' }),
     past(2, { id: 'cancelled', status: 'CANCELLED', cancelledBy: 'DRIVER', cancelReason: 'DRIVER_CANCELLED', cancelledAt: iso(Date.now()) }),
@@ -498,6 +509,9 @@ function quote(request: QuoteRequest): Response {
   if (ride.underway !== undefined && scenario === 'asked') return problem(409, 'JOIN_REQUEST_CLOSED');
   if (!reachable(ride, request.pickupPlaceId)) return problem(409, 'PICKUP_NOT_REACHABLE');
   if (ride.notBookable) return problem(409, ride.notBookable === 'CUTOFF_PASSED' ? 'BOOKING_CUTOFF_PASSED' : ride.notBookable === 'CASH_NOT_AVAILABLE' ? 'CASH_NOT_AVAILABLE' : 'RIDE_NOT_BOOKABLE');
+  const block = request.blockPickup;
+  if (block && (scenario === 'noblock' || !offerOf(ride))) return problem(409, 'BLOCK_PICKUP_NOT_AVAILABLE');
+  const surcharge = etb(block ? OFFER.surcharge.amountMinor : 0);
   const nth = [...quotes.values()].filter((held) => held.request.rideId === ride.id).length;
   const change = scenario === 'dearer' ? 500 : scenario === 'cheaper' ? -500 : scenario === 'runout' ? nth * 500 : 0;
   const perSeat = fare(pickup.stop.seq, dropoff.stop.seq) + change;
@@ -514,7 +528,9 @@ function quote(request: QuoteRequest): Response {
     total,
     platformDiscount: etb(0),
     tax: etb(0),
-    payable: total,
+    pickupSurcharge: surcharge,
+    pickupAt: iso(pickup.at - (block ? OFFER.minutesBefore * MINUTE : 0)),
+    payable: etb(total.amountMinor + surcharge.amountMinor),
   };
   quotes.set(held.quoteId, { request, quote: held });
   return json(held, 201);
@@ -549,7 +565,7 @@ function once(request: Request, status: number, change: () => Response | object)
   return json(answered.get(key), status);
 }
 
-function book({ fareQuoteId }: NewBooking): Response | object {
+function book({ fareQuoteId, blockPickup }: NewBooking): Response | object {
   const held = quotes.get(fareQuoteId);
   const refusal = scenario && REFUSALS[scenario];
   if (refusal) return problem(409, refusal);
@@ -558,9 +574,9 @@ function book({ fareQuoteId }: NewBooking): Response | object {
   const ride = rides.find((one) => one.id === rideId)!;
   if (ride.free < seats) return problem(409, 'SEATS_UNAVAILABLE');
   ride.free -= seats;
-  const { farePerSeat, total, platformDiscount, tax, payable } = held.quote;
+  const { farePerSeat, total, platformDiscount, tax, pickupSurcharge, payable } = held.quote;
   const make = ride.underway === undefined ? bookingFor : askFor;
-  const booking = make(ride, pickupPlaceId, dropoffPlaceId, seats, { fare: { farePerSeat, total, platformDiscount, tax, payable } });
+  const booking = make(ride, pickupPlaceId, dropoffPlaceId, seats, { blockPickup, fare: { farePerSeat, total, platformDiscount, tax, pickupSurcharge, payable } });
   bookings.push(booking);
   return booking;
 }

@@ -68,12 +68,12 @@ class PlatformFares implements Fares {
 
 	@Override
 	@Transactional
-	public Quote quote(UUID passengerId, UUID rideId, Section requested, int seats) {
+	public Quote quote(UUID passengerId, UUID rideId, Section requested, int seats, Money pickupSurcharge) {
 		Section section = new Section(requested.routeId(), requested.directionType(), requested.originCommunityId(),
 				requested.vehicleCategoryCode(), requested.fromPlaceId(), requested.toPlaceId(), requested.distanceM(),
 				requested.durationS(), micros(requested.pickupAt()));
 		Priced priced = rules.inEffect(trip(section)).price(section, seats);
-		Price price = priced.price();
+		Price price = priced.price().withPickupSurcharge(pickupSurcharge);
 		Instant now = workflow.now();
 		Quote quote = new Quote(Ids.newId(), passengerId, rideId, section, seats, price,
 				micros(now.plus(properties.quoteTtl())));
@@ -95,6 +95,7 @@ class PlatformFares implements Fares {
 			.setFareTotalMinor(price.total().amountMinor())
 			.setPlatformDiscountMinor(price.platformDiscount().amountMinor())
 			.setTaxMinor(price.tax().amountMinor())
+			.setPickupSurchargeMinor(price.pickupSurcharge().amountMinor())
 			.setPassengerPayableMinor(price.payable().amountMinor())
 			.setCurrency(price.total().currency())
 			.setLines(JSONB.valueOf(json.writeValueAsString(price.lines())))
@@ -115,7 +116,8 @@ class PlatformFares implements Fares {
 			String currency = row.getCurrency();
 			Price price = new Price(new Money(row.getFarePerSeatMinor(), currency),
 					new Money(row.getFareTotalMinor(), currency), new Money(row.getPlatformDiscountMinor(), currency),
-					new Money(row.getTaxMinor(), currency), new Money(row.getPassengerPayableMinor(), currency),
+					new Money(row.getTaxMinor(), currency), new Money(row.getPickupSurchargeMinor(), currency),
+					new Money(row.getPassengerPayableMinor(), currency),
 					new Money(row.getCommissionMinor(), currency), row.getCommissionRateBps(),
 					row.getCommissionRuleId(),
 					json.readValue(row.getFareRuleRef().data(), RuleRefs.class).fareTableId(),

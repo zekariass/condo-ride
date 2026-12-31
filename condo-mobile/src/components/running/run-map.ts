@@ -26,7 +26,10 @@ export function useRunMap(view: RunView, stop: RunStop | undefined): RunMap {
   // Without a connection since the start nothing is known about the places: the town, and the trip goes on.
   if (!to || !target) return { picture: { box: viewAround(position ?? ADDIS, []), focus: 'town', stops: [], cars: [], me: position }, metres: null };
   const last = target.id === to.id;
-  const trip = tripPicture({ line, stops: places, from: target, to, vehicle: position, see: last && position ? 'rest' : 'meet' });
+  const homes = view.passengers.flatMap(({ bookingId, blockPickup, status, pickupSeq }) =>
+    blockPickup && status === 'CONFIRMED' && String(pickupSeq) === target.id ? [{ id: bookingId, label: blockPickup.label, ...blockPickup.location }] : [],
+  );
+  const trip = tripPicture({ line, stops: places, from: target, to, vehicle: position, homes, see: last && position ? 'rest' : 'meet' });
   return {
     picture: pictureOf(trip, { from: { mark: 'next' } }),
     metres: position ? Math.max(distanceM(position, target), lengthM(between(position, target, line))) : null,

@@ -11,6 +11,7 @@ import { Divider, KeyValue } from '@/components/trips/parts';
 import { AppText, Button, Card, Icon, Radio, RouteLine, StatusPill } from '@/components/ui';
 import { interpolate, useI18n } from '@/i18n/i18n';
 import { formatMoney, formatTime, isoDateInAddis } from '@/lib/format';
+import { atBlock, blockOf } from '@/riding/block';
 import { isOnTheWay } from '@/riding/join';
 import { bookingRefusal, conditionText, fareLineName, freeUntilText, seatsText } from '@/riding/texts';
 import { useBookingForm, type BookingFormInput } from '@/riding/use-booking-form';
@@ -21,7 +22,7 @@ import { useDevParams } from '@/trips/dev-params';
 import { useNow } from '@/trips/hooks';
 import { dayAndDate, nameOf } from '@/trips/texts';
 
-type Params = { rideId?: string; pickup?: string; dropoff?: string; seats?: string; seen?: string; searchId?: string };
+type Params = { rideId?: string; pickup?: string; dropoff?: string; seats?: string; seen?: string; searchId?: string; block?: string; blockLat?: string; blockLng?: string };
 
 /** P07 The fare, held for some minutes, and the booking itself (Figma 17:247, 78:49, 78:120, 78:193). */
 export default function ConfirmScreen() {
@@ -31,9 +32,10 @@ export default function ConfirmScreen() {
   const userId = useUserId();
   // Opened without a ride: the booking whose answer never came.
   const [pending] = useState(() => (userId ? rideSearchStore.attempt(userId) : null));
+  const block = blockOf(params);
   const request: QuoteRequest | null =
     params.rideId && params.pickup && params.dropoff
-      ? { rideId: params.rideId, pickupPlaceId: params.pickup, dropoffPlaceId: params.dropoff, seats: Number(params.seats) || 1 }
+      ? { rideId: params.rideId, pickupPlaceId: params.pickup, dropoffPlaceId: params.dropoff, seats: Number(params.seats) || 1, ...(block ? { blockPickup: block } : {}) }
       : (pending?.request ?? null);
   const ride = useRideDetails(request?.rideId ?? '', {
     pickupPlaceId: request?.pickupPlaceId,
@@ -48,7 +50,7 @@ export default function ConfirmScreen() {
     );
   }
   const seen: Money | null = params.seen ? { amountMinor: Number(params.seen), currency: 'ETB' } : null;
-  return <Confirm key={dev.link} request={request} ride={ride.data} seen={seen} pending={pending} searchId={params.searchId} userId={userId} />;
+  return <Confirm key={`${dev.link ?? ''} ${request.blockPickup ? 'block' : 'stop'}`} request={request} ride={ride.data} seen={seen} pending={pending} searchId={params.searchId} userId={userId} />;
 }
 
 function Confirm({ request, ride, seen, pending, searchId, userId }: Pick<BookingFormInput, 'request' | 'seen' | 'pending' | 'searchId' | 'userId'> & { ride?: RideDetails }) {
@@ -62,6 +64,10 @@ function Confirm({ request, ride, seen, pending, searchId, userId }: Pick<Bookin
   const { quote, left, agreed, changed, unanswered, sending, quoting, problem, submit, askQuote } = form;
   const refusal = problem ? bookingRefusal(problem.error, problem.sent, m, asking) : null;
   const money = (value: Money) => formatMoney(value, language);
+  const block = request.blockPickup;
+  const offered = ride?.blockPickup;
+  // At the block, before the stop.
+  const pickupAt = (block && (quote?.pickupAt ?? (ride && offered ? atBlock(ride.pickup.at, offered) : null))) || ride?.pickup.at;
   const condition = ride?.conditionalDeparture ? conditionText(ride.conditionalDeparture, m, i18n) : null;
 
   const footer = !quote && !refusal ? (
@@ -70,6 +76,9 @@ function Confirm({ request, ride, seen, pending, searchId, userId }: Pick<Bookin
     <Button variant="secondary" label={m.riding.otherRides} onPress={() => router.dismissTo('/')} />
   ) : refusal?.help === 'booking' ? (
     <Button variant="secondary" label={m.riding.seeBookings} onPress={() => router.dismissTo('/rides')} />
+  ) : refusal?.help === 'stop' ? (
+    // The same ride and seats, with the fare of the stop: nothing is booked until they press again.
+    <Button variant="secondary" label={m.riding.stopInstead} onPress={() => router.setParams({ block: undefined, blockLat: undefined, blockLng: undefined, seen: undefined })} />
   ) : refusal ? (
     <Button variant="secondary" label={m.common.retry} loading={quoting} onPress={() => (quote ? submit() : askQuote())} />
   ) : quote && changed ? (
@@ -89,18 +98,18 @@ function Confirm({ request, ride, seen, pending, searchId, userId }: Pick<Bookin
       ) : null}
 
       <Card style={styles.card}>
-        {ride ? (
+        {ride && pickupAt ? (
           <>
             <View style={styles.row}>
               <Icon name="calendar" size={16} color={colors.teal} />
               <AppText variant="captionStrong" color={colors.teal} style={styles.flex}>
-                {dayAndDate(isoDateInAddis(ride.pickup.at), now, m, i18n)}
+                {dayAndDate(isoDateInAddis(pickupAt), now, m, i18n)}
               </AppText>
               <AppText variant="caption" color={colors.gray}>
                 {seatsText(request.seats, m)}
               </AppText>
             </View>
-            <RouteLine from={nameOf(ride.pickup, language)} to={nameOf(ride.dropoff, language)} times={[formatTime(ride.pickup.at, i18n), formatTime(ride.dropoff.at, i18n)]} />
+            <RouteLine from={block?.label ?? nameOf(ride.pickup, language)} to={nameOf(ride.dropoff, language)} times={[formatTime(pickupAt, i18n), formatTime(ride.dropoff.at, i18n)]} />
           </>
         ) : (
           <Loading />
@@ -139,6 +148,7 @@ function Confirm({ request, ride, seen, pending, searchId, userId }: Pick<Bookin
             <KeyValue key={line.code} label={fareLineName(line.code, m)} value={money(line.amount)} />
           ))}
           {request.seats > 1 ? <KeyValue label={`${request.seats} × ${money(quote.farePerSeat)}`} value={money(quote.total)} /> : null}
+          {block ? <KeyValue label={m.riding.fromBlock} value={money(quote.pickupSurcharge)} /> : offered && !asking ? <KeyValue label={m.riding.lineAtStop} value={money(quote.pickupSurcharge)} /> : null}
           {quote.platformDiscount.amountMinor > 0 ? (
             <KeyValue label={m.riding.discount} value={money({ ...quote.platformDiscount, amountMinor: -quote.platformDiscount.amountMinor })} />
           ) : null}
@@ -150,12 +160,14 @@ function Confirm({ request, ride, seen, pending, searchId, userId }: Pick<Bookin
 
       {asking ? (
         <Hint icon="hourglass">{`${interpolate(m.join.note, { name: ride?.driver.firstName ?? m.join.theDriver })} ${m.join.once}`}</Hint>
-      ) : ride ? (
+      ) : ride && pickupAt ? (
         <Hint icon="info">
           {[
-            freeUntilText(ride.pickup.at, ride.cancellationPolicy.freeUntilMinutes, now, m, i18n),
+            freeUntilText(pickupAt, ride.cancellationPolicy.freeUntilMinutes, now, m, i18n),
             ride.cancellationPolicy.cashFree ? m.riding.cashNoFee : interpolate(m.riding.feeAfter, { percent: ride.cancellationPolicy.feePercent }),
-            interpolate(m.riding.beOnTime, { minutes: ride.waitMinutes }),
+            block
+              ? interpolate(m.riding.blockMissed, { time: formatTime(pickupAt, i18n), stop: nameOf(ride.pickup, language), minutes: ride.waitMinutes })
+              : interpolate(m.riding.beOnTime, { minutes: ride.waitMinutes }),
           ].join(' ')}
         </Hint>
       ) : null}

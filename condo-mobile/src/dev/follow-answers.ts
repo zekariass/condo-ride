@@ -25,6 +25,7 @@ interface Spec {
 }
 
 const PICKUP = 2;
+const BLOCK = { blockPickup: { label: 'Site 5, Blk 9', location: { lat: 9.0231, lng: 38.8609 } } } as const;
 const JOINED = { participationType: 'EN_ROUTE' } as const;
 const OVER = { boarding: undefined, cancellable: false } as const;
 
@@ -40,6 +41,11 @@ export const ROAD: Record<string, Spec> = {
   overdue: { pickupIn: -6, ride: 'IN_PROGRESS', gone: 1, seen: 11 },
   here: { pickupIn: -1, ride: 'IN_PROGRESS', gone: 1, at: 2, seen: 0, waits: 110 },
   waited: { pickupIn: -5, ride: 'IN_PROGRESS', gone: 1, at: 2, seen: 0, waits: 0 },
+  /** Collected at the block, four minutes before the stop: ahead, coming, nobody knows where, and already at the stop. */
+  blockahead: { pickupIn: 34, ride: 'PUBLISHED', booking: { ...BLOCK, cancellable: true } },
+  block: { pickupIn: 10, ride: 'IN_PROGRESS', gone: 1, seen: 0, booking: BLOCK },
+  blocklost: { pickupIn: -3, ride: 'IN_PROGRESS', gone: 1, seen: 11, booking: BLOCK },
+  blockhere: { pickupIn: -1, ride: 'IN_PROGRESS', gone: 1, at: 2, seen: 0, waits: 110, booking: BLOCK },
   left: { pickupIn: -8, ride: 'IN_PROGRESS', gone: 2, seen: 0 },
   accepted: { pickupIn: 7, ride: 'IN_PROGRESS', gone: 1, seen: 0, booking: JOINED },
   aboard: { pickupIn: -9, ride: 'IN_PROGRESS', gone: 2, seen: 0, booking: { ...OVER, status: 'BOARDED' } },

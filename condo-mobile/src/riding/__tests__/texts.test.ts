@@ -66,3 +66,7 @@ it('never tells a passenger why a driver takes no bookings', () => {
     expect(`${title} ${body}`).not.toMatch(debt);
   }
 });
+
+it('offers the stop when the driver can no longer come to the block', () => {
+  expect(bookingRefusal(refused('BLOCK_PICKUP_NOT_AVAILABLE'), false, en)).toMatchObject({ help: 'stop', title: en.riding.noBlockTitle, body: en.riding.noBlockBody });
+});

@@ -87,6 +87,7 @@ describe('defaults', () => {
         seatsOffered: 4,
         paymentMethods: ['CASH'],
         enRouteBookingEnabled: true,
+        blockPickupEnabled: false,
       },
     });
   });
@@ -179,6 +180,7 @@ describe('repeating', () => {
         seatsOffered: 4,
         paymentMethods: ['CASH'],
         enRouteBookingEnabled: true,
+        blockPickupEnabled: false,
         validFrom: '2026-12-28',
         returnTrip: { routeVersionId: 'back-v1', departureTime: '17:30' },
       },

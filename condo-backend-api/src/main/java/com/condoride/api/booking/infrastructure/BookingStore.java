@@ -350,10 +350,16 @@ public class BookingStore {
 			.fetchOptional();
 	}
 
-	/** The booking the passenger made last, whatever became of it. */
+	/** How many the driver of this ride collects at their block. */
+	public int blockPickups(UUID rideId) {
+		return db.fetchCount(BOOKINGS, BOOKINGS.RIDE_ID.eq(rideId).and(ACTIVE).and(BOOKINGS.BLOCK_LABEL.isNotNull()));
+	}
+
+	/** The booking the passenger made last to walk to a stop, whatever became of it. */
 	public Optional<BookingsRecord> newest(UUID passengerId) {
 		return db.selectFrom(BOOKINGS)
 			.where(BOOKINGS.BOOKER_USER_ID.eq(passengerId))
+			.and(BOOKINGS.PICKUP_SURCHARGE_MINOR.eq(0L))
 			.orderBy(BOOKINGS.CREATED_AT.desc(), BOOKINGS.ID.desc())
 			.limit(1)
 			.fetchOptional();

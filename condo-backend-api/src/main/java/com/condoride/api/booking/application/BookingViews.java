@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import com.condoride.api.booking.application.BookingCommands.BlockPickup;
 import com.condoride.api.booking.application.BookingTypes.CancelledBy;
 import com.condoride.api.booking.application.BookingTypes.CashCollectionStatus;
 import com.condoride.api.booking.application.BookingTypes.ParticipationType;
@@ -23,10 +24,14 @@ public final class BookingViews {
 	private BookingViews() {
 	}
 
-	/** @param lines the breakdown per seat, adding up to {@code farePerSeat} */
+	/**
+	 * @param lines the breakdown per seat, adding up to {@code farePerSeat}
+	 * @param pickupSurcharge once per booking, for a pickup from the block
+	 * @param pickupAt planned, at the block or at the stop
+	 */
 	@Schema(name = "FareQuote")
 	public record FareQuote(UUID quoteId, Instant expiresAt, Money farePerSeat, List<FareQuoteLine> lines, Money total,
-			Money platformDiscount, Money tax, Money payable) {
+			Money platformDiscount, Money tax, Money pickupSurcharge, Money payable, Instant pickupAt) {
 	}
 
 	/** @param code FIXED_FARE, BASE, DISTANCE, TIME, MINIMUM_FARE, MAXIMUM_FARE, DIRECTIONAL or ROUNDING */
@@ -45,6 +50,8 @@ public final class BookingViews {
 	 * @param repeatable the ride belongs to an active schedule the passenger does not repeat yet
 	 * @param recurringBookingId the repeating booking that made this one
 	 * @param walkMinutes to the pickup, for the reminder to leave; {@code null} without one
+	 * @param blockPickup where the driver collects the passenger instead of at the stop; {@code pickup.at} is then the
+	 * time there
 	 */
 	@Schema(name = "Booking")
 	public record Booking(UUID id, String code, BookingStatus status, BookingRide ride, BookingStop pickup,
@@ -60,7 +67,8 @@ public final class BookingViews {
 			@Schema(nullable = true) EnRoute enRoute, @Schema(nullable = true) GivenRating rating, boolean canRate,
 			boolean repeatable,
 			@Schema(types = { "string", "null" }, format = "uuid") UUID recurringBookingId,
-			@Schema(types = { "integer", "null" }, format = "int32", minimum = "0", maximum = "60") Integer walkMinutes) {
+			@Schema(types = { "integer", "null" }, format = "int32", minimum = "0", maximum = "60") Integer walkMinutes,
+			@Schema(nullable = true) BlockPickup blockPickup) {
 	}
 
 	/**
@@ -112,7 +120,8 @@ public final class BookingViews {
 	}
 
 	@Schema(name = "BookingFare")
-	public record BookingFare(Money farePerSeat, Money total, Money platformDiscount, Money tax, Money payable) {
+	public record BookingFare(Money farePerSeat, Money total, Money platformDiscount, Money tax, Money pickupSurcharge,
+			Money payable) {
 	}
 
 	/** What the passenger shows when boarding. Never logged: {@link #toString()} hides both. */

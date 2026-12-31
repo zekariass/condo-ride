@@ -118,6 +118,7 @@ class RideSettlements implements RideSettlement {
 			.setSeatsOffered(ride.seatsOffered())
 			.setDigitalFaresMinor(0L)
 			.setCashFaresMinor(fares.amountMinor())
+			.setPickupSurchargesMinor(sum(ride.bookings(), Carried::pickupSurcharge).amountMinor())
 			.setCommissionDigitalMinor(0L)
 			.setCommissionCashMinor(commission.amountMinor())
 			.setWaivedMinor(waived.amountMinor())

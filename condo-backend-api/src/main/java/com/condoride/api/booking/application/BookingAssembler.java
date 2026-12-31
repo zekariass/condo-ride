@@ -11,6 +11,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import com.condoride.api.booking.application.BookingCommands.BlockPickup;
 import com.condoride.api.booking.application.BookingTypes.CancelledBy;
 import com.condoride.api.booking.application.BookingTypes.CashCollectionStatus;
 import com.condoride.api.booking.application.BookingTypes.ParticipationType;
@@ -28,6 +29,7 @@ import com.condoride.api.booking.application.BookingViews.GivenRating;
 import com.condoride.api.driver.application.DriverNames;
 import com.condoride.api.fleet.application.Vehicles;
 import com.condoride.api.fleet.application.Vehicles.VehicleView;
+import com.condoride.api.geo.application.LatLng;
 import com.condoride.api.geo.application.PlaceService;
 import com.condoride.api.geo.application.PlaceView;
 import com.condoride.api.geo.application.RouteCatalog;
@@ -142,6 +144,7 @@ class BookingAssembler {
 				booking.getSeats(),
 				new BookingFare(money.apply(booking.getFarePerSeatMinor()), money.apply(booking.getFareTotalMinor()),
 						money.apply(booking.getPlatformDiscountMinor()), money.apply(booking.getTaxMinor()),
+						money.apply(booking.getPickupSurchargeMinor()),
 						money.apply(booking.getPassengerPayableMinor())),
 				PaymentMethod.valueOf(booking.getPaymentMethod()), PaymentStatus.valueOf(booking.getPaymentStatus()),
 				CashCollectionStatus.valueOf(booking.getCashCollectionStatus()),
@@ -154,7 +157,12 @@ class BookingAssembler {
 				waitsForVehicle(booking) && progress != null ? enRoute(booking, progress) : null,
 				stars == null ? null : new GivenRating(stars), stars == null && trips.ratable(booking),
 				repeatable, booking.getRecurringSeatBookingId(),
-				booking.getWalkMinutes() == null ? null : booking.getWalkMinutes().intValue());
+				booking.getWalkMinutes() == null ? null : booking.getWalkMinutes().intValue(), block(booking));
+	}
+
+	static BlockPickup block(BookingsRecord booking) {
+		return booking.getBlockLabel() == null ? null
+				: new BlockPickup(booking.getBlockLabel(), LatLng.of(booking.getBlockLocation()));
 	}
 
 	/** Asked to join a ride on its way, and has not got on yet. */

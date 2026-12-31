@@ -3,11 +3,13 @@ import { Share, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import { ApiError } from '@/api/client';
+import type { BlockPickup } from '@/api/booking-types';
 import { useRideDetails, type Section } from '@/api/bookings';
 import { Loading, Notice } from '@/components/driver/parts';
 import { StepScreen } from '@/components/driver/step-screen';
 import { MapScreen, pictureOf } from '@/components/map/map-screen';
 import { RepeatLink, useRepeatForm } from '@/components/repeats/parts';
+import { BlockPicker } from '@/components/riding/block-picker';
 import { MapButton } from '@/components/riding/home-parts';
 import { JoinRide } from '@/components/riding/join-ride';
 import { PartHead, StopsLine } from '@/components/riding/parts';
@@ -20,6 +22,7 @@ import { formatMoney, formatTime, isoDateInAddis } from '@/lib/format';
 import { inTown } from '@/map/geo';
 import { useMyPlace } from '@/map/my-place';
 import { kilometres, tripPicture, walkTo } from '@/map/trip';
+import { atBlock, blockFor, blockParams } from '@/riding/block';
 import { isOnTheWay } from '@/riding/join';
 import { MAX_SEATS } from '@/riding/search';
 import { conditionText, freeUntilText, notBookableText, seatsText, sentence, together, walkMinutes, worthWalking } from '@/riding/texts';
@@ -95,6 +98,8 @@ function Ride({ ride, section, busy, stale, onSection }: RideViewProps) {
   const { searchId, weekdays } = useLocalSearchParams<{ searchId?: string; weekdays?: string }>();
   const repeat = useRepeatForm();
   const [choosing, setChoosing] = useState(dev.open === 'stops');
+  const [wanted, setWanted] = useState<BlockPickup | null>(null);
+  const [placing, setPlacing] = useState(dev.open === 'block');
   const seats = section.seats ?? 1;
   const { pickup, dropoff, stops, waitMinutes } = ride;
   const cash = ride.paymentMethods.includes('CASH');
@@ -104,8 +109,14 @@ function Ride({ ride, section, busy, stale, onSection }: RideViewProps) {
       : { title: m.riding.noCashTitle, body: m.riding.noCashBody }
     : notBookableText(ride.notBookableReason, m);
   const condition = ride.conditionalDeparture ? conditionText(ride.conditionalDeparture, m, i18n) : null;
+  // Every weekday, as they searched for: only a repeating trip of the driver can be, and always from the stop.
+  const repeats = !!weekdays && ride.repeatable;
+  const offer = (!repeats && ride.blockPickup) || null;
+  const block = blockFor(wanted, pickup.location, offer);
+  const pickupAt = block && offer ? atBlock(pickup.at, offer) : pickup.at;
+  const total = block && offer ? { ...ride.total, amountMinor: ride.total.amountMinor + offer.surcharge.amountMinor } : ride.total;
   const policy = ride.cancellationPolicy;
-  const free = policy.cashFree || Date.parse(pickup.at) - policy.freeUntilMinutes * 60_000 > now.getTime();
+  const free = policy.cashFree || Date.parse(pickupAt) - policy.freeUntilMinutes * 60_000 > now.getTime();
 
   const here = me && inTown(me) ? me : null;
   const trip = tripPicture({
@@ -114,13 +125,15 @@ function Ride({ ride, section, busy, stale, onSection }: RideViewProps) {
     from: pickup.location,
     to: dropoff.location,
     me: here,
+    homes: block ? [{ id: `${block.location.lat},${block.location.lng}`, label: block.label, ...block.location }] : [],
     see: 'all',
   });
-  const [names, times] = [[pickup, dropoff].map((stop) => nameOf(stop, language)), [pickup, dropoff].map((stop) => formatTime(stop.at, i18n))];
-  const picture = pictureOf(trip, { from: { name: names[0], detail: interpolate(m.riding.atPickup, { time: times[0] }), mark: 'own' }, to: { name: names[1], detail: times[1] } });
+  const [names, times] = [[pickup, dropoff].map((stop) => nameOf(stop, language)), [pickupAt, dropoff.at].map((at) => formatTime(at, i18n))];
+  const atStop = formatTime(pickup.at, i18n);
+  const picture = pictureOf(trip, { from: { name: names[0], detail: block ? atStop : interpolate(m.riding.atPickup, { time: atStop }), mark: 'own' }, to: { name: names[1], detail: times[1] } });
 
   const day = isoDateInAddis(pickup.at);
-  const minutes = Math.max(1, Math.round((Date.parse(dropoff.at) - Date.parse(pickup.at)) / 60_000));
+  const minutes = Math.max(1, Math.round((Date.parse(dropoff.at) - Date.parse(pickupAt)) / 60_000));
   const walk = walkTo(here, pickup.location) ?? (worthWalking(pickup.walkMeters) ? walkMinutes(pickup.walkMeters) : null);
   const waits = waitMinutes > 0 ? interpolate(m.riding.waitsUpTo, { minutes: waitMinutes }) : null;
   const price = formatMoney(ride.farePerSeat, language);
@@ -128,10 +141,8 @@ function Ride({ ride, section, busy, stale, onSection }: RideViewProps) {
   const select = (pickupPlaceId: string, dropoffPlaceId: string) => onSection({ pickupPlaceId, dropoffPlaceId, seats });
   const setSeats = (next: number) => onSection({ pickupPlaceId: pickup.placeId, dropoffPlaceId: dropoff.placeId, seats: next });
   const share = () =>
-    void Share.share({ message: interpolate(m.riding.shareText, { way: names.join(' → '), when: `${dayText(day, now, m, i18n)} ${times[0]}`, price }) }).catch(() => undefined);
+    void Share.share({ message: interpolate(m.riding.shareText, { way: names.join(' → '), when: `${dayText(day, now, m, i18n)} ${atStop}`, price }) }).catch(() => undefined);
   const from = { rideId: ride.rideId, pickup: pickup.placeId, dropoff: dropoff.placeId, seats };
-  // Every weekday, as they searched for: only a repeating trip of the driver can be.
-  const repeats = !!weekdays && ride.repeatable;
   const once = () =>
     router.push({
       pathname: '/riding/confirm',
@@ -140,7 +151,8 @@ function Ride({ ride, section, busy, stale, onSection }: RideViewProps) {
         pickup: pickup.placeId,
         dropoff: dropoff.placeId,
         seats: String(seats),
-        seen: String(ride.total.amountMinor),
+        seen: String(total.amountMinor),
+        ...blockParams(block),
         ...(searchId ? { searchId } : {}),
       },
     });
@@ -155,7 +167,7 @@ function Ride({ ride, section, busy, stale, onSection }: RideViewProps) {
           <View style={styles.footer}>
             <View style={styles.flex}>
               <AppText variant="figure" numberOfLines={1} adjustsFontSizeToFit>
-                {busy ? '…' : formatMoney(ride.total, language)}
+                {busy ? '…' : formatMoney(total, language)}
               </AppText>
               <AppText variant="small" color={colors.gray}>
                 {[seatsText(seats, m), free ? m.riding.freeCancel : null].filter(Boolean).join(' · ')}
@@ -195,14 +207,25 @@ function Ride({ ride, section, busy, stale, onSection }: RideViewProps) {
         <RideDriverCard ride={ride} />
 
         <View style={styles.part}>
-          <PartHead title={m.riding.yourPickup} action={m.trips.change} onPress={() => setChoosing(true)} />
+          <PartHead title={offer ? m.riding.pickupHow : m.riding.yourPickup} action={m.trips.change} onPress={() => setChoosing(true)} />
           <StopChoice
             icon="walk"
-            selected
+            selected={!block}
+            onPress={offer ? () => setWanted(null) : undefined}
             title={interpolate(m.riding.atStop, { stop: names[0] })}
             detail={sentence([walk ? interpolate(m.riding.minWalk, { minutes: walk }) : null, waits])}
             note={m.riding.included}
           />
+          {offer ? (
+            <StopChoice
+              icon="home"
+              selected={!!block}
+              onPress={() => setPlacing(true)}
+              title={block ? interpolate(m.riding.fromMyBlockAt, { block: block.label }) : m.riding.fromMyBlock}
+              detail={block ? interpolate(m.riding.blockThere, { time: times[0] }) : interpolate(m.riding.blockUpTo, { metres: offer.maxDistanceMetres, minutes: offer.minutesBefore })}
+              note={`+${formatMoney(offer.surcharge, language)}`}
+            />
+          ) : null}
         </View>
 
         <SeatsRow ride={ride} seats={seats} onSeats={setSeats} />
@@ -218,12 +241,25 @@ function Ride({ ride, section, busy, stale, onSection }: RideViewProps) {
           <PartHead title={m.riding.cancelling} />
           <AppText variant="caption" color={colors.gray}>
             {[
-              freeUntilText(pickup.at, policy.freeUntilMinutes, now, m, i18n),
+              freeUntilText(pickupAt, policy.freeUntilMinutes, now, m, i18n),
               policy.cashFree ? m.riding.cashNoFee : interpolate(m.riding.feeAfter, { percent: policy.feePercent }),
             ].join(' ')}
           </AppText>
         </View>
       </MapScreen>
+      {placing && offer ? (
+        <BlockPicker
+          stop={pickup}
+          offer={offer}
+          chosen={block ?? wanted}
+          me={here}
+          onClose={() => setPlacing(false)}
+          onSelect={(chosen) => {
+            setWanted(chosen);
+            setPlacing(false);
+          }}
+        />
+      ) : null}
       {choosing ? <StopsSheet ride={ride} onSelect={select} onClose={() => setChoosing(false)} /> : null}
     </>
   );

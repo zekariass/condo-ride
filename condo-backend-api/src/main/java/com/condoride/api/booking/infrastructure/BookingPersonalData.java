@@ -80,6 +80,12 @@ class BookingPersonalData implements PersonalData {
 				.setPauseReason(null)
 				.setEndReason(EndReason.PASSENGER.name()), now);
 		}
+		db.update(BOOKINGS)
+			.setNull(BOOKINGS.BLOCK_LABEL)
+			.setNull(BOOKINGS.BLOCK_LOCATION)
+			.where(BOOKINGS.BOOKER_USER_ID.eq(userId))
+			.and(BOOKINGS.BLOCK_LABEL.isNotNull())
+			.execute();
 		db.deleteFrom(BOOKING_TRAVELLERS)
 			.where(BOOKING_TRAVELLERS.BOOKING_ID
 				.in(db.select(BOOKINGS.ID).from(BOOKINGS).where(BOOKINGS.BOOKER_USER_ID.eq(userId))))
@@ -115,12 +121,13 @@ class BookingPersonalData implements PersonalData {
 			.collect(Collectors.toSet()));
 
 		var bookingRows = copy.table(Chapter.BOOKINGS, "code", "pickupAt", "from", "to", "seats", "price", "payment", "status",
-				"bookedAt", "note");
+				"bookedAt", "note", "block");
 		trips.forEach(trip -> bookingRows.row(trip.getCode(), trip.getPickupAt(), name(stops, trip.getPickupPlaceId()),
 				name(stops, trip.getDropoffPlaceId()), trip.getSeats(),
 				new Money(trip.getPassengerPayableMinor(), trip.getCurrency()), new Word(trip.getPaymentMethod()),
 				new Word(trip.getStatus()), trip.getCreatedAt(),
-				CancelledBy.PASSENGER.name().equals(trip.getCancelledByType()) ? trip.getCancelReason() : null));
+				CancelledBy.PASSENGER.name().equals(trip.getCancelledByType()) ? trip.getCancelReason() : null,
+				trip.getBlockLabel()));
 
 		var repeatRows = copy.table(Chapter.REPEATS, "days", "time", "from", "to", "seats", "status", "since", "until");
 		repeating.forEach(repeat -> repeatRows.row(new Weekdays(repeat.getDaysOfWeek()), repeat.getAgreedDepartureTime(),

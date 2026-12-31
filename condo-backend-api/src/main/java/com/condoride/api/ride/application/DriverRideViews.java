@@ -110,7 +110,7 @@ class DriverRideViews {
 				ride.getRouteVersionId(), vehicle, ride.getDepartureAt(), ride.getArrivalAt(), ride.getBookingCutoffAt(),
 				ride.getSeatsTotal(), segmentViews.stream().mapToInt(RideSegment::seatsReserved).max().orElse(0),
 				stopViews, segmentViews, paymentMethods(ride.getCashAllowed(), ride.getDigitalAllowed()),
-				ride.getEnRouteBookingEnabled(), DepartureCommitment.valueOf(ride.getDepartureCommitment()),
+				ride.getEnRouteBookingEnabled(), ride.getBlockPickupEnabled(), DepartureCommitment.valueOf(ride.getDepartureCommitment()),
 				ride.getMinPassengers() == null ? null : ride.getMinPassengers().intValue(),
 				ride.getMinJourneyRevenueMinor() == null ? null
 						: new Money(ride.getMinJourneyRevenueMinor(), ride.getCurrency()),
@@ -140,6 +140,7 @@ class DriverRideViews {
 					byVehicle.get(row.getVehicleId()), days(row.getDaysOfWeek()),
 					HH_MM.format(row.getDepartureLocalTime()), row.getSeatsOffered(),
 					paymentMethods(row.getCashAllowed(), row.getDigitalAllowed()), row.getEnRouteBookingEnabled(),
+					row.getBlockPickupEnabled(),
 					row.getBookingCutoffMinutes(), row.getValidFrom(), row.getValidUntil(), row.getPairedScheduleId(),
 					next.getOrDefault(row.getId(), List.of())
 						.stream()

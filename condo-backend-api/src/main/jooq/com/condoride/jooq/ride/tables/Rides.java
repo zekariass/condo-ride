@@ -254,6 +254,11 @@ public class Rides extends TableImpl<RidesRecord> {
      */
     public final TableField<RidesRecord, Instant> LATE_WARNED_AT = createField(DSL.name("late_warned_at"), SQLDataType.INSTANT, this, "");
 
+    /**
+     * The column <code>ride.rides.block_pickup_enabled</code>.
+     */
+    public final TableField<RidesRecord, Boolean> BLOCK_PICKUP_ENABLED = createField(DSL.name("block_pickup_enabled"), SQLDataType.BOOLEAN.nullable(false).defaultValue(DSL.field(DSL.raw("false"), SQLDataType.BOOLEAN)), this, "");
+
     private Rides(Name alias, Table<RidesRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }

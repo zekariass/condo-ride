@@ -134,10 +134,10 @@ class ExportFiles {
 		List<EarningsFigures.DriverTotal> totals = earnings.byDriver(from, until);
 		Map<UUID, String> names = names(totals.stream().map(EarningsFigures.DriverTotal::driverId).toList());
 		CsvFile file = new CsvFile("driver_id", "driver_name", "trips", "passengers", "fares_in_cash_etb",
-				"fares_paid_online_etb", "commission_etb", "net_earnings_etb");
+				"fares_paid_online_etb", "block_pickups_etb", "commission_etb", "net_earnings_etb");
 		return filled(file, () -> totals.forEach(total -> file.line(total.driverId(), names.get(total.driverId()),
 				total.trips(), total.passengers(), etb(total.earned().cashFaresMinor()),
-				etb(total.earned().digitalFaresMinor()), etb(total.earned().commissionMinor()),
+				etb(total.earned().digitalFaresMinor()), etb(total.earned().pickupSurchargesMinor()), etb(total.earned().commissionMinor()),
 				etb(total.earned().netMinor()))));
 	}
 

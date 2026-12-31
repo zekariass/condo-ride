@@ -180,7 +180,8 @@ public class DriverWallets {
 		long seats = sum(days, Day::seatsOffered);
 		return new Earnings(period, from, next.minusDays(1), Money.etb(sum(days, DriverWallets::net)),
 				Money.etb(sum(before, DriverWallets::net)), Money.etb(cash + digital), Money.etb(cash),
-				Money.etb(digital), Money.etb(sum(days, Day::commissionMinor)), (int) sum(days, Day::trips),
+				Money.etb(digital), Money.etb(sum(days, Day::pickupSurchargesMinor)),
+				Money.etb(sum(days, Day::commissionMinor)), (int) sum(days, Day::trips),
 				(int) riders,
 				// A seat can be sold more than once on one ride, on different sections.
 				seats == 0 ? null : (int) Math.min(100, Math.round(100.0 * riders / seats)),
@@ -195,7 +196,7 @@ public class DriverWallets {
 	}
 
 	private static long net(Day day) {
-		return day.cashFaresMinor() + day.digitalFaresMinor() - day.commissionMinor();
+		return day.cashFaresMinor() + day.digitalFaresMinor() + day.pickupSurchargesMinor() - day.commissionMinor();
 	}
 
 	private static long sum(List<Day> days, ToLongFunction<Day> amount) {
