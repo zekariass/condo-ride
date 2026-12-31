@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 
+import { BrandMark } from "./brand-mark";
 import { NAV } from "./nav";
 import { NavLink, NavLinkFallback } from "./nav-link";
 import { AlarmBadge } from "./safety/alarm";
@@ -11,9 +12,7 @@ export function Sidebar() {
   return (
     <aside className="sticky top-0 flex h-screen w-62 shrink-0 flex-col gap-1 overflow-y-auto bg-sidebar px-4 py-5">
       <div className="flex items-center gap-3 px-2 pb-4">
-        <span className="flex size-8 items-center justify-center rounded-lg bg-amber text-base font-bold text-ink" aria-hidden>
-          C
-        </span>
+        <BrandMark />
         <span className="flex flex-col leading-tight">
           <span className="text-base font-semibold text-white">Condo Ride</span>
           <span className="text-[11px] text-sidebar-muted">Admin console</span>

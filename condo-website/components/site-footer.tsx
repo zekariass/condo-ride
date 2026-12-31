@@ -24,7 +24,7 @@ export function SiteFooter({ language }: { language: Language }) {
       <footer className="bg-night text-sm text-night-text">
         <div className="mx-auto flex max-w-6xl flex-col gap-10 px-6 py-12 md:flex-row md:justify-between">
           <div className="flex flex-col gap-3">
-            <Logo />
+            <Logo on="night" />
             <p className="max-w-xs">{m.footer.about}</p>
           </div>
           <div className="grid grid-cols-2 gap-x-12 gap-y-8 sm:flex sm:gap-16">

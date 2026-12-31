@@ -8,7 +8,7 @@ export function Frame({ lang, action, children }: { lang: Language; action?: Rea
   return (
     <div lang={lang} className="mx-auto flex w-full max-w-md flex-col gap-4 px-5 pt-4 pb-10">
       <header className="flex min-h-11 items-center justify-between">
-        <Logo tone="dark" />
+        <Logo />
         {action}
       </header>
       {children}
