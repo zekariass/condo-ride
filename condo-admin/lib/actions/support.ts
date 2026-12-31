@@ -2,9 +2,9 @@
 
 import { refresh } from "next/cache";
 
-import { addSupportNote, answerSupportCase, closeSupportCase, getSupportContacts, getSupportSummary, listSupportCases, moveSupportCase, takeSupportCase } from "@/lib/admin-api";
+import { addSupportNote, answerSupportCase, closeSupportCase, getSupportCaseChat, getSupportContacts, getSupportSummary, listSupportCases, moveSupportCase, takeSupportCase } from "@/lib/admin-api";
 import { toActionError, type ActionError } from "@/lib/api";
-import type { SupportClosing, SupportContacts, SupportPage, SupportQuery, SupportSummary, SupportTopic } from "@/lib/api-types-m7";
+import type { ReportedChat, SupportClosing, SupportContacts, SupportPage, SupportQuery, SupportSummary, SupportTopic } from "@/lib/api-types-m7";
 
 import type { ActionResult } from "./routes";
 
@@ -40,6 +40,10 @@ export async function supportCasesAction({ status, desk, mine }: SupportQuery, c
 
 export async function supportContactsAction(id: string): Promise<Result<SupportContacts>> {
   return read(() => getSupportContacts(String(id)));
+}
+
+export async function supportChatAction(id: string): Promise<Result<ReportedChat[]>> {
+  return read(() => getSupportCaseChat(String(id)));
 }
 
 export async function takeSupportCaseAction(id: string): Promise<ActionResult> {

@@ -56,6 +56,7 @@ const ICONS = {
   bag: { ios: 'bag', android: 'shopping_bag', web: 'shopping_bag' },
   more: { ios: 'ellipsis', android: 'more_horiz', web: 'more_horiz' },
   help: { ios: 'questionmark.circle', android: 'help', web: 'help' },
+  chat: { ios: 'bubble.left', android: 'chat_bubble', web: 'chat_bubble' },
   send: { ios: 'paperplane', android: 'send', web: 'send' },
   hourglass: { ios: 'hourglass', android: 'hourglass_top', web: 'hourglass_top' },
   receipt: { ios: 'doc.plaintext', android: 'receipt_long', web: 'receipt_long' },

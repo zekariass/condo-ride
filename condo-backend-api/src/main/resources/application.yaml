@@ -351,6 +351,14 @@ condoride:
     messages-per-user: { max: 20, window: 10m }
     # Later the user starts a new one.
     reopen-within: 14d
+  contact:
+    # Chat and calls between passenger and driver (technical design §15.3; D-21).
+    calls-before: 30m
+    open-after: 1h
+    lost-after: 12h
+    messages-per-user: { max: 40, window: 10m }
+    tell-again-after: 2m
+    retention: 90d
   rewards:
     # Driver programmes, cashback and invitations (technical design §14). Who signed up longer ago is not new any more.
     claim-within: 30d

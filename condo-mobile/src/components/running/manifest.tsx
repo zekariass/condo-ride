@@ -1,4 +1,4 @@
-/** D04 Riders and stops (Figma 24:2). Phone numbers and last names are not on it: the server does not send them. */
+/** D04 Riders and stops (Figma 24:2). Last names are not on it: the server does not send them; phone numbers come on their own, around the trip (api/contacts.ts). */
 import { StyleSheet, View } from 'react-native';
 
 import { useOnline } from '@/api/rides';

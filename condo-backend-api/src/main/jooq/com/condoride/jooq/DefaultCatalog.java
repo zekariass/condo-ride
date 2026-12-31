@@ -6,6 +6,7 @@ package com.condoride.jooq;
 
 import com.condoride.jooq.admin.Admin;
 import com.condoride.jooq.booking.Booking;
+import com.condoride.jooq.contact.Contact;
 import com.condoride.jooq.demand.Demand;
 import com.condoride.jooq.driver.Driver;
 import com.condoride.jooq.fleet.Fleet;
@@ -52,6 +53,11 @@ public class DefaultCatalog extends CatalogImpl {
      * The schema <code>booking</code>.
      */
     public final Booking BOOKING = Booking.BOOKING;
+
+    /**
+     * The schema <code>contact</code>.
+     */
+    public final Contact CONTACT = Contact.CONTACT;
 
     /**
      * The schema <code>demand</code>.
@@ -140,6 +146,7 @@ public class DefaultCatalog extends CatalogImpl {
         return Arrays.asList(
             Admin.ADMIN,
             Booking.BOOKING,
+            Contact.CONTACT,
             Demand.DEMAND,
             Driver.DRIVER,
             Fleet.FLEET,

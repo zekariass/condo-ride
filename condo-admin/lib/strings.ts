@@ -88,6 +88,13 @@ export const t = {
         EXPIRED: "Expired",
       },
     },
+    chat: {
+      title: "Chat of passenger and driver",
+      recorded: "Read it only for this report. Every look is recorded with your name.",
+      show: "Read the chat",
+      empty: "They did not write to each other, or it is more than 90 days ago.",
+      by: { PASSENGER: (name: string) => `${name || "Passenger"}, passenger`, DRIVER: (name: string) => `${name || "Driver"}, driver` },
+    },
     phones: {
       title: "Phone numbers",
       recorded: "Every look at the numbers is recorded with your name.",

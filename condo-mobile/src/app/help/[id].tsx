@@ -102,7 +102,7 @@ function Write({ id }: { id: string }) {
     if (outcome.result === 'sent') {
       attempt.current = null;
       setText('');
-      return conversationChanged(outcome.conversation);
+      return conversationChanged(outcome.answer);
     }
     attempt.current = outcome.attempt;
     setError(outcome.attempt ? m.support.unknown : driverErrorMessage(outcome.error, m));

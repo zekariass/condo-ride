@@ -108,6 +108,7 @@ export const en = {
     kept: [
       "Trips and payments, without your name, as long as the law requires for accounts and taxes",
       "Requests for help and safety cases",
+      "What you and a driver or passenger wrote to each other, for 90 days",
       "Drivers' papers, and the name that passengers see on past trips, as long as the law requires",
     ],
     copyTitle: "Would you like a copy first?",

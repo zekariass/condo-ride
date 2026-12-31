@@ -84,6 +84,7 @@ import type {
   IncidentContacts,
   IncidentPage,
   IncidentSummary,
+  ReportedChat,
   SupportCase,
   SupportClosing,
   SupportContacts,
@@ -489,6 +490,11 @@ export function getIncidentContacts(incidentId: string) {
   return api<IncidentContacts>("GET", `${A}/incidents/${id(incidentId)}/contacts`);
 }
 
+/** What passenger and driver wrote to each other; every call is audited. Of everybody on the ride when the driver called. */
+export function getIncidentChat(incidentId: string) {
+  return api<ReportedChat[]>("GET", `${A}/incidents/${id(incidentId)}/chat`);
+}
+
 export function takeIncident(incidentId: string) {
   return api<Incident>("POST", `${A}/incidents/${id(incidentId)}/take`);
 }
@@ -516,6 +522,11 @@ export const getSupportCase = cache((caseId: string) => api<SupportCase>("GET", 
 /** Full phone numbers; every call is audited. Only when somebody asks for them. */
 export function getSupportContacts(caseId: string) {
   return api<SupportContacts>("GET", `${A}/support-cases/${id(caseId)}/contacts`);
+}
+
+/** The same for a report about safety; 404 for any other request. */
+export function getSupportCaseChat(caseId: string) {
+  return api<ReportedChat[]>("GET", `${A}/support-cases/${id(caseId)}/chat`);
 }
 
 export function takeSupportCase(caseId: string) {

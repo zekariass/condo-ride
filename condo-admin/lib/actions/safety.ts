@@ -2,9 +2,9 @@
 
 import { refresh } from "next/cache";
 
-import { addIncidentNote, closeIncident, getIncidentContacts, getIncidentSummary, listIncidents, takeIncident } from "@/lib/admin-api";
+import { addIncidentNote, closeIncident, getIncidentChat, getIncidentContacts, getIncidentSummary, listIncidents, takeIncident } from "@/lib/admin-api";
 import { toActionError, type ActionError } from "@/lib/api";
-import type { IncidentClosing, IncidentContacts, IncidentPage, IncidentSummary } from "@/lib/api-types-m7";
+import type { IncidentClosing, IncidentContacts, IncidentPage, IncidentSummary, ReportedChat } from "@/lib/api-types-m7";
 
 import type { ActionResult } from "./routes";
 
@@ -40,6 +40,10 @@ export async function closedIncidentsAction(cursor: string): Promise<Result<Inci
 
 export async function incidentContactsAction(id: string): Promise<Result<IncidentContacts>> {
   return read(() => getIncidentContacts(String(id)));
+}
+
+export async function incidentChatAction(id: string): Promise<Result<ReportedChat[]>> {
+  return read(() => getIncidentChat(String(id)));
 }
 
 export async function takeIncidentAction(id: string): Promise<ActionResult> {

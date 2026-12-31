@@ -2478,6 +2478,37 @@
         "tags" : [ "Admin: safety" ]
       }
     },
+    "/admin/v1/incidents/{id}/chat" : {
+      "get" : {
+        "operationId" : "adminGetIncidentChat",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ReportedChat"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "What passenger and driver wrote to each other; every reading is audited",
+        "tags" : [ "Admin: safety" ]
+      }
+    },
     "/admin/v1/incidents/{id}/close" : {
       "post" : {
         "operationId" : "adminCloseIncident",
@@ -4716,6 +4747,37 @@
         "tags" : [ "Admin: support" ]
       }
     },
+    "/admin/v1/support-cases/{id}/chat" : {
+      "get" : {
+        "operationId" : "adminGetSupportCaseChat",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ReportedChat"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Reports of the safety desk only: what passenger and driver wrote to each other; every reading is audited",
+        "tags" : [ "Admin: support" ]
+      }
+    },
     "/admin/v1/support-cases/{id}/close" : {
       "post" : {
         "operationId" : "adminCloseSupportCase",
@@ -5782,6 +5844,140 @@
         "tags" : [ "Reference data" ]
       }
     },
+    "/v1/contacts/{bookingId}" : {
+      "get" : {
+        "operationId" : "getContact",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "bookingId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Contact"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "The other person of a booking: unread messages, and the phone number around the ride",
+        "tags" : [ "Contact" ]
+      }
+    },
+    "/v1/contacts/{bookingId}/messages" : {
+      "get" : {
+        "operationId" : "getChat",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "bookingId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Chat"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "What the two have written, oldest first",
+        "tags" : [ "Contact" ]
+      },
+      "post" : {
+        "operationId" : "writeChatMessage",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "bookingId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "One key per intended action; send the same key when repeating a request.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 16,
+            "pattern" : "^[A-Za-z0-9-]+$"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewChatMessage"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ChatMessage"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Write to the other person of a booking",
+        "tags" : [ "Contact" ]
+      }
+    },
+    "/v1/contacts/{bookingId}/read" : {
+      "put" : {
+        "operationId" : "readChat",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "bookingId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ChatRead"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "I have read up to this message",
+        "tags" : [ "Contact" ]
+      }
+    },
     "/v1/driver-photos/{photoId}" : {
       "get" : {
         "operationId" : "getDriverPhoto",
@@ -6639,6 +6835,37 @@
         },
         "summary" : "End the ride; BOOKINGS_UNRESOLVED (409) with bookingIds while a passenger or their cash is open",
         "tags" : [ "Driver bookings" ]
+      }
+    },
+    "/v1/driver/rides/{id}/contacts" : {
+      "get" : {
+        "operationId" : "listRideContacts",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Contact"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "The same for everybody with a seat on my ride",
+        "tags" : [ "Contact" ]
       }
     },
     "/v1/driver/rides/{id}/events" : {
@@ -9933,6 +10160,79 @@
         },
         "required" : [ "id", "nameAm", "nameEn", "peakOnly", "routes" ]
       },
+      "Chat" : {
+        "type" : "object",
+        "properties" : {
+          "contact" : {
+            "$ref" : "#/components/schemas/Contact"
+          },
+          "messages" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ChatMessage"
+            }
+          },
+          "trip" : {
+            "$ref" : "#/components/schemas/ChatTrip"
+          }
+        },
+        "required" : [ "contact", "messages", "trip" ]
+      },
+      "ChatMessage" : {
+        "type" : "object",
+        "properties" : {
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "mine" : {
+            "type" : "boolean"
+          },
+          "read" : {
+            "type" : "boolean"
+          },
+          "text" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "at", "id", "mine", "read", "text" ]
+      },
+      "ChatRead" : {
+        "type" : "object",
+        "properties" : {
+          "until" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "until" ]
+      },
+      "ChatTrip" : {
+        "type" : "object",
+        "properties" : {
+          "fromAm" : {
+            "type" : "string"
+          },
+          "fromEn" : {
+            "type" : "string"
+          },
+          "pickupAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "toAm" : {
+            "type" : "string"
+          },
+          "toEn" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "fromAm", "fromEn", "pickupAt", "toAm", "toEn" ]
+      },
       "CodeSent" : {
         "type" : "object",
         "properties" : {
@@ -10186,6 +10486,52 @@
           }
         },
         "required" : [ "grants", "withdrawals" ]
+      },
+      "Contact" : {
+        "type" : "object",
+        "properties" : {
+          "bookingId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "callFrom" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "canWrite" : {
+            "type" : "boolean"
+          },
+          "firstName" : {
+            "type" : [ "string", "null" ]
+          },
+          "last" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/ChatMessage"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "openUntil" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "phone" : {
+            "type" : [ "string", "null" ]
+          },
+          "rideId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "role" : {
+            "type" : "string",
+            "enum" : [ "PASSENGER", "DRIVER" ]
+          },
+          "unread" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "bookingId", "callFrom", "canWrite", "rideId", "role", "unread" ]
       },
       "CreatedStaff" : {
         "type" : "object",
@@ -13281,7 +13627,7 @@
           },
           "type" : {
             "type" : "string",
-            "enum" : [ "BOOKING_CONFIRMED", "JOIN_ACCEPTED", "JOIN_DECLINED", "JOIN_EXPIRED", "RIDE_CANCELLED", "RIDE_NOT_OPERATED", "JOIN_REQUESTED", "SEAT_BOOKED", "SEAT_CANCELLED", "RIDE_NOT_OPERATED_DRIVER", "REPEAT_STARTED", "REPEAT_DAYS_MISSED", "REPEAT_PAUSED_NO_SHOWS", "REPEAT_PAUSED_CHANGED", "REPEAT_ENDED", "REPEAT_SEAT_BOOKED", "REPEAT_SEAT_ENDED", "DRIVER_APPROVED", "DRIVER_CHANGES_REQUESTED", "DRIVER_REJECTED", "DRIVER_SUSPENDED", "DOCUMENT_REJECTED", "DOCUMENT_EXPIRING", "DOCUMENT_EXPIRED", "CASH_PAUSED", "CASH_RESTORED", "SUPPORT_ANSWERED", "SUPPORT_CLOSED", "REWARD_MONEY", "REWARD_FREE_JOURNEYS", "CREDIT_FOR_RIDE", "CREDIT_FOR_INVITATION", "ROUTE_ALERT_MATCHED", "RIDES_TOMORROW", "LEAVE_NOW", "TRIPS_TOMORROW" ]
+            "enum" : [ "BOOKING_CONFIRMED", "JOIN_ACCEPTED", "JOIN_DECLINED", "JOIN_EXPIRED", "RIDE_CANCELLED", "RIDE_NOT_OPERATED", "CHAT_FROM_DRIVER", "JOIN_REQUESTED", "SEAT_BOOKED", "SEAT_CANCELLED", "RIDE_NOT_OPERATED_DRIVER", "CHAT_FROM_PASSENGER", "REPEAT_STARTED", "REPEAT_DAYS_MISSED", "REPEAT_PAUSED_NO_SHOWS", "REPEAT_PAUSED_CHANGED", "REPEAT_ENDED", "REPEAT_SEAT_BOOKED", "REPEAT_SEAT_ENDED", "DRIVER_APPROVED", "DRIVER_CHANGES_REQUESTED", "DRIVER_REJECTED", "DRIVER_SUSPENDED", "DOCUMENT_REJECTED", "DOCUMENT_EXPIRING", "DOCUMENT_EXPIRED", "CASH_PAUSED", "CASH_RESTORED", "SUPPORT_ANSWERED", "SUPPORT_CLOSED", "REWARD_MONEY", "REWARD_FREE_JOURNEYS", "CREDIT_FOR_RIDE", "CREDIT_FOR_INVITATION", "ROUTE_ALERT_MATCHED", "RIDES_TOMORROW", "LEAVE_NOW", "TRIPS_TOMORROW" ]
           }
         },
         "required" : [ "body", "category", "createdAt", "id", "read", "title", "type" ]
@@ -13343,7 +13689,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "BOOKING", "RIDE", "SAVED_ROUTE", "RECURRING_BOOKING", "DRIVER_RIDE", "DRIVER_APPLICATION", "DRIVER_WALLET", "SUPPORT_CASE", "DRIVER_REWARDS", "RIDE_CREDIT" ]
+            "enum" : [ "BOOKING", "RIDE", "SAVED_ROUTE", "RECURRING_BOOKING", "DRIVER_RIDE", "DRIVER_APPLICATION", "DRIVER_WALLET", "SUPPORT_CASE", "DRIVER_REWARDS", "RIDE_CREDIT", "CHAT" ]
           },
           "query" : {
             "type" : [ "object", "null" ],
@@ -13407,6 +13753,17 @@
           }
         },
         "required" : [ "fareQuoteId", "paymentMethod", "source" ]
+      },
+      "NewChatMessage" : {
+        "type" : "object",
+        "properties" : {
+          "text" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "text" ]
       },
       "NewCommunity" : {
         "type" : "object",
@@ -15339,6 +15696,52 @@
           }
         },
         "required" : [ "code", "direction", "figures", "nameAm", "nameEn", "routeId" ]
+      },
+      "ReportedChat" : {
+        "type" : "object",
+        "properties" : {
+          "bookingId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "driverName" : {
+            "type" : "string"
+          },
+          "messages" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReportedChatMessage"
+            }
+          },
+          "passengerName" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "bookingId", "code", "driverName", "messages", "passengerName" ]
+      },
+      "ReportedChatMessage" : {
+        "type" : "object",
+        "properties" : {
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "by" : {
+            "type" : "string",
+            "enum" : [ "PASSENGER", "DRIVER" ]
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "text" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "at", "by", "id", "text" ]
       },
       "RequiredDocument" : {
         "type" : "object",

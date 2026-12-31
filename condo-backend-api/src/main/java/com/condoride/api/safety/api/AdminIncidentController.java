@@ -1,7 +1,9 @@
 package com.condoride.api.safety.api;
 
+import java.util.List;
 import java.util.UUID;
 
+import com.condoride.api.contact.application.ContactTypes.ReportedChat;
 import com.condoride.api.platform.security.CurrentUser;
 import com.condoride.api.platform.web.paging.CursorPage;
 import com.condoride.api.safety.application.DeskViews.Closing;
@@ -63,6 +65,13 @@ class AdminIncidentController {
 	@GetMapping("/{id}/contacts")
 	ResponseEntity<Contacts> contacts(@PathVariable UUID id) {
 		return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(desk.contacts(CurrentUser.id(), id));
+	}
+
+	@Operation(operationId = "adminGetIncidentChat",
+			summary = "What passenger and driver wrote to each other; every reading is audited")
+	@GetMapping("/{id}/chat")
+	ResponseEntity<List<ReportedChat>> chat(@PathVariable UUID id) {
+		return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(desk.chat(CurrentUser.id(), id));
 	}
 
 	@Operation(operationId = "adminTakeIncident", summary = "I take care of it, also instead of a colleague")

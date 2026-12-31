@@ -25,6 +25,8 @@ interface Props {
   action?: { label: string; onPress: () => void; disabled?: boolean; loading?: boolean };
   /** Instead of `action`, when one button is not enough. */
   footer?: ReactNode;
+  /** Over the footer, on the gray of the content. */
+  aboveFooter?: ReactNode;
   /** Shown above the action. */
   error?: string | null;
   refreshControl?: React.ComponentProps<typeof ScrollView>['refreshControl'];
@@ -35,7 +37,7 @@ interface Props {
   children: ReactNode;
 }
 
-export function StepScreen({ title, subtitle, aside, closes, onLeave, white, progress, action, footer, error, refreshControl, topOn, endOn, children }: Props) {
+export function StepScreen({ title, subtitle, aside, closes, onLeave, white, progress, action, footer, aboveFooter, error, refreshControl, topOn, endOn, children }: Props) {
   const { m } = useI18n();
   const back = useLeave();
   const goBack = onLeave ?? back;
@@ -73,7 +75,7 @@ export function StepScreen({ title, subtitle, aside, closes, onLeave, white, pro
               </AppText>
             ) : null}
           </View>
-          {aside ?? (middle ? <View style={styles.back} /> : null)}
+          {aside ? <View style={styles.aside}>{aside}</View> : middle ? <View style={styles.back} /> : null}
         </View>
         {progress !== undefined ? (
           <View style={styles.progressTrack} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -93,6 +95,7 @@ export function StepScreen({ title, subtitle, aside, closes, onLeave, white, pro
           refreshControl={refreshControl}>
           {children}
         </ScrollView>
+        {aboveFooter}
         {hasFooter ? (
           <View style={[styles.footer, { paddingBottom: spacing.md + bottom }]}>
             {error ? (
@@ -121,6 +124,8 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
   white: { backgroundColor: colors.white },
   flex: { flex: 1 },
+  // As far from the edge as the content; the back button's own space makes up for it on the other side.
+  aside: { marginRight: spacing.xl - spacing.md },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.md, minHeight: 56 },
   back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   progressTrack: { height: 6, borderRadius: 3, backgroundColor: colors.line, marginHorizontal: spacing.xl, overflow: 'hidden' },

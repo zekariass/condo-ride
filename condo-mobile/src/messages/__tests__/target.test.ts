@@ -21,6 +21,7 @@ it.each([
   [{ kind: 'DRIVER_REWARDS', id: 'u' }, 'REWARD_MONEY', { side: 'driver', pathname: '/driving/rewards' }],
   [{ kind: 'RIDE_CREDIT', id: 'u' }, 'CREDIT_FOR_RIDE', { side: 'passenger', pathname: '/riding/credit' }],
   [{ kind: 'SUPPORT_CASE', id: 'c' }, 'SUPPORT_ANSWERED', { side: 'any', pathname: '/help/[id]', params: { id: 'c' } }],
+  [{ kind: 'CHAT', id: 'b' }, 'CHAT_FROM_DRIVER', { side: 'any', pathname: '/chat/[id]', params: { id: 'b' } }],
   [{ kind: 'DRIVER_WALLET', id: 'w' }, undefined, { side: 'driver', pathname: '/driving/commission' }],
 ])('%j opens its screen', (target, type, to) => {
   expect(destinationOf(target, type)).toEqual(to);

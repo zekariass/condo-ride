@@ -69,6 +69,7 @@ GET /admin/v1/finance/summary: OPERATIONS_MANAGER, FINANCE_OFFICER, FINANCE_APPR
 GET /admin/v1/incidents: PLATFORM_ADMIN, OPERATIONS_MANAGER, SAFETY_OFFICER
 GET /admin/v1/incidents/summary: PLATFORM_ADMIN, OPERATIONS_MANAGER, SAFETY_OFFICER
 GET /admin/v1/incidents/{id}: PLATFORM_ADMIN, OPERATIONS_MANAGER, SAFETY_OFFICER
+GET /admin/v1/incidents/{id}/chat: PLATFORM_ADMIN, OPERATIONS_MANAGER, SAFETY_OFFICER
 POST /admin/v1/incidents/{id}/close: PLATFORM_ADMIN, OPERATIONS_MANAGER, SAFETY_OFFICER
 GET /admin/v1/incidents/{id}/contacts: PLATFORM_ADMIN, OPERATIONS_MANAGER, SAFETY_OFFICER
 POST /admin/v1/incidents/{id}/notes: PLATFORM_ADMIN, OPERATIONS_MANAGER, SAFETY_OFFICER
@@ -133,6 +134,7 @@ PUT /admin/v1/staff/{id}/roles: PLATFORM_ADMIN
 GET /admin/v1/support-cases: PLATFORM_ADMIN, OPERATIONS_MANAGER, SUPPORT_AGENT, SAFETY_OFFICER
 GET /admin/v1/support-cases/summary: PLATFORM_ADMIN, OPERATIONS_MANAGER, SUPPORT_AGENT, SAFETY_OFFICER
 GET /admin/v1/support-cases/{id}: PLATFORM_ADMIN, OPERATIONS_MANAGER, SUPPORT_AGENT, SAFETY_OFFICER
+GET /admin/v1/support-cases/{id}/chat: PLATFORM_ADMIN, OPERATIONS_MANAGER, SUPPORT_AGENT, SAFETY_OFFICER
 POST /admin/v1/support-cases/{id}/close: PLATFORM_ADMIN, OPERATIONS_MANAGER, SUPPORT_AGENT, SAFETY_OFFICER
 GET /admin/v1/support-cases/{id}/contacts: PLATFORM_ADMIN, OPERATIONS_MANAGER, SUPPORT_AGENT, SAFETY_OFFICER
 POST /admin/v1/support-cases/{id}/messages: PLATFORM_ADMIN, OPERATIONS_MANAGER, SUPPORT_AGENT, SAFETY_OFFICER
@@ -165,6 +167,10 @@ DELETE /v1/bookings/{id}/share-links: PASSENGER
 GET /v1/bookings/{id}/share-links: PASSENGER
 POST /v1/bookings/{id}/share-links: PASSENGER
 GET /v1/communities: signed in
+GET /v1/contacts/{bookingId}: signed in
+GET /v1/contacts/{bookingId}/messages: signed in
+POST /v1/contacts/{bookingId}/messages: signed in
+PUT /v1/contacts/{bookingId}/read: signed in
 GET /v1/driver-photos/{photoId}: signed in
 POST /v1/driver/application: signed in
 POST /v1/driver/application/submit: signed in
@@ -193,6 +199,7 @@ POST /v1/driver/rides: DRIVER
 GET /v1/driver/rides/{id}: DRIVER
 POST /v1/driver/rides/{id}/cancel: DRIVER
 POST /v1/driver/rides/{id}/complete: DRIVER
+GET /v1/driver/rides/{id}/contacts: DRIVER
 POST /v1/driver/rides/{id}/events: DRIVER
 GET /v1/driver/rides/{id}/manifest: DRIVER
 POST /v1/driver/rides/{id}/operate-anyway: DRIVER

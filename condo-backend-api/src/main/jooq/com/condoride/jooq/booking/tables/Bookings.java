@@ -14,6 +14,8 @@ import com.condoride.jooq.booking.tables.BookingTravellers.BookingTravellersPath
 import com.condoride.jooq.booking.tables.DriverRideEvents.DriverRideEventsPath;
 import com.condoride.jooq.booking.tables.RecurringSeatBookings.RecurringSeatBookingsPath;
 import com.condoride.jooq.booking.tables.records.BookingsRecord;
+import com.condoride.jooq.contact.tables.Messages.MessagesPath;
+import com.condoride.jooq.contact.tables.Reads.ReadsPath;
 import com.condoride.jooq.geo.tables.Places.PlacesPath;
 import com.condoride.jooq.identity.tables.Users.UsersPath;
 import com.condoride.jooq.pricing.tables.FareQuotes.FareQuotesPath;
@@ -573,6 +575,32 @@ public class Bookings extends TableImpl<BookingsRecord> {
             _driverRideEvents = new DriverRideEventsPath(this, null, Keys.DRIVER_RIDE_EVENTS__DRIVER_RIDE_EVENTS_BOOKING_FKEY.getInverseKey());
 
         return _driverRideEvents;
+    }
+
+    private transient MessagesPath _messages;
+
+    /**
+     * Get the implicit to-many join path to the <code>contact.messages</code>
+     * table
+     */
+    public MessagesPath messages() {
+        if (_messages == null)
+            _messages = new MessagesPath(this, null, com.condoride.jooq.contact.Keys.MESSAGES__MESSAGES_BOOKING_FKEY.getInverseKey());
+
+        return _messages;
+    }
+
+    private transient ReadsPath _reads;
+
+    /**
+     * Get the implicit to-many join path to the <code>contact.reads</code>
+     * table
+     */
+    public ReadsPath reads() {
+        if (_reads == null)
+            _reads = new ReadsPath(this, null, com.condoride.jooq.contact.Keys.READS__READS_BOOKING_FKEY.getInverseKey());
+
+        return _reads;
     }
 
     private transient IncidentsPath _incidents;

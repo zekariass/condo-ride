@@ -56,16 +56,16 @@ export interface Attempt<T> {
   body: T;
 }
 
-export type SendOutcome =
-  | { result: 'sent'; conversation: SupportConversation }
+export type SendOutcome<A = SupportConversation> =
+  | { result: 'sent'; answer: A }
   /** `attempt` stays when the outcome is unknown: the same words go again with the same key, and arrive once. */
   | { result: 'failed'; error: unknown; attempt: Attempt<unknown> | null };
 
-export async function sendOnce<T>(body: T, pending: Attempt<unknown> | null, ports: { newKey(): string; send(attempt: Attempt<T>): Promise<SupportConversation> }): Promise<SendOutcome> {
+export async function sendOnce<T, A = SupportConversation>(body: T, pending: Attempt<unknown> | null, ports: { newKey(): string; send(attempt: Attempt<T>): Promise<A> }): Promise<SendOutcome<A>> {
   const same = pending !== null && JSON.stringify(pending.body) === JSON.stringify(body);
   const attempt = { key: same ? pending.key : ports.newKey(), body };
   try {
-    return { result: 'sent', conversation: await ports.send(attempt) };
+    return { result: 'sent', answer: await ports.send(attempt) };
   } catch (error) {
     return { result: 'failed', error, attempt: outcomeUnknown(error) ? attempt : null };
   }

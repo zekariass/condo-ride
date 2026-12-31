@@ -548,12 +548,14 @@ Read by `PLATFORM_ADMIN`, `OPERATIONS_MANAGER` and `ANALYST`. Only numbers: no a
 | GET | `/admin/v1/incidents?closed=&cursor=&limit=` | Cursor page of IncidentItem, newest first: open and handled ones (default), or closed ones |
 | GET | `/admin/v1/incidents/{id}` | Incident |
 | GET | `/admin/v1/incidents/{id}/contacts` | `{reporter, driver, trustedContacts}`, each `{name, phone}` with the full number, or without one when that account was deleted; `no-store`. Every reading is audited (`INCIDENT_CONTACTS_VIEWED`) |
+| GET | `/admin/v1/incidents/{id}/chat` | `[ReportedChat]`: what the reporter and the driver wrote to each other on this trip; with all passengers when the driver called for help. Empty when nothing was written or it is gone. `no-store`. Every reading is audited (`INCIDENT_CHAT_VIEWED`) |
 | POST | `/admin/v1/incidents/{id}/take` | "I take care of it" → Incident; also instead of a colleague. `INVALID_STATE` when closed |
 | POST | `/admin/v1/incidents/{id}/notes` | `{note}` (1–1,000 characters) → Incident; also after closing |
 | POST | `/admin/v1/incidents/{id}/close` | `{outcome: HELPED\|AUTHORITIES\|FALSE_ALARM\|OTHER, note}` → Incident. `INVALID_STATE` unless somebody has taken it. Ends the links of the trusted contacts |
 
 - **IncidentItem** = `{id, kind, status: OPEN|IN_PROGRESS|CLOSED, reporterRole: PASSENGER|DRIVER, reporterName, ride, raisedAt, safeAt?, handledBy?, takenAt?, outcome?, closedAt?}`; `ride` as in §2.9.6.
 - **Incident** = `{incident: IncidentItem, reporterPhoneMasked, phoneLocation?: {point, accuracyM?, at}, vehicle?, trip?, texts: [{type: CONTACT_SOS|CONTACT_SAFE|DESK_SOS, contactName?, status, sentAt?}], entries: [{id, type: RAISED|CALLED_AGAIN|SAFE|TAKEN|NOTE|CLOSED, byStaff, by, note?, at}], serverTime}`. `vehicle` is the last position of the ride; `trip` is the reporter's booking, absent for a driver.
+- **ReportedChat** = `{bookingId, code, passengerName, driverName, messages: [{id, by: PASSENGER|DRIVER, text, at}]}`, oldest message first. There is no other way for staff to a chat (technical design §15.3).
 - Audited: `INCIDENT_TAKEN`, `INCIDENT_NOTE_ADDED` (without the text, which stays with the incident), `INCIDENT_CLOSED`.
 
 #### 2.9.11 Support desk (M7b)
@@ -566,6 +568,7 @@ Two desks: `SUPPORT_AGENT` sees the topics of the support desk, `SAFETY_OFFICER`
 | GET | `/admin/v1/support-cases?status=&desk=&mine=&q=&cursor=&limit=` | Cursor page of AdminSupportCase. `status` is `OPEN` unless given: who waits longest comes first; `ANSWERED` and `CLOSED`: the latest first. `mine`: assigned to me. `q`: the code, with or without `SC-`, or the last digits of a phone number; the other filters then do not count |
 | GET | `/admin/v1/support-cases/{id}` | AdminSupportCaseDetail |
 | GET | `/admin/v1/support-cases/{id}/contacts` | `{reporter, driver?}`, each `{name, phone}` with the full number, or without one when that account was deleted; `no-store`. `driver`: when a passenger asks about a trip. Every reading is audited (`SUPPORT_CASE_CONTACTS_VIEWED`) |
+| GET | `/admin/v1/support-cases/{id}/chat` | `[ReportedChat]` (§2.9.10), only for a case of the safety desk about a trip; any other is `NOT_FOUND`. `no-store`. Every reading is audited (`SUPPORT_CASE_CHAT_VIEWED`) |
 | POST | `/admin/v1/support-cases/{id}/take` | "I take care of it", also instead of a colleague → Detail |
 | POST | `/admin/v1/support-cases/{id}/messages` | `{text}` → Detail. The user is told. Whoever answers a case that nobody has takes it |
 | POST | `/admin/v1/support-cases/{id}/notes` | `{text}` → Detail. For colleagues only; also after closing |
@@ -704,6 +707,26 @@ The log of what people ask about their data, and the register of breaches (REG-0
 - **BreachEntry** = `{knownSince, whatHappened, affected, measures?, authorityToldAt? | authorityNotTold?, peopleToldAt? | peopleNotTold?}`. **DataBreach** adds `{id, tellBy, createdBy, createdAt, closedBy?, closedAt?, version}`; `tellBy` is 72 hours after `knownSince`.
 - `close: true` needs `measures`, and for the authority and the people when they were told or why not. A closed breach and an answered request cannot be changed (`INVALID_STATE`).
 - Texts must not contain a phone or ID number (nine digits or more): `VALIDATION_FAILED`. The audit entries of requests hold the kind, the day and the state, never the texts.
+
+### 2.10 Passenger and driver of a booking (chat and calls)
+
+For the passenger and the driver of a booking, in either app mode; for everybody else, and for a booking that was never confirmed, `NOT_FOUND`. How it works: technical design §15.3.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/v1/contacts/{bookingId}` | Contact: the other person of my booking |
+| GET | `/v1/driver/rides/{id}/contacts` | `[Contact]` (role `DRIVER`): everybody with a seat on my ride, in the order of getting on |
+| GET | `/v1/contacts/{bookingId}/messages` | Chat |
+| POST | `/v1/contacts/{bookingId}/messages` **(I)** | `{text}` (1–500 characters) → 201 ChatMessage |
+| PUT | `/v1/contacts/{bookingId}/read` | `{until}`: I have seen everything up to this time → 204. Never goes back; also marks the inbox messages about this chat as read |
+
+**Contact** = `{bookingId, rideId, role: PASSENGER|DRIVER, firstName?, canWrite, openUntil?, callFrom, phone?, unread, last?: ChatMessage}`, about the other person. **Chat** = `{contact, trip: {fromEn, fromAm, toEn, toAm, pickupAt}, messages: [ChatMessage]}`, oldest message first. **ChatMessage** = `{id, mine, text, at, read}`; `read` says whether the other person has seen mine.
+
+- `canWrite`: from the confirmation until 1 hour after the passenger got off. A cancelled booking and one that ended as `NO_SHOW` are closed at once. Writing then is `INVALID_STATE`; what was written can still be read.
+- `phone` is there only from `callFrom` (30 minutes before the ride departs) and while `canWrite`. Answers with it are `no-store`. Forget it at `openUntil`.
+- `openUntil` appears once the passenger got off.
+- `RATE_LIMITED` above 40 messages in 10 minutes, in all chats together.
+- The other person gets `CHAT_FROM_DRIVER` or `CHAT_FROM_PASSENGER` (§3.13). Ask again every few seconds while a chat is open; there is no WebSocket topic.
 
 ## 3. Critical contracts
 
@@ -944,7 +967,7 @@ Response `201` (absent members are left out):
 - `canRate` is always present: true while the driver of this completed trip can be rated (§2.4). `rating: {stars}` is the caller's own rating, once given.
 - Cash only until digital payment is built (M6): `GATEWAY` and `WALLET` are refused with `PAYMENT_METHOD_NOT_ALLOWED`. A digital booking will be `HELD` with a payment to start (§3.6).
 - The fare charged is always the quote's. A quote belongs to one passenger (otherwise `NOT_FOUND`), expires, and is used once; both later cases are `QUOTE_EXPIRED`.
-- The full plate is shown because the passenger must find the car. `plate` is left out until the booking has been confirmed: a request to join that waits, was refused, expired or was withdrawn never shows it. The driver's first name is the one verified with the documents; the last name and phone number are not shown. `photoId` is of `GET /v1/driver-photos/{photoId}` and left out for a driver without a photo to show (technical design §8.6).
+- The full plate is shown because the passenger must find the car. `plate` is left out until the booking has been confirmed: a request to join that waits, was refused, expired or was withdrawn never shows it. The driver's first name is the one verified with the documents; the last name is not shown, and the phone number only around the ride (§2.10). `photoId` is of `GET /v1/driver-photos/{photoId}` and left out for a driver without a photo to show (technical design §8.6).
 - `boarding` is present only while the booking is `CONFIRMED`. `qrPayload` is `v1.<payload>.<signature>`: payload = base64url JSON `{b: bookingId, r: rideId, s: seats, exp: epoch seconds}` with `exp` 3 hours after the planned arrival; signature = base64url Ed25519 over the ASCII text `v1.<payload>`.
 - Errors: `QUOTE_EXPIRED`, `SEATS_UNAVAILABLE`, `RIDE_NOT_BOOKABLE` (ride, driver, vehicle, documents or route no longer valid, or the caller's own ride), `BOOKING_CUTOFF_PASSED`, `INVALID_STOPS`, `CASH_NOT_AVAILABLE` (the driver owes too much commission to take cash; quotes answer it too), `PAYMENT_METHOD_NOT_ALLOWED`, `DUPLICATE_ACTIVE_BOOKING`, `OVERLAPPING_BOOKING`. A quote also returns `FARE_NOT_AVAILABLE` and `RATE_LIMITED`.
 - Later: exact pins (`pickupAlternativeAcceptedAt`, `ROUTE_INCOMPATIBLE`, `PICKUP_DISTANCE_EXCEEDED`), promotional credit, and passenger restrictions (`PASSENGER_RESTRICTED`, `DIGITAL_PAYMENT_REQUIRED`).
@@ -1213,8 +1236,8 @@ STOMP 1.2 over WebSocket at `/ws`, text frames. The `CONNECT` frame carries `Aut
 
 | `category` | Types | Can be turned off |
 |---|---|---|
-| `BOOKING` | `BOOKING_CONFIRMED`, `JOIN_ACCEPTED`, `JOIN_DECLINED`, `JOIN_EXPIRED`, `RIDE_CANCELLED`, `RIDE_NOT_OPERATED` | no |
-| `DRIVING` | `JOIN_REQUESTED`, `SEAT_BOOKED`, `SEAT_CANCELLED`, `RIDE_NOT_OPERATED_DRIVER` | no |
+| `BOOKING` | `BOOKING_CONFIRMED`, `JOIN_ACCEPTED`, `JOIN_DECLINED`, `JOIN_EXPIRED`, `RIDE_CANCELLED`, `RIDE_NOT_OPERATED`, `CHAT_FROM_DRIVER` | no |
+| `DRIVING` | `JOIN_REQUESTED`, `SEAT_BOOKED`, `SEAT_CANCELLED`, `RIDE_NOT_OPERATED_DRIVER`, `CHAT_FROM_PASSENGER` | no |
 | `ACCOUNT` | `DRIVER_APPROVED`, `DRIVER_CHANGES_REQUESTED`, `DRIVER_REJECTED`, `DRIVER_SUSPENDED`, `DOCUMENT_REJECTED`, `DOCUMENT_EXPIRING`, `DOCUMENT_EXPIRED`, `CASH_PAUSED`, `CASH_RESTORED`, `SUPPORT_ANSWERED`, `SUPPORT_CLOSED` (with the code of the case only), `REWARD_MONEY`, `REWARD_FREE_JOURNEYS`, `CREDIT_FOR_RIDE`, `CREDIT_FOR_INVITATION` | no |
 | `ROUTE_ALERT` | `ROUTE_ALERT_MATCHED` | `routeAlerts` |
 | `BOOKING` (repeating, §3.14) | `REPEAT_STARTED`, `REPEAT_DAYS_MISSED`, `REPEAT_PAUSED_NO_SHOWS`, `REPEAT_PAUSED_CHANGED`, `REPEAT_ENDED` | no |
@@ -1222,7 +1245,8 @@ STOMP 1.2 over WebSocket at `/ws`, text frames. The `CONNECT` frame carries `Aut
 | `REMINDER` (§3.15) | `RIDES_TOMORROW`, `LEAVE_NOW`, `TRIPS_TOMORROW` | `reminders` |
 | `NEWS` | later; off unless turned on | `news` |
 
-- `target` = `{kind, id, query?}` says what a tap opens: `BOOKING`, `RIDE` (with `query.pickup`, `query.dropoff`, `query.seats`), `SAVED_ROUTE` (with `query.day`), `RECURRING_BOOKING`, `DRIVER_RIDE`, `DRIVER_APPLICATION`, `DRIVER_WALLET`, `DRIVER_REWARDS`, `RIDE_CREDIT`, `SUPPORT_CASE`. A target that is gone answers `NOT_FOUND`; the message stays.
+- `target` = `{kind, id, query?}` says what a tap opens: `BOOKING`, `RIDE` (with `query.pickup`, `query.dropoff`, `query.seats`), `SAVED_ROUTE` (with `query.day`), `RECURRING_BOOKING`, `DRIVER_RIDE`, `DRIVER_APPLICATION`, `DRIVER_WALLET`, `DRIVER_REWARDS`, `RIDE_CREDIT`, `SUPPORT_CASE`, `CHAT` (`id` is the booking). A target that is gone answers `NOT_FOUND`; the message stays.
+- The two chat types say on which trip there is something to read, never what was written or by whom. Reading the chat marks them as read.
 - A category that is off sends nothing to the phone; its messages still appear in the inbox.
 - **Push** = `{title, body, data: {type, messageId, target}}`. Its text is general ("A ride for your alert is available"), without stop names, people, amounts or booking codes: it passes through Google's and Apple's servers and shows on a locked screen. The app reads the message itself after the tap.
 - Users see messages for 12 months.
@@ -1356,7 +1380,8 @@ Peak hours belong to a route, and so to one direction (§2.9.1). None of these e
   - a driver may access only their own rides, wallet and the manifests of their rides;
   - a passenger sees a driver's details only for a booked ride.
 - Personal data in responses is minimal:
-  - phone numbers only inside the contact window (product §20);
+  - phone numbers only inside the contact window (product §20, §2.10);
+  - what passenger and driver write only to the two of them, and to the safety desk when there is a report or a call for help about that trip (§2.9.10, §2.9.11);
   - masked plates in search results, with the full plate after booking;
   - a share link shows no phone number, no surname and no other passenger (§2.7);
   - no exact passenger pins in driver search lists, only the hub or the nearest landmark until booking is confirmed.

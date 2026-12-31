@@ -84,6 +84,7 @@ function RootNavigator() {
           <Stack.Screen name="messages" />
           <Stack.Screen name="safety" />
           <Stack.Screen name="help" />
+          <Stack.Screen name="chat" />
           <Stack.Screen name="my-data" />
         </Stack.Protected>
       </Stack>
