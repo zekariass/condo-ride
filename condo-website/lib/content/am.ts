@@ -152,6 +152,8 @@ export const am: Content = {
   legal: {
     version: "ስሪት {version}",
     contents: "ይዘት",
+    fromTitle: "ከ{date} ጀምሮ አዲስ",
+    fromBody: "እስከዚያ ድረስ መለያ ላላቸው ሁሉ የቀድሞው ስሪት ይሠራል። አዲስ መለያዎች በዚህኛው ይጀምራሉ።",
     draftTitle: "ይህ ረቂቅ ነው",
     draftBody: "ገና ሥራ ላይ አልዋለም። Condo Ride ከመጀመሩ በፊት የሕግ ባለሙያ ያየዋል፤ የድርጅቱ መረጃም በኋላ ይጨመራል።",
     contact: "በ{ways} ወይም በመተግበሪያው ውስጥ በመለያ፣ እርዳታ ሥር ያገኙናል።",

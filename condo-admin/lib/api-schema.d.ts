@@ -5641,6 +5641,8 @@ export interface components {
             /** Format: uuid */
             id: string;
             lastName?: string | null;
+            /** @description The current terms or privacy policy, while this person has agreed only to an earlier version */
+            newPolicies: components["schemas"]["NewPolicyView"][];
             phone: string;
             preferredLanguage: string;
             roles: ("PASSENGER" | "DRIVER")[];
@@ -5795,6 +5797,19 @@ export interface components {
             /** @enum {string} */
             type: "HUB" | "LANDMARK" | "DESTINATION" | "STOP";
             woreda?: string | null;
+        };
+        NewPolicyView: {
+            changeAm?: string | null;
+            /** @description What changes, in a sentence or two */
+            changeEn?: string | null;
+            /** @enum {string} */
+            document: "TERMS" | "PRIVACY";
+            /**
+             * Format: date
+             * @description First day it applies to this person
+             */
+            from?: string | null;
+            version: string;
         };
         NewRating: {
             comment?: string | null;

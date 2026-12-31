@@ -59,7 +59,7 @@ class MeController {
 		User user = profiles.get(CurrentUser.id());
 		return ResponseEntity.ok()
 			.cacheControl(CacheControl.noStore())
-			.body(MeResponse.of(user, profiles.capabilities(user)));
+			.body(MeResponse.of(user, profiles.capabilities(user), profiles.newPolicies(user.id())));
 	}
 
 	@Operation(operationId = "updateMe",
@@ -76,7 +76,7 @@ class MeController {
 		return ResponseEntity.ok()
 			.eTag("\"" + updated.version() + "\"")
 			.cacheControl(CacheControl.noStore())
-			.body(MeResponse.of(updated, profiles.capabilities(updated)));
+			.body(MeResponse.of(updated, profiles.capabilities(updated), profiles.newPolicies(updated.id())));
 	}
 
 	@Operation(operationId = "registerDevice", summary = "Register or update this device's push token; an empty one removes it")

@@ -1674,6 +1674,17 @@ export const en = {
     },
     other: 'Other',
   },
+  newPolicies: {
+    terms: 'New terms of use',
+    privacy: 'New privacy policy',
+    both: 'New terms and privacy policy',
+    from: 'From {date}',
+    readTerms: 'Read the terms of use',
+    readPrivacy: 'Read the privacy policy',
+    disagree: 'If you do not agree, you can delete your account under Account, Your data.',
+    ok: 'OK',
+    later: 'Later',
+  },
   myData: {
     title: 'Your data',
     intro: 'What we know about you is yours. You can look at it, take it with you, or have it deleted.',

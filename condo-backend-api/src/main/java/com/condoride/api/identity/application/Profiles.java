@@ -4,8 +4,10 @@ import java.time.Clock;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.IntPredicate;
+import java.util.stream.Stream;
 
 import com.condoride.api.admin.application.AppConfigProperties;
+import com.condoride.api.admin.application.AppConfigProperties.PolicyChange;
 import com.condoride.api.identity.domain.User;
 import com.condoride.api.identity.domain.User.CalendarDisplay;
 import com.condoride.api.identity.domain.User.TimeDisplay;
@@ -59,6 +61,18 @@ public class Profiles {
 			.flatMap(provider -> provider.capabilitiesOf(user.id()).stream())
 			.distinct()
 			.sorted()
+			.toList();
+	}
+
+	/**
+	 * The terms and the privacy policy whose current version this person has not agreed to yet, so that the app tells
+	 * them what changes. Nothing is refused until then: somebody may be on a trip, or need help.
+	 */
+	@Transactional(readOnly = true)
+	public List<NewPolicy> newPolicies(UUID userId) {
+		return Stream.of(new NewPolicy(PolicyDocument.TERMS, appConfig.termsVersion(), appConfig.termsChange()),
+				new NewPolicy(PolicyDocument.PRIVACY, appConfig.privacyVersion(), appConfig.privacyChange()))
+			.filter(policy -> !consents.agreed(userId, policy.document().name(), policy.version()))
 			.toList();
 	}
 
@@ -122,6 +136,16 @@ public class Profiles {
 
 	public record ProfileChange(String firstName, String lastName, String language, TimeDisplay timeDisplay,
 			CalendarDisplay calendarDisplay) {
+	}
+
+	public enum PolicyDocument {
+
+		TERMS, PRIVACY
+
+	}
+
+	/** @param change {@code null} when nothing was written about this version */
+	public record NewPolicy(PolicyDocument document, String version, PolicyChange change) {
 	}
 
 	public record Grant(String type, String documentVersion) {

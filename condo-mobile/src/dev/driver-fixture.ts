@@ -34,6 +34,7 @@ import { answerEarnings } from './earnings-answers';
 import { answerMessages } from './messages-answers';
 import { answerRewards } from './reward-answers';
 import { answerMyData } from './my-data-answers';
+import { answerPolicies } from './policies-answers';
 import { SAMPLE_PHOTO } from './sample-photos';
 import { answerSafety } from './safety-answers';
 import { answerSupport } from './support-answers';
@@ -167,7 +168,7 @@ function recount(next: DriverProfile): DriverProfile {
 
 /** Also answers for the driver's trips and money (trips-fixture.ts) and messages (messages-fixture.ts) when a scenario for them is on. */
 export async function answer(request: Request): Promise<Response | null> {
-  const known = (await answerContacts(request)) ?? (await answerTrips(request)) ?? (await answerEarnings(request)) ?? (await answerMessages(request)) ?? (await answerSafety(request)) ?? (await answerSupport(request)) ?? (await answerRewards(request)) ?? (await answerMyData(request));
+  const known = (await answerContacts(request)) ?? (await answerTrips(request)) ?? (await answerEarnings(request)) ?? (await answerMessages(request)) ?? (await answerSafety(request)) ?? (await answerSupport(request)) ?? (await answerRewards(request)) ?? (await answerMyData(request)) ?? (await answerPolicies(request));
   if (known) return known;
   if (!active) return null;
   const path = new URL(request.url).pathname;
