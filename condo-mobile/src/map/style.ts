@@ -40,6 +40,9 @@ const road = ({ id, classes, from, stops }: (typeof ROADS)[number], casing: bool
     paint: { 'line-color': casing ? c.roadEdge : c.road, 'line-width': width(stops, casing ? 1.5 : 0) },
   }) as Layer;
 
+/** Low data: only the ground. Nothing of it is downloaded, letters neither, so no layer over it may write any. */
+export const emptyStyle: StyleSpecification = { version: 8, sources: {}, layers: [{ id: 'land', type: 'background', paint: { 'background-color': c.land } }] };
+
 /** Names in the person's language, as far as the map has them. */
 export function mapStyle(language: Language): StyleSpecification {
   const name = language === 'am' ? ['coalesce', ['get', 'name:am'], ['get', 'name']] : ['coalesce', ['get', 'name:en'], ['get', 'name:latin'], ['get', 'name']];

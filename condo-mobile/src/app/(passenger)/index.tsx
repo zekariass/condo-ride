@@ -12,6 +12,7 @@ import { useRoutes } from '@/api/rides';
 import { Loading, Notice } from '@/components/driver/parts';
 import { CityMap, type CityMapRef, type MapCar, type MapStop } from '@/components/map/city-map';
 import { MapSheet, type MapSheetRef } from '@/components/map/map-sheet';
+import { MapSource } from '@/components/map/map-source';
 import { MapButton, PeakPill, PlaceBox, RideCardSpace, SectionHead } from '@/components/riding/home-parts';
 import { BookingCard, DepartureRow } from '@/components/riding/parts';
 import { PlacePicker } from '@/components/riding/place-picker';
@@ -27,6 +28,7 @@ import { departuresAhead, isNear, nearestFirst, peakPill, routeToOpen } from '@/
 import { toParam } from '@/riding/params';
 import { newSearch, type PlaceRef } from '@/riding/search';
 import { useSession } from '@/session/session';
+import { lowData } from '@/storage/low-data';
 import { rideSearchStore, type SavedPlaces } from '@/storage/ride-search';
 import { colors, radius, spacing, touchTarget } from '@/theme/tokens';
 import { useFresh, useInFront, useNow } from '@/trips/hooks';
@@ -124,8 +126,9 @@ export default function Home() {
   useEffect(() => {
     if (!ready || settled.current) return;
     settled.current = true;
-    map.current?.show(viewAround(here ?? nearby[0]?.pickup.location ?? ADDIS, cars));
-  }, [ready, here, nearby, cars]);
+    // Without streets, a map without a stop in it would be empty.
+    map.current?.show(viewAround(here ?? nearby[0]?.pickup.location ?? (lowData.on() ? stops[0] : undefined) ?? ADDIS, cars));
+  }, [ready, here, nearby, cars, stops]);
 
   const greeting = { morning: m.home.greetingMorning, afternoon: m.home.greetingAfternoon, evening: m.home.greetingEvening }[greetingPeriod(now)];
   const name = session.status === 'signedIn' ? (session.user.firstName ?? '') : '';
@@ -202,11 +205,7 @@ export default function Home() {
             top={top}
             above={
               <View style={styles.above} pointerEvents="box-none">
-                <Pressable accessibilityRole="button" accessibilityLabel={m.home.mapSource} accessibilityHint={m.home.mapSourceHint} hitSlop={12} onPress={() => map.current?.about()}>
-                  <AppText variant="micro" color={colors.gray} style={styles.source}>
-                    {m.home.mapSource}
-                  </AppText>
-                </Pressable>
+                <MapSource map={map} textStyle={styles.source} />
                 <MapButton icon="locate" label={m.home.locate} tone={colors.teal} onPress={() => void showMe()} />
               </View>
             }>

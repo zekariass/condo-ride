@@ -1,4 +1,4 @@
-import { ADDIS, bearing, between, boxAround, cameraFor, distanceM, inTown, onRoad, viewAround } from '../geo';
+import { ADDIS, bearing, between, boxAround, cameraFor, distanceM, inTown, namedStops, onRoad, viewAround } from '../geo';
 
 const at = (lat: number, lng: number) => ({ lat, lng });
 /** East for 5.5 km, then north. */
@@ -89,4 +89,16 @@ it('puts a box into the part of the map that nothing covers', () => {
   // Covered altogether, or one single place: still a view.
   expect(cameraFor([38.75, 9, 38.85, 9.01], size, { ...free, bottom: 900 }).zoom).toBe(8);
   expect(cameraFor([38.8, 9, 38.8, 9], size, free).zoom).toBe(18);
+});
+
+it('names the stops nearest to the middle, and none over another', () => {
+  const stop = (name: string, lat: number, lng: number) => ({ name, lat, lng });
+  const view: [number, number, number, number] = [38.79, 8.99, 38.81, 9.01];
+  const middle = stop('middle', 9, 38.8);
+  const beside = stop('beside', 9.001, 38.802);
+  const above = stop('above', 9.006, 38.801);
+  const far = stop('far', 9.0, 38.83);
+  expect(namedStops([far, above, beside, stop('', 9.0001, 38.8), middle], view)).toEqual([middle, above, far]);
+  expect(namedStops([], view)).toEqual([]);
+  expect(namedStops(Array.from({ length: 40 }, (_, i) => stop(`${i}`, 9 + i / 100, 38.8)), view)).toHaveLength(12);
 });

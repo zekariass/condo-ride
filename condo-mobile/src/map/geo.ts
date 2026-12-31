@@ -18,6 +18,11 @@ const IN_TOWN_M = 60_000;
 const NARROW = { lat: 0.004, lng: 0.008 };
 const WIDE = { lat: 0.006, lng: 0.014 };
 
+/** A name of a stop, as a part of the width and the height of what is seen. */
+const NAME_WIDE = 0.34;
+const NAME_HIGH = 0.16;
+const MOST_NAMES = 12;
+
 const metres = (a: Spot, b: Spot): [east: number, north: number] => [
   (b.lng - a.lng) * METRES_PER_DEGREE * Math.cos((a.lat * Math.PI) / 180),
   (b.lat - a.lat) * METRES_PER_DEGREE,
@@ -115,3 +120,14 @@ export function cameraFor(box: Box, size: { width: number; height: number }, cov
 
 export const lengthM = (line: Line): number => line.slice(1).reduce((sum, point, i) => sum + distanceM(spotOf(line[i]), spotOf(point)), 0);
 export const spotsOf = (line: Line): Spot[] => line.map(spotOf);
+
+/** Names on a map without streets: the stops nearest to its middle, and none so close to another that they would cover each other. */
+export function namedStops<T extends Spot & { name: string }>(stops: T[], [west, south, east, north]: Box): T[] {
+  const middle = { lat: (south + north) / 2, lng: (west + east) / 2 };
+  const [wide, high] = [(east - west) * NAME_WIDE, (north - south) * NAME_HIGH];
+  return stops
+    .filter((stop) => stop.name)
+    .sort((a, b) => distanceM(a, middle) - distanceM(b, middle))
+    .reduce<T[]>((named, stop) => (named.some((other) => Math.abs(other.lng - stop.lng) < wide && Math.abs(other.lat - stop.lat) < high) ? named : [...named, stop]), [])
+    .slice(0, MOST_NAMES);
+}

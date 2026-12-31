@@ -8,8 +8,9 @@ import { Camera, GeoJSONSource, Layer, Map, Marker, type CameraRef, type MapRef,
 
 import { AppText } from '@/components/ui';
 import { useI18n } from '@/i18n/i18n';
-import { cameraFor, ZOOM, type Box, type Line, type Spot } from '@/map/geo';
-import { MAP_FONT, mapStyle } from '@/map/style';
+import { cameraFor, namedStops, ZOOM, type Box, type Line, type Spot } from '@/map/geo';
+import { emptyStyle, MAP_FONT, mapStyle } from '@/map/style';
+import { useLowData } from '@/storage/low-data';
 import { colors, mapColors, shadow, spacing } from '@/theme/tokens';
 
 export interface MapStop extends Spot {
@@ -97,7 +98,11 @@ export function CityMap({ ref, height, start, covered, stops, way, cars, me, wal
   const asked = useRef<MapView | null>(first);
   const check = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(check.current), []);
-  const style = useMemo(() => mapStyle(language), [language]);
+  const low = useLowData();
+  const style = useMemo(() => (low ? emptyStyle : mapStyle(language)), [low, language]);
+  /** What the map was last told to show: the names on a map without streets are chosen for it. */
+  const [seen, setSeen] = useState(start);
+  const named = useMemo(() => (low && !way ? namedStops(stops, seen) : []), [low, way, stops, seen]);
   const stopData = useMemo(() => points(stops), [stops]);
   const wayData = useMemo(() => path(way?.line), [way?.line]);
   const behindData = useMemo(() => path(way?.behind), [way?.behind]);
@@ -123,6 +128,7 @@ export function CityMap({ ref, height, start, covered, stops, way, cars, me, wal
   useImperativeHandle(ref, () => ({
     show: (box) => {
       asked.current = cameraFor(box, { width, height }, covered);
+      setSeen(box);
       if (drawn.current) go(asked.current, 700);
     },
     about: () => void map.current?.showAttribution(),
@@ -168,13 +174,15 @@ export function CityMap({ ref, height, start, covered, stops, way, cars, me, wal
         <GeoJSONSource key="stops" id="stops" data={stopData}>
           <Layer id="stop" type="circle" paint={{ 'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 5, 13, 9], 'circle-color': colors.teal }} />
           <Layer id="stop-centre" type="circle" paint={{ 'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 2, 13, 3.5], 'circle-color': colors.white }} />
-          <Layer
-            id="stop-name"
-            type="symbol"
-            minzoom={12.5}
-            layout={{ 'text-field': ['get', 'name'], 'text-font': MAP_FONT, 'text-size': 11, 'text-anchor': 'top', 'text-offset': [0, 1], 'text-optional': true }}
-            paint={{ 'text-color': colors.tealDark, 'text-halo-color': mapColors.land, 'text-halo-width': 1.5 }}
-          />
+          {low ? null : (
+            <Layer
+              id="stop-name"
+              type="symbol"
+              minzoom={12.5}
+              layout={{ 'text-field': ['get', 'name'], 'text-font': MAP_FONT, 'text-size': 11, 'text-anchor': 'top', 'text-offset': [0, 1], 'text-optional': true }}
+              paint={{ 'text-color': colors.tealDark, 'text-halo-color': mapColors.land, 'text-halo-width': 1.5 }}
+            />
+          )}
         </GeoJSONSource>
       )}
       {walk === undefined ? null : (
@@ -188,6 +196,13 @@ export function CityMap({ ref, height, start, covered, stops, way, cars, me, wal
         <Layer id="me-ring" type="circle" paint={{ 'circle-radius': 11, 'circle-color': colors.white }} />
         <Layer id="me-dot" type="circle" paint={{ 'circle-radius': 8, 'circle-color': meColor }} />
       </GeoJSONSource>
+      {named.map((stop) => (
+        <Marker key={`${stop.id} name`} id={`${stop.id} name`} lngLat={[stop.lng, stop.lat]} anchor="top" offset={[0, 10]}>
+          <AppText variant="smallStrong" color={colors.tealDark} numberOfLines={1} style={styles.stopName}>
+            {stop.name}
+          </AppText>
+        </Marker>
+      ))}
       {way ? <Ends middle={middle} way={way} /> : null}
       {cars.map((car) => (
         <Marker key={car.id} id={car.id} lngLat={[car.lng, car.lat]} onPress={() => onCar?.(car.id)}>
@@ -286,6 +301,7 @@ const styles = StyleSheet.create({
   // Seats and minutes in one line, which is long in Amharic.
   tag: { maxWidth: 250 },
   detail: { fontSize: 10, lineHeight: 13, fontWeight: '400' },
+  stopName: { maxWidth: 120, fontSize: 11, lineHeight: 15 },
   touch: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   around: { position: 'absolute', width: 52, height: 52, borderRadius: 26, backgroundColor: colors.teal, opacity: 0.18 },
   ownAround: { borderRadius: 22, backgroundColor: mapColors.ownAround },

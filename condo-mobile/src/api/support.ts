@@ -2,6 +2,7 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { useSession } from '@/session/session';
+import { pause } from '@/storage/low-data';
 
 import { api, unwrap } from './client';
 import { queryClient } from './queries';
@@ -42,7 +43,7 @@ export function useSupportCases() {
 }
 
 export function useConversation(id: string, watching: boolean) {
-  return useQuery({ queryKey: supportKeys.conversation(id), queryFn: () => supportApi.conversation(id), staleTime: STALE, refetchInterval: watching ? EVERY_MS : false });
+  return useQuery({ queryKey: supportKeys.conversation(id), queryFn: () => supportApi.conversation(id), staleTime: STALE, refetchInterval: watching ? pause(EVERY_MS) : false });
 }
 
 /** After writing: the answer already has everything. */
