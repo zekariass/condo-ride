@@ -31,6 +31,7 @@ import { isoDateInAddis } from '@/lib/format';
 import { ACTIVE_STATUSES } from '@/riding/book';
 
 import { ROAD, roadDeparture, roadLive, startRoad } from './follow-answers';
+import { SAMPLE_PHOTO } from './sample-photos';
 import { ROUTES } from './trips-answers';
 
 const SCENARIOS = [
@@ -177,7 +178,7 @@ const CARS = [
 const second = (ride: Ride) => ride.id.length % 2 === 0;
 const vehicleOf = (ride: Ride) => (ride.van ? { categoryCode: 'MINIBUS', make: 'Toyota', model: 'HiAce', colourEn: 'Blue and white', colourAm: 'ሰማያዊ እና ነጭ' } : CARS[Number(second(ride))]);
 const driverOf = (ride: Ride) =>
-  ride.van ? { firstName: 'Mulugeta', verified: true, rating: 4.8 } : second(ride) ? { firstName: 'Meron', verified: true, rating: 4.9 } : { firstName: 'Abebe', verified: true };
+  ride.van ? { firstName: 'Mulugeta', photoId: SAMPLE_PHOTO.mulugeta, verified: true, rating: 4.8 } : second(ride) ? { firstName: 'Meron', verified: true, rating: 4.9 } : { firstName: 'Abebe', photoId: SAMPLE_PHOTO.abebe, verified: true };
 const seatsOf = (ride: Ride) => (ride.van ? 12 : 4);
 const routeOf = ({ id: routeId, code, nameEn, nameAm, directionType }: Route) => ({ id: routeId, code, nameEn, nameAm, directionType });
 
@@ -278,7 +279,7 @@ function bookingFor(ride: Ride, from: string, to: string, seats: number, extra: 
       route: routeOf(ride.route),
       departureAt: iso(ride.departureAt),
       vehicle: { ...vehicleOf(ride), plate: extra.status && UNCONFIRMED.includes(extra.status) ? undefined : PLATE },
-      driver: { firstName: ride.van ? 'Mulugeta' : 'Abebe' },
+      driver: ride.van ? { firstName: 'Mulugeta', photoId: SAMPLE_PHOTO.mulugeta } : { firstName: 'Abebe', photoId: SAMPLE_PHOTO.abebe },
     },
     pickup: { ...place(from), at: iso(end(ride, from)!.at - early), instructionsEn: 'Beside the pharmacy, across from the gate', instructionsAm: 'ከፋርማሲው አጠገብ፣ ከበሩ ፊት ለፊት' },
     dropoff: place(to),

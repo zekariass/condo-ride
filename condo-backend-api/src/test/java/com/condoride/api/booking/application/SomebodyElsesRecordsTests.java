@@ -49,9 +49,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @IntegrationTest
 class SomebodyElsesRecordsTests {
 
-	/** Rides and routes are what everybody searches; a device id only names a phone of the person who asks. */
+	/** Rides, routes and drivers' photos are what everybody searches; a device id only names a phone of the person who asks. */
 	private static final Set<String> FOR_EVERYBODY = Set.of("/v1/rides/{rideId}", "/v1/rides/{rideId}/stops",
-			"/v1/routes/{id}/locations", "/v1/routes/{id}/peak", "/v1/routes/{id}/timeline", "/v1/me/devices/{deviceId}");
+			"/v1/routes/{id}/locations", "/v1/routes/{id}/peak", "/v1/routes/{id}/timeline", "/v1/driver-photos/{photoId}",
+			"/v1/me/devices/{deviceId}");
 
 	private static final List<String> BOTH = List.of("PASSENGER", "DRIVER");
 

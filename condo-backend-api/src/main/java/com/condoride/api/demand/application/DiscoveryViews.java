@@ -106,7 +106,9 @@ public final class DiscoveryViews {
 
 	/** @param rating average stars with one decimal; absent with fewer than 5 ratings */
 	@Schema(name = "RideResultDriver")
-	public record ResultDriver(String firstName, boolean verified,
+	public record ResultDriver(String firstName,
+			@Schema(types = { "string", "null" }, format = "uuid", description = "Of GET /v1/driver-photos/{photoId}; absent without a photo") UUID photoId,
+			boolean verified,
 			@Schema(types = { "number", "null" }) Double rating) {
 	}
 

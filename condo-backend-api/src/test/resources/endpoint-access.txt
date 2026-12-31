@@ -165,6 +165,7 @@ DELETE /v1/bookings/{id}/share-links: PASSENGER
 GET /v1/bookings/{id}/share-links: PASSENGER
 POST /v1/bookings/{id}/share-links: PASSENGER
 GET /v1/communities: signed in
+GET /v1/driver-photos/{photoId}: signed in
 POST /v1/driver/application: signed in
 POST /v1/driver/application/submit: signed in
 GET /v1/driver/availability: DRIVER

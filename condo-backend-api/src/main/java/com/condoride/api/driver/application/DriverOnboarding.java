@@ -37,17 +37,20 @@ public class DriverOnboarding {
 
 	private final AccountDirectory accounts;
 
+	private final DriverPhotos photos;
+
 	private final TransactionTemplate tx;
 
 	DriverOnboarding(DriverProfileStore profiles, OperatorTypes operatorTypes, Checklists checklists,
 			DriverStatusChanges statusChanges, DriverCapabilities capabilities, AccountDirectory accounts,
-			TransactionTemplate tx) {
+			DriverPhotos photos, TransactionTemplate tx) {
 		this.profiles = profiles;
 		this.operatorTypes = operatorTypes;
 		this.checklists = checklists;
 		this.statusChanges = statusChanges;
 		this.capabilities = capabilities;
 		this.accounts = accounts;
+		this.photos = photos;
 		this.tx = tx;
 	}
 
@@ -115,7 +118,8 @@ public class DriverOnboarding {
 		List<String> missing = checklist.missing();
 		boolean canSubmit = profile.status().canMoveTo(DriverStatus.SUBMITTED) && missing.isEmpty()
 				&& operatorTypes.isEnabled(profile.operatorType());
-		return new DriverProfileView(profile.status(), profile.operatorType(), profile.firstName(), profile.lastName(),
+		return new DriverProfileView(profile.status(), profile.operatorType(),
+				photos.shown(List.of(profile.userId())).get(profile.userId()), profile.firstName(), profile.lastName(),
 				profile.licenceGrade(), profile.reviewNote(), profile.suspensionReason(), profile.submittedAt(),
 				profile.approvedAt(), canSubmit, missing,
 				checklist.ownSlots()

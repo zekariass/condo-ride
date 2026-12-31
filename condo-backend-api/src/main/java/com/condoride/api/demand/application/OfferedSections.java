@@ -106,7 +106,7 @@ class OfferedSections {
 			Route route = versions.get(section.ride().routeVersionId()).route();
 			prices.get(i)
 				.ifPresentOrElse(price -> offered.add(new Offered(section, route, standing.eligibility().vehicle(),
-						standing.driverFirstName(), price, paymentMethods(section.ride(), withoutCash), null)),
+						standing.driverFirstName(), standing.driverPhotoId(), price, paymentMethods(section.ride(), withoutCash), null)),
 						() -> log.warn("Ride {} on route {} left out: no {} fare from stop {} to stop {}",
 								section.ride().id(), route.code(), section.ride().vehicleCategoryCode(),
 								section.pickup().seq(), section.dropoff().seq()));
@@ -211,11 +211,11 @@ class OfferedSections {
 	 * @param paymentMethods at least one
 	 * @param joining only for a ride on its way; the times of {@code section} are planned ones, also then
 	 */
-	record Offered(Section section, Route route, VehicleView vehicle, String driverFirstName, Price price,
+	record Offered(Section section, Route route, VehicleView vehicle, String driverFirstName, UUID driverPhotoId, Price price,
 			List<PaymentMethod> paymentMethods, Joining joining) {
 
 		Offered joinedAs(Joining joining) {
-			return new Offered(section, route, vehicle, driverFirstName, price, paymentMethods, joining);
+			return new Offered(section, route, vehicle, driverFirstName, driverPhotoId, price, paymentMethods, joining);
 		}
 
 		boolean onTheWay() {

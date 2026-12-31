@@ -2,9 +2,11 @@
  * Small building blocks from the Figma screens: cards, pills, chips, avatars, seat indicators, plates and the
  * stop-to-stop route line. Each is used by at least one designed screen (P03–P13, D02–D07).
  */
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
+import { Image, type ImageSource } from 'expo-image';
 
+import { driverPhoto } from '@/api/driver-photos';
 import { avatarColors, colors, plateBlue, radius, shadow, spacing, touchTarget } from '@/theme/tokens';
 
 import { Icon, type IconName } from './icon';
@@ -82,7 +84,8 @@ export function Radio({ on }: { on: boolean }) {
 }
 
 /** Initials avatar (driver photos come later from verified profile pictures). */
-export function Avatar({ name, size = 40 }: { name: string; size?: number }) {
+/** The first letters of the name, and over them the photo of a driver who has one, as soon as it is there. */
+export function Avatar({ name, photoId, size = 40 }: { name: string; photoId?: string | null; size?: number }) {
   const initials = name
     .split(/\s+/)
     .filter(Boolean)
@@ -94,8 +97,22 @@ export function Avatar({ name, size = 40 }: { name: string; size?: number }) {
       <AppText variant="captionStrong" color={colors.onTeal} style={{ fontSize: size * 0.36, lineHeight: size * 0.46 }}>
         {initials}
       </AppText>
+      {photoId ? <DriverPhoto key={photoId} photoId={photoId} /> : null}
     </View>
   );
+}
+
+/** Draws nothing until it is loaded, or when it cannot be. */
+function DriverPhoto({ photoId }: { photoId: string }) {
+  const [source, setSource] = useState<ImageSource | null>(null);
+  useEffect(() => {
+    let shown = true;
+    void driverPhoto(photoId).then((found) => shown && setSource(found));
+    return () => {
+      shown = false;
+    };
+  }, [photoId]);
+  return source ? <Image source={source} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" accessible={false} /> : null;
 }
 
 /** Seats as blocks, the free ones in teal; `label` says it in words, "2 of 4 left". A minibus has too many to draw. */
@@ -245,7 +262,7 @@ const styles = StyleSheet.create({
   radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: colors.handle, alignItems: 'center', justifyContent: 'center' },
   radioOn: { borderColor: colors.teal },
   radioDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: colors.teal },
-  avatar: { alignItems: 'center', justifyContent: 'center' },
+  avatar: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   seatInfo: { alignItems: 'flex-end', gap: spacing.xs + 1 },
   seats: { flexDirection: 'row', gap: 3 },
   seat: { width: 10, height: 13, borderRadius: 3, backgroundColor: colors.line },

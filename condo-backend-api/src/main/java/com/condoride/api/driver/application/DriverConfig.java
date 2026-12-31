@@ -6,6 +6,7 @@ import com.condoride.api.platform.time.TimeConfig;
 import org.quartz.CronScheduleBuilder;
 import org.quartz.JobBuilder;
 import org.quartz.JobDetail;
+import org.quartz.SimpleScheduleBuilder;
 import org.quartz.Trigger;
 import org.quartz.TriggerBuilder;
 
@@ -29,6 +30,20 @@ class DriverConfig {
 			.withSchedule(CronScheduleBuilder.dailyAtHourAndMinute(0, 10)
 				.inTimeZone(TimeZone.getTimeZone(TimeConfig.ADDIS_ABABA))
 				.withMisfireHandlingInstructionFireAndProceed())
+			.build();
+	}
+
+	@Bean
+	JobDetail driverPhotoJob() {
+		return JobBuilder.newJob(DriverPhotoJob.class).withIdentity("driver-photos", "driver").storeDurably().build();
+	}
+
+	@Bean
+	Trigger driverPhotoTrigger(JobDetail driverPhotoJob) {
+		return TriggerBuilder.newTrigger()
+			.forJob(driverPhotoJob)
+			.withIdentity("driver-photos", "driver")
+			.withSchedule(SimpleScheduleBuilder.repeatHourlyForever().withMisfireHandlingInstructionNextWithRemainingCount())
 			.build();
 	}
 

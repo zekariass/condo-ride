@@ -130,7 +130,7 @@ export function BookingCard({ booking, now, days, next }: { booking: Booking; no
         />
         <Divider />
         <View style={styles.foot}>
-          {more ? <Icon name={waiting ? 'hourglass' : booking.canRate ? 'star' : 'repeat'} size={18} color={booking.canRate ? colors.teal : colors.gray} /> : <Avatar name={driver.firstName} size={32} />}
+          {more ? <Icon name={waiting ? 'hourglass' : booking.canRate ? 'star' : 'repeat'} size={18} color={booking.canRate ? colors.teal : colors.gray} /> : <Avatar name={driver.firstName} photoId={driver.photoId} size={32} />}
           <AppText variant={booking.canRate && more ? 'smallStrong' : 'small'} color={booking.canRate && more ? colors.teal : colors.gray} style={styles.flex}>
             {more ?? [driver.firstName, carText(vehicle, language), booking.seats > 1 ? seatsText(booking.seats, m) : null].filter(Boolean).join(' · ')}
           </AppText>

@@ -2491,6 +2491,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/driver-photos/{photoId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A driver's photo as passengers see it: a small square JPEG */
+        get: operations["getDriverPhoto"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/driver/application": {
         parameters: {
             query?: never;
@@ -4075,6 +4092,11 @@ export interface components {
         };
         BookingDriver: {
             firstName: string;
+            /**
+             * Format: uuid
+             * @description Of GET /v1/driver-photos/{photoId}; absent without a photo
+             */
+            photoId?: string | null;
         };
         BookingEnRoute: {
             /** Format: date-time */
@@ -4791,6 +4813,11 @@ export interface components {
             /** @description firstName, lastName, licenceGrade, vehicle or a document type */
             missing: string[];
             operatorType: string;
+            /**
+             * Format: uuid
+             * @description Of GET /v1/driver-photos/{photoId}; absent without a photo
+             */
+            photoId?: string | null;
             reviewNote?: string | null;
             /** @enum {string} */
             status: "APPLICANT" | "SUBMITTED" | "UNDER_REVIEW" | "CHANGES_REQUESTED" | "APPROVED" | "REJECTED" | "SUSPENDED" | "DEACTIVATED";
@@ -6736,6 +6763,11 @@ export interface components {
         };
         RideResultDriver: {
             firstName: string;
+            /**
+             * Format: uuid
+             * @description Of GET /v1/driver-photos/{photoId}; absent without a photo
+             */
+            photoId?: string | null;
             /** Format: double */
             rating?: number | null;
             verified: boolean;
@@ -11628,6 +11660,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Community"][];
+                };
+            };
+        };
+    };
+    getDriverPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                photoId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The picture */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
                 };
             };
         };

@@ -3,6 +3,7 @@ import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 
 import type { DriverRide, Route } from '@/api/ride-types';
+import { useDriverProfile } from '@/api/driver';
 import { useEarnings, useWallet } from '@/api/earnings';
 import { useNewestMessages } from '@/api/messages';
 import { queryClient } from '@/api/queries';
@@ -159,6 +160,7 @@ function Head({ name }: { name: string }) {
   };
   const newest = useNewestMessages();
   useFresh(newest.refetch);
+  const profile = useDriverProfile();
   const unread = Boolean(newest.data?.unread);
   return (
     <View style={styles.head} pointerEvents="box-none">
@@ -174,7 +176,7 @@ function Head({ name }: { name: string }) {
       <View style={styles.space} pointerEvents="none" />
       <MapButton icon="bell" label={unread ? m.home.messagesNew : m.home.messages} dot={unread} onPress={() => router.push('/messages')} />
       <Pressable accessibilityRole="button" accessibilityLabel={m.tabs.account} onPress={() => router.navigate('/profile')} style={styles.me}>
-        <Avatar name={name || '·'} size={40} />
+        <Avatar name={name || '·'} photoId={profile.data?.photoId} size={40} />
       </Pressable>
     </View>
   );

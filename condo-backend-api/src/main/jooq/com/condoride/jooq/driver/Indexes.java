@@ -4,6 +4,7 @@
 package com.condoride.jooq.driver;
 
 
+import com.condoride.jooq.driver.tables.DriverPhotos;
 import com.condoride.jooq.driver.tables.DriverProfiles;
 import com.condoride.jooq.driver.tables.DriverStatusHistory;
 import com.condoride.jooq.driver.tables.VerificationDocuments;
@@ -24,6 +25,7 @@ public class Indexes {
     // INDEX definitions
     // -------------------------------------------------------------------------
 
+    public static final Index DRIVER_PHOTOS_DOCUMENT_IDX = Internal.createIndex(DSL.name("driver_photos_document_idx"), DriverPhotos.DRIVER_PHOTOS, new OrderField[] { DriverPhotos.DRIVER_PHOTOS.DOCUMENT_ID }, false);
     public static final Index DRIVER_PROFILES_QUEUE_IDX = Internal.createIndex(DSL.name("driver_profiles_queue_idx"), DriverProfiles.DRIVER_PROFILES, new OrderField[] { DriverProfiles.DRIVER_PROFILES.VERIFICATION_STATUS, DriverProfiles.DRIVER_PROFILES.SUBMITTED_AT, DriverProfiles.DRIVER_PROFILES.USER_ID }, false);
     public static final Index DRIVER_STATUS_HISTORY_DRIVER_IDX = Internal.createIndex(DSL.name("driver_status_history_driver_idx"), DriverStatusHistory.DRIVER_STATUS_HISTORY, new OrderField[] { DriverStatusHistory.DRIVER_STATUS_HISTORY.DRIVER_ID, DriverStatusHistory.DRIVER_STATUS_HISTORY.AT }, false);
     public static final Index VERIFICATION_DOCUMENTS_EXPIRY_IDX = Internal.createIndex(DSL.name("verification_documents_expiry_idx"), VerificationDocuments.VERIFICATION_DOCUMENTS, new OrderField[] { VerificationDocuments.VERIFICATION_DOCUMENTS.EXPIRES_ON }, false);

@@ -5,10 +5,12 @@ package com.condoride.jooq.driver;
 
 
 import com.condoride.jooq.driver.tables.DocumentReminders;
+import com.condoride.jooq.driver.tables.DriverPhotos;
 import com.condoride.jooq.driver.tables.DriverProfiles;
 import com.condoride.jooq.driver.tables.DriverStatusHistory;
 import com.condoride.jooq.driver.tables.VerificationDocuments;
 import com.condoride.jooq.driver.tables.records.DocumentRemindersRecord;
+import com.condoride.jooq.driver.tables.records.DriverPhotosRecord;
 import com.condoride.jooq.driver.tables.records.DriverProfilesRecord;
 import com.condoride.jooq.driver.tables.records.DriverStatusHistoryRecord;
 import com.condoride.jooq.driver.tables.records.VerificationDocumentsRecord;
@@ -37,6 +39,8 @@ public class Keys {
     // -------------------------------------------------------------------------
 
     public static final UniqueKey<DocumentRemindersRecord> DOCUMENT_REMINDERS_PKEY = Internal.createUniqueKey(DocumentReminders.DOCUMENT_REMINDERS, DSL.name("document_reminders_pkey"), new TableField[] { DocumentReminders.DOCUMENT_REMINDERS.DOCUMENT_ID, DocumentReminders.DOCUMENT_REMINDERS.DAYS_BEFORE }, true);
+    public static final UniqueKey<DriverPhotosRecord> DRIVER_PHOTOS_PHOTO_KEY = Internal.createUniqueKey(DriverPhotos.DRIVER_PHOTOS, DSL.name("driver_photos_photo_key"), new TableField[] { DriverPhotos.DRIVER_PHOTOS.PHOTO_ID }, true);
+    public static final UniqueKey<DriverPhotosRecord> DRIVER_PHOTOS_PKEY = Internal.createUniqueKey(DriverPhotos.DRIVER_PHOTOS, DSL.name("driver_photos_pkey"), new TableField[] { DriverPhotos.DRIVER_PHOTOS.DRIVER_ID }, true);
     public static final UniqueKey<DriverProfilesRecord> DRIVER_PROFILES_LICENCE_NUMBER_HASH_KEY = Internal.createUniqueKey(DriverProfiles.DRIVER_PROFILES, DSL.name("driver_profiles_licence_number_hash_key"), new TableField[] { DriverProfiles.DRIVER_PROFILES.LICENCE_NUMBER_HASH }, true);
     public static final UniqueKey<DriverProfilesRecord> DRIVER_PROFILES_NATIONAL_ID_HASH_KEY = Internal.createUniqueKey(DriverProfiles.DRIVER_PROFILES, DSL.name("driver_profiles_national_id_hash_key"), new TableField[] { DriverProfiles.DRIVER_PROFILES.NATIONAL_ID_HASH }, true);
     public static final UniqueKey<DriverProfilesRecord> DRIVER_PROFILES_PKEY = Internal.createUniqueKey(DriverProfiles.DRIVER_PROFILES, DSL.name("driver_profiles_pkey"), new TableField[] { DriverProfiles.DRIVER_PROFILES.USER_ID }, true);
@@ -49,6 +53,8 @@ public class Keys {
     // -------------------------------------------------------------------------
 
     public static final ForeignKey<DocumentRemindersRecord, VerificationDocumentsRecord> DOCUMENT_REMINDERS__DOCUMENT_REMINDERS_DOCUMENT_FKEY = Internal.createForeignKey(DocumentReminders.DOCUMENT_REMINDERS, DSL.name("document_reminders_document_fkey"), new TableField[] { DocumentReminders.DOCUMENT_REMINDERS.DOCUMENT_ID }, Keys.VERIFICATION_DOCUMENTS_PKEY, new TableField[] { VerificationDocuments.VERIFICATION_DOCUMENTS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<DriverPhotosRecord, VerificationDocumentsRecord> DRIVER_PHOTOS__DRIVER_PHOTOS_DOCUMENT_FKEY = Internal.createForeignKey(DriverPhotos.DRIVER_PHOTOS, DSL.name("driver_photos_document_fkey"), new TableField[] { DriverPhotos.DRIVER_PHOTOS.DOCUMENT_ID }, Keys.VERIFICATION_DOCUMENTS_PKEY, new TableField[] { VerificationDocuments.VERIFICATION_DOCUMENTS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<DriverPhotosRecord, DriverProfilesRecord> DRIVER_PHOTOS__DRIVER_PHOTOS_DRIVER_FKEY = Internal.createForeignKey(DriverPhotos.DRIVER_PHOTOS, DSL.name("driver_photos_driver_fkey"), new TableField[] { DriverPhotos.DRIVER_PHOTOS.DRIVER_ID }, Keys.DRIVER_PROFILES_PKEY, new TableField[] { DriverProfiles.DRIVER_PROFILES.USER_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<DriverProfilesRecord, UsersRecord> DRIVER_PROFILES__DRIVER_PROFILES_USER_FKEY = Internal.createForeignKey(DriverProfiles.DRIVER_PROFILES, DSL.name("driver_profiles_user_fkey"), new TableField[] { DriverProfiles.DRIVER_PROFILES.USER_ID }, com.condoride.jooq.identity.Keys.USERS_PKEY, new TableField[] { Users.USERS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<DriverStatusHistoryRecord, DriverProfilesRecord> DRIVER_STATUS_HISTORY__DRIVER_STATUS_HISTORY_DRIVER_FKEY = Internal.createForeignKey(DriverStatusHistory.DRIVER_STATUS_HISTORY, DSL.name("driver_status_history_driver_fkey"), new TableField[] { DriverStatusHistory.DRIVER_STATUS_HISTORY.DRIVER_ID }, Keys.DRIVER_PROFILES_PKEY, new TableField[] { DriverProfiles.DRIVER_PROFILES.USER_ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<VerificationDocumentsRecord, StaffUsersRecord> VERIFICATION_DOCUMENTS__VERIFICATION_DOCUMENTS_REVIEWED_BY_FKEY = Internal.createForeignKey(VerificationDocuments.VERIFICATION_DOCUMENTS, DSL.name("verification_documents_reviewed_by_fkey"), new TableField[] { VerificationDocuments.VERIFICATION_DOCUMENTS.REVIEWED_BY }, com.condoride.jooq.identity.Keys.STAFF_USERS_PKEY, new TableField[] { StaffUsers.STAFF_USERS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);

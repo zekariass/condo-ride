@@ -81,6 +81,15 @@ export function setAuthHandler(handler: AuthHandler | null): void {
   auth = handler;
 }
 
+/** For what does not go through `api`, such as pictures. Null when signed out or without a network. */
+export async function accessToken(): Promise<string | null> {
+  try {
+    return (await auth?.accessToken()) ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /** Sign-in endpoints authenticate by their body, never by a bearer token. */
 const AUTH_ENDPOINTS = '/v1/auth/';
 
