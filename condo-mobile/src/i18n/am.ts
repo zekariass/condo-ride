@@ -1688,6 +1688,13 @@ export const am: Messages = {
     other: 'ሌላ',
   },
   // DRAFT (M8b own data): needs native review like the rest of this file.
+  update: {
+    title: 'እባክዎ Condo Rideን\nያዘምኑ',
+    body: 'ይህ ስሪት በጣም አሮጌ ስለሆነ ከእንግዲህ አይሠራም። አዲሱ ነፃ ነው። መለያዎ እና ማስያዣዎችዎ እንዳሉ ይቆያሉ።',
+    now: 'አሁን ያዘምኑ',
+    danger: 'አደጋ ላይ ነዎት? {number} ይደውሉ',
+    failed: 'መደብሩ ሊከፈት አልቻለም። እዚያ Condo Ride ብለው ይፈልጉ።',
+  },
   newPolicies: {
     terms: 'አዲስ የአገልግሎት ውል',
     privacy: 'አዲስ የግላዊነት ፖሊሲ',

@@ -16,6 +16,7 @@ import org.springframework.validation.annotation.Validated;
 /**
  * {@code condoride.app.*}: values returned by {@code GET /v1/app-config}.
  *
+ * @param appStoreUrl and {@code playStoreUrl}: the app in the stores; empty while it is not there
  * @param termsChange what is new in {@code termsVersion}, told to people who agreed to an earlier one; {@code null} for
  * the first version. The same for {@code privacyChange}
  */
@@ -25,6 +26,8 @@ public record AppConfigProperties(
 		@NotBlank @Pattern(regexp = "\\d+\\.\\d+\\.\\d+") String minSupportedVersion,
 		@NotBlank @Pattern(regexp = "\\d+\\.\\d+\\.\\d+") String latestVersion,
 		@NotBlank @Pattern(regexp = "https?://.*[^/]") String websiteUrl,
+		@Pattern(regexp = "(https://.+)?") String appStoreUrl,
+		@Pattern(regexp = "(https://.+)?") String playStoreUrl,
 		@NotBlank String termsVersion,
 		@NotBlank String privacyVersion,
 		@Valid PolicyChange termsChange,

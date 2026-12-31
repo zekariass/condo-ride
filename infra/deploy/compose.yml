@@ -33,6 +33,8 @@ x-api: &api
     # The proxy and the console (networks below): only they may say whose address a request comes from.
     CONDO_TRUSTED_PROXIES: 172.30.83.10/32,172.30.83.11/32
     CONDO_WEBSITE_URL: https://${WEBSITE_HOST:?}${PUBLIC_PORT_SUFFIX:-}
+    CONDO_APP_STORE_URL: ${APP_STORE_URL:-}
+    CONDO_PLAY_STORE_URL: ${PLAY_STORE_URL:-}
     CONDO_ROUTING_PROVIDER: osrm
     CONDO_OSRM_URL: http://osrm:5000
     CONDO_S3_ENDPOINT: http://s3:8333

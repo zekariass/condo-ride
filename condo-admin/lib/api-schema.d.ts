@@ -4013,6 +4013,8 @@ export interface components {
             type: "COMMISSION" | "PAYMENT" | "FROM_PREPAID" | "FROM_EARNINGS" | "REWARD" | "REWARD_TAKEN_BACK" | "TO_PREPAID" | "CORRECTION" | "WRITE_OFF";
         };
         AppConfig: {
+            /** @description The app in the App Store; absent while it is not there */
+            appStoreUrl?: string | null;
             defaultLanguage: string;
             emergencyNumbers: components["schemas"]["EmergencyNumber"][];
             features: {
@@ -4021,6 +4023,7 @@ export interface components {
             languages: string[];
             latestVersion: string;
             minSupportedVersion: string;
+            playStoreUrl?: string | null;
             policies: components["schemas"]["Policies"];
             /** @description Without a slash at the end; its pages are /{language}/terms and /{language}/privacy */
             websiteUrl: string;

@@ -8,11 +8,13 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { queryClient } from '@/api/queries';
+import { UpdateApp } from '@/components/update-app';
 import { I18nProvider } from '@/i18n/i18n';
 import { PushKeeper } from '@/push/keeper';
 import { RunKeeper } from '@/running/hooks';
 import { driveIntent } from '@/session/drive-intent';
 import { SessionProvider, useSession } from '@/session/session';
+import { useNeedsApp, useTooOld } from '@/session/too-old';
 import { APP_FONTS } from '@/theme/fonts';
 
 SplashScreen.preventAutoHideAsync();
@@ -29,13 +31,29 @@ export default function RootLayout() {
         <QueryClientProvider client={queryClient}>
           <I18nProvider>
             <SessionProvider>
-              <RootNavigator />
+              <CurrentApp />
             </SessionProvider>
           </I18nProvider>
         </QueryClientProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
+}
+
+/** The app, unless this version is too old for the server and nobody is on a trip with it. */
+function CurrentApp() {
+  return useTooOld() ? <OldApp /> : <RootNavigator />;
+}
+
+function OldApp() {
+  const { session } = useSession();
+  const needed = useNeedsApp();
+  const ready = session.status !== 'restoring' && needed !== null;
+  useEffect(() => {
+    if (ready) SplashScreen.hideAsync();
+  }, [ready]);
+  if (!ready) return null;
+  return needed ? <RootNavigator /> : <UpdateApp />;
 }
 
 /**

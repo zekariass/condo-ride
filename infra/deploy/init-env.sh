@@ -32,7 +32,7 @@ FILES_HOST=files.$DOMAIN
 TLS=letsencrypt
 ACME_EMAIL=
 
-# --- On the website; empty: not shown ---
+# --- On the website, the store addresses also for updates of the app; empty: not shown ---
 APP_STORE_URL=
 PLAY_STORE_URL=
 CONTACT_EMAIL=
