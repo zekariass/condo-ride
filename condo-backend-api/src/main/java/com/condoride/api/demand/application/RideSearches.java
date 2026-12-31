@@ -78,6 +78,9 @@ import org.springframework.stereotype.Service;
 @Service
 public class RideSearches {
 
+	/** After every driver with a rating that shows. */
+	private static final Ratings.Shown UNRATED = new Ratings.Shown(0, 0);
+
 	/** The {@link com.condoride.api.admin.application.Rule} with the weights of {@link Ranking}. */
 	static final String RANKING = "ranking";
 
@@ -239,10 +242,12 @@ public class RideSearches {
 				.comparingInt((Ranked ranked) -> matches.get(ranked.rideId()).offered().section().seatsFree())
 				.reversed();
 			case TOP_RATED -> {
-				Map<UUID, Double> averages = ratings.averages(drivers(matches.values()));
+				Map<UUID, Ratings.Shown> shownRatings = ratings.shown(drivers(matches.values()));
 				yield Comparator
 					.comparingDouble(
-							(Ranked ranked) -> averages.getOrDefault(matches.get(ranked.rideId()).ride().driverId(), 0.0))
+							(Ranked ranked) -> shownRatings
+								.getOrDefault(matches.get(ranked.rideId()).ride().driverId(), UNRATED)
+								.average())
 					.reversed();
 			}
 		};
@@ -336,8 +341,8 @@ public class RideSearches {
 			.flatMap(match -> Stream.of(match.offered().section().pickup(), match.offered().section().dropoff()))
 			.map(RideSearch.Point::placeId)
 			.collect(Collectors.toSet()));
-		Map<UUID, Double> averages = ratings
-			.averages(shown.stream().map(match -> match.ride().driverId()).collect(Collectors.toSet()));
+		Map<UUID, Ratings.Shown> shownRatings = ratings
+			.shown(shown.stream().map(match -> match.ride().driverId()).collect(Collectors.toSet()));
 		ToIntFunction<String> waitMinutes = sections.waitMinutes();
 		return page.stream().map(ranked -> {
 			Match match = matches.get(ranked.rideId());
@@ -352,7 +357,7 @@ public class RideSearches {
 							stopPlaces.get(offered.section().dropoff().placeId()), match.destinationWalk(),
 							offered.dropoffAt()),
 					OfferedSections.vehicle(offered.vehicle()),
-					new ResultDriver(offered.driverFirstName(), offered.driverPhotoId(), true, averages.get(ride.driverId())),
+					ResultDriver.of(offered.driverFirstName(), offered.driverPhotoId(), true, shownRatings.get(ride.driverId())),
 					ride.seatsTotal(), offered.section().seatsFree(), offered.price().farePerSeat(), offered.price().total(),
 					offered.paymentMethods(), ride.departureCommitment(),
 					OfferedSections.conditional(ride, offered.onTheWay(), match.confirmed()),

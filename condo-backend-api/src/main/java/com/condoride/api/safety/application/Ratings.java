@@ -1,6 +1,7 @@
 package com.condoride.api.safety.application;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Collection;
 import java.util.List;
@@ -11,6 +12,7 @@ import com.condoride.api.booking.application.CompletedTrips;
 import com.condoride.api.booking.application.CompletedTrips.Trip;
 import com.condoride.api.booking.application.GivenRatings;
 import com.condoride.api.platform.id.Ids;
+import com.condoride.api.platform.time.TimeConfig;
 import com.condoride.api.platform.web.problem.ApiException;
 import com.condoride.api.platform.web.problem.ErrorCode;
 import com.condoride.api.safety.application.RatingTypes.NewRating;
@@ -21,8 +23,8 @@ import com.condoride.api.safety.infrastructure.RatingStore;
 import org.springframework.stereotype.Service;
 
 /**
- * Passengers rate their driver once per trip (product requirements §20). Everybody sees an average at most: who rated,
- * with which words, is for operations, and the driver is not told.
+ * Passengers rate their driver once per trip (product requirements §20). Everybody sees an average and how many ratings
+ * it comes from at most: who rated, with which words, is for operations, and the driver is not told.
  */
 @Service
 public class Ratings implements GivenRatings {
@@ -70,14 +72,23 @@ public class Ratings implements GivenRatings {
 		return ratings.stars(bookingIds);
 	}
 
-	/** By driver id, with one decimal; drivers with fewer than {@value #ENOUGH} ratings are left out. */
-	public Map<UUID, Double> averages(Collection<UUID> driverIds) {
-		return ratings.averages(driverIds, ENOUGH);
+	/**
+	 * What everybody may see, by driver id; drivers with fewer than {@value #ENOUGH} ratings are left out. A rating counts
+	 * from the next day on, in Addis Ababa: if the number went up right after a trip, the driver would know who rated, and
+	 * could work out the stars.
+	 */
+	public Map<UUID, Shown> shown(Collection<UUID> driverIds) {
+		Instant today = clock.instant().atZone(TimeConfig.ADDIS_ABABA).truncatedTo(ChronoUnit.DAYS).toInstant();
+		return ratings.shown(driverIds, ENOUGH, today);
 	}
 
 	/** All ratings of each driver, for comparing drivers only: they include those too few to show. By driver id. */
 	public Map<UUID, Tally> tallies(Collection<UUID> driverIds) {
 		return ratings.tallies(driverIds);
+	}
+
+	/** @param average stars with one decimal, of {@code count} ratings */
+	public record Shown(double average, int count) {
 	}
 
 	/** @param stars of all {@code count} ratings together */

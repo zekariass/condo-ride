@@ -1320,6 +1320,7 @@ export const en = {
     again: 'Book this commute again',
     prompt: 'Rate this ride',
     score: 'Rating {score} of 5',
+    scoreOf: 'Rating {score} of 5, from {count} ratings',
     early: '{minutes} min early',
     late: '{minutes} min late',
     onTime: 'on time',

@@ -40,7 +40,7 @@ export function RideDriverCard({ ride }: { ride: RideDetails }) {
             </AppText>
             {driver.verified ? <StatusPill icon="shield" label={m.riding.verified} /> : null}
           </View>
-          <Stars rating={driver.rating} />
+          <Stars rating={driver.rating} count={driver.ratingCount} />
         </View>
       </View>
       <Divider />

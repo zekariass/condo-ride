@@ -6937,6 +6937,11 @@ export interface components {
             photoId?: string | null;
             /** Format: double */
             rating?: number | null;
+            /**
+             * Format: int32
+             * @description How many ratings the average comes from; those of today count from tomorrow on
+             */
+            ratingCount?: number | null;
             verified: boolean;
         };
         RideResultRoute: {

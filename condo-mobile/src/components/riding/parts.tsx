@@ -141,19 +141,6 @@ export function BookingCard({ booking, now, days, next }: { booking: Booking; no
   );
 }
 
-/** The driver's average; absent until there are enough ratings. */
-export function Score({ rating }: { rating?: number | null }) {
-  const { m } = useI18n();
-  if (rating == null) return null;
-  const score = rating.toFixed(1);
-  return (
-    <View style={styles.score} accessible accessibilityLabel={interpolate(m.rate.score, { score })}>
-      <Icon name="starFull" size={13} color={colors.amberDark} />
-      <AppText variant="captionStrong">{score}</AppText>
-    </View>
-  );
-}
-
 /** Every stop of the ride as a line; the passenger's section stands out (Figma 17:2). */
 export function StopsLine({ stops, from, to }: { stops: PassengerRideStop[]; from: number; to: number }) {
   const i18n = useI18n();
@@ -223,7 +210,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   card: { gap: spacing.md },
   next: { gap: spacing.md, borderWidth: 1.5, borderColor: colors.teal },
-  score: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   pressed: { opacity: 0.8 },
   foot: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 36 },
   spread: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },

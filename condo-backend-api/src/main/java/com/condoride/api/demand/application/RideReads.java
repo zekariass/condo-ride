@@ -164,8 +164,8 @@ public class RideReads {
 				OfferedSections.stop(section.dropoff(), stopPlaces.get(section.dropoff().placeId()), null,
 						joinable ? joined.dropoffAt() : section.dropoff().at()),
 				OfferedSections.vehicle(vehicles.find(ride.vehicleId()).orElseThrow()),
-				new ResultDriver(standing.driverFirstName(), standing.driverPhotoId(), blocker != Blocker.DRIVER_NOT_APPROVED,
-						ratings.averages(List.of(ride.driverId())).get(ride.driverId())),
+				ResultDriver.of(standing.driverFirstName(), standing.driverPhotoId(), blocker != Blocker.DRIVER_NOT_APPROVED,
+						ratings.shown(List.of(ride.driverId())).get(ride.driverId())),
 				offer.seatsTotal(), section.seatsFree(), price.farePerSeat(), price.total(), paymentMethods,
 				ride.departureCommitment(),
 				OfferedSections.conditional(offer, underWay, bookings.confirmed(List.of(rideId)).get(rideId)),
@@ -245,15 +245,15 @@ public class RideReads {
 		Map<UUID, StopPlace> stopPlaces = places.findAll(valid.stream()
 			.flatMap(offered -> Stream.of(offered.section().pickup().placeId(), offered.section().dropoff().placeId()))
 			.collect(Collectors.toSet()));
-		Map<UUID, Double> averages = ratings
-			.averages(valid.stream().map(offered -> offered.section().ride().driverId()).collect(Collectors.toSet()));
+		Map<UUID, Ratings.Shown> shownRatings = ratings
+			.shown(valid.stream().map(offered -> offered.section().ride().driverId()).collect(Collectors.toSet()));
 		return valid.stream().map(offered -> {
 			Joinable joined = joinable.get(offered.rideId());
-			return departure(joined == null ? offered : offered.joinedAs(joined.joining()), stopPlaces, averages);
+			return departure(joined == null ? offered : offered.joinedAs(joined.joining()), stopPlaces, shownRatings);
 		}).toList();
 	}
 
-	private static Departure departure(Offered offered, Map<UUID, StopPlace> stopPlaces, Map<UUID, Double> averages) {
+	private static Departure departure(Offered offered, Map<UUID, StopPlace> stopPlaces, Map<UUID, Ratings.Shown> shownRatings) {
 		Section section = offered.section();
 		Offer ride = section.ride();
 		return new Departure(ride.id(), ride.departureAt(),
@@ -262,7 +262,7 @@ public class RideReads {
 				OfferedSections.stop(section.dropoff(), stopPlaces.get(section.dropoff().placeId()), null,
 						offered.dropoffAt()),
 				OfferedSections.vehicle(offered.vehicle()),
-				new ResultDriver(offered.driverFirstName(), offered.driverPhotoId(), true, averages.get(ride.driverId())), ride.seatsTotal(),
+				ResultDriver.of(offered.driverFirstName(), offered.driverPhotoId(), true, shownRatings.get(ride.driverId())), ride.seatsTotal(),
 				section.seatsFree(), offered.price().farePerSeat(), ride.departureCommitment(), offered.onTheWay(),
 				offered.onTheWay() ? offered.joining().enRoute() : null,
 				offered.onTheWay() ? offered.joining().near() : null);

@@ -85,6 +85,12 @@ export function carText(vehicle: { colourEn: string; colourAm?: string | null; m
   return `${colourOf(vehicle, language)} ${vehicle.make} ${vehicle.model}`;
 }
 
+/** Said for "4.8 (23)". */
+export function ratingText(rating: number, count: number | null | undefined, m: Messages): string {
+  const score = rating.toFixed(1);
+  return count ? interpolate(m.rate.scoreOf, { score, count }) : interpolate(m.rate.score, { score });
+}
+
 export function seatsFreeText(count: number, m: Messages): string {
   return count === 1 ? m.join.seatOpenOne : interpolate(m.join.seatsOpen, { count });
 }

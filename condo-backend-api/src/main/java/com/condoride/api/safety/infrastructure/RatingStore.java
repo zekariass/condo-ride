@@ -1,6 +1,7 @@
 package com.condoride.api.safety.infrastructure;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.Map;
 import java.util.UUID;
@@ -59,17 +60,18 @@ public class RatingStore {
 			.fetchMap(RATINGS.RATEE_USER_ID, row -> new Ratings.Tally(row.value2(), row.value3().intValueExact()));
 	}
 
-	/** By the rated person, rounded to one decimal, only from {@code atLeast} visible ratings on. */
-	public Map<UUID, Double> averages(Collection<UUID> rateeIds, int atLeast) {
+	/** By the rated person, of visible ratings given before then, only from {@code atLeast} of them on. */
+	public Map<UUID, Ratings.Shown> shown(Collection<UUID> rateeIds, int atLeast, Instant before) {
 		Field<BigDecimal> average = DSL.round(DSL.avg(RATINGS.STARS), 1);
-		return db.select(RATINGS.RATEE_USER_ID, average)
+		return db.select(RATINGS.RATEE_USER_ID, average, DSL.count())
 			.from(RATINGS)
 			.where(RATINGS.RATEE_USER_ID.in(rateeIds))
 			// Inlined, so that the planner can match the partial index ratings_ratee_idx.
 			.and(RATINGS.MODERATION_STATUS.eq(DSL.inline("VISIBLE")))
+			.and(RATINGS.CREATED_AT.lt(before))
 			.groupBy(RATINGS.RATEE_USER_ID)
 			.having(DSL.count().ge(atLeast))
-			.fetchMap(RATINGS.RATEE_USER_ID, row -> row.value2().doubleValue());
+			.fetchMap(RATINGS.RATEE_USER_ID, row -> new Ratings.Shown(row.value2().doubleValue(), row.value3()));
 	}
 
 }

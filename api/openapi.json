@@ -17012,6 +17012,11 @@
             "type" : [ "number", "null" ],
             "format" : "double"
           },
+          "ratingCount" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "How many ratings the average comes from; those of today count from tomorrow on"
+          },
           "verified" : {
             "type" : "boolean"
           }

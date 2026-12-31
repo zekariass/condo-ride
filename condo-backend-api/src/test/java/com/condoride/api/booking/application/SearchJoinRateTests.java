@@ -132,7 +132,7 @@ class SearchJoinRateTests {
 	}
 
 	@Test
-	void theAverageShowsFromFiveRatingsOn() throws Exception {
+	void theAverageAndTheNumberShowFromFiveRatingsOnTheNextDay() throws Exception {
 		Published ride = way.today(4);
 		int[] stars = { 5, 4, 4, 5, 4 };
 		Passenger viewer = api.passenger();
@@ -143,17 +143,39 @@ class SearchJoinRateTests {
 			completed(booking);
 			rate(passenger, booking, "{\"stars\":" + stars[i] + "}").andExpect(status().isCreated());
 		}
-		details(viewer, ride).andExpect(jsonPath("$.driver.rating").value(4.4));
+		// Today the driver could still tell who it was.
+		details(viewer, ride).andExpect(jsonPath("$.driver.rating").doesNotExist())
+			.andExpect(jsonPath("$.driver.ratingCount").doesNotExist());
+		aDayLater(ride);
+		details(viewer, ride).andExpect(jsonPath("$.driver.rating").value(4.4))
+			.andExpect(jsonPath("$.driver.ratingCount").value(5));
 		String page = body(search(viewer, ride, ",\"limit\":50"));
 		assertThat(JsonPath.<List<Double>>read(page, "$.items[?(@.rideId == '" + ride.id() + "')].driver.rating"))
 			.containsExactly(4.4);
+		assertThat(JsonPath.<List<Integer>>read(page, "$.items[?(@.rideId == '" + ride.id() + "')].driver.ratingCount"))
+			.containsExactly(5);
+		// One more changes neither the number nor the average before tomorrow.
+		Passenger cross = api.passenger();
+		UUID another = api.booked(cross, ride, 0, 2, 1);
+		completed(another);
+		rate(cross, another, "{\"stars\":1}").andExpect(status().isCreated());
+		details(viewer, ride).andExpect(jsonPath("$.driver.rating").value(4.4))
+			.andExpect(jsonPath("$.driver.ratingCount").value(5));
+		aDayLater(ride);
+		details(viewer, ride).andExpect(jsonPath("$.driver.rating").value(3.8))
+			.andExpect(jsonPath("$.driver.ratingCount").value(6));
 		// A hidden one does not count.
 		db.execute("UPDATE safety.ratings SET moderation_status = 'HIDDEN' WHERE id = "
-				+ "(SELECT id FROM safety.ratings WHERE ratee_user_id = ? LIMIT 1)", ride.driverId());
+				+ "ANY (SELECT id FROM safety.ratings WHERE ratee_user_id = ? LIMIT 2)", ride.driverId());
 		details(viewer, ride).andExpect(jsonPath("$.driver.rating").doesNotExist());
 	}
 
 	// ------------------------------------------------------------------------------------------------ helpers
+
+	private void aDayLater(Published ride) {
+		db.execute("UPDATE safety.ratings SET created_at = created_at - interval '1 day' WHERE ratee_user_id = ?",
+				ride.driverId());
+	}
 
 	/** As the driver's events leave it. */
 	private void completed(UUID booking) {

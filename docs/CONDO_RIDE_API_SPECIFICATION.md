@@ -174,7 +174,7 @@ Route alerts are managed through `/v1/me/saved-routes` (§2.1). When a matching 
 
 - Once per booking and final: only a `COMPLETED` booking, until 7 days after the drop-off. Otherwise `INVALID_STATE`, and `detail` says whether the trip is not completed, already rated or too long ago. Somebody else's booking is `NOT_FOUND`.
 - The booking shows it as `rating: {stars}`; `canRate` says whether to offer it (§3.5).
-- Passengers see the driver's average, from 5 ratings on (§3.2). The driver is never shown who rated, or a comment.
+- Passengers see the driver's average and how many ratings it comes from, from 5 ratings on (§3.2). A rating counts there from the next day on (Addis Ababa): if the number went up right after a trip, the driver would know who rated, and could work out the stars. The driver is never shown who rated, or a comment.
 
 ### 2.5 Driver
 
@@ -802,7 +802,7 @@ Request: `{ "criteria": {…}, "tab": "DEPARTING_SOON", "sort": "EARLIEST", "lim
 - **Only rides that can be booked now**: `PUBLISHED` or `READY_TO_DEPART` before the cutoff, or on their way and joinable; enough seats on every requested section, stops this ride serves, and driver, vehicle, documents and route still valid on the departure day. Drivers do not see their own rides. A ride whose section has no fare is left out.
 - **Tabs**: `NEW` published in the last 12 hours; `DEPARTING_SOON` departs within 30 minutes; `SCHEDULED` departs later than that; `ON_THE_WAY` started and joinable; `AVAILABLE_SEATS` every result. A ride on its way is never in `DEPARTING_SOON` or `SCHEDULED`. Without `tab`: every ride that fits. Each item lists its own `tabs`.
 - **`conditionalDeparture`** is present exactly for `CONDITIONAL` departures that have not started, with one or both of `minimumPassengers` and `minimumJourneyRevenue`. Show it before booking: passengers must never discover the condition later.
-- **`driver.rating`** is the average of the stars with one decimal, absent while the driver has fewer than 5 ratings.
+- **`driver.rating`** is the average of the stars with one decimal, and **`driver.ratingCount`** how many ratings it comes from. Both are absent while the driver has fewer than 5 ratings; those given today count from tomorrow on (§2.4).
 - **`reasons`**: `PICKUP_IN_WINDOW` or `ARRIVES_IN_WINDOW`, `WALK_<metres>M` (to the pickup), `CHEAPEST` (when fares differ), `FILLS_MINIMUM` (these seats complete the minimum of a conditional ride). Ignore unknown ones.
 - **No results**: `items` is empty and `emptyState` is `{ "code": "NO_MATCH", "actions": ["WIDEN_WINDOW", "INCREASE_WALK"] }`, with only the actions that can still help: in `ON_THE_WAY`, `WIDEN_WINDOW` only when the window starts later than now. `CREATE_ROUTE_ALERT` comes first when both ends are places (an alert cannot be made from a point).
 - **Paging**: send the same `criteria`, `tab` and `sort` with `cursor`; a cursor for another request, or of another user, is `VALIDATION_FAILED`. All pages follow the order of the first one and share its `searchId`, so nothing is repeated or skipped. Seats, fares and validity are read again, and a ride that can no longer be booked is dropped, so a page may end the list early. A ride that has started since then comes as `EN_ROUTE_RIDE` if it can be joined, except in `DEPARTING_SOON` and `SCHEDULED`. One search pages through at most 100 rides.

@@ -178,7 +178,7 @@ const CARS = [
 const second = (ride: Ride) => ride.id.length % 2 === 0;
 const vehicleOf = (ride: Ride) => (ride.van ? { categoryCode: 'MINIBUS', make: 'Toyota', model: 'HiAce', colourEn: 'Blue and white', colourAm: 'ሰማያዊ እና ነጭ' } : CARS[Number(second(ride))]);
 const driverOf = (ride: Ride) =>
-  ride.van ? { firstName: 'Mulugeta', photoId: SAMPLE_PHOTO.mulugeta, verified: true, rating: 4.8 } : second(ride) ? { firstName: 'Meron', verified: true, rating: 4.9 } : { firstName: 'Abebe', photoId: SAMPLE_PHOTO.abebe, verified: true };
+  ride.van ? { firstName: 'Mulugeta', photoId: SAMPLE_PHOTO.mulugeta, verified: true, rating: 4.8, ratingCount: 126 } : second(ride) ? { firstName: 'Meron', verified: true, rating: 4.9, ratingCount: 23 } : { firstName: 'Abebe', photoId: SAMPLE_PHOTO.abebe, verified: true };
 const seatsOf = (ride: Ride) => (ride.van ? 12 : 4);
 const routeOf = ({ id: routeId, code, nameEn, nameAm, directionType }: Route) => ({ id: routeId, code, nameEn, nameAm, directionType });
 

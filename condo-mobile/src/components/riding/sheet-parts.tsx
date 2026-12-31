@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText, Avatar, Icon, Plate, Radio, type IconName } from '@/components/ui';
 import { useI18n } from '@/i18n/i18n';
-import { carText } from '@/riding/texts';
+import { carText, ratingText } from '@/riding/texts';
 import { colors, radius, spacing } from '@/theme/tokens';
 
 /** What it is about on the left, one figure on the right. */
@@ -125,12 +125,19 @@ export function DriverRow({ driver, vehicle, detail, aside }: { driver: { firstN
   );
 }
 
-export function Stars({ rating }: { rating?: number | null }) {
+/** The driver's average and how many ratings it comes from, "4.8 (23)"; nothing until there are enough. */
+export function Stars({ rating, count, small }: { rating?: number | null; count?: number | null; small?: boolean }) {
+  const { m } = useI18n();
   if (rating == null) return null;
   return (
-    <View style={styles.name}>
+    <View style={styles.name} accessible accessibilityLabel={ratingText(rating, count, m)}>
       <Icon name="starFull" size={12} color={colors.amber} />
-      <AppText variant="captionStrong">{rating.toFixed(1)}</AppText>
+      <AppText variant={small ? 'smallStrong' : 'captionStrong'}>{rating.toFixed(1)}</AppText>
+      {count ? (
+        <AppText variant={small ? 'small' : 'caption'} color={colors.gray}>
+          {`(${count})`}
+        </AppText>
+      ) : null}
     </View>
   );
 }

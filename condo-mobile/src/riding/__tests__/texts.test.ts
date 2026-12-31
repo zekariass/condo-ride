@@ -2,7 +2,7 @@ import { ApiError, NETWORK_ERROR } from '@/api/client';
 import { am } from '@/i18n/am';
 import { en } from '@/i18n/en';
 
-import { bookingRefusal, bookingStatus, cancelledText, notBookableText } from '../texts';
+import { bookingRefusal, bookingStatus, cancelledText, notBookableText, ratingText } from '../texts';
 
 const refused = (code: string, status = 409) => new ApiError({ status, code });
 
@@ -69,4 +69,10 @@ it('never tells a passenger why a driver takes no bookings', () => {
 
 it('offers the stop when the driver can no longer come to the block', () => {
   expect(bookingRefusal(refused('BLOCK_PICKUP_NOT_AVAILABLE'), false, en)).toMatchObject({ help: 'stop', title: en.riding.noBlockTitle, body: en.riding.noBlockBody });
+});
+
+it('says a rating with the number of ratings, and without it for an older server', () => {
+  expect(ratingText(4.8, 23, en)).toBe('Rating 4.8 of 5, from 23 ratings');
+  expect(ratingText(5, undefined, en)).toBe('Rating 5.0 of 5');
+  expect(ratingText(4.8, 23, am)).toMatch(/4\.8.*23/);
 });
