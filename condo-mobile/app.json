@@ -69,11 +69,13 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Condo Ride shows where you are on the map. While you drive a trip, it shares your location with the riders booked on it.",
+          "locationWhenInUsePermission": "Condo Ride shows where you are on the map. While you drive a trip, it shares your location with the riders booked on it, also while you use another app.",
           "locationAlwaysAndWhenInUsePermission": false,
           "locationAlwaysPermission": false,
           "motionUsagePermission": false,
-          "locationFullAccuracyPermission": false
+          "locationFullAccuracyPermission": false,
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
         }
       ],
       [

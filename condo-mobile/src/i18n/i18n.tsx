@@ -34,6 +34,9 @@ export function defaultsFor(language: Language): DisplayPrefs {
     : { language, clock: 'international', calendar: 'gregorian' };
 }
 
+/** For what the phone shows outside the app's screens. */
+export const currentMessages = (): Messages => CATALOGUES[initialPrefs().language];
+
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [prefs, setPrefs] = useState<DisplayPrefs>(() => {
     const initial = initialPrefs();

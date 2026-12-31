@@ -907,6 +907,7 @@ ALTER TABLE booking.bookings ADD COLUMN walk_minutes smallint CHECK (walk_minute
 ALTER TABLE booking.bookings ADD COLUMN leave_reminded_at timestamptz;                                 -- decided: sent, or too late to be of use; a new walk_minutes clears it
 -- V25. Bookings made before it got walk_minutes = 10, like a first booking.
 CREATE INDEX ON booking.bookings (pickup_at, id) WHERE status = 'CONFIRMED';
+ALTER TABLE booking.bookings ADD COLUMN arrival_told_at timestamptz;                                   -- V38: "your driver is arriving" was sent, or is of no use any more
 
 -- P2: booking.waitlist_entries. Segment inventory is MVP and no longer deferred.
 ```

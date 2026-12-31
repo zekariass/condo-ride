@@ -43,6 +43,7 @@ function useRunQuery(rideId: string | null, everyMs: number) {
     enabled: rideId !== null,
     staleTime: 5_000,
     refetchInterval: () => pause(everyMs),
+    refetchOnWindowFocus: true,
   });
 }
 

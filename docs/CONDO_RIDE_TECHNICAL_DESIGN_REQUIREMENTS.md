@@ -541,6 +541,7 @@ Consumers are idempotent: `platform.processed_events(consumer, event_id)` has a 
 | Safety purge (`safety-purge`) | Daily | Share links 30 days after they expired; SMS rows of calls for help, with the contacts' numbers, after 90 days |
 | Chat purge (`chat-purge`) | Daily | §15.3. Conversations of passenger and driver whose last message is older than `condoride.contact.retention` (90 days) |
 | Leave-now reminders (`leave-reminders`) | 1 min | §16. Bookings that board within the next 3 hours |
+| Driver arriving (`arrival-notices`) | 30 s | §16. Bookings that board within the next 10 minutes or should have |
 | Reminders for tomorrow (`tomorrow-reminders`) | Daily, 19:00 Addis Ababa | §16. One job in `booking` for passengers, one in `ride` for drivers; one message each |
 | Payment status polling for `PENDING` intents | 1 min with backoff | Covers missed webhooks |
 | Provider settlement import and reconciliation | Daily (configurable) | |
@@ -623,7 +624,12 @@ Built in M7c (module `reward`). A programme has a kind: `CASH_REWARD` or `COMMIS
 ## 15. Real-time tracking
 
 - **Driver location** is sent while the driver is en route to a pickup or on an active ride. Interval: 15 s when moving on a ride, 30 s when stationary. Updates are batched over HTTPS (or WebSocket when connected) to keep data use low.
-- **Mobile:** foreground location during rides, plus an Android foreground service for background updates (`expo-location` with `expo-task-manager`; verify the SDK 58 APIs). The driver is clearly informed when location is shared.
+- **Mobile:** from "ready" until the ride ends, also behind another app (directions open the map app) and with the screen locked: `startLocationUpdatesAsync` of `expo-location` with a task of `expo-task-manager` (`src/running/background.ts`). Permission "while using the app" is enough, because sharing starts with the app open; the app never asks for "always".
+  - The driver sees it all the time: a line on the trip's screen, on Android a notification (foreground service), on iOS the blue location sign.
+  - Closing the app ends it, and so do signing out and the end of the ride, also when the server ended it: the next batch is refused, and the app reads the ride again. A task left behind by an app that was killed is ended at its next start.
+  - Points that the phone hands over together are dated by their distance in time from the newest one, not by the phone's clock.
+  - In the background the app sends positions and asks nothing regularly. Requests to join arrive there as a push (§16).
+  - Google Play wants the foreground service of the type "location" declared, with a short video. Some Android phones stop background apps to save battery; then the position grows stale and says so, as without a network.
 - **Latest position:** one row per running ride in `ride.ride_positions` (PostgreSQL, not Redis). En-route booking needs the position while the ride is locked, where Redis may not be called, and there is one source instead of two. The row has no foreign key and is not part of the ride row, so storing a position never waits for a booking. Batches of one ride take turns through an advisory lock.
   - It is deleted in the transaction that completes, cancels or closes the ride. That transaction takes the same advisory lock, and a batch reads the ride's status again under it, so a late batch cannot create the row again.
   - It is ignored `position-ttl` (2 h) after it was recorded, and stale after `en-route.max-location-age` (60 s).
@@ -683,13 +689,18 @@ One way for everything that is not an emergency: lost items, payments, trips, ac
 - **In-app always.** `send` stores the message in the caller's transaction (an outbox listener, so after the change has committed). Text is rendered when it is read, from `messages*.properties` (`notify.<TYPE>.title`, `.body`, `.push`, `.sms`), in the user's language, and with Ethiopian or international time as they chose. A missing key fails a test, not a user.
 - **Push** to every device with a token, for each category that is on. The provider is a port (`PushSender`): Expo in staging and production, an inbox in memory locally (`GET /dev/v1/push-inbox?phone=`). A token the provider calls unregistered is removed.
 - **Android channels** (created by the app, sent as `channelId`): `trips` for `BOOKING`, `DRIVING` and `REMINDER`; `alerts` for `ROUTE_ALERT`; `default` for `ACCOUNT` and `NEWS`.
-- **SMS** only for critical types (`BOOKING_CONFIRMED`, `JOIN_ACCEPTED`, `RIDE_CANCELLED`, `RIDE_NOT_OPERATED`, `ROUTE_ALERT_MATCHED`), and only when no device can be reached: no token, not seen for more than 7 days, or every push failed. At most 5 a day per user, one of them a route alert, and a platform-wide ceiling. Segments are counted per type for cost.
+- **SMS** only for critical types (`BOOKING_CONFIRMED`, `JOIN_ACCEPTED`, `RIDE_CANCELLED`, `RIDE_NOT_OPERATED`, `DRIVER_ARRIVING`, `DRIVER_HERE`, `ROUTE_ALERT_MATCHED`), and only when no device can be reached: no token, not seen for more than 7 days, or every push failed. At most 5 a day per user, one of them a route alert, and a platform-wide ceiling. Segments are counted per type for cost.
 - **Retries:** 5 attempts with growing pauses, until the message is no longer useful: each type has a time to live (a join request: until its deadline). Delivery is at least once; the app replaces a push that has the same message id.
 - **Quiet hours** 21:30–05:30 in Addis Ababa: `ROUTE_ALERT`, `NEWS` and document reminders wait until the morning, unless the ride departs before 08:00 that morning. Everything else is sent at once.
 - **Reminders** (API specification §3.15) are decided by `booking` (passengers) and `ride` (drivers). `LEAVE_NOW` is due `walk_minutes` + `condoride.booking.reminders.leave-buffer` (5 min) before the pickup: the planned time before the ride starts, the live estimate afterwards. `leave_reminded_at` is set in the transaction that sends it, so it is sent once. It is no longer useful at the pickup time. A reminder that is more than 10 minutes late (`latest`, after a standstill) is not sent.
   - A vehicle that is early moves the reminder forward. Whether it is too late, or the passenger booked after its time, counts from the later of plan and estimate, so an estimate that jumps forward loses no reminder.
   - Changing `walk_minutes` clears `leave_reminded_at`; the message's dedupe key (`leave-now:<booking>`) still allows only one.
   - The reminders for tomorrow have the person and the day as dedupe key, so a second round tells only those the first did not reach. A missed round is made up for until midnight in Addis Ababa; after that it does nothing, because "tomorrow" would be another day.
+- **The driver is arriving** (`DRIVER_ARRIVING`, or `DRIVER_HERE` when the driver has already tapped that they are at the stop): one of the two, once per booking (`arrival_told_at`). Settings: `condoride.booking.arrival`.
+  - Due `within` (3 min) before the vehicle gets to the passenger, by the estimate of §15. Without a fresh position nothing is said: the plan alone never makes this message.
+  - Before the ride starts, not before the planned time minus `within`: many drivers live next to the first stop, and being near does not mean that they come. However early the vehicle is, never more than `earliest` (10 min) before the time the passenger was told.
+  - For a pickup from the block (§8.7) the time is that of the block, and the text says "your block", never the label the passenger typed.
+  - Not for somebody the driver accepted with the vehicle already that near: `JOIN_ACCEPTED` has just told them to go. Not once the vehicle has passed, or the passenger is on board.
 - Sending never happens inside a database transaction. Logs carry ids, types and error codes, never text, tokens or phone numbers.
 
 ## 17. Mobile application architecture

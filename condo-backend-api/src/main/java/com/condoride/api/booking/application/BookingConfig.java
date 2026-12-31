@@ -124,6 +124,25 @@ class BookingConfig {
 			.build();
 	}
 
+	@Bean
+	JobDetail arrivalNoticesJob() {
+		return JobBuilder.newJob(ArrivalNoticesJob.class)
+			.withIdentity("arrival-notices", "booking")
+			.storeDurably()
+			.build();
+	}
+
+	/** As often as a new estimate can come. */
+	@Bean
+	Trigger arrivalNoticesTrigger(JobDetail arrivalNoticesJob) {
+		return TriggerBuilder.newTrigger()
+			.forJob(arrivalNoticesJob)
+			.withIdentity("arrival-notices", "booking")
+			.withSchedule(
+					SimpleScheduleBuilder.repeatSecondlyForever(30).withMisfireHandlingInstructionNextWithRemainingCount())
+			.build();
+	}
+
 	/** Runs again when the instance that ran it dies. */
 	@Bean
 	JobDetail tomorrowRidesJob() {

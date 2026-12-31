@@ -113,7 +113,7 @@ export const en: LegalTexts = {
       title: "Where you are",
       body: [
         [
-          "Drivers: during a trip the app sends us the position of the vehicle, so that passengers know when it arrives.",
+          "Drivers: during a trip the app sends us the position of the vehicle, so that passengers know when it arrives. It does so from the moment the trip is ready until it ends, also while you use another app or the screen is locked. Your phone shows it all that time. Nothing is sent at other times.",
           "Passengers: we do not follow your phone. Only if you send a call for help does the app share your position, while it is open and until you say that you are safe.",
         ],
       ],

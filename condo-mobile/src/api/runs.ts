@@ -58,5 +58,6 @@ export function useJoinRequests(rideId: string, enabled: boolean) {
     retry: false,
     // As often with low data: a passenger waits for the answer.
     refetchInterval: REQUEST_POLL_MS,
+    refetchOnWindowFocus: true,
   });
 }

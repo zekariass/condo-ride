@@ -1,7 +1,8 @@
 /**
- * Sharing the vehicle's position while a trip runs (technical design §15): only with the app open, only from "ready"
- * until the trip ends, and always said on the screen. Points wait in memory while there is no network and are sent
- * together; closing the app loses them, which costs a piece of the trail and nothing else.
+ * Sharing the vehicle's position while a trip runs (technical design §15): only from "ready" until the trip ends, and
+ * always said on the screen. It goes on behind other apps and with the screen locked (background.ts). Points wait in
+ * memory while there is no network and are sent together; closing the app loses them, which costs a piece of the trail
+ * and nothing else.
  */
 import type { LocationPoint } from '@/api/run-types';
 
@@ -18,13 +19,15 @@ const CHECK_MS = 10_000;
 export type Sharing = 'off' | 'starting' | 'sharing' | 'denied';
 
 export interface Fix {
+  /** By the phone's clock, or that of the satellites. */
+  timestamp?: number;
   coords: { latitude: number; longitude: number; accuracy: number | null; heading: number | null; speed: number | null };
 }
 
 export interface LocationPorts {
   now(): number;
-  /** Null when it is not allowed. */
-  watch(onFix: (fix: Fix) => void): Promise<{ remove(): void } | null>;
+  /** Several at once, oldest first, when the phone held them back. Null when it is not allowed. */
+  watch(onFixes: (fixes: Fix[]) => void): Promise<{ remove(): void } | null>;
   /** One position now; null when the phone finds none. */
   locate(): Promise<Fix | null>;
   send(rideId: string, points: LocationPoint[]): Promise<'sent' | 'refused' | 'later'>;
@@ -96,7 +99,7 @@ export class LocationSharer {
     this.rideId = rideId;
     const round = this.round;
     this.show('starting');
-    const watching = await this.ports.watch((fix) => this.take(fix, round)).catch(() => null);
+    const watching = await this.ports.watch((fixes) => this.take(fixes, round)).catch(() => null);
     // Stopped, or another trip, while the phone was asked.
     if (this.round !== round) {
       watching?.remove();
@@ -127,14 +130,21 @@ export class LocationSharer {
     return { lat: fix.lat, lng: fix.lng };
   }
 
-  private take(fix: Fix, round: number): void {
+  private take(fixes: Fix[], round: number): void {
     if (this.round !== round) return;
-    const point = pointOf(fix, this.ports.now());
-    this.lastFix = point;
-    if (!worthKeeping(this.lastKept, point)) return;
-    this.lastKept = point;
-    this.waiting = [...this.waiting, point].slice(-MAX_WAITING);
-    void this.flush();
+    const now = this.ports.now();
+    const newest = fixes.at(-1)?.timestamp ?? 0;
+    let kept = false;
+    for (const fix of fixes) {
+      // The newest is from now. Only how much older the others are is taken from the phone, whose clock may be wrong.
+      const point = pointOf(fix, now - Math.max(0, newest - (fix.timestamp ?? newest)));
+      this.lastFix = point;
+      if (!worthKeeping(this.lastKept, point)) continue;
+      this.lastKept = point;
+      this.waiting = [...this.waiting, point].slice(-MAX_WAITING);
+      kept = true;
+    }
+    if (kept) void this.flush();
   }
 
   /**
@@ -145,7 +155,7 @@ export class LocationSharer {
     const due = !this.lastKept || this.ports.now() - Date.parse(this.lastKept.recordedAt) >= STANDING_MS;
     if (due) {
       const fix = await this.ports.locate().catch(() => null);
-      if (fix) this.take(fix, round);
+      if (fix) this.take([fix], round);
     }
     if (this.round === round) void this.flush();
   }

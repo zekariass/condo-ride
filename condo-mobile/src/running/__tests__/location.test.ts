@@ -8,7 +8,7 @@ const fix = (latitude: number, extra: Partial<Fix['coords']> = {}): Fix => ({
 });
 
 let clock: number;
-let give: (f: Fix) => void;
+let give: (...fixes: Fix[]) => void;
 let sent: LocationPoint[][];
 let result: 'sent' | 'refused' | 'later';
 let running: boolean;
@@ -28,8 +28,8 @@ beforeEach(() => {
   result = 'sent';
   running = true;
   remove.mockClear();
-  watch.mockReset().mockImplementation(async (onFix: (f: Fix) => void) => {
-    give = onFix;
+  watch.mockReset().mockImplementation(async (onFixes: (fixes: Fix[]) => void) => {
+    give = (...fixes) => onFixes(fixes);
     return { remove };
   });
   sharer = new LocationSharer({
@@ -100,6 +100,15 @@ it('keeps a point every 15 s while moving and every 30 s while standing', () => 
   expect(worthKeeping(point(0, 9), point(15, 9.01))).toBe(true);
   expect(worthKeeping(point(0, 9), point(15, 9.00001))).toBe(false);
   expect(worthKeeping(point(0, 9), point(30, 9))).toBe(true);
+});
+
+it('dates positions that come together by their distance in time, whatever the clock of the phone says', async () => {
+  await sharer.share('r');
+  const phone = DEPARTURE - 3_600_000;
+  give({ ...fix(9), timestamp: phone - 40_000 }, { ...fix(9.01), timestamp: phone - 20_000 }, { ...fix(9.011), timestamp: phone - 15_000 }, { ...fix(9.02), timestamp: phone });
+  await settle();
+  expect(sent.flat().map((p) => [p.lat, (Date.parse(p.recordedAt) - DEPARTURE) / 1000])).toEqual([[9, -40], [9.01, -20], [9.02, 0]]);
+  expect(sharer.recent()).toEqual({ lat: 9.02, lng: 38.8 });
 });
 
 it('collects points without a network and sends at most 50 together', async () => {

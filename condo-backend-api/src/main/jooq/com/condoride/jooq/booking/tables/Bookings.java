@@ -337,6 +337,11 @@ public class Bookings extends TableImpl<BookingsRecord> {
      */
     public final TableField<BookingsRecord, Geometry> BLOCK_LOCATION = createField(DSL.name("block_location"), DefaultDataType.getDefaultDataType("\"public\".\"geography\""), this, "", new JtsGeometryBinding());
 
+    /**
+     * The column <code>booking.bookings.arrival_told_at</code>.
+     */
+    public final TableField<BookingsRecord, Instant> ARRIVAL_TOLD_AT = createField(DSL.name("arrival_told_at"), SQLDataType.INSTANT, this, "");
+
     private Bookings(Name alias, Table<BookingsRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }

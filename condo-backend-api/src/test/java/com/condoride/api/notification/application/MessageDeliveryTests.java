@@ -367,7 +367,7 @@ class MessageDeliveryTests {
 			delivery.run();
 			assertThat(outcomes(to)).as(type.name()).isEqualTo(type.smsFallback() ? List.of("SMS SENT") : List.of());
 		}
-		assertThat(phones.texts).hasSize(5)
+		assertThat(phones.texts).hasSize(7)
 			.contains("Condo Ride: seat booked. Jemo 1, Mon 6 Jan, 12:00. Booking code K7P2QX.");
 		assertThat(db.resultQuery("SELECT sum(sms_segments)::int FROM notification.deliveries WHERE sent_at = "
 				+ "?::timestamptz AND channel = 'SMS'", clock.now.toString()).fetchOne(0, int.class)).isPositive();
