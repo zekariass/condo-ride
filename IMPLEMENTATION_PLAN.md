@@ -315,7 +315,7 @@ The founder saw the app on 2026-12-30: it must look like a ride-hailing app, as 
 - [x] The driver's photo on ride cards, the ride, the booking, during the trip and when rating (V36, `/v1/driver-photos/{photoId}`, TDR §8.6): the one an officer approved, as a small picture, for signed-in people.
 - [x] Calls and chat between passenger and driver (V37, TDR §15.3, product §20) [P21, P21a, P13f, D17, and the buttons on P09–P11 and D04–D06]: normal phone calls from 30 minutes before departure, chat from the booking, both until 1 hour after the passenger got off; staff read a chat only after a report or a call for help (founder, 2026-12-31).
 - [x] The number of ratings beside the driver's average, "4.8 (23)", on ride cards and the ride (founder, 2026-12-31). Ratings count there from the next day on, so that a driver cannot tell who rated (API §2.4).
-- [ ] To ask the founder: the first letter of the driver's last name on ride cards, as drawn ("Abebe T."); the server keeps it back.
+- [x] Last names stay hidden (founder, 2026-12-31): passengers see only the driver's first name. The first letter drawn in the frames ("Abebe T.") is left out on purpose; do not build it.
 
 ### M8 — Hardening and pilot readiness
 

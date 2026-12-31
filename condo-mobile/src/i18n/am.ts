@@ -1332,7 +1332,7 @@ export const am: Messages = {
     again: 'ይህን ጉዞ እንደገና ይያዙ',
     prompt: 'ደረጃ ይስጡ',
     score: 'ደረጃ {score} ከ5',
-    scoreOf: 'ደረጃ {score} ከ5፣ {count} ሰዎች ሰጥተዋል',
+    scoreOf: 'ደረጃ {score} ከ5፣ {count} ጊዜ የተሰጠ',
     early: '{minutes} ደቂቃ ቀደም ብሎ',
     late: '{minutes} ደቂቃ ዘግይቶ',
     onTime: 'በሰዓቱ',
