@@ -151,7 +151,7 @@ The law gives **72 hours** from the moment we know (Proclamation 1321/2024, Arts
 2. **Migrations first**, as a step of their own. They only go forward, and the old version must work with the new schema: a column is removed one release after nobody uses it.
 3. Replace one instance, wait until it is ready, look at the log for five minutes, then the next. An instance that stops finishes what it is doing; phones connect to another.
 4. **Back:** `./deploy.sh <version before>`. The schema stays. Only a migration that destroyed data needs §4.
-5. The app in the stores updates slowly. An API change must work with versions of the app that are months old, or the minimum version in the app's configuration has to be raised, which locks people out until they update.
+5. The app in the stores updates slowly. An API change must work with versions of the app that are months old, or the minimum version in the API's `application.yaml` (`min-supported-version`) has to be raised, which locks people out until they update; only a trip under way, or within the hour, can still be finished. First make sure that the new version is in both stores and that `APP_STORE_URL` and `PLAY_STORE_URL` are set. Phones keep the answer for five minutes: raising the version, and lowering it again after a mistake, reaches them that much later.
 
 Not in the morning (5:30–9:30) or evening (16:00–20:00) peak, and not on a Friday afternoon.
 

@@ -78,8 +78,8 @@ export function useRoutes() {
   return useQuery({ queryKey: rideKeys.routes, queryFn: rideApi.routes, staleTime: 5 * 60_000 });
 }
 
-export function useUpcomingRides() {
-  return useQuery({ queryKey: rideKeys.upcoming, queryFn: rideApi.upcoming, staleTime: STALE });
+export function useUpcomingRides(enabled = true) {
+  return useQuery({ queryKey: rideKeys.upcoming, queryFn: rideApi.upcoming, staleTime: STALE, enabled });
 }
 
 export function useDemand() {

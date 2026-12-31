@@ -1674,6 +1674,13 @@ export const en = {
     },
     other: 'Other',
   },
+  update: {
+    title: 'Please update\nCondo Ride',
+    body: 'This version is too old and no longer works. The new one is free. Your account and your bookings stay as they are.',
+    now: 'Update now',
+    danger: 'In danger? Call {number}',
+    failed: 'The store could not be opened. Search for Condo Ride there.',
+  },
   newPolicies: {
     terms: 'New terms of use',
     privacy: 'New privacy policy',

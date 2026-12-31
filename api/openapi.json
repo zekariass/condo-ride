@@ -9227,6 +9227,10 @@
       "AppConfig" : {
         "type" : "object",
         "properties" : {
+          "appStoreUrl" : {
+            "type" : [ "string", "null" ],
+            "description" : "The app in the App Store; absent while it is not there"
+          },
           "defaultLanguage" : {
             "type" : "string"
           },
@@ -9253,6 +9257,9 @@
           },
           "minSupportedVersion" : {
             "type" : "string"
+          },
+          "playStoreUrl" : {
+            "type" : [ "string", "null" ]
           },
           "policies" : {
             "$ref" : "#/components/schemas/Policies"

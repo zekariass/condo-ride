@@ -31,6 +31,7 @@ class AppConfigTests {
 			.andExpect(jsonPath("$.features.digital_payments").value(false))
 			.andExpect(jsonPath("$.emergencyNumbers[0].key").value("police"))
 			.andExpect(jsonPath("$.policies.termsVersion").exists())
+			.andExpect(jsonPath("$.appStoreUrl").doesNotExist())
 			.andExpect(jsonPath("$.websiteUrl").value("http://localhost:3101"));
 	}
 

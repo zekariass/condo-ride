@@ -465,10 +465,14 @@ condoride:
         vehicle-categories: [CAR, MINIVAN]
         required-documents: [PHOTO, NATIONAL_ID, DRIVING_LICENCE, LIBRE, BOLO_INSPECTION, THIRD_PARTY_INSURANCE, VEHICLE_PHOTO, OWNER_AUTHORISATION]
   app:
+    # An app older than this only asks for the update (runbooks §12).
     min-supported-version: 0.1.0
     latest-version: 0.1.0
     # The apps open its pages /{am|en}/terms and /{am|en}/privacy.
     website-url: ${condoride.network.website-origin}
+    # Without them the app sends people to the website for an update.
+    app-store-url: ${CONDO_APP_STORE_URL:}
+    play-store-url: ${CONDO_PLAY_STORE_URL:}
     # The versions that condo-website shows (condo-website/lib/legal); a test there compares them. A new version needs
     # `terms-change` or `privacy-change`: {from: 2027-03-01, en: "…", am: "…"}, the first day it applies to people who
     # have an account and what changes. The app shows it to them until they press OK (runbooks §13).
