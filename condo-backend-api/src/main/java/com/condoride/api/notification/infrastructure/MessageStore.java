@@ -15,8 +15,10 @@ import org.jooq.DSLContext;
 import org.springframework.stereotype.Repository;
 
 import static com.condoride.jooq.notification.Tables.MESSAGES;
+import static org.jooq.impl.DSL.condition;
 import static org.jooq.impl.DSL.noCondition;
 import static org.jooq.impl.DSL.row;
+import static org.jooq.impl.DSL.val;
 
 @Repository
 public class MessageStore {
@@ -67,6 +69,16 @@ public class MessageStore {
 			.where(MESSAGES.USER_ID.eq(userId))
 			.and(MESSAGES.READ_AT.isNull())
 			.and(row(MESSAGES.CREATED_AT, MESSAGES.ID).le(newest.createdAt(), newest.id()))
+			.execute();
+	}
+
+	/** Those that lead to this. */
+	public void markReadAbout(UUID userId, String kind, UUID id, Instant now) {
+		db.update(MESSAGES)
+			.set(MESSAGES.READ_AT, now)
+			.where(MESSAGES.USER_ID.eq(userId))
+			.and(MESSAGES.READ_AT.isNull())
+			.and(condition("{0}->>'kind' = {1} AND {0}->>'id' = {2}", MESSAGES.TARGET, val(kind), val(id.toString())))
 			.execute();
 	}
 

@@ -6,6 +6,7 @@ import type { Booking } from '@/api/booking-types';
 import { useLiveRide, useUserId } from '@/api/bookings';
 import type { RideLive } from '@/api/run-types';
 import { useRoutes } from '@/api/rides';
+import { ReachDriver } from '@/components/contact/parts';
 import { Notice } from '@/components/driver/parts';
 import { StepScreen } from '@/components/driver/step-screen';
 import { MapBanner, MapScreen, pictureOf } from '@/components/map/map-screen';
@@ -60,7 +61,7 @@ export function FollowRide({ booking, stale, refreshControl }: { booking: Bookin
       <StepScreen title={m.follow.title} refreshControl={refreshControl}>
         <SosBanner rideId={booking.ride.id} />
         <Notice title={m.follow.endingTitle} body={m.follow.endingBody} />
-        <DriverRow driver={booking.ride.driver} vehicle={booking.ride.vehicle} />
+        <DriverRow driver={booking.ride.driver} vehicle={booking.ride.vehicle} aside={<ReachDriver bookingId={booking.id} name={booking.ride.driver.firstName} />} />
         <EmergencyTile rideId={booking.ride.id} />
       </StepScreen>
     );
@@ -221,7 +222,7 @@ function Coming({ booking, view, live, now, me, notices }: Props) {
         ) : null}
 
         <Divider />
-        <DriverRow driver={ride.driver} vehicle={ride.vehicle} />
+        <DriverRow driver={ride.driver} vehicle={ride.vehicle} aside={<ReachDriver bookingId={booking.id} name={name} />} />
         <SafetyTiles booking={booking}>
           {(block ? phase === 'waiting' : before) ? <ActionTile icon="walk" label={m.follow.walkTile} onPress={() => walkThere(pickup)} /> : null}
           {booking.cancellable && userId && phase !== 'left' ? <ActionTile danger icon="close" label={m.follow.cancelTile} onPress={() => setCancelling(true)} /> : null}
@@ -348,7 +349,12 @@ function Aboard({ booking, view, live, me, notices }: Props) {
           <Divider />
         </>
       ) : null}
-      <DriverRow driver={ride.driver} vehicle={ride.vehicle} detail={booking.boardedAt ? interpolate(m.follow.boardedAt, { time: formatTime(booking.boardedAt, i18n) }) : undefined} />
+      <DriverRow
+        driver={ride.driver}
+        vehicle={ride.vehicle}
+        detail={booking.boardedAt ? interpolate(m.follow.boardedAt, { time: formatTime(booking.boardedAt, i18n) }) : undefined}
+        aside={<ReachDriver bookingId={booking.id} name={ride.driver.firstName} />}
+      />
       <SafetyTiles booking={booking} />
     </MapScreen>
   );

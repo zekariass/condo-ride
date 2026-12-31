@@ -1,9 +1,11 @@
 package com.condoride.api.safety.api;
 
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
+import com.condoride.api.contact.application.ContactTypes.ReportedChat;
 import com.condoride.api.platform.security.CurrentUser;
 import com.condoride.api.platform.web.paging.CursorPage;
 import com.condoride.api.safety.application.SupportStaff;
@@ -86,6 +88,15 @@ class AdminSupportCaseController {
 		return ResponseEntity.ok()
 			.cacheControl(CacheControl.noStore())
 			.body(staff.contacts(desks(request), CurrentUser.id(), id));
+	}
+
+	@Operation(operationId = "adminGetSupportCaseChat",
+			summary = "Reports of the safety desk only: what passenger and driver wrote to each other; every reading is audited")
+	@GetMapping("/{id}/chat")
+	ResponseEntity<List<ReportedChat>> chat(@PathVariable UUID id, HttpServletRequest request) {
+		return ResponseEntity.ok()
+			.cacheControl(CacheControl.noStore())
+			.body(staff.chat(desks(request), CurrentUser.id(), id));
 	}
 
 	@Operation(operationId = "adminTakeSupportCase", summary = "I take care of it, also instead of a colleague")

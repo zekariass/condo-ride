@@ -128,6 +128,7 @@ Each module owns its tables (in its own PostgreSQL schema, Section 6.3), exposes
 | 16 | `admin` | Staff RBAC, audit log, approvals (dual control), feature flags, configuration | MVP |
 | 17 | `reporting` | Dashboard and reports, counted from the other modules when they are read; **regulatory exports** (Transport Bureau/Ministry trip, vehicle, driver and GPS data sharing — REG-01/02; tax-authority driver-earnings exports — REG-13) with access logging | MVP (basic) |
 | 18 | `credit` | Disabled module; schema only behind a kill switch | P3 |
+| 19 | `contact` | Chat of passenger and driver, and when they see each other's phone number (§15.3) | MVP |
 
 ### 6.2 Package layout (per module)
 
@@ -537,6 +538,7 @@ Consumers are idempotent: `platform.processed_events(consumer, event_id)` has a 
 | Ride transitions (`ride-transitions`) | 1 min | Ready to depart, conditional deadline, not operated, warnings about late and overdue rides (§8.1). One transaction per ride with `FOR UPDATE SKIP LOCKED`: a ride somebody holds waits for the next round |
 | SMS of calls for help (`help-texts`) | 10 s | §15.1. Also right after the call |
 | Safety purge (`safety-purge`) | Daily | Share links 30 days after they expired; SMS rows of calls for help, with the contacts' numbers, after 90 days |
+| Chat purge (`chat-purge`) | Daily | §15.3. Conversations of passenger and driver whose last message is older than `condoride.contact.retention` (90 days) |
 | Leave-now reminders (`leave-reminders`) | 1 min | §16. Bookings that board within the next 3 hours |
 | Reminders for tomorrow (`tomorrow-reminders`) | Daily, 19:00 Addis Ababa | §16. One job in `booking` for passengers, one in `ride` for drivers; one message each |
 | Payment status polling for `PENDING` intents | 1 min with backoff | Covers missed webhooks |
@@ -660,6 +662,19 @@ One way for everything that is not an emergency: lost items, payments, trips, ac
 - **Limits:** 5 open cases and 20 messages in 10 minutes per user. Closed cases can be opened again by writing for 14 days.
 - **No alarm:** the console shows how many wait and asks every 20 s. An emergency is an SOS (§15.1); the report form shows the number of the police.
 
+### 15.3 Passenger and driver reach each other
+
+`contact` owns it. It reads bookings (`FollowedTrips`), rides and accounts through their application services; `safety` reads chats through `ReportedChats`. Settings: `condoride.contact`. Contracts: API specification §2.10, §2.9.10, §2.9.11. Decided by the founder on 2026-12-31 (D-21).
+
+- **One conversation per booking,** not per person: the next trip starts a new one, and nobody can write to somebody they no longer ride with. The driver has one per booking on the ride, never a group.
+- **When:** in writing from the confirmation (`CONFIRMED`, `BOARDED`) until `open-after` (1 h) after the passenger got off. By phone from `calls-before` (30 min) before the ride departs, until the same end. A cancellation or a no-show ends both at once. A trip that nobody ended closes `lost-after` (12 h) after its planned arrival. Afterwards the app leads to Help (§15.2), also for lost items.
+- **Calls** go through the phone's own dialler, so they work without internet, and both see the real number. The server sends the number only inside the window, never from an endpoint with an idempotency key (its answers are stored), and never writes it to a log. The app keeps the numbers it has seen on the phone until the window ends or somebody signs out, so that a call needs no connection. Nobody can take back a number that was seen: masked calling needs a telephone provider and stays open in D-21.
+- **Chat** is stored first and then asked for: the open chat polls. No WebSocket topic: a push says that there is something, and a chat lasts minutes.
+- **Announced** by push for the first unread message and again after `tell-again-after` (2 min), not for every line. The push does not say what was written or by whom, because it passes through Google and Apple and shows on a locked phone. No SMS.
+- **Staff** read a chat only through a call for help or a case of the safety desk that names the trip: the one booking when the passenger reported, all of the ride when the driver did. Each reading is in the audit log. There is no search and no list of chats, and support staff do not see them. This is what the privacy policy promises: change both together.
+- **Kept** until 90 days after the last message of the conversation, also when one of the two deletes the account: whoever threatens somebody could otherwise delete what they wrote. The copy of a person's data (§20.3) holds both sides of their chats.
+- **Limits:** 500 characters, 40 messages in 10 minutes per user. Text only.
+
 ## 16. Notifications
 
 **Who does what.** `notification` knows nothing about rides or bookings. The module that owns an event listens to it, decides who should hear of it, and calls `notification.application.Notifier.send(Notice)`: type, user, parameters, target, dedupe key. Language, time display, phone number and devices come through the port `Recipients`, which `identity` implements, because `identity` already depends on `notification` for sign-in codes.
@@ -739,19 +754,19 @@ One way for everything that is not an emergency: lost items, payments, trips, ac
 ### 20.3 Data protection [see regulatory review, D-21]
 
 - **Data minimisation:** exact home locations are stored only as private saved places; drivers see stops and the passenger's first name only. Exception: a passenger who chooses a pickup from the block (§8.7) shows that ride's driver the block they typed and its point, until they got off or the booking ended. It is erased with the account and in the copy of a person's data.
-- Phone numbers are masked in the UI and revealed only within the contact window.
+- Phone numbers are masked in the UI and revealed only within the contact window (§15.3).
 - **Encryption:** TLS 1.2+ everywhere; encrypted database storage and backups; field-level encryption (application-managed keys in a KMS or secret manager) for national ID numbers, licence numbers, payout account numbers and document metadata. Document files live in private object storage with short-lived signed URLs.
   - **Document numbers:** AES-256-GCM through `FieldCipher`, bound to the row. Uniqueness uses `FieldCipher.keyedHash` (HMAC-SHA256 with a key derived from `CONDO_DATA_ENCRYPTION_KEY`), so rotating that key also means recomputing the hashes. Numbers are never logged or audited; only the officer's driver detail returns them.
   - **Boarding codes:** the PIN is encrypted with `FieldCipher`, bound to the booking. QR payloads are signed with Ed25519 (API specification §3.5) using `CONDO_BOARDING_SIGNING_KEY`: 32 random bytes in base64 (`openssl rand -base64 32`). Under `local` and `test` a missing key is replaced by a throwaway one; elsewhere the application does not start without it. Neither code appears in logs or events.
   - **Stored idempotent responses** (`platform.idempotency_records`) are encrypted with `FieldCipher` too, because a booking response contains the codes.
   - **Object storage** (`platform.storage.ObjectStorage`, S3 adapter, path-style): one private bucket, random keys without personal data. Configure it with `CONDO_S3_ENDPOINT`, `CONDO_S3_PUBLIC_ENDPOINT` (the host phones and browsers reach, used in signed URLs; defaults to the endpoint), `CONDO_S3_REGION` (default `us-east-1`), `CONDO_S3_BUCKET`, `CONDO_S3_ACCESS_KEY` and `CONDO_S3_SECRET_KEY`. The application does not start without endpoint, bucket and keys. Only the `local` profile creates the bucket (`condoride-private` on SeaweedFS).
-- **Retention (proposed, `D-21`):** ride location trails 90 days; KYC documents for the duration of the driver relationship plus the legally required period; financial records for the statutory period (assume 10 years until confirmed); OTP logs 30 days. A daily job (`OtpPurgeJob`) deletes sign-in codes and staff MFA challenges older than 30 days, refresh-token families whose every token expired more than 30 days ago (rotated and revoked tokens of a live family stay for reuse detection), and staff sessions expired more than 30 days ago.
+- **Retention (proposed, `D-21`):** ride location trails 90 days; KYC documents for the duration of the driver relationship plus the legally required period; financial records for the statutory period (assume 10 years until confirmed); chats of passenger and driver 90 days after the last message (decided by the founder, 2026-12-31); OTP logs 30 days. A daily job (`OtpPurgeJob`) deletes sign-in codes and staff MFA challenges older than 30 days, refresh-token families whose every token expired more than 30 days ago (rotated and revoked tokens of a live family stay for reuse detection), and staff sessions expired more than 30 days ago.
 - **Data subject rights (M8b).** The app gives a copy and deletes the account; staff log what comes in another way (API §2.9.16).
   - `platform.privacy.PersonalData` is a port that every module with personal data implements: what is still open, what is lost, what to pause, what to erase, what belongs in the copy. `identity` asks all of them and knows none. A new table with personal data needs its module to answer here; the tests search every table of the database for what is left of a deleted person (`Traces`).
   - **Copy:** made when asked, not stored on the server; the log says only that it was made. The app hands it to the phone's share sheet and removes its own file.
   - **Deleting:** closed at once, erased by a daily job (`AccountErasureJob`) after `condoride.identity.time-to-change-mind` (14 days). A sign-in before then restores it. A suspended account can neither be deleted nor restored by its owner. The job asks again whether something is open (a late correction of a balance, for example); then it logs a warning and tries again the next day.
   - **Erased:** phone, names and date of birth; sessions, devices and sign-in codes; trusted contacts, saved routes and alerts, searches; messages; share links; names of fellow travellers, reasons typed when cancelling, comments of ratings; ride credit and the invitation code. A driver who was never approved: papers with their files, profile and vehicles.
-  - **Kept, without a phone number:** bookings, rides, ledger and receipts; stars; requests for help and calls for help; the audit log. A driver who was approved: papers, licence and ID numbers (encrypted), and the name that passengers see on past trips (D-21).
+  - **Kept, without a phone number:** bookings, rides, ledger and receipts; stars; requests for help and calls for help; the audit log; chats of passenger and driver until their 90 days are over (§15.3). A driver who was approved: papers, licence and ID numbers (encrypted), and the name that passengers see on past trips (D-21).
   - **Known gap:** somebody who deletes the account and signs up again with the same number is new to us and could earn an invitation reward again, within the budget of the programme.
 - **Consent records** for location sharing, marketing, trusted contacts and terms versions. Trusted contacts: granted by adding the first one, withdrawn by removing the last. Drivers and other passengers never see them; the safety desk sees the numbers on request, which is audited.
 - **Hosting location [VERIFIED — secondary, REG-08]:** Proclamation 1321/2024 Art. 22 requires locally collected personal data to be stored on a server or data centre in Ethiopia, and cross-border transfers are restricted. **[RECOMMENDATION, D-25]**

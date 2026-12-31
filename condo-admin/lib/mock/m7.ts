@@ -91,7 +91,7 @@ export function handleM7({ method, p, q, b, me, routes }: Ctx): RawResponse | nu
     const closed = q.get("closed") === "true";
     return ok({ items: all.filter((x) => (x.incident.status === "CLOSED") === closed).map((x) => x.incident).sort((x, y) => y.raisedAt.localeCompare(x.raisedAt)) });
   }
-  const [, id, action] = /^\/incidents\/([^/]+)(?:\/(contacts|take|notes|close))?$/.exec(p) ?? [];
+  const [, id, action] = /^\/incidents\/([^/]+)(?:\/(contacts|chat|take|notes|close))?$/.exec(p) ?? [];
   const one = all.find((x) => x.incident.id === id);
   if (!one) return problem(404, "NOT_FOUND");
   const { incident } = one;
@@ -104,6 +104,7 @@ export function handleM7({ method, p, q, b, me, routes }: Ctx): RawResponse | nu
       trustedContacts: one.texts.map((x, i) => ({ name: x.contactName, phone: `+25191190001${i}` })),
     });
   }
+  if (method === "GET" && action === "chat") return ok([sampleChat(incident.reporterName, incident.ride.driver.firstName)]);
   if (method === "POST") {
     if (action === "notes") {
       const note = text(b, "note");
@@ -126,3 +127,15 @@ export function handleM7({ method, p, q, b, me, routes }: Ctx): RawResponse | nu
   }
   return ok({ ...one, serverTime: now });
 }
+
+/** What two people wrote to each other on a trip. */
+export const sampleChat = (passengerName: string, driverName: string) => ({
+  bookingId: "b-chat",
+  code: "CR-7KQ2M",
+  passengerName: passengerName.split(" ")[0],
+  driverName,
+  messages: [
+    { id: "c1", by: "PASSENGER", text: "I am at the stop, in front of the pharmacy.", at: iso(Date.now() - 50 * 60_000) },
+    { id: "c2", by: "DRIVER", text: "I do not wait for you. Walk faster!", at: iso(Date.now() - 48 * 60_000) },
+  ],
+});

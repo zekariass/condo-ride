@@ -19,6 +19,9 @@ export type IncidentOutcome = IncidentClosing["outcome"];
 
 export const OUTCOMES: IncidentOutcome[] = ["HELPED", "AUTHORITIES", "FALSE_ALARM", "OTHER"];
 
+/** What passenger and driver wrote to each other. Every reading is audited. */
+export type ReportedChat = S["ReportedChat"];
+
 // ---------- support ----------
 
 /** How many wait at the desks I work at. */

@@ -21,6 +21,7 @@ export interface Destination {
     | '/drive'
     | '/help/[id]'
     | '/help/new'
+    | '/chat/[id]'
     | '/safety/emergency'
     | '/messages';
   params?: Record<string, string>;
@@ -62,6 +63,8 @@ export function destinationOf(target: MessageTarget | null | undefined, type?: s
       return { side: 'passenger', pathname: '/riding/credit' };
     case 'SUPPORT_CASE':
       return { side: 'any', pathname: '/help/[id]', params: { id } };
+    case 'CHAT':
+      return { side: 'any', pathname: '/chat/[id]', params: { id } };
     default:
       return null;
   }

@@ -74,6 +74,9 @@ function base64Url(bytes: Uint8Array): string {
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
+/** Who is on the trip that is on. */
+export const ridersOn = () => (name === null ? [] : riders.map(({ bookingId, firstName }) => ({ bookingId, firstName: firstName ?? null })));
+
 /** What the rider's phone would show. */
 export function passOf(firstName: string): { bookingId: string; pin: string; qr: string } | null {
   const rider = riders.find((r) => r.firstName === firstName);
@@ -264,6 +267,8 @@ export async function answerRun(request: Request): Promise<Response | null> {
   if (!name) return null;
   const { pathname, searchParams } = new URL(request.url);
   const [, action = ''] = /^\/v1\/driver\/rides\/run(?:\/([a-z-]+))?$/.exec(pathname) ?? [];
+  // Chats have answers of their own (contact-answers.ts).
+  if (pathname.endsWith('/contacts')) return null;
   const mine = pathname.startsWith('/v1/driver/rides/run') || pathname === '/v1/rides/run/live' || pathname === '/v1/driver/locations' || pathname.startsWith('/v1/driver/bookings/');
   const list = pathname === '/v1/driver/rides' && request.method === 'GET';
   if (!mine && !list) return null;

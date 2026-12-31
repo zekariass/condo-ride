@@ -139,6 +139,10 @@ class LeavingPassengerTests {
 				"{\"previewToken\":\"%s\",\"reason\":\"why-%s\"}".formatted(api.token(hana, cancelled), mark))
 			.andExpect(status().isOk());
 		UUID booking = api.booked(hana, ride, 0, 4, 2);
+		String chat = "/v1/contacts/" + booking + "/messages";
+		keyed(chat, "{\"text\":\"wrote-to-the-driver\"}");
+		api.send(OnTheWay.driver(ride), post(chat).header("Idempotency-Key", UUID.randomUUID().toString()),
+				"{\"text\":\"answered-by-the-driver\"}").andExpect(status().isCreated());
 		completed(booking);
 		keyed("/v1/bookings/" + booking + "/rating",
 				"{\"stars\":4,\"tags\":[\"ON_TIME\"],\"comment\":\"said-%s\"}".formatted(mark));
@@ -158,7 +162,8 @@ class LeavingPassengerTests {
 		new com.condoride.api.notification.StoredMessages(db).to(hana.id());
 
 		String copy = body(api.send(hana, post("/v1/me/data-export"), "").andExpect(status().isOk()));
-		assertThat(copy).contains("Hana-" + mark, "why-" + mark, "said-" + mark, "Mother-" + mark, "+251" + motherPhone,
+		assertThat(copy).contains("Hana-" + mark, "why-" + mark, "said-" + mark, "wrote-to-the-driver", "answered-by-the-driver",
+				"<h2>Chats with drivers and passengers</h2>", "The driver", "Mother-" + mark, "+251" + motherPhone,
 				"umbrella", "On time", "Lost item", "<h2>Bookings</h2>", "<h2>Saved routes and alerts</h2>", "<h2>Searches</h2>",
 				"<h2>Messages to you</h2>", "<h2>Message settings</h2>", "<h2>What you agreed to</h2>", "Mon, Tue, Wed, Thu, Fri",
 				"06:30")

@@ -6,6 +6,7 @@ import { useRouter } from 'expo-router';
 
 import type { Booking, RatingTag } from '@/api/booking-types';
 import { bookingApi, bookingChanged, useUserId } from '@/api/bookings';
+import { ReachCards } from '@/components/contact/parts';
 import { Notice } from '@/components/driver/parts';
 import { StepScreen } from '@/components/driver/step-screen';
 import { EmergencyTile, SosBanner } from '@/components/safety/parts';
@@ -73,6 +74,7 @@ export function Arrived({ booking, stale, refreshControl }: { booking: Booking; 
         </>
       )}
       <Button variant="white" icon="repeat" label={m.rate.again} onPress={() => router.push({ pathname: '/riding/results', params: { search: toParam(sameTrip(booking, new Date(), 3)) } })} />
+      {justOver(booking) ? <ReachCards bookingId={booking.id} name={booking.ride.driver.firstName} /> : null}
       <GetHelp booking={booking.id} />
       {justOver(booking) ? <EmergencyTile rideId={booking.ride.id} /> : null}
     </StepScreen>

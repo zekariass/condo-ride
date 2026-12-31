@@ -40,7 +40,7 @@ describe('sending', () => {
       sent.push(key);
       return talk;
     };
-    expect(await sendOnce({ text: 'My umbrella' }, attempt, { newKey, send })).toEqual({ result: 'sent', conversation: talk });
+    expect(await sendOnce({ text: 'My umbrella' }, attempt, { newKey, send })).toEqual({ result: 'sent', answer: talk });
     await sendOnce({ text: 'My black umbrella' }, attempt, { newKey, send });
     expect(sent[0]).toBe(attempt.key);
     expect(sent[1]).not.toBe(attempt.key);

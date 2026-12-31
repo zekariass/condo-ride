@@ -43,8 +43,8 @@ function NewRequest({ topic, about }: { topic: SupportTopic; about: About }) {
     const body: NewSupportCase = { topic, role, message, ...(about.booking ? { bookingId: about.booking } : {}), ...(about.ride ? { rideId: about.ride } : {}) };
     const outcome = await sendOnce(body, attempt.current, { newKey: () => Crypto.randomUUID(), send: ({ key }) => supportApi.open(body, key) });
     if (outcome.result === 'sent') {
-      conversationChanged(outcome.conversation);
-      return router.replace({ pathname: '/help/[id]', params: { id: outcome.conversation.supportCase.id } });
+      conversationChanged(outcome.answer);
+      return router.replace({ pathname: '/help/[id]', params: { id: outcome.answer.supportCase.id } });
     }
     attempt.current = outcome.attempt;
     setSending(false);

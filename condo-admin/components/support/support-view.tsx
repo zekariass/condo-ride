@@ -5,13 +5,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { ChatPanel } from "@/components/desk/chat-panel";
 import { Panel, PhoneLink, Rows, Two, useChange } from "@/components/desk/parts";
 import { Modal } from "@/components/modal";
 import { ErrorBanner, wideSecondary } from "@/components/payments/parts";
 import { RideStatusBadge } from "@/components/rides/badges";
 import { cls } from "@/components/ui";
 import { problemText } from "@/components/verification/action-dialog";
-import { addSupportNoteAction, answerSupportCaseAction, closeSupportCaseAction, moveSupportCaseAction, supportContactsAction, takeSupportCaseAction } from "@/lib/actions/support";
+import { addSupportNoteAction, answerSupportCaseAction, closeSupportCaseAction, moveSupportCaseAction, supportChatAction, supportContactsAction, takeSupportCaseAction } from "@/lib/actions/support";
 import { DESK_TOPICS, SUPPORT_OUTCOMES, type SupportCase, type SupportContacts, type SupportDesk, type SupportEntry, type SupportItem, type SupportOutcome, type SupportTopic } from "@/lib/api-types-m7";
 import { formatAddisDateTime } from "@/lib/format";
 import { t } from "@/lib/strings";
@@ -83,6 +84,8 @@ export function SupportView({ view, desks }: { view: SupportCase; desks: Support
         <div className="flex w-full flex-col gap-5 xl:w-100">
           <Trip view={view} />
           <PhoneNumbers view={view} name={name} />
+          {/* A question about a payment opens nobody's chat; after moving it to the other team it starts anew. */}
+          {item.desk === "SAFETY" && view.ride ? <ChatPanel key={item.topic} read={() => supportChatAction(item.id)} /> : null}
         </div>
       </div>
       <Modal open={dialog === "move"} onClose={() => setDialog(null)} labelledBy="move-request">

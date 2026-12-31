@@ -62,6 +62,12 @@ public class MessageInbox {
 		messages.markRead(userId, newest, clock.instant());
 	}
 
+	/** They have seen what these messages told them about, without opening them. */
+	@Transactional
+	public void markReadAbout(UUID userId, TargetKind kind, UUID id) {
+		messages.markReadAbout(userId, kind.name(), id, clock.instant());
+	}
+
 	private Message view(MessagesRecord row, Recipient reader) {
 		NoticeType type = NoticeType.valueOf(row.getType());
 		Map<String, Param> params = json.params(row.getParams().data());

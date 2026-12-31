@@ -1,7 +1,9 @@
 package com.condoride.api.booking.application;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import com.condoride.api.booking.infrastructure.BookingStore;
@@ -12,6 +14,9 @@ import org.springframework.stereotype.Service;
 /** A passenger's part of a ride, for those who follow it: a shared trip, a call for help. */
 @Service
 public class FollowedTrips {
+
+	private static final Set<BookingStatus> SEATED = Set.of(BookingStatus.CONFIRMED, BookingStatus.BOARDED,
+			BookingStatus.COMPLETED);
 
 	private final BookingStore bookings;
 
@@ -29,6 +34,11 @@ public class FollowedTrips {
 	 */
 	public Optional<Trip> latest(UUID passengerId, UUID rideId) {
 		return bookings.latestConfirmed(passengerId, rideId).map(FollowedTrips::trip);
+	}
+
+	/** Everybody with a seat on the ride, also those who got off already; in the order of getting on. */
+	public List<Trip> onRide(UUID rideId) {
+		return bookings.onRide(rideId, SEATED).stream().map(FollowedTrips::trip).toList();
 	}
 
 	private static Trip trip(BookingsRecord row) {

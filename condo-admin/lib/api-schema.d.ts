@@ -1083,6 +1083,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/v1/incidents/{id}/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What passenger and driver wrote to each other; every reading is audited */
+        get: operations["adminGetIncidentChat"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/v1/incidents/{id}/close": {
         parameters: {
             query?: never;
@@ -1995,6 +2012,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/v1/support-cases/{id}/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reports of the safety desk only: what passenger and driver wrote to each other; every reading is audited */
+        get: operations["adminGetSupportCaseChat"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/v1/support-cases/{id}/close": {
         parameters: {
             query?: never;
@@ -2491,6 +2525,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/contacts/{bookingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The other person of a booking: unread messages, and the phone number around the ride */
+        get: operations["getContact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/contacts/{bookingId}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the two have written, oldest first */
+        get: operations["getChat"];
+        put?: never;
+        /** Write to the other person of a booking */
+        post: operations["writeChatMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/contacts/{bookingId}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** I have read up to this message */
+        put: operations["readChat"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/driver/application": {
         parameters: {
             query?: never;
@@ -2864,6 +2950,23 @@ export interface paths {
         put?: never;
         /** End the ride; BOOKINGS_UNRESOLVED (409) with bookingIds while a passenger or their cash is open */
         post: operations["completeMyRide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/driver/rides/{id}/contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The same for everybody with a seat on my ride */
+        get: operations["listRideContacts"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4244,6 +4347,32 @@ export interface components {
             percent?: number | null;
             routes: components["schemas"]["RewardRoute"][];
         };
+        Chat: {
+            contact: components["schemas"]["Contact"];
+            messages: components["schemas"]["ChatMessage"][];
+            trip: components["schemas"]["ChatTrip"];
+        };
+        ChatMessage: {
+            /** Format: date-time */
+            at: string;
+            /** Format: uuid */
+            id: string;
+            mine: boolean;
+            read: boolean;
+            text: string;
+        };
+        ChatRead: {
+            /** Format: date-time */
+            until: string;
+        };
+        ChatTrip: {
+            fromAm: string;
+            fromEn: string;
+            /** Format: date-time */
+            pickupAt: string;
+            toAm: string;
+            toEn: string;
+        };
         CodeSent: {
             /** Format: uuid */
             challengeId: string;
@@ -4333,6 +4462,24 @@ export interface components {
         ConsentsRequest: {
             grants: components["schemas"]["ConsentGrant"][];
             withdrawals: string[];
+        };
+        Contact: {
+            /** Format: uuid */
+            bookingId: string;
+            /** Format: date-time */
+            callFrom: string;
+            canWrite: boolean;
+            firstName?: string | null;
+            last?: components["schemas"]["ChatMessage"] | null;
+            /** Format: date-time */
+            openUntil?: string | null;
+            phone?: string | null;
+            /** Format: uuid */
+            rideId: string;
+            /** @enum {string} */
+            role: "PASSENGER" | "DRIVER";
+            /** Format: int32 */
+            unread: number;
         };
         CreatedStaff: {
             staff: components["schemas"]["StaffMember"];
@@ -5489,7 +5636,7 @@ export interface components {
             target?: components["schemas"]["MessageTarget"] | null;
             title: string;
             /** @enum {string} */
-            type: "BOOKING_CONFIRMED" | "JOIN_ACCEPTED" | "JOIN_DECLINED" | "JOIN_EXPIRED" | "RIDE_CANCELLED" | "RIDE_NOT_OPERATED" | "JOIN_REQUESTED" | "SEAT_BOOKED" | "SEAT_CANCELLED" | "RIDE_NOT_OPERATED_DRIVER" | "REPEAT_STARTED" | "REPEAT_DAYS_MISSED" | "REPEAT_PAUSED_NO_SHOWS" | "REPEAT_PAUSED_CHANGED" | "REPEAT_ENDED" | "REPEAT_SEAT_BOOKED" | "REPEAT_SEAT_ENDED" | "DRIVER_APPROVED" | "DRIVER_CHANGES_REQUESTED" | "DRIVER_REJECTED" | "DRIVER_SUSPENDED" | "DOCUMENT_REJECTED" | "DOCUMENT_EXPIRING" | "DOCUMENT_EXPIRED" | "CASH_PAUSED" | "CASH_RESTORED" | "SUPPORT_ANSWERED" | "SUPPORT_CLOSED" | "REWARD_MONEY" | "REWARD_FREE_JOURNEYS" | "CREDIT_FOR_RIDE" | "CREDIT_FOR_INVITATION" | "ROUTE_ALERT_MATCHED" | "RIDES_TOMORROW" | "LEAVE_NOW" | "TRIPS_TOMORROW";
+            type: "BOOKING_CONFIRMED" | "JOIN_ACCEPTED" | "JOIN_DECLINED" | "JOIN_EXPIRED" | "RIDE_CANCELLED" | "RIDE_NOT_OPERATED" | "CHAT_FROM_DRIVER" | "JOIN_REQUESTED" | "SEAT_BOOKED" | "SEAT_CANCELLED" | "RIDE_NOT_OPERATED_DRIVER" | "CHAT_FROM_PASSENGER" | "REPEAT_STARTED" | "REPEAT_DAYS_MISSED" | "REPEAT_PAUSED_NO_SHOWS" | "REPEAT_PAUSED_CHANGED" | "REPEAT_ENDED" | "REPEAT_SEAT_BOOKED" | "REPEAT_SEAT_ENDED" | "DRIVER_APPROVED" | "DRIVER_CHANGES_REQUESTED" | "DRIVER_REJECTED" | "DRIVER_SUSPENDED" | "DOCUMENT_REJECTED" | "DOCUMENT_EXPIRING" | "DOCUMENT_EXPIRED" | "CASH_PAUSED" | "CASH_RESTORED" | "SUPPORT_ANSWERED" | "SUPPORT_CLOSED" | "REWARD_MONEY" | "REWARD_FREE_JOURNEYS" | "CREDIT_FOR_RIDE" | "CREDIT_FOR_INVITATION" | "ROUTE_ALERT_MATCHED" | "RIDES_TOMORROW" | "LEAVE_NOW" | "TRIPS_TOMORROW";
         };
         MessagePage: {
             items: components["schemas"]["Message"][];
@@ -5511,7 +5658,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "BOOKING" | "RIDE" | "SAVED_ROUTE" | "RECURRING_BOOKING" | "DRIVER_RIDE" | "DRIVER_APPLICATION" | "DRIVER_WALLET" | "SUPPORT_CASE" | "DRIVER_REWARDS" | "RIDE_CREDIT";
+            kind: "BOOKING" | "RIDE" | "SAVED_ROUTE" | "RECURRING_BOOKING" | "DRIVER_RIDE" | "DRIVER_APPLICATION" | "DRIVER_WALLET" | "SUPPORT_CASE" | "DRIVER_REWARDS" | "RIDE_CREDIT" | "CHAT";
             query?: {
                 [key: string]: string;
             } | null;
@@ -5539,6 +5686,9 @@ export interface components {
             searchId?: string | null;
             /** @enum {string} */
             source: "BROWSE" | "SMART_SEARCH" | "ROUTE_ALERT";
+        };
+        NewChatMessage: {
+            text: string;
         };
         NewCommunity: {
             centroid: components["schemas"]["LatLng"];
@@ -6303,6 +6453,23 @@ export interface components {
             nameEn: string;
             /** Format: uuid */
             routeId: string;
+        };
+        ReportedChat: {
+            /** Format: uuid */
+            bookingId: string;
+            code: string;
+            driverName: string;
+            messages: components["schemas"]["ReportedChatMessage"][];
+            passengerName: string;
+        };
+        ReportedChatMessage: {
+            /** Format: date-time */
+            at: string;
+            /** @enum {string} */
+            by: "PASSENGER" | "DRIVER";
+            /** Format: uuid */
+            id: string;
+            text: string;
         };
         /** @description OWNER_AUTHORISATION is needed only for vehicles with relation AUTHORISED_DRIVER */
         RequiredDocument: {
@@ -9313,6 +9480,28 @@ export interface operations {
             };
         };
     };
+    adminGetIncidentChat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportedChat"][];
+                };
+            };
+        };
+    };
     adminCloseIncident: {
         parameters: {
             query?: never;
@@ -10865,6 +11054,28 @@ export interface operations {
             };
         };
     };
+    adminGetSupportCaseChat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportedChat"][];
+                };
+            };
+        };
+    };
     adminCloseSupportCase: {
         parameters: {
             query?: never;
@@ -11632,6 +11843,103 @@ export interface operations {
             };
         };
     };
+    getContact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contact"];
+                };
+            };
+        };
+    };
+    getChat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Chat"];
+                };
+            };
+        };
+    };
+    writeChatMessage: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description One key per intended action; send the same key when repeating a request. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                bookingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewChatMessage"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatMessage"];
+                };
+            };
+        };
+    };
+    readChat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatRead"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     startDriverApplication: {
         parameters: {
             query?: never;
@@ -12259,6 +12567,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RideCompletion"];
+                };
+            };
+        };
+    };
+    listRideContacts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contact"][];
                 };
             };
         };

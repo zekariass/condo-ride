@@ -11,6 +11,8 @@ import Storage from 'expo-sqlite/kv-store';
 import type { Boarding, Booking } from '@/api/booking-types';
 import type { Repeat } from '@/api/repeat-types';
 
+import { savedNumbers } from '@/contact/saved-numbers';
+
 import { ACTIVE_STATUSES } from './book';
 
 const LIST_KEY = 'bookings.saved.v1';
@@ -61,6 +63,7 @@ export const savedBookings = {
   /** Someone is signed in. What another person left on this phone goes. */
   open(userId: string): void {
     owner = userId;
+    savedNumbers.open(userId);
     void inOrder(async () => {
       const others = [readList()?.userId, readRepeats()?.userId, (await readIndex())?.userId].some((id) => id !== undefined && id !== userId);
       if (others) await wipe();
@@ -70,6 +73,7 @@ export const savedBookings = {
   /** Signed out. Resolves when nothing is left; also run at every start without a session, in case this was cut short. */
   clear(): Promise<void> {
     owner = null;
+    savedNumbers.clear();
     return inOrder(wipe).catch(() => undefined);
   },
 

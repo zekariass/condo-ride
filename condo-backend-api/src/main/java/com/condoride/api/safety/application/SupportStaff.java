@@ -15,6 +15,8 @@ import java.util.stream.Collectors;
 
 import com.condoride.api.admin.application.AuditEntry;
 import com.condoride.api.admin.application.AuditTrail;
+import com.condoride.api.contact.application.ContactTypes.ReportedChat;
+import com.condoride.api.contact.application.ReportedChats;
 import com.condoride.api.identity.application.AccountDirectory;
 import com.condoride.api.identity.application.AccountDirectory.Reachable;
 import com.condoride.api.notification.application.Notice;
@@ -65,6 +67,8 @@ public class SupportStaff {
 
 	private final DeskTrips trips;
 
+	private final ReportedChats chats;
+
 	private final AccountDirectory accounts;
 
 	private final Notifier notifier;
@@ -73,11 +77,12 @@ public class SupportStaff {
 
 	private final Clock clock;
 
-	SupportStaff(SupportStore cases, LiveRides rides, DeskTrips trips, AccountDirectory accounts, Notifier notifier,
-			AuditTrail audit, Clock clock) {
+	SupportStaff(SupportStore cases, LiveRides rides, DeskTrips trips, ReportedChats chats, AccountDirectory accounts,
+			Notifier notifier, AuditTrail audit, Clock clock) {
 		this.cases = cases;
 		this.rides = rides;
 		this.trips = trips;
+		this.chats = chats;
 		this.accounts = accounts;
 		this.notifier = notifier;
 		this.audit = audit;
@@ -121,6 +126,20 @@ public class SupportStaff {
 		Map<UUID, Reachable> people = accounts.reachable(Set.copyOf(List.of(row.getUserId(), driverId)));
 		audit.record(AuditEntry.staff(staffId, "SUPPORT_CASE_CONTACTS_VIEWED", TARGET, id.toString()));
 		return new CaseContacts(person(people.get(row.getUserId())), withDriver ? person(people.get(driverId)) : null);
+	}
+
+	/**
+	 * What passenger and driver wrote to each other, for a report about somebody's safety only: of everybody on the ride
+	 * when the driver reported it. A question about a payment opens nobody's chat.
+	 */
+	@Transactional
+	public List<ReportedChat> chat(Set<Desk> desks, UUID staffId, UUID id) {
+		SupportCasesRecord row = find(desks, id);
+		if (Topic.valueOf(row.getTopic()).desk() != Desk.SAFETY || row.getRideId() == null) {
+			throw new ApiException(ErrorCode.NOT_FOUND);
+		}
+		audit.record(AuditEntry.staff(staffId, "SUPPORT_CASE_CHAT_VIEWED", TARGET, id.toString()));
+		return row.getBookingId() == null ? chats.ofRide(row.getRideId()) : chats.ofBooking(row.getBookingId());
 	}
 
 	/** Also from a colleague who has it. */

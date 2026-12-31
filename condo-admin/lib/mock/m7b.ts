@@ -9,7 +9,7 @@ import { randomUUID } from "node:crypto";
 import type { RawResponse } from "../api";
 import { DESK_TOPICS, SUPPORT_OUTCOMES, type SupportCase, type SupportEntry, type SupportItem, type SupportTopic } from "../api-types-m7";
 import { supportDesks } from "../roles";
-import { sampleRide, type Ctx, type MockRoute } from "./m7";
+import { sampleChat, sampleRide, type Ctx, type MockRoute } from "./m7";
 import { empty, invalid, ok, problem } from "./util";
 
 type Stored = Omit<SupportCase, "mine"> & { phone: string };
@@ -95,13 +95,14 @@ export function handleM7b({ method, p, q, b, me, routes }: Ctx): RawResponse | n
     const from = Number(q.get("cursor") ?? 0);
     return ok({ items: items.slice(from, from + PAGE), nextCursor: from + PAGE < items.length ? String(from + PAGE) : undefined });
   }
-  const [, id, action] = /^\/support-cases\/([^/]+)(?:\/(contacts|take|messages|notes|topic|close))?$/.exec(p) ?? [];
+  const [, id, action] = /^\/support-cases\/([^/]+)(?:\/(contacts|chat|take|messages|notes|topic|close))?$/.exec(p) ?? [];
   const one = visible.find((x) => x.supportCase.id === id);
   if (!one) return problem(404, "NOT_FOUND");
   const { supportCase: item, phone, ...rest } = one;
   if (method === "GET" && action === "contacts") {
     return ok({ reporter: { name: item.reporterName, phone }, driver: one.trip ? { name: "Mulugeta Tadesse", phone: "+251911900001" } : undefined });
   }
+  if (method === "GET" && action === "chat") return item.desk === "SAFETY" && one.ride ? ok([sampleChat(item.reporterName, one.ride.driver.firstName)]) : problem(404, "NOT_FOUND");
   if (method !== "GET") {
     const now = iso(Date.now());
     const add = (type: SupportEntry["type"], said?: string) => one.entries.push({ id: randomUUID(), type, byStaff: true, by: me.fullName, text: said, at: now });

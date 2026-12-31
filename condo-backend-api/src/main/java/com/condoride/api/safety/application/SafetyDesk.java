@@ -13,6 +13,8 @@ import java.util.stream.Collectors;
 
 import com.condoride.api.admin.application.AuditEntry;
 import com.condoride.api.admin.application.AuditTrail;
+import com.condoride.api.contact.application.ContactTypes.ReportedChat;
+import com.condoride.api.contact.application.ReportedChats;
 import com.condoride.api.geo.application.LatLng;
 import com.condoride.api.identity.application.AccountDirectory;
 import com.condoride.api.identity.application.AccountDirectory.Reachable;
@@ -68,6 +70,8 @@ public class SafetyDesk {
 
 	private final TrustedContacts trustedContacts;
 
+	private final ReportedChats chats;
+
 	private final AccountDirectory accounts;
 
 	private final AuditTrail audit;
@@ -75,7 +79,7 @@ public class SafetyDesk {
 	private final Clock clock;
 
 	SafetyDesk(IncidentStore incidents, ShareLinks links, LiveRides rides, RideRuns runs, DeskTrips trips,
-			TrustedContacts trustedContacts, AccountDirectory accounts, AuditTrail audit,
+			TrustedContacts trustedContacts, ReportedChats chats, AccountDirectory accounts, AuditTrail audit,
 			Clock clock) {
 		this.incidents = incidents;
 		this.links = links;
@@ -83,6 +87,7 @@ public class SafetyDesk {
 		this.runs = runs;
 		this.trips = trips;
 		this.trustedContacts = trustedContacts;
+		this.chats = chats;
 		this.accounts = accounts;
 		this.audit = audit;
 		this.clock = clock;
@@ -123,6 +128,15 @@ public class SafetyDesk {
 					.stream()
 					.map(contact -> new Person(contact.name(), contact.phone()))
 					.toList());
+	}
+
+	/** What passenger and driver wrote to each other; of everybody on the ride when the driver called for help. */
+	@Transactional
+	public List<ReportedChat> chat(UUID staffId, UUID id) {
+		IncidentsRecord incident = find(id);
+		audit.record(AuditEntry.staff(staffId, "INCIDENT_CHAT_VIEWED", TARGET, id.toString()));
+		return incident.getBookingId() == null ? chats.ofRide(incident.getRideId())
+				: chats.ofBooking(incident.getBookingId());
 	}
 
 	/** Also from a colleague who has it. */

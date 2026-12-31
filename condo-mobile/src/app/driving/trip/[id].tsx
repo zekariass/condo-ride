@@ -8,6 +8,7 @@ import { rideApi, tripsChanged, useRide, useRoutes } from '@/api/rides';
 import type { DriverRide } from '@/api/ride-types';
 import type { RunRide } from '@/api/run-types';
 import { runApi } from '@/api/runs';
+import { ChatsCard } from '@/components/contact/parts';
 import { Loading, Notice } from '@/components/driver/parts';
 import { StepScreen } from '@/components/driver/step-screen';
 import { GetHelp } from '@/components/support/parts';
@@ -97,6 +98,7 @@ function Trip({ ride, stale, refreshControl }: {
       </Card>
 
       {canCancel(ride) || ride.status === 'IN_PROGRESS' ? <OpenRun ride={ride} /> : null}
+      <ChatsCard rideId={ride.id} />
       <Condition ride={ride} />
 
       {ride.cancelReason ? <Notice tone="danger" icon="info" title={m.trips.why} body={cancelReasonText(ride.cancelReason, m)} /> : null}

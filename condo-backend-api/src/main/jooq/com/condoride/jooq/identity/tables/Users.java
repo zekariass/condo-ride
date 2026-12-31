@@ -7,6 +7,7 @@ package com.condoride.jooq.identity.tables;
 import com.condoride.jooq.booking.tables.Bookings.BookingsPath;
 import com.condoride.jooq.booking.tables.DriverRideEvents.DriverRideEventsPath;
 import com.condoride.jooq.booking.tables.RecurringSeatBookings.RecurringSeatBookingsPath;
+import com.condoride.jooq.contact.tables.Messages.MessagesPath;
 import com.condoride.jooq.demand.tables.MatchSearches.MatchSearchesPath;
 import com.condoride.jooq.demand.tables.SearchRoutes.SearchRoutesPath;
 import com.condoride.jooq.driver.tables.DriverProfiles.DriverProfilesPath;
@@ -22,7 +23,6 @@ import com.condoride.jooq.identity.tables.RefreshTokens.RefreshTokensPath;
 import com.condoride.jooq.identity.tables.UserDevices.UserDevicesPath;
 import com.condoride.jooq.identity.tables.UserRoles.UserRolesPath;
 import com.condoride.jooq.identity.tables.records.UsersRecord;
-import com.condoride.jooq.notification.tables.Messages.MessagesPath;
 import com.condoride.jooq.notification.tables.Preferences.PreferencesPath;
 import com.condoride.jooq.passenger.tables.SavedRoutes.SavedRoutesPath;
 import com.condoride.jooq.passenger.tables.TrustedContacts.TrustedContactsPath;
@@ -269,6 +269,32 @@ public class Users extends TableImpl<UsersRecord> {
         return _recurringSeatBookings;
     }
 
+    private transient MessagesPath _messagesDriverFkey;
+
+    /**
+     * Get the implicit to-many join path to the <code>contact.messages</code>
+     * table, via the <code>messages_driver_fkey</code> key
+     */
+    public MessagesPath messagesDriverFkey() {
+        if (_messagesDriverFkey == null)
+            _messagesDriverFkey = new MessagesPath(this, null, com.condoride.jooq.contact.Keys.MESSAGES__MESSAGES_DRIVER_FKEY.getInverseKey());
+
+        return _messagesDriverFkey;
+    }
+
+    private transient MessagesPath _messagesPassengerFkey;
+
+    /**
+     * Get the implicit to-many join path to the <code>contact.messages</code>
+     * table, via the <code>messages_passenger_fkey</code> key
+     */
+    public MessagesPath messagesPassengerFkey() {
+        if (_messagesPassengerFkey == null)
+            _messagesPassengerFkey = new MessagesPath(this, null, com.condoride.jooq.contact.Keys.MESSAGES__MESSAGES_PASSENGER_FKEY.getInverseKey());
+
+        return _messagesPassengerFkey;
+    }
+
     private transient MatchSearchesPath _matchSearches;
 
     /**
@@ -412,15 +438,15 @@ public class Users extends TableImpl<UsersRecord> {
         return _userRoles;
     }
 
-    private transient MessagesPath _messages;
+    private transient com.condoride.jooq.notification.tables.Messages.MessagesPath _messages;
 
     /**
      * Get the implicit to-many join path to the
      * <code>notification.messages</code> table
      */
-    public MessagesPath messages() {
+    public com.condoride.jooq.notification.tables.Messages.MessagesPath messages() {
         if (_messages == null)
-            _messages = new MessagesPath(this, null, com.condoride.jooq.notification.Keys.MESSAGES__MESSAGES_USER_FKEY.getInverseKey());
+            _messages = new com.condoride.jooq.notification.tables.Messages.MessagesPath(this, null, com.condoride.jooq.notification.Keys.MESSAGES__MESSAGES_USER_FKEY.getInverseKey());
 
         return _messages;
     }

@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError } from '@/api/client';
 import type { Booking } from '@/api/booking-types';
 import { useBooking, useUserId } from '@/api/bookings';
+import { ReachCards } from '@/components/contact/parts';
 import { Loading, Notice } from '@/components/driver/parts';
 import { StepScreen } from '@/components/driver/step-screen';
 import { BookingRepeat, RepeatOffer } from '@/components/repeats/parts';
@@ -149,6 +150,7 @@ function Booked({ booking, earlier, onFollow, refreshControl }: {
         </View>
         <View style={styles.sheet}>
           <Ticket booking={booking} lifted />
+          <ReachCards bookingId={booking.id} name={booking.ride.driver.firstName} />
           <LeaveReminder booking={booking} />
           <View style={styles.buttons}>
             {onFollow ? <Button variant="secondary" icon="send" label={m.follow.followLive} onPress={onFollow} /> : <Button variant="secondary" icon="ticket" label={m.riding.seeBookings} onPress={close} />}
@@ -183,6 +185,7 @@ function Details({ booking, stale }: { booking: Booking; stale: boolean }) {
       {stale ? <Notice tone="warning" icon="wifiOff" body={booking.boarding ? m.riding.offlineSaved : m.common.offline} /> : null}
       <Ended booking={booking} />
       <Ticket booking={booking} />
+      <ReachCards bookingId={booking.id} name={booking.ride.driver.firstName} />
       {lostToday(booking) ? <OtherRides booking={booking} /> : null}
       <LeaveReminder booking={booking} />
       <Card style={styles.card}>

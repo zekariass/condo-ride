@@ -2,6 +2,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { JoinRequest } from '@/api/run-types';
+import { CallRider } from '@/components/contact/parts';
 import { Overline } from '@/components/trips/parts';
 import { AppText, Avatar, Icon, StatusPill } from '@/components/ui';
 import { interpolate, useI18n } from '@/i18n/i18n';
@@ -120,7 +121,7 @@ export function Waiting({ view, stop, now }: { view: RunView; stop: RunStop; now
       {on.length + off.length > 0 ? (
         <View style={styles.riders}>
           {on.map((p) => (
-            <RiderRow key={p.bookingId} rider={p} title={interpolate(m.run.pickUp, { name: riderName(p, m) })} detail={[doorstepText(p, m, i18n), seatsAndFare(p, m, i18n)].filter(Boolean).join('\n')}>
+            <RiderRow key={p.bookingId} rider={p} title={interpolate(m.run.pickUp, { name: riderName(p, m) })} detail={[doorstepText(p, m, i18n), seatsAndFare(p, m, i18n)].filter(Boolean).join('\n')} right={<CallRider rideId={view.ride.id} bookingId={p.bookingId} name={riderName(p, m)} />}>
               {p.blockPickup ? <SmallButton icon="directions" label={m.run.toBlock} hint={interpolate(m.run.toBlockOf, { block: p.blockPickup.label })} onPress={() => open(p.blockPickup!)} /> : null}
             </RiderRow>
           ))}

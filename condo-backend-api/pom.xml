@@ -363,6 +363,7 @@
 										<schema><inputSchema>reward</inputSchema></schema>
 										<schema><inputSchema>notification</inputSchema></schema>
 										<schema><inputSchema>safety</inputSchema></schema>
+										<schema><inputSchema>contact</inputSchema></schema>
 										<schema><inputSchema>admin</inputSchema></schema>
 										<schema><inputSchema>reporting</inputSchema></schema>
 									</schemata>

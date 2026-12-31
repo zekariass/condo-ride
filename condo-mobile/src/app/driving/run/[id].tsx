@@ -5,6 +5,7 @@ import { useLocalSearchParams } from 'expo-router';
 
 import { ApiError } from '@/api/client';
 import type { StoredAction } from '@/running/store';
+import { ChatsButton, ChatsCard } from '@/components/contact/parts';
 import { Loading, Notice } from '@/components/driver/parts';
 import { StepScreen, useLeave } from '@/components/driver/step-screen';
 import { MapScreen } from '@/components/map/map-screen';
@@ -207,7 +208,7 @@ function Run({ view, actions, refreshControl }: {
 
   if (!stop) {
     return (
-      <StepScreen title={m.run.manifest} subtitle={subtitle} footer={footer} refreshControl={refreshControl}>
+      <StepScreen title={m.run.manifest} subtitle={subtitle} aside={<ChatsButton rideId={ride.id} />} footer={footer} refreshControl={refreshControl}>
         <SosBanner rideId={ride.id} />
         <SyncNotice />
         {phase === 'over' ? <Over view={view} actions={actions} /> : <Problems view={view} actions={actions} />}
@@ -261,6 +262,7 @@ function Run({ view, actions, refreshControl }: {
               <AtStop view={view} stop={stop} now={now} />
             )}
             <Button variant="soft" icon="list" label={m.run.manifest} onPress={() => setShowList(true)} />
+            <ChatsCard rideId={ride.id} />
             <LocationNotice rideId={ride.id} />
             <EmergencyTile rideId={ride.id} />
           </>

@@ -3,6 +3,7 @@ import { useEffect, useEffectEvent, useRef, useState, type ComponentRef } from '
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import type { ManifestPassenger, RunEventDetail } from '@/api/run-types';
+import { CallRider } from '@/components/contact/parts';
 import { Notice } from '@/components/driver/parts';
 import { Overline, Sheet } from '@/components/trips/parts';
 import { AppText, Button, Icon, StatusPill } from '@/components/ui';
@@ -45,17 +46,19 @@ export function MissingRider({ view, rider, now }: { view: RunView; rider: Manif
         detail={[rider.blockPickup ? m.run.doorstepNotHere : m.run.notHere, left ? interpolate(m.run.noShowFrom, { time: clockText(left) }) : null].filter(Boolean).join(' · ')}
         right={
           <>
-            <Pressable accessibilityRole="button" accessibilityHint={m.run.byHandTitle} hitSlop={{ top: 6, bottom: 6 }} onPress={() => setAsking('byHand')} style={({ pressed }) => [styles.byHand, pressed && styles.pressed]}>
-              <AppText variant="captionStrong" color={colors.teal}>
-                {m.run.byHand}
-              </AppText>
-            </Pressable>
+            <CallRider rideId={view.ride.id} bookingId={rider.bookingId} name={name} />
             <View>
               <SmallButton tone="outline" label={m.run.noShow} disabled={left !== 0} onPress={() => setAsking('noShow')} />
             </View>
           </>
-        }
-      />
+        }>
+        {/* Under the name: beside it, a narrow phone would have no room for who it is. */}
+        <Pressable accessibilityRole="button" accessibilityHint={m.run.byHandTitle} hitSlop={{ top: 8, bottom: 8, left: 8, right: 24 }} onPress={() => setAsking('byHand')} style={({ pressed }) => [styles.byHand, pressed && styles.pressed]}>
+          <AppText variant="captionStrong" color={colors.teal}>
+            {m.run.byHand}
+          </AppText>
+        </Pressable>
+      </RiderRow>
       {asking === 'byHand' ? (
         <ByHandSheet rider={rider} onClose={() => setAsking(null)} onConfirm={() => send({ type: 'BOARDED', bookingId: rider.bookingId, method: 'MANUAL' })} />
       ) : null}
@@ -285,7 +288,7 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
   spread: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   riders: { gap: 14 },
-  byHand: { minHeight: 36, justifyContent: 'center' },
+  byHand: { minHeight: 28, justifyContent: 'center', marginLeft: 34 + spacing.md },
   pressed: { opacity: 0.6 },
   checkIn: { backgroundColor: colors.bg, borderRadius: radius.lg, padding: 14, gap: 10 },
   scan: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 28, paddingHorizontal: spacing.xs },

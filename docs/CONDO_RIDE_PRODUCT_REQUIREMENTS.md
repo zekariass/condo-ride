@@ -791,7 +791,8 @@ Promotional value is never deposited money and never withdrawable.
 - **Trusted contacts:** up to 3 people, who are told only when the user calls for help. Adding them is a separate consent.
 - **Trip sharing** by a link the passenger sends to whomever they like (opens a web page on `condo-website`; no app needed). It shows the trip until they get off and can be stopped at any time.
 - Ratings in both directions with tags; moderation and abuse reporting.
-- Contact privacy: phone numbers are revealed only to a booked passenger and driver from 30 minutes before departure until 1 hour after completion (`D-21`).
+- **Calls:** a booked passenger and the driver can call each other with the normal phone, also without internet, from 30 minutes before departure until 1 hour after the passenger got off. Only in that time do they see each other's number (`D-21`).
+- **Chat:** they can write to each other in the app from the moment the seat is confirmed until 1 hour after the passenger got off; a cancelled booking ends it. After that, lost items go through Help. Condo Ride's safety team can read the chat of a trip only when there is a report or a call for help about it, and each reading is recorded. Chats are deleted 90 days after the last message.
 - **Help and reports:** passengers and drivers write to Condo Ride from the trip or from their account about lost items, payments, a trip, their account or anything else, and report accidents, harassment and unsafe driving. It is a conversation in the app; every answer comes as a message. Reports go to the safety team only, and the person who is reported is not told who wrote. Staff history is audited.
 - After a rating that names unsafe driving or rudeness, the app offers to tell Condo Ride what happened.
 

@@ -5,12 +5,13 @@ import Link from "next/link";
 import { useState, useTransition, type ReactNode } from "react";
 
 import { Modal } from "@/components/modal";
+import { ChatPanel } from "@/components/desk/chat-panel";
 import { Panel, PhoneLink, Rows, Two, useChange } from "@/components/desk/parts";
 import { ErrorBanner, wideSecondary } from "@/components/payments/parts";
 import { RideStatusBadge } from "@/components/rides/badges";
 import { cls } from "@/components/ui";
 import { problemText } from "@/components/verification/action-dialog";
-import { addIncidentNoteAction, closeIncidentAction, incidentContactsAction, takeIncidentAction } from "@/lib/actions/safety";
+import { addIncidentNoteAction, closeIncidentAction, incidentChatAction, incidentContactsAction, takeIncidentAction } from "@/lib/actions/safety";
 import type { ActionError } from "@/lib/api";
 import { OUTCOMES, type Incident, type IncidentContacts, type IncidentEntry, type IncidentOutcome } from "@/lib/api-types-m7";
 import { formatAddisDateTime, formatAddisTime } from "@/lib/format";
@@ -104,6 +105,7 @@ export function IncidentView({ incident: view, myName }: { incident: Incident; m
 
         <div className="flex w-full flex-col gap-5 xl:w-110">
           <PhoneNumbers view={view} name={name} />
+          <ChatPanel read={() => incidentChatAction(item.id)} />
           <History view={view} />
         </div>
       </div>
