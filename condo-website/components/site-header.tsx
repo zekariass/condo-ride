@@ -23,7 +23,7 @@ export function SiteHeader({ language }: { language: Language }) {
     <header className="bg-teal">
       <div className="mx-auto flex h-20 max-w-6xl items-center justify-between gap-3 px-6">
         <Link href={start} aria-label={m.home}>
-          <Logo />
+          <Logo on="teal" />
         </Link>
         <nav aria-label={m.menu} className="hidden gap-8 text-sm font-medium text-white/90 lg:flex">
           {links.map((link) => (

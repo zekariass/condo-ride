@@ -9,4 +9,6 @@ copy=${IOS_BUILD_DIR:-$HOME/Library/Caches/condo-ride/ios-build}
 mkdir -p "$copy"
 rsync -a --delete --exclude /ios --exclude /android --exclude /.expo --exclude .DerivedData "$here/" "$copy/"
 cd "$copy"
+# From app.json, every time: run:ios keeps an existing project, and with it the old icon, permissions and plugins.
+CI=1 node node_modules/.bin/expo prebuild --platform ios --clean --no-install
 exec node node_modules/.bin/expo run:ios --device "$1" --no-bundler
