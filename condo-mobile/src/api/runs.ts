@@ -56,6 +56,7 @@ export function useJoinRequests(rideId: string, enabled: boolean) {
     staleTime: 0,
     // The next poll is the retry.
     retry: false,
+    // As often with low data: a passenger waits for the answer.
     refetchInterval: REQUEST_POLL_MS,
   });
 }

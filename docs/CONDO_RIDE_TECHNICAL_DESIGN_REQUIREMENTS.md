@@ -618,7 +618,7 @@ Built in M7c (module `reward`). A programme has a kind: `CASH_REWARD` or `COMMIS
 - **Waiting for passengers:** a driver waits from the arrival, and never before the planned time, for the grace period of the vehicle category (usually car and minivan 3 minutes, minibus 5; staff can make it longer, §22). The apps get it with the live ride (`waitMinutes`).
 - **Fan-out:** STOMP over WebSocket at `/ws`, with an in-memory broker on every instance and Redis pub/sub between them. Messages are sent after the commit; a slow or missing Redis costs messages, never a request.
 - **Who may listen:** a connection signs in with the user's access token in the `CONNECT` frame and is closed when that token expires. Only the exact destinations of API specification §3.12 can be subscribed to. A ride's topics are for its driver and for passengers the booking module confirms; for positions this is checked again every 30 s, because a subscription can outlive a booking. Clients cannot send. Whoever follows a shared trip on the website polls instead (§15.1).
-- **Fallback:** if the WebSocket connection fails, poll `GET /v1/rides/{id}/live` every 10–15 s. Push notifications carry important state changes. WebSocket delivery is never the source of truth.
+- **Fallback:** if the WebSocket connection fails, poll `GET /v1/rides/{id}/live` every 10–15 s (half as often in low-data mode, §17). Push notifications carry important state changes. WebSocket delivery is never the source of truth.
 
 ### 15.1 Following a trip, and calls for help
 
@@ -672,7 +672,7 @@ One way for everything that is not an emergency: lost items, payments, trips, ac
 - **i18n:** all strings externalised (Amharic and English in MVP); Ethiopic fonts verified on low-end devices; numbers, currency (`ETB 120` / `120 ብር`) and dates through a single formatting utility.
 - **Ethiopian time and calendar:** one well-tested utility. Ethiopian hour = `(hour24 − 6) mod 12` (0 shown as 12), with day-period words (ጠዋት morning, ከሰዓት afternoon, ማታ evening, ሌሊት night). Ethiopian-calendar conversion uses a vetted algorithm (13 months; the new year falls on 11 or 12 September depending on the leap year), with unit tests against reference dates. The backend never stores Ethiopian-format times.
 - **Payments UX:** open the provider checkout URL in an in-app browser (`expo-web-browser`); on return, poll the backend for verification. Never treat a return URL as success. Show "Waiting for telebirr confirmation…" with a timeout consistent with the seat hold.
-- **Low-data mode:** static map snapshots or a text-only list instead of live tiles; reduced polling.
+- **Low-data mode ("Use less data"):** a switch in the account of passengers and drivers, off at first, kept on the phone and not in the account. Maps load no tiles and no letters: the way, the stops with their names, the cars and the person's own position are drawn on a plain ground. What the app asks again by itself every 10 s or more is asked half as often. Unchanged, because somebody waits for it or safety depends on it: a driver's answer to a request to join, requests that reach the driver, calls for help, and how often a driver's phone sends its position.
 - **Release:** EAS Build; OTA updates (`eas update`) for JavaScript fixes; a minimum supported version is enforced via `/v1/app-config`.
 
 ## 18. Admin console and public website

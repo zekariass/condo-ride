@@ -4,6 +4,7 @@
  *
  * - `rides=<scenario>` with a name from SCENARIOS (riding-answers.ts); `rides=off` goes back to the server.
  * - `lang=am|en`, `clock=ethiopian|international`, `calendar=ethiopian|gregorian`: on this phone only.
+ * - `less=on|off`: "Use less data", on this phone.
  * - `tab=home|rides|account` goes to a tab. `keep=clear` forgets recent searches and an unanswered booking.
  * - `open`, `press`, `scroll` are read by the screens (src/trips/dev-params.ts): search `open=from|to|date|time&q=ayat`,
  *   results `open=which`, `open=ON_THE_WAY|DEPARTING_SOON|SCHEDULED|NEW` or `open=CHEAPEST|TOP_RATED|MOST_SEATS|BEST_MATCH`, ride `open=stops`, confirm `press=book|twice`, booking
@@ -32,6 +33,7 @@ import { setDevInterceptor } from '@/api/client';
 import { queryClient } from '@/api/queries';
 import { rewardKeys } from '@/api/rewards';
 import { useI18n } from '@/i18n/i18n';
+import { lowData } from '@/storage/low-data';
 import { rideSearchStore } from '@/storage/ride-search';
 
 import { answer } from './driver-fixture';
@@ -45,10 +47,11 @@ export function RidingFixture(): null {
   const router = useRouter();
 
   const apply = useEffectEvent(() => {
-    const { rides, repeats, lang, clock, calendar, tab, keep, open, credit } = params;
+    const { rides, repeats, lang, clock, calendar, tab, keep, open, credit, less } = params;
     if (lang === 'am' || lang === 'en') setLanguage(lang);
     if (clock === 'ethiopian' || clock === 'international') setClock(clock);
     if (calendar === 'ethiopian' || calendar === 'gregorian') setCalendar(calendar);
+    if (less === 'on' || less === 'off') lowData.set(less === 'on');
     if (keep === 'clear') rideSearchStore.clear();
     const chosen = !!rides && chooseRiding(rides);
     const repeated = !!repeats && chooseRepeats(repeats);

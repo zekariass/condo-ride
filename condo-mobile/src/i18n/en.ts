@@ -199,6 +199,12 @@ export const en = {
     terms: 'Terms of use',
     privacy: 'Privacy policy',
   },
+  lowData: {
+    title: 'Use less data',
+    detail: 'No street map, and slower updates',
+    note: 'You still see your way, the stops and the cars. Answers from drivers and calls for help are as fast as always.',
+    onMap: 'No street map',
+  },
   drive: {
     title: 'Driver application',
     applyTitle: 'Drive with Condo Ride',
