@@ -19,6 +19,7 @@ import com.condoride.api.geo.application.RouteLine;
 import com.condoride.api.geo.application.RoutingProvider;
 import com.condoride.api.geo.application.RoutingProvider.RoutedPath;
 import com.condoride.api.geo.application.RoutingProvider.Source;
+import com.condoride.api.platform.metrics.Tally;
 import com.condoride.api.platform.persistence.Geo;
 import com.condoride.api.platform.ratelimit.RateLimiter;
 import com.condoride.api.platform.realtime.Realtime;
@@ -75,9 +76,11 @@ public class DriverLocations {
 
 	private final Clock clock;
 
+	private final Tally tally;
+
 	DriverLocations(RideStore rides, RunStore runs, RunningRides running, RouteCatalog routes, PlaceCatalog places,
 			RoutingProvider routing, Realtime realtime, RateLimiter limiter, RideRunProperties run,
-			TransactionTemplate tx, Clock clock) {
+			TransactionTemplate tx, Clock clock, Tally tally) {
 		this.rides = rides;
 		this.runs = runs;
 		this.running = running;
@@ -89,6 +92,7 @@ public class DriverLocations {
 		this.run = run;
 		this.tx = tx;
 		this.clock = clock;
+		this.tally = tally;
 	}
 
 	/** Points that do not count are ignored without an error: the phone cannot do anything about them. */
@@ -103,12 +107,14 @@ public class DriverLocations {
 		Instant now = clock.instant();
 		List<LocationPoint> points = usable(ride, batch.points(), now);
 		if (points.isEmpty()) {
+			count(false);
 			return;
 		}
 		List<RideStopsRecord> stops = rides.stops(List.of(ride.getId())).get(ride.getId());
 		RouteLine line = RideStatus.valueOf(ride.getStatus()) == RideStatus.IN_PROGRESS
 				? routes.line(ride.getRouteVersionId()) : null;
 		Outcome outcome = tx.execute(status -> store(ride, stops, line, points, now));
+		count(outcome.moved());
 		if (outcome.position() == null) {
 			return;
 		}
@@ -122,6 +128,11 @@ public class DriverLocations {
 		if (outcome.estimate()) {
 			estimate(ride.getId(), outcome.position());
 		}
+	}
+
+	/** @param moved whether the batch brought a newer position */
+	private void count(boolean moved) {
+		tally.count("condoride.locations", "outcome", moved ? "moved" : "ignored");
 	}
 
 	/** Oldest first, without points from the future, from before boarding opened, or too old. */

@@ -8,6 +8,9 @@ import java.time.Duration;
  */
 public interface SmsSender {
 
+	/** Whoever sends counts it here: what kind of SMS, and whether the provider accepted it. */
+	String TALLY = "condoride.sms";
+
 	/**
 	 * Sends a sign-in code in the user's language ({@code am} or {@code en}).
 	 *

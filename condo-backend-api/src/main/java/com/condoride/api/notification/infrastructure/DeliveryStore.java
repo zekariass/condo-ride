@@ -16,6 +16,7 @@ import org.springframework.stereotype.Repository;
 import static com.condoride.api.notification.infrastructure.MessageStore.KNOWN_TYPES;
 import static com.condoride.jooq.notification.Tables.DELIVERIES;
 import static com.condoride.jooq.notification.Tables.MESSAGES;
+import static org.jooq.impl.DSL.min;
 import static org.jooq.impl.DSL.noCondition;
 import static org.jooq.impl.DSL.row;
 
@@ -64,6 +65,19 @@ public class DeliveryStore {
 			.of(DELIVERIES)
 			.skipLocked()
 			.fetch(DeliveryStore::delivery);
+	}
+
+	/** When the delivery that waits longest should have been sent, or {@code null} when none is late. */
+	public Instant oldestDue(Instant now) {
+		return db.select(min(DELIVERIES.NEXT_ATTEMPT_AT))
+			.from(DELIVERIES)
+			.join(MESSAGES)
+			.on(MESSAGES.ID.eq(DELIVERIES.MESSAGE_ID))
+			.where(DELIVERIES.STATUS.eq(PENDING))
+			.and(DELIVERIES.NEXT_ATTEMPT_AT.le(now))
+			.and(MESSAGES.TYPE.in(KNOWN_TYPES))
+			.fetchSingle()
+			.value1();
 	}
 
 	/** Counts an attempt; nobody else tries before {@code leaseEnd}. */

@@ -18,10 +18,12 @@ import com.condoride.api.identity.infrastructure.OtpChallengeStore;
 import com.condoride.api.identity.infrastructure.RefreshTokenStore;
 import com.condoride.api.identity.infrastructure.UserStore;
 import com.condoride.api.notification.application.SmsSender;
+import com.condoride.api.platform.metrics.Tally;
 import com.condoride.api.platform.ratelimit.RateLimiter;
 import com.condoride.api.platform.security.AccessTokens;
 import com.condoride.api.platform.web.problem.ApiException;
 import com.condoride.api.platform.web.problem.ErrorCode;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import com.jayway.jsonpath.JsonPath;
 import org.jooq.DSLContext;
 import org.junit.jupiter.api.BeforeEach;
@@ -116,7 +118,7 @@ class CodeRequestTests {
 			}
 		};
 		signIn = new PhoneSignIn(properties, challenges, users, closures, refreshTokens, devices, consents, flaky,
-				rateLimiter, keys, appConfig, accessTokens, tx, clock);
+				rateLimiter, keys, appConfig, accessTokens, tx, clock, new Tally(new SimpleMeterRegistry()));
 	}
 
 	@Test

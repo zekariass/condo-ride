@@ -44,6 +44,8 @@ x-api: &api
     CONDO_DATA_ENCRYPTION_KEY: ${CONDO_DATA_ENCRYPTION_KEY:?}
     CONDO_OTP_PEPPER: ${CONDO_OTP_PEPPER:?}
     CONDO_BOARDING_SIGNING_KEY: ${CONDO_BOARDING_SIGNING_KEY:?}
+    # Alloy shows it to read the numbers of the API.
+    CONDO_METRICS_TOKEN: ${CONDO_METRICS_TOKEN:?}
     CONDO_SMS_PROVIDER: ${CONDO_SMS_PROVIDER:-none}
     CONDO_PUSH_PROVIDER: ${CONDO_PUSH_PROVIDER:-none}
     CONDO_EXPO_ACCESS_TOKEN: ${CONDO_EXPO_ACCESS_TOKEN:-}
@@ -275,6 +277,7 @@ services:
     command: ["run", "--storage.path=/var/lib/alloy", "--disable-reporting", "--server.http.listen-addr=0.0.0.0:12345", "/etc/alloy/config.alloy"]
     environment:
       PROJECT: ${COMPOSE_PROJECT_NAME:-condoride}
+      CONDO_METRICS_TOKEN: ${CONDO_METRICS_TOKEN:?}
       POSTGRES_DSN: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/condoride?sslmode=disable
     volumes:
       - ./monitoring/config.alloy:/etc/alloy/config.alloy:ro
@@ -329,6 +332,7 @@ services:
       - ./monitoring/grafana/datasources.yml:/etc/grafana/provisioning/datasources/condoride.yml:ro
       - ./monitoring/grafana/dashboards.yml:/etc/grafana/provisioning/dashboards/condoride.yml:ro
       - ./monitoring/grafana/overview.json:/etc/grafana/dashboards/overview.json:ro
+      - ./monitoring/grafana/rides.json:/etc/grafana/dashboards/rides.json:ro
       - grafana:/var/lib/grafana
     networks: [monitoring, outside]
 

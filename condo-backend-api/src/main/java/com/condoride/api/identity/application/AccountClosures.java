@@ -20,6 +20,7 @@ import com.condoride.api.identity.infrastructure.RefreshTokenStore;
 import com.condoride.api.identity.infrastructure.UserStore;
 import com.condoride.api.notification.application.SmsSender;
 import com.condoride.api.notification.application.SmsSender.SmsNotSentException;
+import com.condoride.api.platform.metrics.Tally;
 import com.condoride.api.platform.money.Money;
 import com.condoride.api.platform.privacy.OpenBusiness;
 import com.condoride.api.platform.privacy.PersonalData;
@@ -67,9 +68,11 @@ public class AccountClosures {
 
 	private final Clock clock;
 
+	private final Tally tally;
+
 	AccountClosures(IdentityProperties properties, ClosureStore closures, UserStore users,
 			RefreshTokenStore refreshTokens, DeviceStore devices, OtpChallengeStore challenges, List<PersonalData> modules,
-			SmsSender sms, MessageSource messages, TransactionTemplate tx, Clock clock) {
+			SmsSender sms, MessageSource messages, TransactionTemplate tx, Clock clock, Tally tally) {
 		this.properties = properties;
 		this.closures = closures;
 		this.users = users;
@@ -81,6 +84,9 @@ public class AccountClosures {
 		this.messages = messages;
 		this.tx = tx;
 		this.clock = clock;
+		this.tally = tally;
+		tally.startAtZero(SmsSender.TALLY, "kind", "account", "outcome", "accepted");
+		tally.startAtZero(SmsSender.TALLY, "kind", "account", "outcome", "failed");
 	}
 
 	/** What the person should know before deciding. */
@@ -127,8 +133,10 @@ public class AccountClosures {
 		try {
 			sms.sendText(user.phoneE164(), messages.getMessage("sms.account.closed", new Object[] { daysToChangeMind() },
 					Locale.forLanguageTag(user.preferredLanguage())));
+			tally.count(SmsSender.TALLY, "kind", "account", "outcome", "accepted");
 		}
 		catch (SmsNotSentException ex) {
+			tally.count(SmsSender.TALLY, "kind", "account", "outcome", "failed");
 			log.warn("User {} was not told by SMS that the account is closed: {}", user.id(), ex.errorCode());
 		}
 	}

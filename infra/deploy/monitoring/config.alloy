@@ -1,4 +1,4 @@
-// Reads the log of each container and the numbers of the server, the database, Redis and the proxy.
+// Reads the log of each container and the numbers of the server, the database, Redis and the API.
 local.file_match "containers" {
   path_targets = [{"__path__" = "/var/lib/docker/containers/*/*-json.log"}]
 }
@@ -69,6 +69,19 @@ discovery.relabel "exporters" {
 
 prometheus.scrape "exporters" {
   targets         = discovery.relabel.exporters.output
+  scrape_interval = "15s"
+  forward_to      = [prometheus.remote_write.local.receiver]
+}
+
+// From inside: the proxy does not lead to this page.
+prometheus.scrape "api" {
+  targets = [
+    {"__address__" = "api-1:8095", "instance" = "api-1"},
+    {"__address__" = "api-2:8095", "instance" = "api-2"},
+  ]
+  job_name        = "api"
+  metrics_path    = "/actuator/prometheus"
+  bearer_token    = sys.env("CONDO_METRICS_TOKEN")
   scrape_interval = "15s"
   forward_to      = [prometheus.remote_write.local.receiver]
 }

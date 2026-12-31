@@ -1,8 +1,11 @@
 package com.condoride.api.platform.security;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Duration;
 import java.util.List;
 
+import com.condoride.api.platform.metrics.MetricsProperties;
 import com.condoride.api.platform.web.problem.ProblemResponseWriter;
 import com.nimbusds.jose.jwk.ECKey;
 
@@ -11,7 +14,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.core.env.Environment;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -22,8 +27,9 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 /**
- * Stateless API security (technical design §20). Three chains:
+ * Stateless API security (technical design §20). Four chains:
  * <ol>
+ * <li>{@code /actuator/prometheus}: the monitoring only, with its own token ({@link MetricsProperties});</li>
  * <li>API docs (only served when springdoc is enabled);</li>
  * <li>{@code /admin/v1/**}: staff tokens ({@code aud=condo-ride-admin}) only, whose server-side session
  * ({@code sid} claim) is still active ({@link StaffSessionCheck}), and little else until a temporary password has been
@@ -41,6 +47,23 @@ class SecurityConfig {
 	private static final String[] API_DOCS = { "/v3/api-docs", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**" };
 
 	private static final String CSP = "default-src 'none'; frame-ancestors 'none'";
+
+	@Bean
+	@Order(0)
+	SecurityFilterChain metricsSecurity(HttpSecurity http, ProblemResponseWriter problems, MetricsProperties metrics) {
+		http.securityMatcher("/actuator/prometheus");
+		common(http, problems);
+		http.authorizeHttpRequests(auth -> auth.anyRequest()
+			.access((user, request) -> new AuthorizationDecision(
+					metrics.on() && shows(request.getRequest().getHeader(HttpHeaders.AUTHORIZATION), metrics.token()))));
+		return http.build();
+	}
+
+	/** Takes the same time however much of the token is right. */
+	private static boolean shows(String authorization, String token) {
+		return authorization != null && MessageDigest.isEqual(authorization.getBytes(StandardCharsets.UTF_8),
+				("Bearer " + token).getBytes(StandardCharsets.UTF_8));
+	}
 
 	/**
 	 * OpenAPI JSON and Swagger UI, only served when springdoc is enabled (local and staging profiles).

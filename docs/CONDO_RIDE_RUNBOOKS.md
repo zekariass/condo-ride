@@ -24,11 +24,12 @@ Names, telephone numbers and addresses in *[brackets]* are open until the hostin
 3. The log, from the time it began. Every problem that a user sees carries a `correlationId`; the log line has the same one.
 4. What changed last: a release (`deployments.log`), a rule in the console (Settings > Audit log), the provider.
 
-Log lines that the monitoring alerts on (`infra/deploy/monitoring/log-alerts.yml`; a new line here goes there too, and into `rehearse.sh`). It also alerts on what numbers show: no or only one API instance, many errors, slow answers, a full disk, database, Redis, the log archive, a missing backup, a certificate that ends (`alerts.yml`).
+Log lines that the monitoring alerts on (`infra/deploy/monitoring/log-alerts.yml`; a new line here goes there too, and into `rehearse.sh`). It also alerts on what numbers show: no or only one API instance, many errors, slow answers, a full disk, database, Redis, the log archive, a missing backup, a certificate that ends, and what the API says about itself (second table; all in `alerts.yml`).
 
 | Line | Meaning | Go to |
 |---|---|---|
 | starts with `SOS:` | Somebody calls for help | §3 |
+| `Text … of call for help … given up` | An SMS about a call for help did not go out | §3: call the contacts and the desk by telephone |
 | `No database connection within the time allowed` | More requests than the database serves; people get `503` | §6 |
 | `Redis failed` | Redis is gone; sign-in is closed, rides go on | §7 |
 | `Finance check … failed` | The books do not agree | §10 |
@@ -37,6 +38,15 @@ Log lines that the monitoring alerts on (`infra/deploy/monitoring/log-alerts.yml
 | `The push credentials of the Expo project are wrong` | No push notifications at all | §9 |
 | `was not erased; it will be tried again`, or `cannot be erased yet` for more than a week | A person who deleted the account is still in our data | The line says why. Money or a trip that is still open: settle it in the console. Everything else is a defect |
 | `Unhandled exception` | A defect: report it with the `correlationId` | |
+
+| Alert on a number of the API | Meaning | What to do |
+|---|---|---|
+| `EventsWait` | An event has waited for more than 10 minutes; what should follow a booking or a ride does not happen (messages, books) | It is tried again every minute. The log names the listener that fails: a defect, unless the database or Redis is in trouble |
+| `JobsStopped` | No job runs: seats stay held, messages wait, rides do not get ready | `docker compose restart api-1`, wait until it is healthy, then `api-2`. Nothing is lost; the jobs catch up |
+| `JobFails` | One job fails again and again | The log line after `threw an` says why: a defect |
+| `SeatsNotReleased` | Requests whose time is over still hold seats | As `JobsStopped`; if the jobs run, the log says `Could not expire holds of ride` |
+| `MessagesLate`, `SmsFails` | Pushes or SMS do not go out | §9 |
+| `RideNotEnded` | A ride is on its way long after its planned arrival | Console, Rides: call the driver. Usually the button was forgotten |
 
 ## 3. The app or the console is down, and somebody may need help
 
@@ -82,6 +92,7 @@ All come from the environment (`application.yaml` names them). **K** = cannot be
 | `CONDO_JWT_SIGNING_JWK` | Make a new one. Phones get new access by themselves within minutes | Replace it **at once**: whoever has it can be anybody. Then check the audit log |
 | `CONDO_OTP_PEPPER` | Make a new one. Codes on their way stop working; people ask for another | Replace it |
 | `CONDO_BOARDING_SIGNING_KEY` | Make a new one. QR codes already on phones stop working; the PIN still does | Replace it: false QR codes would be accepted |
+| `CONDO_METRICS_TOKEN` | Make a new one, `./deploy.sh`. Until then the charts of the API stand still | Replace it. It opens numbers only, no personal data |
 | `CONDO_DB_PASSWORD`, `CONDO_S3_*`, `CONDO_EXPO_ACCESS_TOKEN`, SMS provider | Make a new one at the provider | Replace it, then read the provider's access log; probably a breach (§11) |
 
 A member of staff leaves, or loses the phone with the authenticator: console, Settings > Staff. Disabling an account ends its sessions at once.

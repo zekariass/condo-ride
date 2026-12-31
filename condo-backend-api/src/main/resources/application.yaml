@@ -105,6 +105,17 @@ management:
   info:
     env:
       enabled: false
+  observations:
+    enable:
+      # Its label would be the whole address asked for, and for the road network that is where people are.
+      http.client.requests: false
+      # Dozens of series for each step of the security filters.
+      spring.security: false
+  metrics:
+    distribution:
+      # To see which endpoint misses the goals of technical design §25.
+      slo:
+        http.server.requests: 100ms, 300ms, 500ms, 1s, 3s
 
 springdoc:
   api-docs:
@@ -130,6 +141,10 @@ condoride:
     trusted-proxies: ${CONDO_TRUSTED_PROXIES:}
     # Origin of condo-website, without a slash at the end: trip links open there, and its pages may read /public/v1.
     website-origin: ${CONDO_WEBSITE_URL:http://localhost:3101}
+  metrics:
+    # The monitoring shows it as a bearer token to read /actuator/prometheus. Empty: nobody can read the numbers.
+    token: ${CONDO_METRICS_TOKEN:}
+    refresh: 15s
   auth:
     issuer: https://api.condoride.et
     # Private EC P-256 JWK with a "kid" (scripts/generate-signing-key.sh). Required outside local and tests.

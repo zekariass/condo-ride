@@ -286,6 +286,12 @@ public class BookingStore {
 			.fetch(BOOKINGS.RIDE_ID);
 	}
 
+	/** Bookings of any ride that should have expired before {@code since}. */
+	public int countLapsed(Instant since) {
+		return db.fetchCount(BOOKINGS,
+				lapsed(BookingStatus.HELD, since).or(lapsed(BookingStatus.PENDING_DRIVER_APPROVAL, since)));
+	}
+
 	/** Skips rows another transaction holds: the next round finds them if they are still there. */
 	public List<BookingsRecord> lockLapsed(UUID rideId, BookingStatus status, Instant now) {
 		return db.selectFrom(BOOKINGS)

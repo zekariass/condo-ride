@@ -19,6 +19,7 @@ import com.condoride.api.booking.application.BookingTypes.CancelledBy;
 import com.condoride.api.booking.application.BookingTypes.CashCollectionStatus;
 import com.condoride.api.booking.infrastructure.BookingStore;
 import com.condoride.api.platform.id.Ids;
+import com.condoride.api.platform.metrics.Tally;
 import com.condoride.api.platform.realtime.Realtime;
 import com.condoride.api.platform.realtime.Realtime.UserQueue;
 import com.condoride.api.platform.web.CorrelationId;
@@ -42,6 +43,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 class BookingTransitions {
 
+	private static final String BOOKINGS_TALLY = "condoride.bookings";
+
 	private final BookingStore bookings;
 
 	private final Rides rides;
@@ -50,11 +53,25 @@ class BookingTransitions {
 
 	private final Realtime realtime;
 
-	BookingTransitions(BookingStore bookings, Rides rides, ApplicationEventPublisher events, Realtime realtime) {
+	private final Tally tally;
+
+	BookingTransitions(BookingStore bookings, Rides rides, ApplicationEventPublisher events, Realtime realtime, Tally tally) {
 		this.bookings = bookings;
 		this.rides = rides;
 		this.events = events;
 		this.realtime = realtime;
+		this.tally = tally;
+		startAtZero("NONE", BookingStatus.CONFIRMED, BookingStatus.PENDING_DRIVER_APPROVAL);
+		startAtZero(BookingStatus.PENDING_DRIVER_APPROVAL.name(), BookingStatus.CONFIRMED, BookingStatus.REJECTED,
+				BookingStatus.EXPIRED, BookingStatus.CANCELLED);
+		startAtZero(BookingStatus.CONFIRMED.name(), BookingStatus.CANCELLED, BookingStatus.NO_SHOW, BookingStatus.BOARDED);
+		startAtZero(BookingStatus.BOARDED.name(), BookingStatus.COMPLETED);
+	}
+
+	private void startAtZero(String from, BookingStatus... to) {
+		for (BookingStatus status : to) {
+			tally.startAtZero(BOOKINGS_TALLY, "from", from, "to", status.name());
+		}
 	}
 
 	/** @param booking just inserted as CONFIRMED, with its seats */
@@ -223,6 +240,7 @@ class BookingTransitions {
 			.setDeviceRecordedAt(deviceRecordedAt)
 			.setCorrelationId(CorrelationId.current())
 			.setAt(now));
+		tally.count(BOOKINGS_TALLY, "from", from == null ? "NONE" : from.name(), "to", to.name());
 		realtime.toUser(booking.getBookerUserId(), UserQueue.BOOKINGS,
 				new BookingChanged(booking.getId(), booking.getRideId(), to, now));
 		if (from == BookingStatus.PENDING_DRIVER_APPROVAL || to == BookingStatus.PENDING_DRIVER_APPROVAL) {

@@ -1,5 +1,7 @@
 package com.condoride.api.booking.application;
 
+import java.time.Clock;
+import java.time.Duration;
 import java.util.List;
 import java.util.TimeZone;
 
@@ -7,6 +9,8 @@ import com.condoride.api.admin.application.Rule.Field;
 import com.condoride.api.admin.application.Rule.Unit;
 import com.condoride.api.admin.application.Rule;
 import com.condoride.api.booking.application.BookingProperties.CancellationPolicy;
+import com.condoride.api.booking.infrastructure.BookingStore;
+import com.condoride.api.platform.metrics.Level;
 import com.condoride.api.platform.time.TimeConfig;
 import com.condoride.api.platform.time.Tomorrow;
 import org.quartz.CronScheduleBuilder;
@@ -21,6 +25,13 @@ import org.springframework.context.annotation.Configuration;
 
 @Configuration(proxyBeanMethods = false)
 class BookingConfig {
+
+	/** Seats that nobody else can book although the time is over; the jobs end them within a minute. */
+	@Bean
+	Level bookingsLapsed(BookingStore bookings, Clock clock) {
+		return new Level("condoride.bookings.lapsed", "Bookings whose time ended minutes ago and that still hold seats",
+				() -> bookings.countLapsed(clock.instant().minus(Duration.ofMinutes(2))));
+	}
 
 	/** The usual policy is what the terms of use promise, so a change can only be kinder. */
 	@Bean

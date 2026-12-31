@@ -1,0 +1,417 @@
+{
+ "uid": "condoride-rides",
+ "title": "Condo Ride: rides and messages",
+ "timezone": "Africa/Addis_Ababa",
+ "refresh": "30s",
+ "time": {
+  "from": "now-12h",
+  "to": "now"
+ },
+ "schemaVersion": 41,
+ "panels": [
+  {
+   "id": 1,
+   "title": "Bookings per hour",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "numbers"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 12,
+    "h": 7
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum(increase(condoride_bookings_total{to=\"CONFIRMED\"}[1h]))",
+     "legendFormat": "confirmed"
+    },
+    {
+     "refId": "B",
+     "expr": "sum(increase(condoride_bookings_total{to=\"CANCELLED\"}[1h]))",
+     "legendFormat": "cancelled"
+    },
+    {
+     "refId": "C",
+     "expr": "sum(increase(condoride_bookings_total{to=\"NO_SHOW\"}[1h]))",
+     "legendFormat": "not there"
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "title": "Requests to join a ride on its way, per hour",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "numbers"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 0,
+    "w": 12,
+    "h": 7
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum(increase(condoride_bookings_total{to=\"PENDING_DRIVER_APPROVAL\"}[1h]))",
+     "legendFormat": "asked"
+    },
+    {
+     "refId": "B",
+     "expr": "sum(increase(condoride_bookings_total{from=\"PENDING_DRIVER_APPROVAL\",to=\"CONFIRMED\"}[1h]))",
+     "legendFormat": "accepted"
+    },
+    {
+     "refId": "C",
+     "expr": "sum(increase(condoride_bookings_total{from=\"PENDING_DRIVER_APPROVAL\",to=\"REJECTED\"}[1h]))",
+     "legendFormat": "refused"
+    },
+    {
+     "refId": "D",
+     "expr": "sum(increase(condoride_bookings_total{from=\"PENDING_DRIVER_APPROVAL\",to=\"EXPIRED\"}[1h]))",
+     "legendFormat": "no answer"
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "title": "Why people could not book, per hour",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "numbers"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 7,
+    "w": 12,
+    "h": 7
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum by (code) (increase(condoride_refusals_total{code=~\"SEATS_UNAVAILABLE|RIDE_NOT_BOOKABLE|BOOKING_CUTOFF_PASSED|OVERLAPPING_BOOKING|DUPLICATE_ACTIVE_BOOKING|QUOTE_.*|FARE_NOT_AVAILABLE|CASH_NOT_AVAILABLE|PASSENGER_RESTRICTED|JOIN_REQUEST_CLOSED|BLOCK_PICKUP_NOT_AVAILABLE\"}[1h]))",
+     "legendFormat": "{{code}}"
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "title": "Rides on their way",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "numbers"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 7,
+    "w": 12,
+    "h": 7
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "max(condoride_rides_in_progress)",
+     "legendFormat": "on their way"
+    },
+    {
+     "refId": "B",
+     "expr": "max(condoride_rides_overdue)",
+     "legendFormat": "long overdue"
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "title": "SMS per hour",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "numbers"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 14,
+    "w": 12,
+    "h": 7
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum by (kind) (increase(condoride_sms_total{outcome=\"accepted\"}[1h]))",
+     "legendFormat": "{{kind}}"
+    },
+    {
+     "refId": "B",
+     "expr": "sum(increase(condoride_sms_total{outcome=\"failed\"}[1h]))",
+     "legendFormat": "failed"
+    }
+   ],
+   "description": "Accepted by the provider; whether they reach the phone, only the provider knows."
+  },
+  {
+   "id": 6,
+   "title": "Pushes per hour; route alerts",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "numbers"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 14,
+    "w": 12,
+    "h": 7
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum by (outcome) (increase(condoride_push_total[1h]))",
+     "legendFormat": "{{outcome}}"
+    },
+    {
+     "refId": "B",
+     "expr": "sum(increase(condoride_route_alerts_sent_total[1h]))",
+     "legendFormat": "route alerts"
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "title": "What waits",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "numbers"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 21,
+    "w": 12,
+    "h": 7
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "max(condoride_outbox_oldest_seconds)",
+     "legendFormat": "oldest event"
+    },
+    {
+     "refId": "B",
+     "expr": "max(condoride_messages_late_seconds)",
+     "legendFormat": "latest message"
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "title": "Positions of vehicles per second",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "numbers"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 21,
+    "w": 12,
+    "h": 7
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "cps",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum by (outcome) (rate(condoride_locations_total[5m]))",
+     "legendFormat": "{{outcome}}"
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "title": "Jobs: time per run",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "numbers"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 28,
+    "w": 12,
+    "h": 7
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum by (name) (rate(condoride_jobs_seconds_sum[15m])) / sum by (name) (rate(condoride_jobs_seconds_count[15m]))",
+     "legendFormat": "{{name}}"
+    }
+   ]
+  },
+  {
+   "id": 10,
+   "title": "Jobs: failed, or not run in time, per hour",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "numbers"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 28,
+    "w": 12,
+    "h": 7
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum by (name) (increase(condoride_jobs_seconds_count{outcome=\"failed\"}[1h]))",
+     "legendFormat": "{{name}} failed"
+    },
+    {
+     "refId": "B",
+     "expr": "sum by (name) (increase(condoride_jobs_misfired_total[1h]))",
+     "legendFormat": "{{name}} late"
+    }
+   ]
+  },
+  {
+   "id": 11,
+   "title": "Slowest endpoints (95 of 100)",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "numbers"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 35,
+    "w": 12,
+    "h": 7
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "topk(8, histogram_quantile(0.95, sum by (le, method, uri) (rate(http_server_requests_seconds_bucket{uri!~\"/actuator.*|/ws\"}[15m]))))",
+     "legendFormat": "{{method}} {{uri}}"
+    }
+   ]
+  },
+  {
+   "id": 12,
+   "title": "Database connections of the API",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "numbers"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 35,
+    "w": 12,
+    "h": 7
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum by (instance) (hikaricp_connections_active)",
+     "legendFormat": "{{instance}} in use"
+    },
+    {
+     "refId": "B",
+     "expr": "sum by (instance) (hikaricp_connections_pending)",
+     "legendFormat": "{{instance}} waiting for one"
+    }
+   ]
+  }
+ ]
+}

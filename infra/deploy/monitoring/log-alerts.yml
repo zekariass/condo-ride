@@ -8,6 +8,10 @@ groups:
         expr: sum(count_over_time({service=~"api-.*"} |= `SOS:` | json message="message" | message=~`SOS:.*` [5m])) > 0
         labels: { severity: sos }
         annotations: { summary: "Somebody calls for help. Open the safety page of the console now. Runbooks §3." }
+      - alert: HelpTextFailed
+        expr: sum(count_over_time({service=~"api-.*"} |= `of call for help` | json message="message" | message=~`Text .* of call for help .* given up.*` [10m])) > 0
+        labels: { severity: sos }
+        annotations: { summary: "An SMS about a call for help did not go out. Call the contacts and the desk by telephone. Runbooks §3." }
       - alert: NoDatabaseConnection
         expr: sum(count_over_time({service=~"api-.*"} |= `No database connection` | json message="message" | message=~`No database connection within the time allowed.*` [5m])) > 5
         labels: { severity: urgent }

@@ -88,7 +88,7 @@ doors() {
   expect "readiness for a check from outside" 200 "$(https api.condoride /actuator/health/readiness)"
   expect "the live channel answers" 400 "$(https api.condoride /ws)"
   local path
-  for path in /actuator /actuator/health /admin/v1/auth/login /v1/../admin/v1/auth/login /v1/%2e%2e/admin/v1/auth/login /v3/api-docs /dev/v1/sms-inbox; do
+  for path in /actuator /actuator/health /actuator/prometheus /admin/v1/auth/login /v1/../admin/v1/auth/login /v1/%2e%2e/admin/v1/auth/login /v3/api-docs /dev/v1/sms-inbox; do
     expect "closed from outside: $path" 404 "$(https api.condoride "$path" --path-as-is)"
   done
   expect "an encoded slash is refused" 400 "$(https api.condoride /v1/..%2fadmin/v1/auth/login --path-as-is)"
@@ -113,6 +113,7 @@ uploads() {
 
 LINES=( # one of each line in runbooks §2, and the alert it must cause
   "CallForHelp|SOS: call for help 1 on ride 2"
+  "HelpTextFailed|Text DESK_SOS of call for help 1 given up: X"
   "NoDatabaseConnection|No database connection within the time allowed"
   "RedisFailed|Not counted for a rate limit: Redis failed (X)"
   "FinanceCheckFailed|Finance check X failed for 1 (repaired 0): 1"
@@ -137,12 +138,15 @@ alerts() {
   expect "every line of runbooks §2 causes its alert" "" "$missing"
   # The numbers are collected every 15 seconds, and an instance that has just started is in them a little later.
   for _ in $(seq 30); do
-    seen="$(for q in pg_up redis_up 'count(traefik_service_server_up{service="api@file"}==1)' 'count(up==0) or vector(0)'; do
+    seen="$(for q in pg_up redis_up 'count(traefik_service_server_up{service="api@file"}==1)' 'count(up==0) or vector(0)' \
+      'count(condoride_outbox_waiting>=0)' 'count(sum(condoride_jobs_seconds_count)>0)'; do
       compose exec -T prometheus promtool query instant http://127.0.0.1:9090 "$q" | sed -n 's/.*=> \([0-9]*\).*/\1/p'; done | xargs)"
-    [ "$seen" != "1 1 2 0" ] || break
+    [ "$seen" != "1 1 2 0 2 1" ] || break
     sleep 2
   done
-  expect "monitoring sees the database, Redis and both instances, and gets all numbers" "1 1 2 0" "$seen"
+  expect "monitoring sees the database, Redis and both instances, and gets all numbers" "1 1 2 0 2 1" "$seen"
+  expect "the numbers of the API are for the monitoring only" 401 "$(compose exec -T api-1 bash -c "exec 3<>/dev/tcp/127.0.0.1/8095 && printf 'GET /actuator/prometheus HTTP/1.0\r\n\r\n' >&3 && head -1 <&3" | cut -d' ' -f2)"
+  expect "the alerts on numbers do what they say" SUCCESS "$(docker run --rm --entrypoint promtool -v "$PWD/monitoring:/m:ro" prom/prometheus:v3.17.0 test rules /m/alerts-test.yml 2>&1 | grep -oE "SUCCESS|FAILED" | sort -u)"
   docker run --rm --entrypoint amtool -v "$PWD/monitoring/alertmanager.yml:/a.yml:ro" prom/alertmanager:v0.35.1 check-config /a.yml >/dev/null || expect "alertmanager.yml is valid" yes no
   expect "a call for help reaches the safety desk" safety-desk "$(docker run --rm --entrypoint amtool -v "$PWD/monitoring/alertmanager.yml:/a.yml:ro" prom/alertmanager:v0.35.1 config routes test --config.file=/a.yml severity=sos)"
 }

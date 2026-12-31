@@ -1,10 +1,13 @@
 package com.condoride.api.ride.application;
 
+import java.time.Clock;
 import java.util.TimeZone;
 
 import com.condoride.api.admin.application.Rule;
+import com.condoride.api.platform.metrics.Level;
 import com.condoride.api.platform.time.TimeConfig;
 import com.condoride.api.platform.time.Tomorrow;
+import com.condoride.api.ride.infrastructure.RideStore;
 import org.quartz.CronScheduleBuilder;
 import org.quartz.JobBuilder;
 import org.quartz.JobDetail;
@@ -17,6 +20,17 @@ import org.springframework.context.annotation.Configuration;
 
 @Configuration(proxyBeanMethods = false)
 class RideConfig {
+
+	@Bean
+	Level ridesInProgress(RideStore rides) {
+		return new Level("condoride.rides.in.progress", "Rides on their way", rides::countInProgress);
+	}
+
+	@Bean
+	Level ridesOverdue(RideStore rides, RideRunProperties run, Clock clock) {
+		return new Level("condoride.rides.overdue", "Rides on their way long after their planned arrival",
+				() -> rides.countInProgress(clock.instant().minus(run.overdueAfter())));
+	}
 
 	@Bean
 	Rule waitingRule(RideRunProperties run) {

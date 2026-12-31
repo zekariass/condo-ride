@@ -18,6 +18,7 @@ import com.condoride.api.fleet.application.Vehicles.VehicleView;
 import com.condoride.api.identity.application.AccountDirectory;
 import com.condoride.api.notification.application.SmsSender;
 import com.condoride.api.notification.application.SmsSender.SmsNotSentException;
+import com.condoride.api.platform.metrics.Tally;
 import com.condoride.api.ride.application.Rides;
 import com.condoride.api.safety.infrastructure.IncidentStore;
 import com.condoride.jooq.safety.tables.records.IncidentTextsRecord;
@@ -69,11 +70,14 @@ public class HelpTexts {
 
 	private final Clock clock;
 
+	private final Tally tally;
+
 	private final AtomicInteger waiting = new AtomicInteger();
 
 	HelpTexts(IncidentStore incidents, ShareLinks links, Rides rides, Vehicles vehicles, AccountDirectory accounts,
 			SmsSender sms, MessageSource messages, AppConfigService appConfig, SafetyProperties properties,
-			@Qualifier("applicationTaskExecutor") TaskExecutor executor, TransactionTemplate tx, Clock clock) {
+			@Qualifier("applicationTaskExecutor") TaskExecutor executor, TransactionTemplate tx, Clock clock,
+			Tally tally) {
 		this.incidents = incidents;
 		this.links = links;
 		this.rides = rides;
@@ -86,6 +90,9 @@ public class HelpTexts {
 		this.executor = executor;
 		this.tx = tx;
 		this.clock = clock;
+		this.tally = tally;
+		tally.startAtZero(SmsSender.TALLY, "kind", "help", "outcome", "accepted");
+		tally.startAtZero(SmsSender.TALLY, "kind", "help", "outcome", "failed");
 	}
 
 	void sendAfterCommit() {
@@ -162,6 +169,7 @@ public class HelpTexts {
 		IncidentTextsRecord claimed = outgoing.claimed();
 		try {
 			sms.sendText(claimed.getPhoneE164(), outgoing.text());
+			countSms(true);
 			incidents.textSent(claimed, now());
 		}
 		catch (SmsNotSentException ex) {
@@ -172,7 +180,12 @@ public class HelpTexts {
 		}
 	}
 
+	private void countSms(boolean accepted) {
+		tally.count(SmsSender.TALLY, "kind", "help", "outcome", accepted ? "accepted" : "failed");
+	}
+
 	private void failed(IncidentTextsRecord claimed, String errorCode, boolean worthRetrying) {
+		countSms(false);
 		int attempts = claimed.getAttempts();
 		if (worthRetrying && attempts < properties.maxAttempts()) {
 			incidents.retryText(claimed, errorCode, now().plus(properties.retryAfter().get(attempts - 1)));

@@ -16,6 +16,7 @@ import com.condoride.api.fleet.application.Vehicles;
 import com.condoride.api.identity.application.AccountDirectory;
 import com.condoride.api.notification.application.SmsSender;
 import com.condoride.api.passenger.application.TrustedContacts;
+import com.condoride.api.platform.metrics.Tally;
 import com.condoride.api.platform.security.AccessTokens;
 import com.condoride.api.ride.application.PublishedRides;
 import com.condoride.api.ride.application.PublishedRides.Published;
@@ -25,6 +26,7 @@ import com.condoride.api.safety.application.SosTypes.Sos;
 import com.condoride.api.safety.application.SosTypes.TextStatus;
 import com.condoride.api.safety.infrastructure.IncidentStore;
 import com.condoride.api.safety.infrastructure.ShareLinkStore;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.jooq.DSLContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -100,7 +102,7 @@ class HelpTextsTests {
 	void setUp() throws Exception {
 		db.execute("DELETE FROM safety.incident_texts");
 		texts = new HelpTexts(incidents, links, rides, vehicles, accounts, provider, messages, appConfig, properties,
-				new SimpleAsyncTaskExecutor(), tx, clock);
+				new SimpleAsyncTaskExecutor(), tx, clock, new Tally(new SimpleMeterRegistry()));
 		Published ride = new PublishedRides(mvc, db, tokens).publish(Instant.now().plus(Duration.ofHours(1)), 2);
 		driver = ride.driverId();
 		db.execute("UPDATE identity.users SET first_name = 'Abel', last_name = 'Tesfaye', preferred_language = 'am' "
