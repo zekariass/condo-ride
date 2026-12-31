@@ -91,7 +91,7 @@ export function Ticket({ booking, lifted }: { booking: Booking; /** Over the tea
         />
         <View style={styles.line} />
         <View style={styles.driver}>
-          <Avatar name={ride.driver.firstName} size={36} />
+          <Avatar name={ride.driver.firstName} photoId={ride.driver.photoId} size={36} />
           <View style={styles.flex}>
             <AppText variant="captionStrong">{`${ride.driver.firstName} · ${ride.vehicle.make} ${ride.vehicle.model}`}</AppText>
             <AppText variant="small" color={colors.gray}>

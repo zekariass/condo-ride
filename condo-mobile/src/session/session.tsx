@@ -8,6 +8,7 @@
 import { createContext, useCallback, useContext, useEffect, useEffectEvent, useMemo, useState, type ReactNode } from 'react';
 
 import { api, unwrap } from '@/api/client';
+import { forgetDriverPhotos } from '@/api/driver-photos';
 import { queryClient } from '@/api/queries';
 import type { components } from '@/api/schema';
 import { useI18n } from '@/i18n/i18n';
@@ -98,6 +99,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     void savedBookings.clear();
     rideSearchStore.clear();
     clearCopies();
+    forgetDriverPhotos();
     push.close();
     sosKeeper.clear();
     // Stops sharing the position. Unsent actions of a trip outlive a session that ended by itself, not a sign-out.

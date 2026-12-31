@@ -99,11 +99,11 @@ export function StopChoice({ title, detail, note, walk, icon, selected, onPress 
 type Vehicle = Parameters<typeof carText>[0] & { plate?: string | null };
 
 /** Who comes in what: to find each other at the stop. */
-export function DriverRow({ driver, vehicle, detail, aside }: { driver: { firstName: string; rating?: number | null }; vehicle: Vehicle; detail?: string; aside?: ReactNode }) {
+export function DriverRow({ driver, vehicle, detail, aside }: { driver: { firstName: string; photoId?: string | null; rating?: number | null }; vehicle: Vehicle; detail?: string; aside?: ReactNode }) {
   const { language } = useI18n();
   return (
     <View style={styles.driver}>
-      <Avatar name={driver.firstName} size={vehicle.plate ? 48 : 40} />
+      <Avatar name={driver.firstName} photoId={driver.photoId} size={vehicle.plate ? 48 : 40} />
       <View style={styles.driverText}>
         <View style={styles.name}>
           <AppText variant="bodyStrong" numberOfLines={1} style={styles.shrink}>

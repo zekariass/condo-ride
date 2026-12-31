@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -31,12 +32,15 @@ public class PublishEligibility {
 
 	private final DriverProfileStore profiles;
 
+	private final DriverPhotos photos;
+
 	private final Checklists checklists;
 
 	private final Vehicles vehicles;
 
-	PublishEligibility(DriverProfileStore profiles, Checklists checklists, Vehicles vehicles) {
+	PublishEligibility(DriverProfileStore profiles, DriverPhotos photos, Checklists checklists, Vehicles vehicles) {
 		this.profiles = profiles;
+		this.photos = photos;
 		this.checklists = checklists;
 		this.vehicles = vehicles;
 	}
@@ -55,14 +59,15 @@ public class PublishEligibility {
 		if (trips.isEmpty()) {
 			return Map.of();
 		}
-		Map<UUID, Papers> papers = checklists
-			.papers(profiles.findAll(trips.stream().map(Trip::driverId).collect(Collectors.toSet())));
+		Set<UUID> driverIds = trips.stream().map(Trip::driverId).collect(Collectors.toSet());
+		Map<UUID, Papers> papers = checklists.papers(profiles.findAll(driverIds));
+		Map<UUID, UUID> pictures = photos.shown(driverIds);
 		Map<Trip, Standing> standings = new HashMap<>();
 		for (Trip trip : trips) {
 			Papers known = papers.get(trip.driverId());
 			standings.computeIfAbsent(trip, missing -> known == null
-					? new Standing(null, new Eligibility(null, Blocker.DRIVER_NOT_APPROVED))
-					: new Standing(known.profile().firstName(),
+					? new Standing(null, null, new Eligibility(null, Blocker.DRIVER_NOT_APPROVED))
+					: new Standing(known.profile().firstName(), pictures.get(trip.driverId()),
 							evaluate(checklists.of(known, trip.day()), trip.vehicleId())));
 		}
 		return standings;
@@ -131,8 +136,11 @@ public class PublishEligibility {
 	public record Trip(UUID driverId, UUID vehicleId, LocalDate day) {
 	}
 
-	/** @param driverFirstName as verified with the driver's documents; the only part of the name passengers see */
-	public record Standing(String driverFirstName, Eligibility eligibility) {
+	/**
+	 * @param driverFirstName as verified with the driver's documents; the only part of the name passengers see
+	 * @param driverPhotoId {@code null} without a photo to show
+	 */
+	public record Standing(String driverFirstName, UUID driverPhotoId, Eligibility eligibility) {
 	}
 
 	/**

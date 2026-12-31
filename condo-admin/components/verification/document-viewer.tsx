@@ -126,6 +126,7 @@ function Decision({ item, onDone }: { item: ChecklistItem; onDone: () => void })
 
   return (
     <div className="flex flex-col gap-4 border-t border-line pt-4">
+      {item.type === "PHOTO" ? <p className="text-xs text-muted">{d.photoShown}</p> : null}
       {showExpiry ? (
         <div className="flex flex-col gap-1.5">
           <label htmlFor="doc-expires" className={cls.label}>

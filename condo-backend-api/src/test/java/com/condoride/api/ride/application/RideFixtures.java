@@ -83,9 +83,17 @@ public final class RideFixtures {
 		for (String type : List.of("PHOTO", "NATIONAL_ID", "DRIVING_LICENCE", "OPERATING_LICENCE")) {
 			document(id, "DRIVER", id, type);
 		}
+		db.execute("INSERT INTO driver.driver_photos (driver_id, document_id, photo_id, image, made_at) SELECT ?, id, "
+				+ "gen_random_uuid(), '\\xffd8ff'::bytea, now() FROM driver.verification_documents "
+				+ "WHERE uploaded_by = ? AND document_type = 'PHOTO'", id, id);
 		UUID vehicle = vehicle(id, "CAR", 4);
 		return new Driver(id, vehicle,
 				"Bearer " + tokens.issueForUser(id, List.of("PASSENGER", "DRIVER")).value());
+	}
+
+	/** What passengers get to show the driver's photo. */
+	public static String photoOf(DSLContext db, UUID driverId) {
+		return db.fetchValue("SELECT photo_id FROM driver.driver_photos WHERE driver_id = ?", driverId).toString();
 	}
 
 	public UUID vehicle(UUID driverId, String category, int seats) {

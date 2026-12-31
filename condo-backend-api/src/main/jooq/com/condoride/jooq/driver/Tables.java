@@ -5,6 +5,7 @@ package com.condoride.jooq.driver;
 
 
 import com.condoride.jooq.driver.tables.DocumentReminders;
+import com.condoride.jooq.driver.tables.DriverPhotos;
 import com.condoride.jooq.driver.tables.DriverProfiles;
 import com.condoride.jooq.driver.tables.DriverStatusHistory;
 import com.condoride.jooq.driver.tables.VerificationDocuments;
@@ -20,6 +21,11 @@ public class Tables {
      * The table <code>driver.document_reminders</code>.
      */
     public static final DocumentReminders DOCUMENT_REMINDERS = DocumentReminders.DOCUMENT_REMINDERS;
+
+    /**
+     * The table <code>driver.driver_photos</code>.
+     */
+    public static final DriverPhotos DRIVER_PHOTOS = DriverPhotos.DRIVER_PHOTOS;
 
     /**
      * The table <code>driver.driver_profiles</code>.

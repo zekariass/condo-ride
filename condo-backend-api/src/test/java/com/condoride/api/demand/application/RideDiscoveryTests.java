@@ -209,6 +209,7 @@ class RideDiscoveryTests {
 			.andExpect(jsonPath("$.items[0].vehicle.model").value("Corolla"))
 			.andExpect(jsonPath("$.items[0].vehicle.plateMasked").value("3-AA••••" + plate.substring(plate.length() - 1)))
 			.andExpect(jsonPath("$.items[0].driver.firstName").value("Abel"))
+			.andExpect(jsonPath("$.items[0].driver.photoId").value(RideFixtures.photoOf(db, driver.id())))
 			.andExpect(jsonPath("$.items[0].driver.verified").value(true))
 			.andExpect(jsonPath("$.items[0].driver.rating").doesNotExist())
 			.andExpect(jsonPath("$.items[0].seatsAvailable").value(3))
@@ -467,8 +468,8 @@ class RideDiscoveryTests {
 		}
 		int ten = queries.of(() -> ids(search(between(0, 4, 1)), 10));
 		int tenDepartures = queries.of(() -> timeline("").andExpect(jsonPath("$.length()").value(10)));
-		assertThat(ten).isEqualTo(one).isLessThanOrEqualTo(33);
-		assertThat(tenDepartures).isEqualTo(oneDeparture).isLessThanOrEqualTo(23);
+		assertThat(ten).isEqualTo(one).isLessThanOrEqualTo(34);
+		assertThat(tenDepartures).isEqualTo(oneDeparture).isLessThanOrEqualTo(24);
 	}
 
 	@Test
@@ -481,8 +482,8 @@ class RideDiscoveryTests {
 		}
 		int six = queries.of(() -> ids(search(between(1, 4, 1)), 6));
 		int sixDepartures = queries.of(() -> timeline("").andExpect(jsonPath("$.length()").value(6)));
-		assertThat(six).isEqualTo(one).isLessThanOrEqualTo(54);
-		assertThat(sixDepartures).isEqualTo(oneDeparture).isLessThanOrEqualTo(53);
+		assertThat(six).isEqualTo(one).isLessThanOrEqualTo(56);
+		assertThat(sixDepartures).isEqualTo(oneDeparture).isLessThanOrEqualTo(55);
 	}
 
 	/** Started 5 minutes ago, 10 minutes away from stop 1, as the ride module stores it. */
@@ -671,6 +672,7 @@ class RideDiscoveryTests {
 			.andExpect(jsonPath("$[0].vehicle.categoryCode").value("CAR"))
 			.andExpect(jsonPath("$[0].vehicle.plateMasked").value(org.hamcrest.Matchers.containsString("••••")))
 			.andExpect(jsonPath("$[0].driver.firstName").isNotEmpty())
+			.andExpect(jsonPath("$[0].driver.photoId").isNotEmpty())
 			.andExpect(jsonPath("$[0].driver.rating").doesNotExist())
 			.andExpect(jsonPath("$[0].pickup.placeId").value(route.places().getFirst().toString()))
 			.andExpect(jsonPath("$[0].dropoff.placeId").value(route.places().getLast().toString()))

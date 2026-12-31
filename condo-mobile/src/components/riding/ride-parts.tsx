@@ -32,7 +32,7 @@ export function RideDriverCard({ ride }: { ride: RideDetails }) {
   return (
     <View style={styles.card}>
       <View style={styles.row}>
-        <Avatar name={driver.firstName} size={52} />
+        <Avatar name={driver.firstName} photoId={driver.photoId} size={52} />
         <View style={styles.text}>
           <View style={styles.name}>
             <AppText variant="name" style={styles.shrink}>

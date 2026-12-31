@@ -8,6 +8,7 @@ import com.condoride.jooq.driver.Driver;
 import com.condoride.jooq.driver.Indexes;
 import com.condoride.jooq.driver.Keys;
 import com.condoride.jooq.driver.tables.DocumentReminders.DocumentRemindersPath;
+import com.condoride.jooq.driver.tables.DriverPhotos.DriverPhotosPath;
 import com.condoride.jooq.driver.tables.DriverProfiles.DriverProfilesPath;
 import com.condoride.jooq.driver.tables.records.VerificationDocumentsRecord;
 import com.condoride.jooq.identity.tables.StaffUsers.StaffUsersPath;
@@ -289,6 +290,19 @@ public class VerificationDocuments extends TableImpl<VerificationDocumentsRecord
             _documentReminders = new DocumentRemindersPath(this, null, Keys.DOCUMENT_REMINDERS__DOCUMENT_REMINDERS_DOCUMENT_FKEY.getInverseKey());
 
         return _documentReminders;
+    }
+
+    private transient DriverPhotosPath _driverPhotos;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>driver.driver_photos</code> table
+     */
+    public DriverPhotosPath driverPhotos() {
+        if (_driverPhotos == null)
+            _driverPhotos = new DriverPhotosPath(this, null, Keys.DRIVER_PHOTOS__DRIVER_PHOTOS_DOCUMENT_FKEY.getInverseKey());
+
+        return _driverPhotos;
     }
 
     @Override

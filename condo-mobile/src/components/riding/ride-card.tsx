@@ -102,7 +102,7 @@ export function RideCard({ ride, now, rail, marked, pill, walk, condition, onPre
       ) : null}
       <Divider />
       <View style={styles.driver}>
-        <Avatar name={driver.firstName} />
+        <Avatar name={driver.firstName} photoId={driver.photoId} />
         <View style={styles.about}>
           <View style={styles.name}>
             <AppText variant="labelStrong" numberOfLines={1} style={styles.shrink}>

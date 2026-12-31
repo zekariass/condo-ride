@@ -7,6 +7,7 @@ package com.condoride.jooq.driver.tables;
 import com.condoride.jooq.driver.Driver;
 import com.condoride.jooq.driver.Indexes;
 import com.condoride.jooq.driver.Keys;
+import com.condoride.jooq.driver.tables.DriverPhotos.DriverPhotosPath;
 import com.condoride.jooq.driver.tables.DriverStatusHistory.DriverStatusHistoryPath;
 import com.condoride.jooq.driver.tables.VerificationDocuments.VerificationDocumentsPath;
 import com.condoride.jooq.driver.tables.records.DriverProfilesRecord;
@@ -248,6 +249,19 @@ public class DriverProfiles extends TableImpl<DriverProfilesRecord> {
             _users = new UsersPath(this, Keys.DRIVER_PROFILES__DRIVER_PROFILES_USER_FKEY, null);
 
         return _users;
+    }
+
+    private transient DriverPhotosPath _driverPhotos;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>driver.driver_photos</code> table
+     */
+    public DriverPhotosPath driverPhotos() {
+        if (_driverPhotos == null)
+            _driverPhotos = new DriverPhotosPath(this, null, Keys.DRIVER_PHOTOS__DRIVER_PHOTOS_DRIVER_FKEY.getInverseKey());
+
+        return _driverPhotos;
     }
 
     private transient DriverStatusHistoryPath _driverStatusHistory;

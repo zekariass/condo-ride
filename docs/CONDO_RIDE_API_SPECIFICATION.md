@@ -183,6 +183,7 @@ Route alerts are managed through `/v1/me/saved-routes` (§2.1). When a matching 
 | GET | `/v1/driver/operator-types` | → `[{code, nameEn, nameAm, vehicleCategories, requiredDocuments:[{type, ownerType, expiryRequired, numberRequired}]}]`, enabled types only |
 | POST | `/v1/driver/application` | `{operatorType}` → 201 DriverProfile. `409` when the account has already applied |
 | GET | `/v1/driver/profile` | → DriverProfile; `404` before applying |
+| GET | `/v1/driver-photos/{photoId}` | Any signed-in person → `image/jpeg`, 256 by 256 pixels, `Cache-Control: private, max-age=86400`. `404` once the photo is replaced or rejected, or the driver may not drive |
 | PATCH | `/v1/driver/profile` | `{firstName?, lastName?, licenceGrade?}` → DriverProfile, only in `APPLICANT` and `CHANGES_REQUESTED` |
 | POST | `/v1/driver/documents` | `{type, vehicleId?, contentType, sizeBytes, documentNumber?, issuedOn?, expiresOn?}` → 201 `{documentId, upload:{method:"PUT", url, headers, expiresAt}}` |
 | POST | `/v1/driver/documents/{id}/submit` | Checks the uploaded file → Document. Repeating it is harmless |
@@ -227,7 +228,7 @@ Route alerts are managed through `/v1/me/saved-routes` (§2.1). When a matching 
 
 **Driver onboarding (M2)**
 
-- **DriverProfile** = `{status, operatorType, firstName?, lastName?, licenceGrade?, reviewNote?, suspensionReason?, submittedAt?, approvedAt?, canSubmit, missing, documents:[{type, ownerType, vehicleId?, required, document?: Document}], vehicles:[Vehicle], capabilities}`. `missing` holds codes: `firstName`, `lastName`, `licenceGrade`, `vehicle` or a document type. One vehicle with its documents is enough. `suspensionReason` is free text, or `DOCUMENT_EXPIRED: <types, comma-separated>`.
+- **DriverProfile** = `{status, operatorType, photoId?, firstName?, lastName?, licenceGrade?, reviewNote?, suspensionReason?, submittedAt?, approvedAt?, canSubmit, missing, documents:[{type, ownerType, vehicleId?, required, document?: Document}], vehicles:[Vehicle], capabilities}`. `missing` holds codes: `firstName`, `lastName`, `licenceGrade`, `vehicle` or a document type. One vehicle with its documents is enough. `suspensionReason` is free text, or `DOCUMENT_EXPIRED: <types, comma-separated>`.
 - **Document** = `{id, status: AWAITING_UPLOAD|PENDING|APPROVED|REJECTED|EXPIRED, expiresOn?, rejectionReason?, uploadedAt?}`. It never carries the document number.
 - **Files:** `image/jpeg`, `image/png` or `application/pdf`, at most 10 MB. The upload URL is valid for 15 minutes and pins the content type and the exact length, so storage answers `403` to anything else. Submitting compares size and file signature with what was declared (`VALIDATION_FAILED` on `sizeBytes` or `contentType`). 60 uploads per driver and hour.
 - **When:** uploads are open in `APPLICANT`, `CHANGES_REQUESTED`, `APPROVED` and `SUSPENDED` (renewals), otherwise `409`.
@@ -750,7 +751,7 @@ Request: `{ "criteria": {…}, "tab": "DEPARTING_SOON", "sort": "EARLIEST", "lim
     "pickup":  { "seq": 0, "placeId": "…", "nameEn": "Ayat Site 2 Gate 3", "nameAm": "…", "location": { "lat": 9.0207, "lng": 38.8786 }, "walkMeters": 240, "at": "2026-12-08T04:25:00Z" },
     "dropoff": { "seq": 4, "placeId": "…", "nameEn": "Bole Medhanialem", "nameAm": "…", "location": { "lat": 8.9958, "lng": 38.7890 }, "walkMeters": 380, "at": "2026-12-08T05:10:00Z" },
     "vehicle": { "categoryCode": "CAR", "make": "Toyota", "model": "Vitz", "colourEn": "White", "colourAm": "ነጭ", "plateMasked": "3-AA••••7" },
-    "driver":  { "firstName": "Dawit", "verified": true },
+    "driver":  { "firstName": "Dawit", "photoId": "…", "verified": true },
     "seatsTotal": 4,
     "seatsAvailable": 3,
     "farePerSeat": { "amountMinor": 9000, "currency": "ETB" },
@@ -920,7 +921,7 @@ Response `201` (absent members are left out):
     "route": { "id": "…", "code": "R-01", "nameEn": "Jemo to Bole", "nameAm": "ከጀሞ ወደ ቦሌ", "directionType": "OUTBOUND" },
     "departureAt": "2026-12-08T04:00:00Z",
     "vehicle": { "categoryCode": "SEDAN", "make": "Toyota", "model": "Vitz", "colourEn": "White", "colourAm": "ነጭ", "plate": "3 AA A12345" },
-    "driver": { "firstName": "Abel" }
+    "driver": { "firstName": "Abel", "photoId": "…" }
   },
   "pickup": { "seq": 1, "placeId": "…", "nameEn": "…", "nameAm": "…", "location": { "lat": 8.96, "lng": 38.71 }, "instructionsEn": "Under the bridge", "at": "2026-12-08T04:10:00Z" },
   "dropoff": { "seq": 3, "placeId": "…", "nameEn": "…", "nameAm": "…", "location": { "lat": 8.99, "lng": 38.78 }, "at": "2026-12-08T04:30:00Z" },
@@ -943,7 +944,7 @@ Response `201` (absent members are left out):
 - `canRate` is always present: true while the driver of this completed trip can be rated (§2.4). `rating: {stars}` is the caller's own rating, once given.
 - Cash only until digital payment is built (M6): `GATEWAY` and `WALLET` are refused with `PAYMENT_METHOD_NOT_ALLOWED`. A digital booking will be `HELD` with a payment to start (§3.6).
 - The fare charged is always the quote's. A quote belongs to one passenger (otherwise `NOT_FOUND`), expires, and is used once; both later cases are `QUOTE_EXPIRED`.
-- The full plate is shown because the passenger must find the car. `plate` is left out until the booking has been confirmed: a request to join that waits, was refused, expired or was withdrawn never shows it. The driver's first name is the one verified with the documents; the last name and phone number are not shown.
+- The full plate is shown because the passenger must find the car. `plate` is left out until the booking has been confirmed: a request to join that waits, was refused, expired or was withdrawn never shows it. The driver's first name is the one verified with the documents; the last name and phone number are not shown. `photoId` is of `GET /v1/driver-photos/{photoId}` and left out for a driver without a photo to show (technical design §8.6).
 - `boarding` is present only while the booking is `CONFIRMED`. `qrPayload` is `v1.<payload>.<signature>`: payload = base64url JSON `{b: bookingId, r: rideId, s: seats, exp: epoch seconds}` with `exp` 3 hours after the planned arrival; signature = base64url Ed25519 over the ASCII text `v1.<payload>`.
 - Errors: `QUOTE_EXPIRED`, `SEATS_UNAVAILABLE`, `RIDE_NOT_BOOKABLE` (ride, driver, vehicle, documents or route no longer valid, or the caller's own ride), `BOOKING_CUTOFF_PASSED`, `INVALID_STOPS`, `CASH_NOT_AVAILABLE` (the driver owes too much commission to take cash; quotes answer it too), `PAYMENT_METHOD_NOT_ALLOWED`, `DUPLICATE_ACTIVE_BOOKING`, `OVERLAPPING_BOOKING`. A quote also returns `FARE_NOT_AVAILABLE` and `RATE_LIMITED`.
 - Later: exact pins (`pickupAlternativeAcceptedAt`, `ROUTE_INCOMPATIBLE`, `PICKUP_DISTANCE_EXCEEDED`), promotional credit, and passenger restrictions (`PASSENGER_RESTRICTED`, `DIGITAL_PAYMENT_REQUIRED`).

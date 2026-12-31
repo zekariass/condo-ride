@@ -27,6 +27,7 @@ import com.condoride.api.booking.application.BookingViews.BookingVehicle;
 import com.condoride.api.booking.application.BookingViews.EnRoute;
 import com.condoride.api.booking.application.BookingViews.GivenRating;
 import com.condoride.api.driver.application.DriverNames;
+import com.condoride.api.driver.application.DriverPhotos;
 import com.condoride.api.fleet.application.Vehicles;
 import com.condoride.api.fleet.application.Vehicles.VehicleView;
 import com.condoride.api.geo.application.LatLng;
@@ -61,6 +62,8 @@ class BookingAssembler {
 
 	private final DriverNames driverNames;
 
+	private final DriverPhotos driverPhotos;
+
 	private final BoardingCodes boarding;
 
 	private final BookingProperties properties;
@@ -74,7 +77,7 @@ class BookingAssembler {
 	private final Clock clock;
 
 	BookingAssembler(Rides rides, RideRuns runs, RouteCatalog routes, PlaceService places, Vehicles vehicles,
-			DriverNames driverNames, BoardingCodes boarding, BookingProperties properties, CompletedTrips trips,
+			DriverNames driverNames, DriverPhotos driverPhotos, BoardingCodes boarding, BookingProperties properties, CompletedTrips trips,
 			GivenRatings ratings, RepeatableRides repeats, Clock clock) {
 		this.trips = trips;
 		this.ratings = ratings;
@@ -86,6 +89,7 @@ class BookingAssembler {
 		this.places = places;
 		this.vehicles = vehicles;
 		this.driverNames = driverNames;
+		this.driverPhotos = driverPhotos;
 		this.boarding = boarding;
 		this.properties = properties;
 	}
@@ -112,7 +116,9 @@ class BookingAssembler {
 		}
 		Map<UUID, Ride> byRide = rides.findAll(ids(bookings.stream().map(BookingsRecord::getRideId)));
 		Map<UUID, RouteVersion> versions = routes.findAll(ids(byRide.values().stream().map(Ride::routeVersionId)));
-		Map<UUID, String> drivers = driverNames.firstNames(ids(byRide.values().stream().map(Ride::driverId)));
+		Set<UUID> driverIds = ids(byRide.values().stream().map(Ride::driverId));
+		Map<UUID, String> drivers = driverNames.firstNames(driverIds);
+		Map<UUID, UUID> pictures = driverPhotos.shown(driverIds);
 		Map<UUID, PlaceView> byPlace = places.findAll(ids(
 				bookings.stream().flatMap(booking -> Stream.of(booking.getPickupPlaceId(), booking.getDropoffPlaceId()))));
 		Map<UUID, BookingVehicle> byVehicle = new HashMap<>();
@@ -129,7 +135,7 @@ class BookingAssembler {
 			BookingVehicle vehicle = byVehicle.get(ride.vehicleId());
 			BookingRide rideView = new BookingRide(ride.id(), ride.status(),
 					route(versions.get(ride.routeVersionId()).route()), ride.departureAt(),
-					booking.getConfirmedAt() == null ? vehicle.withoutPlate() : vehicle, new BookingDriver(drivers.get(ride.driverId())));
+					booking.getConfirmedAt() == null ? vehicle.withoutPlate() : vehicle, new BookingDriver(drivers.get(ride.driverId()), pictures.get(ride.driverId())));
 			return booking(booking, ride, rideView, byPlace, progress.get(ride.id()), stars.get(booking.getId()),
 					repeatable.contains(ride.id()));
 		}).toList();

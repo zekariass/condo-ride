@@ -18,6 +18,7 @@ import com.condoride.api.booking.application.RideBookings.Confirmed;
 import com.condoride.api.platform.security.AccessTokens;
 import com.condoride.api.ride.application.PublishedRides.Published;
 import com.condoride.api.ride.application.RideEvents.RideCancelled;
+import com.condoride.api.ride.application.RideFixtures;
 import com.condoride.api.ride.application.RideStatus;
 import com.jayway.jsonpath.JsonPath;
 import org.jooq.DSLContext;
@@ -141,7 +142,8 @@ class BookingTests {
 			.andExpect(jsonPath("$.ride.vehicle.make").value("Toyota"))
 			.andExpect(jsonPath("$.ride.vehicle.plate").value(org.hamcrest.Matchers.startsWith("3 AA ")))
 			.andExpect(jsonPath("$.ride.driver.firstName").value("Abel"))
-			.andExpect(jsonPath("$.ride.driver.length()").value(1))
+			.andExpect(jsonPath("$.ride.driver.photoId").value(RideFixtures.photoOf(db, ride.driverId())))
+			.andExpect(jsonPath("$.ride.driver.length()").value(2))
 			.andExpect(jsonPath("$.pickup.seq").value(1))
 			.andExpect(jsonPath("$.pickup.placeId").value(ride.places().get(1).toString()))
 			.andExpect(jsonPath("$.pickup.nameAm").value("ፌርማታ 1"))
