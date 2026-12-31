@@ -5978,6 +5978,35 @@
         "tags" : [ "Contact" ]
       }
     },
+    "/v1/driver-photos/{photoId}" : {
+      "get" : {
+        "operationId" : "getDriverPhoto",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "photoId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "image/jpeg" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            },
+            "description" : "The picture"
+          }
+        },
+        "summary" : "A driver's photo as passengers see it: a small square JPEG",
+        "tags" : [ "Drivers" ]
+      }
+    },
     "/v1/driver/application" : {
       "post" : {
         "operationId" : "startDriverApplication",
@@ -9695,6 +9724,11 @@
         "properties" : {
           "firstName" : {
             "type" : "string"
+          },
+          "photoId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid",
+            "description" : "Of GET /v1/driver-photos/{photoId}; absent without a photo"
           }
         },
         "required" : [ "firstName" ]
@@ -11739,6 +11773,11 @@
           },
           "operatorType" : {
             "type" : "string"
+          },
+          "photoId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid",
+            "description" : "Of GET /v1/driver-photos/{photoId}; absent without a photo"
           },
           "reviewNote" : {
             "type" : [ "string", "null" ]
@@ -16963,6 +17002,11 @@
         "properties" : {
           "firstName" : {
             "type" : "string"
+          },
+          "photoId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid",
+            "description" : "Of GET /v1/driver-photos/{photoId}; absent without a photo"
           },
           "rating" : {
             "type" : [ "number", "null" ],

@@ -1542,6 +1542,7 @@ export const t = {
     renewal: "Renewal: the approved one stays in force until you decide on this one.",
     recheck: "Check again: the vehicle's details changed after this was approved.",
     viewerTitle: (type: string, name: string) => `${type} · ${name}`,
+    photoShown: "Passengers see this photo once you approve it. Approve only a clear picture of this driver's face, with nobody else in it.",
     zoomIn: "Zoom in",
     zoomOut: "Zoom out",
     rotateLeft: "Rotate left",

@@ -136,7 +136,7 @@ function Rate({ booking, onRated, onClosed, children }: { booking: Booking; onRa
   return (
     <>
       <View style={styles.rate}>
-        <Avatar name={name} size={72} />
+        <Avatar name={name} photoId={booking.ride.driver.photoId} size={72} />
         <AppText variant="heading" align="center">
           {interpolate(m.rate.how, { name })}
         </AppText>

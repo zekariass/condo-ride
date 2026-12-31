@@ -6,6 +6,7 @@ package com.condoride.jooq.driver;
 
 import com.condoride.jooq.DefaultCatalog;
 import com.condoride.jooq.driver.tables.DocumentReminders;
+import com.condoride.jooq.driver.tables.DriverPhotos;
 import com.condoride.jooq.driver.tables.DriverProfiles;
 import com.condoride.jooq.driver.tables.DriverStatusHistory;
 import com.condoride.jooq.driver.tables.VerificationDocuments;
@@ -36,6 +37,11 @@ public class Driver extends SchemaImpl {
      * The table <code>driver.document_reminders</code>.
      */
     public final DocumentReminders DOCUMENT_REMINDERS = DocumentReminders.DOCUMENT_REMINDERS;
+
+    /**
+     * The table <code>driver.driver_photos</code>.
+     */
+    public final DriverPhotos DRIVER_PHOTOS = DriverPhotos.DRIVER_PHOTOS;
 
     /**
      * The table <code>driver.driver_profiles</code>.
@@ -69,6 +75,7 @@ public class Driver extends SchemaImpl {
     public final List<Table<?>> getTables() {
         return Arrays.asList(
             DocumentReminders.DOCUMENT_REMINDERS,
+            DriverPhotos.DRIVER_PHOTOS,
             DriverProfiles.DRIVER_PROFILES,
             DriverStatusHistory.DRIVER_STATUS_HISTORY,
             VerificationDocuments.VERIFICATION_DOCUMENTS

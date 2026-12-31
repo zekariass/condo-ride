@@ -26,6 +26,7 @@ import com.condoride.api.booking.application.RepeatViews.RecurringSeatBooking;
 import com.condoride.api.booking.application.RepeatViews.RepeatStop;
 import com.condoride.api.booking.infrastructure.RepeatStore;
 import com.condoride.api.driver.application.DriverNames;
+import com.condoride.api.driver.application.DriverPhotos;
 import com.condoride.api.fleet.application.Vehicles;
 import com.condoride.api.geo.application.PlaceService;
 import com.condoride.api.geo.application.PlaceView;
@@ -60,12 +61,14 @@ class RepeatAssembler {
 
 	private final DriverNames driverNames;
 
+	private final DriverPhotos driverPhotos;
+
 	private final CancellationTerms cancellation;
 
 	private final Clock clock;
 
 	RepeatAssembler(RepeatOffers offers, RepeatStore repeats, RideSchedules schedules, RouteCatalog routes,
-			PlaceService places, Vehicles vehicles, DriverNames driverNames, CancellationTerms cancellation, Clock clock) {
+			PlaceService places, Vehicles vehicles, DriverNames driverNames, DriverPhotos driverPhotos, CancellationTerms cancellation, Clock clock) {
 		this.offers = offers;
 		this.repeats = repeats;
 		this.schedules = schedules;
@@ -73,6 +76,7 @@ class RepeatAssembler {
 		this.places = places;
 		this.vehicles = vehicles;
 		this.driverNames = driverNames;
+		this.driverPhotos = driverPhotos;
 		this.cancellation = cancellation;
 		this.clock = clock;
 	}
@@ -198,7 +202,8 @@ class RepeatAssembler {
 	}
 
 	private BookingDriver driver(Schedule schedule) {
-		return new BookingDriver(driverNames.firstNames(Set.of(schedule.driverId())).get(schedule.driverId()));
+		return new BookingDriver(driverNames.firstNames(Set.of(schedule.driverId())).get(schedule.driverId()),
+				driverPhotos.shown(Set.of(schedule.driverId())).get(schedule.driverId()));
 	}
 
 	private static RepeatStop stop(PlaceView place, String time) {

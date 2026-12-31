@@ -34,6 +34,7 @@ import { answerEarnings } from './earnings-answers';
 import { answerMessages } from './messages-answers';
 import { answerRewards } from './reward-answers';
 import { answerMyData } from './my-data-answers';
+import { SAMPLE_PHOTO } from './sample-photos';
 import { answerSafety } from './safety-answers';
 import { answerSupport } from './support-answers';
 import { answerTrips } from './trips-answers';
@@ -129,7 +130,7 @@ const SCENARIOS: Record<string, DriverProfile | null> = {
     vehicles: [{ ...VEHICLE, status: 'REJECTED', reviewNote: 'Plate number does not match the libre' }],
     documents: docs('APPROVED', { THIRD_PARTY_INSURANCE: item('THIRD_PARTY_INSURANCE', 'REJECTED', { rejectionReason: 'Photo is blurry' }) }),
   },
-  approved: { ...BASE, status: 'APPROVED', vehicles: [APPROVED_VEHICLE], documents: docs('APPROVED'), capabilities: ['CAN_PUBLISH_RIDES'] },
+  approved: { ...BASE, status: 'APPROVED', photoId: SAMPLE_PHOTO.abebe, vehicles: [APPROVED_VEHICLE], documents: docs('APPROVED'), capabilities: ['CAN_PUBLISH_RIDES'] },
   expired: {
     ...BASE,
     status: 'SUSPENDED',

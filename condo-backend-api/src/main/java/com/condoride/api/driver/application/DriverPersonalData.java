@@ -10,6 +10,7 @@ import com.condoride.api.driver.domain.DriverProfile;
 import com.condoride.api.driver.domain.DriverStatus;
 import com.condoride.api.driver.domain.VerificationDocument;
 import com.condoride.api.driver.infrastructure.DocumentStore;
+import com.condoride.api.driver.infrastructure.DriverPhotoStore;
 import com.condoride.api.driver.infrastructure.DriverProfileStore;
 import com.condoride.api.platform.crypto.FieldCipher;
 import com.condoride.api.platform.logging.Redact;
@@ -24,7 +25,7 @@ import org.springframework.stereotype.Component;
 /**
  * Somebody who was never approved leaves nothing behind. Of somebody who drove for Condo Ride the name, the papers and
  * the hashes of the numbers stay for as long as the authority can ask for them (retention period open, D-21): that also
- * keeps a suspended driver from starting anew with the same licence.
+ * keeps a suspended driver from starting anew with the same licence. The picture for passengers goes in any case.
  */
 @Component
 class DriverPersonalData implements PersonalData {
@@ -33,16 +34,19 @@ class DriverPersonalData implements PersonalData {
 
 	private final DocumentStore documents;
 
+	private final DriverPhotoStore photos;
+
 	private final DriverStatusChanges changes;
 
 	private final ObjectStorage storage;
 
 	private final FieldCipher cipher;
 
-	DriverPersonalData(DriverProfileStore profiles, DocumentStore documents, DriverStatusChanges changes,
-			ObjectStorage storage, FieldCipher cipher) {
+	DriverPersonalData(DriverProfileStore profiles, DocumentStore documents, DriverPhotoStore photos,
+			DriverStatusChanges changes,			ObjectStorage storage, FieldCipher cipher) {
 		this.profiles = profiles;
 		this.documents = documents;
+		this.photos = photos;
 		this.changes = changes;
 		this.storage = storage;
 		this.cipher = cipher;
@@ -57,6 +61,7 @@ class DriverPersonalData implements PersonalData {
 		if (profile.status() != DriverStatus.DEACTIVATED) {
 			changes.move(profile, DriverStatus.DEACTIVATED, null, Actor.system());
 		}
+		photos.delete(userId);
 		if (profile.approvedAt() != null) {
 			return;
 		}

@@ -135,7 +135,7 @@ export const en: LegalTexts = {
       body: [
         [
           "The driver sees your first name, your stops and your seats. If you ask to be picked up at your block, the driver of that trip also sees the block, until the trip is over.",
-          "You see the driver's first name, rating, vehicle and number plate.",
+          "You see the driver's first name, photo, rating, vehicle and number plate. The photo is the one the driver sent us and we checked; only people who are signed in see it.",
           "You and your driver see each other's phone number, so that you can call: from 30 minutes before the trip starts until 1 hour after you got off. Not before, and not after.",
           "What you and your driver write to each other is for the two of you. Our safety team can read it only if one of you reports a problem on that trip or calls for help, and each reading is recorded.",
           "Whoever has a link to your trip sees your first name, the vehicle and where it is, until you get off or stop sharing.",

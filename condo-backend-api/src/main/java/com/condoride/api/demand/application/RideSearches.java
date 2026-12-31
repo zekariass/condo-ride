@@ -352,7 +352,7 @@ public class RideSearches {
 							stopPlaces.get(offered.section().dropoff().placeId()), match.destinationWalk(),
 							offered.dropoffAt()),
 					OfferedSections.vehicle(offered.vehicle()),
-					new ResultDriver(offered.driverFirstName(), true, averages.get(ride.driverId())),
+					new ResultDriver(offered.driverFirstName(), offered.driverPhotoId(), true, averages.get(ride.driverId())),
 					ride.seatsTotal(), offered.section().seatsFree(), offered.price().farePerSeat(), offered.price().total(),
 					offered.paymentMethods(), ride.departureCommitment(),
 					OfferedSections.conditional(ride, offered.onTheWay(), match.confirmed()),

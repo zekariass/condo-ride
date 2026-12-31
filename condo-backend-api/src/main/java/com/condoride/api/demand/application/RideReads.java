@@ -164,7 +164,7 @@ public class RideReads {
 				OfferedSections.stop(section.dropoff(), stopPlaces.get(section.dropoff().placeId()), null,
 						joinable ? joined.dropoffAt() : section.dropoff().at()),
 				OfferedSections.vehicle(vehicles.find(ride.vehicleId()).orElseThrow()),
-				new ResultDriver(standing.driverFirstName(), blocker != Blocker.DRIVER_NOT_APPROVED,
+				new ResultDriver(standing.driverFirstName(), standing.driverPhotoId(), blocker != Blocker.DRIVER_NOT_APPROVED,
 						ratings.averages(List.of(ride.driverId())).get(ride.driverId())),
 				offer.seatsTotal(), section.seatsFree(), price.farePerSeat(), price.total(), paymentMethods,
 				ride.departureCommitment(),
@@ -262,7 +262,7 @@ public class RideReads {
 				OfferedSections.stop(section.dropoff(), stopPlaces.get(section.dropoff().placeId()), null,
 						offered.dropoffAt()),
 				OfferedSections.vehicle(offered.vehicle()),
-				new ResultDriver(offered.driverFirstName(), true, averages.get(ride.driverId())), ride.seatsTotal(),
+				new ResultDriver(offered.driverFirstName(), offered.driverPhotoId(), true, averages.get(ride.driverId())), ride.seatsTotal(),
 				section.seatsFree(), offered.price().farePerSeat(), ride.departureCommitment(), offered.onTheWay(),
 				offered.onTheWay() ? offered.joining().enRoute() : null,
 				offered.onTheWay() ? offered.joining().near() : null);

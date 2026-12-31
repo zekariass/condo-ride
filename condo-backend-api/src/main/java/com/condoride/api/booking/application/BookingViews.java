@@ -109,7 +109,8 @@ public final class BookingViews {
 	}
 
 	@Schema(name = "BookingDriver")
-	public record BookingDriver(String firstName) {
+	public record BookingDriver(String firstName,
+			@Schema(types = { "string", "null" }, format = "uuid", description = "Of GET /v1/driver-photos/{photoId}; absent without a photo") UUID photoId) {
 	}
 
 	/** @param at planned time at this stop; for EN_ROUTE the estimate when the passenger asked */

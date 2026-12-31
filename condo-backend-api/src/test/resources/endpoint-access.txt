@@ -171,6 +171,7 @@ GET /v1/contacts/{bookingId}: signed in
 GET /v1/contacts/{bookingId}/messages: signed in
 POST /v1/contacts/{bookingId}/messages: signed in
 PUT /v1/contacts/{bookingId}/read: signed in
+GET /v1/driver-photos/{photoId}: signed in
 POST /v1/driver/application: signed in
 POST /v1/driver/application/submit: signed in
 GET /v1/driver/availability: DRIVER

@@ -38,6 +38,7 @@ public final class DriverViews {
 
 	@Schema(name = "DriverProfile")
 	public record DriverProfileView(DriverStatus status, String operatorType,
+			@Schema(types = { "string", "null" }, format = "uuid", description = "Of GET /v1/driver-photos/{photoId}; absent without a photo") UUID photoId,
 			@Schema(types = { "string", "null" }) String firstName,
 			@Schema(types = { "string", "null" }) String lastName,
 			@Schema(types = { "string", "null" }) String licenceGrade,
