@@ -15,6 +15,7 @@ import com.condoride.api.platform.money.Money;
 import com.condoride.api.ride.application.RideStatus;
 import com.condoride.api.ride.application.RideTypes.DepartureCommitment;
 import com.condoride.api.ride.application.RideTypes.PaymentMethod;
+import com.condoride.api.safety.application.Ratings;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
@@ -104,12 +105,23 @@ public final class DiscoveryViews {
 			@Schema(example = "3-AA••••7") String plateMasked) {
 	}
 
-	/** @param rating average stars with one decimal; absent with fewer than 5 ratings */
+	/**
+	 * @param rating average stars with one decimal; absent with fewer than 5 ratings
+	 * @param ratingCount how many ratings that average comes from; absent with it
+	 */
 	@Schema(name = "RideResultDriver")
 	public record ResultDriver(String firstName,
 			@Schema(types = { "string", "null" }, format = "uuid", description = "Of GET /v1/driver-photos/{photoId}; absent without a photo") UUID photoId,
 			boolean verified,
-			@Schema(types = { "number", "null" }) Double rating) {
+			@Schema(types = { "number", "null" }) Double rating,
+			@Schema(types = { "integer", "null" }, description = "How many ratings the average comes from; those of today count from tomorrow on") Integer ratingCount) {
+
+		/** @param shown {@code null} while there are too few */
+		static ResultDriver of(String firstName, UUID photoId, boolean verified, Ratings.Shown shown) {
+			return new ResultDriver(firstName, photoId, verified, shown == null ? null : shown.average(),
+					shown == null ? null : shown.count());
+		}
+
 	}
 
 	/** The ride only departs when its minimum is reached by {@code decisionDeadlineAt}. */

@@ -2,13 +2,14 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { TimelineRide } from '@/api/booking-types';
+import { Stars } from '@/components/riding/sheet-parts';
 import { Divider } from '@/components/trips/parts';
 import { AppText, Avatar, Icon, RouteLine, SeatIndicator } from '@/components/ui';
 import { interpolate, useI18n } from '@/i18n/i18n';
 import { formatMoney, formatTime } from '@/lib/format';
 import { departureNote } from '@/riding/home-route';
 import type { Pill } from '@/riding/pills';
-import { colourOf } from '@/riding/texts';
+import { colourOf, ratingText } from '@/riding/texts';
 import { colors, radius, spacing } from '@/theme/tokens';
 import { nameOf } from '@/trips/texts';
 
@@ -46,7 +47,7 @@ export function RideCard({ ride, now, rail, marked, pill, walk, condition, onPre
   const seats = ride.seatsAvailable > 0 ? interpolate(m.home.seatsLeft, { free: ride.seatsAvailable, total: ride.seatsTotal }) : m.home.partOfWay;
   const car = `${vehicle.make} ${vehicle.model} · ${colourOf(vehicle, language)}`;
   const minutes = Math.max(1, Math.round((Date.parse(dropoff.at) - Date.parse(pickup.at)) / 60_000));
-  const said = [time, note.label, pill?.label, `${nameOf(pickup, language)} – ${nameOf(dropoff, language)}`, `${price} ${m.trips.perSeat}`, condition, walk, `${driver.firstName}, ${car}`, seats];
+  const said = [time, note.label, pill?.label, `${nameOf(pickup, language)} – ${nameOf(dropoff, language)}`, `${price} ${m.trips.perSeat}`, condition, walk, `${driver.firstName}, ${car}`, driver.rating == null ? null : ratingText(driver.rating, driver.ratingCount, m), seats];
   return (
     <Pressable
       accessibilityRole="button"
@@ -108,12 +109,7 @@ export function RideCard({ ride, now, rail, marked, pill, walk, condition, onPre
             <AppText variant="labelStrong" numberOfLines={1} style={styles.shrink}>
               {driver.firstName}
             </AppText>
-            {driver.rating == null ? null : (
-              <>
-                <Icon name="starFull" size={12} color={colors.amber} />
-                <AppText variant="smallStrong">{driver.rating.toFixed(1)}</AppText>
-              </>
-            )}
+            <Stars rating={driver.rating} count={driver.ratingCount} small />
           </View>
           <AppText variant="small" color={colors.gray} numberOfLines={1}>
             {car}

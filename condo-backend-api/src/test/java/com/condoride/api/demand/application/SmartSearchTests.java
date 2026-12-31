@@ -287,7 +287,8 @@ class SmartSearchTests {
 			.andExpect(jsonPath("$.items[0].seatsTotal").value(4))
 			.andExpect(jsonPath("$.items[0].seatsAvailable").value(4))
 			.andExpect(jsonPath("$.items[0].waitMinutes").value(3))
-			.andExpect(jsonPath("$.items[0].driver.rating").value(5.0)));
+			.andExpect(jsonPath("$.items[0].driver.rating").value(5.0))
+			.andExpect(jsonPath("$.items[0].driver.ratingCount").value(5)));
 		demand.smart(hana, criteria, cursor(page, 1)).andExpect(status().isBadRequest());
 		// Its order stays; how many there are is counted again.
 		db.execute("UPDATE ride.ride_segments SET seats_reserved = 3 WHERE ride_id = ?", last);
@@ -360,7 +361,8 @@ class SmartSearchTests {
 	private void rated(Driver driver, int stars) throws Exception {
 		UUID booking = demand.booked(demand.passenger(), demand.published(driver, morning(5), 3), 0, 4, 1);
 		for (int i = 0; i < 5; i++) {
-			db.execute("INSERT INTO safety.ratings (id, booking_id, rater_user_id, ratee_user_id, stars) VALUES (?, ?, ?, ?, ?)",
+			db.execute("INSERT INTO safety.ratings (id, booking_id, rater_user_id, ratee_user_id, stars, created_at) "
+							+ "VALUES (?, ?, ?, ?, ?, now() - interval '1 day')",
 					UUID.randomUUID(), booking, demand.passenger().id(), driver.id(), stars);
 		}
 	}
