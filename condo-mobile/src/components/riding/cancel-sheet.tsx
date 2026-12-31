@@ -10,6 +10,7 @@ import { AppText, Button } from '@/components/ui';
 import { driverErrorMessage } from '@/driver/texts';
 import { interpolate, useI18n } from '@/i18n/i18n';
 import { formatDate, formatMoney, formatTime } from '@/lib/format';
+import { pickupName } from '@/riding/block';
 import { cancelBooking, type CancelAttempt } from '@/riding/cancel';
 import { colors } from '@/theme/tokens';
 import { useDevParams } from '@/trips/dev-params';
@@ -101,7 +102,7 @@ export function CancelSheet({ booking, userId, onClose }: { booking: Booking; us
         </>
       }>
       <AppText variant="caption" color={colors.gray}>
-        {`${formatDate(booking.pickup.at, i18n)}, ${formatTime(booking.pickup.at, i18n)} · ${nameOf(booking.pickup, language)} → ${nameOf(booking.dropoff, language)}`}
+        {`${formatDate(booking.pickup.at, i18n)}, ${formatTime(booking.pickup.at, i18n)} · ${pickupName(booking, language)} → ${nameOf(booking.dropoff, language)}`}
       </AppText>
       {preview && asked && free ? (
         <AppText variant="body">{m.join.withdrawBody}</AppText>

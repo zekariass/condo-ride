@@ -48,12 +48,13 @@ public interface Rides {
 	/**
 	 * @param enRouteBookingEnabled whether passengers may ask to join on the way now: allowed for this ride, and its
 	 * driver is online
+	 * @param blockPickupEnabled whether the driver collects passengers at their block
 	 * @param minimumJourneyRevenue and {@code conditionalDeadlineAt}, {@code minimumPassengers}: CONDITIONAL only
 	 */
 	record Ride(UUID id, UUID driverId, UUID vehicleId, String vehicleCategoryCode, UUID routeVersionId,
 			String directionType, RideStatus status, Instant departureAt, Instant arrivalAt, Instant bookingCutoffAt,
 			int seatsTotal, boolean cashAllowed, boolean digitalAllowed, boolean enRouteBookingEnabled,
-			DepartureCommitment departureCommitment, Integer minimumPassengers, Money minimumJourneyRevenue,
+			boolean blockPickupEnabled, DepartureCommitment departureCommitment, Integer minimumPassengers, Money minimumJourneyRevenue,
 			Instant conditionalDeadlineAt, List<Stop> stops, List<Segment> segments, Instant publishedAt) {
 	}
 

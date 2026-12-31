@@ -813,9 +813,12 @@ class RideDiscoveryTests {
 		return mvc.perform(get("/v1/routes/" + route.id() + "/timeline" + query).header(HttpHeaders.AUTHORIZATION, bearer));
 	}
 
+	@Autowired
+	com.condoride.api.booking.application.BlockPickups blocks;
+
 	private RideReads reads(RideBookings bookings) {
 		return new RideReads(rides, rideSearch, bookings, joinableRides, ratings, sections, eligibility, vehicles, routes,
-				places, fares, cancellation, repeats, clock);
+				places, fares, blocks, cancellation, repeats, clock);
 	}
 
 	/** Bookings as the booking module would report them. */

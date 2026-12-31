@@ -152,6 +152,7 @@ class RidePublishingTests {
 			.andExpect(jsonPath("$.segments[*].capacitySeats", Matchers.everyItem(Matchers.is(3))))
 			.andExpect(jsonPath("$.paymentMethods", Matchers.contains("CASH")))
 			.andExpect(jsonPath("$.enRouteBookingEnabled").value(true))
+			.andExpect(jsonPath("$.blockPickupEnabled").value(false))
 			.andExpect(jsonPath("$.departureCommitment").value("GUARANTEED"))
 			.andExpect(jsonPath("$.farePerSeatFullRoute.currency").value("ETB"))
 			.andExpect(jsonPath("$.publishedAt").exists())
@@ -344,10 +345,11 @@ class RidePublishingTests {
 		String ride = ride(driver, route, morning(2), 3);
 		notPublished(with(ride, "\"bookingCutoffMinutes\":721"), 400, "VALIDATION_FAILED");
 		fixtures.as(driver, post("/v1/driver/rides"),
-				with(with(ride, "\"bookingCutoffMinutes\":0"), "\"enRouteBookingEnabled\":false"))
+				with(with(ride, "\"bookingCutoffMinutes\":0"), "\"enRouteBookingEnabled\":false,\"blockPickupEnabled\":true"))
 			.andExpect(status().isCreated())
 			.andExpect(jsonPath("$.bookingCutoffAt").value(morning(2).toString()))
-			.andExpect(jsonPath("$.enRouteBookingEnabled").value(false));
+			.andExpect(jsonPath("$.enRouteBookingEnabled").value(false))
+			.andExpect(jsonPath("$.blockPickupEnabled").value(true));
 	}
 
 	// ------------------------------------------------------------------------------------------------ overlap

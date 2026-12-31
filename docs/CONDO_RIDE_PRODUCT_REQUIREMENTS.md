@@ -122,6 +122,7 @@ The business must validate demand and operating permissions in each launch area 
 | **En-route booking** on active rides at upcoming stops | ✔ | | |
 | **Peak-hour scheduling** tools and discovery features | ✔ | Enhanced forecasts | |
 | Multiple pickup locations per route | ✔ | | |
+| **Pickup from the passenger's block**, beside the stop, when booking ahead | ✔ | Repeating bookings | |
 | **Browse rides** — view and book published/active rides | ✔ | | |
 | **Smart search** — ranked rides matching criteria with ETA | ✔ | | |
 | **Route alerts** — notify when a matching ride is published | ✔ | | |
@@ -267,7 +268,7 @@ Use these terms consistently in code, UI copy and documentation.
 
 - Passengers pick a **named pickup hub** or landmark by default, not a street address. **[AGREED]**
 - Places carry Amharic and English names, aliases, sub-city (ክፍለ ከተማ) and woreda, a map point and boarding instructions (for example "Ayat Site 2, Gate 3 — next to the pharmacy").
-- Condominium addresses may include site, block and house number. Store these only in the passenger's private saved places; never expose them to drivers or other passengers.
+- Condominium addresses may include site, block and house number. Store these only in the passenger's private saved places; never expose them to drivers or other passengers. **Exception [AGREED 2026-12-31]:** a passenger who chooses a pickup from the block shows its site and block (never the house number) to the driver of that ride, until the trip is over (§13.8).
 - Operations staff curate the gazetteer of hubs, landmarks and destinations per launch community. Third-party geocoding is a fallback only (see the technical design).
 
 ### 8.4 Phones, connectivity and devices [ASSUMPTION — validate]
@@ -559,6 +560,17 @@ The cancellation policy framework remains configurable by journey type and categ
 
 Cash passengers cannot be charged a fee in practice, so reliability restrictions replace fees. The consumer terms must describe fees clearly (see the regulatory review).
 
+### 13.8 Pickup from the block [AGREED 2026-12-31]
+
+A passenger who books ahead chooses where to get on: at the route's stop, included in the fare, or at their block for an amount on top.
+
+- **The driver decides per trip** whether to offer it ("Doorstep pickups", off unless switched on). It stays a fixed route: the block must be within 500 m of a stop, and a driver collects at most two bookings per trip this way.
+- **ETB 10 per booking**, however many seats, shown before booking and on the receipt. The driver keeps all of it: Condo Ride takes no commission.
+- The vehicle comes to the block 4 minutes before the stop. Passenger and driver both see that time. If they miss each other, the passenger can still get on at the stop.
+- Not when joining a ride on its way, and not yet for repeating bookings.
+- Staff change the amount, the limits and the minutes in the console, or switch it off.
+- The block is typed for each booking. Who sees it: §8.3.
+
 ## 14. Fares and pricing
 
 ### 14.1 Platform-controlled pricing [AGREED]
@@ -604,6 +616,7 @@ Rules:
 - Commission is computed on the **fare agreed with the driver** (the reference fare).
 - **Platform-funded** discounts and promotional credits do **not** reduce the driver's earnings or the commission base; the platform bears them.
 - Each campaign records `funded_by = PLATFORM`.
+- The amount for a pickup from the block (§13.8) is not part of the fare: no commission on it. **[AGREED 2026-12-31]**
 
 ### 14.5 Departure and occupancy conditions
 
@@ -636,7 +649,7 @@ Application → document upload (camera capture, compressed) → review by a ver
 2. Select one or more pickup locations on that route where the driver is willing to collect passengers.
 3. Select departure date/time or "leaving in N minutes".
 4. Select vehicle and seats offered (≤ approved capacity).
-5. Review platform-calculated fares, payment methods, departure policy, booking cutoff, minimum passenger/revenue condition if any.
+5. Review platform-calculated fares, payment methods, pickups from the block (§13.8), departure policy, booking cutoff, minimum passenger/revenue condition if any.
 6. Optionally create a linked but independent return journey or recurring schedule.
 
 ### 15.3 Running a ride

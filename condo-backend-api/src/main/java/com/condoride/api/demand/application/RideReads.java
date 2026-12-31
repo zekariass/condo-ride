@@ -14,12 +14,14 @@ import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import com.condoride.api.booking.application.BlockPickups;
 import com.condoride.api.booking.application.CancellationTerms;
 import com.condoride.api.booking.application.JoinableRides;
 import com.condoride.api.booking.application.JoinableRides.Answer;
 import com.condoride.api.booking.application.JoinableRides.Joining;
 import com.condoride.api.booking.application.RepeatableRides;
 import com.condoride.api.booking.application.RideBookings;
+import com.condoride.api.demand.application.DiscoveryViews.BlockPickupOffer;
 import com.condoride.api.demand.application.DiscoveryViews.CancellationPolicy;
 import com.condoride.api.demand.application.DiscoveryViews.CandidateType;
 import com.condoride.api.demand.application.DiscoveryViews.Departure;
@@ -89,6 +91,8 @@ public class RideReads {
 
 	private final Fares fares;
 
+	private final BlockPickups blocks;
+
 	private final CancellationTerms cancellation;
 
 	private final RepeatableRides repeats;
@@ -97,7 +101,7 @@ public class RideReads {
 
 	RideReads(Rides rides, RideSearch search, RideBookings bookings, JoinableRides joinableRides, Ratings ratings,
 			OfferedSections sections, PublishEligibility eligibility, Vehicles vehicles, RouteCatalog routes,
-			PlaceCatalog places, Fares fares, CancellationTerms cancellation, RepeatableRides repeats,
+			PlaceCatalog places, Fares fares, BlockPickups blocks, CancellationTerms cancellation, RepeatableRides repeats,
 			Clock clock) {
 		this.rides = rides;
 		this.search = search;
@@ -110,6 +114,7 @@ public class RideReads {
 		this.routes = routes;
 		this.places = places;
 		this.fares = fares;
+		this.blocks = blocks;
 		this.cancellation = cancellation;
 		this.repeats = repeats;
 		this.clock = clock;
@@ -169,7 +174,8 @@ public class RideReads {
 				ride.status(), reason == null, reason, joinable, joinable ? joined.near() : null, ride.bookingCutoffAt(),
 				stops(ride, stopPlaces), routes.geometry(ride.routeVersionId()),
 				CancellationPolicy.of(cancellation.current()),
-				repeats.repeatable(passengerId, Set.of(rideId)).contains(rideId));
+				repeats.repeatable(passengerId, Set.of(rideId)).contains(rideId),
+				reason == null ? BlockPickupOffer.of(blocks.offered(ride)) : null);
 	}
 
 	public List<PassengerStop> stops(UUID passengerId, UUID rideId) {

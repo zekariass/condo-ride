@@ -2,10 +2,12 @@ package com.condoride.api.booking.api;
 
 import java.util.UUID;
 
+import com.condoride.api.booking.application.BlockPickups;
 import com.condoride.api.booking.application.DriverRideEvents;
 import com.condoride.api.booking.application.DriverRunCommands.CompletionRequest;
 import com.condoride.api.booking.application.DriverRunCommands.Rejection;
 import com.condoride.api.booking.application.DriverRunCommands.RideEventBatch;
+import com.condoride.api.booking.application.DriverRunViews.BlockPickupTerms;
 import com.condoride.api.booking.application.DriverRunViews.Completion;
 import com.condoride.api.booking.application.DriverRunViews.EventResults;
 import com.condoride.api.booking.application.DriverRunViews.JoinDecision;
@@ -43,12 +45,22 @@ class DriverRunController {
 
 	private final JoinRequestDesk requests;
 
+	private final BlockPickups blocks;
+
 	DriverRunController(Manifests manifests, DriverRideEvents events, RideCompletions completions,
-			JoinRequestDesk requests) {
+			JoinRequestDesk requests, BlockPickups blocks) {
 		this.manifests = manifests;
 		this.events = events;
 		this.completions = completions;
 		this.requests = requests;
+		this.blocks = blocks;
+	}
+
+	@Operation(operationId = "getBlockPickupTerms",
+			summary = "What collecting passengers at their block means, before a ride offers it")
+	@GetMapping("/block-pickup")
+	BlockPickupTerms blockPickup() {
+		return blocks.forDrivers();
 	}
 
 	@Operation(operationId = "getRideManifest",

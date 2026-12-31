@@ -16,6 +16,7 @@ import com.condoride.api.fleet.application.Vehicles;
 import com.condoride.api.geo.application.RouteCatalog;
 import com.condoride.api.notification.StoredMessages;
 import com.condoride.api.platform.security.AccessTokens;
+import com.condoride.api.platform.money.Money;
 import com.condoride.api.pricing.application.Fares;
 import com.condoride.api.ride.application.RideCommands.NewSchedule;
 import com.condoride.api.ride.application.RideFixtures.Driver;
@@ -129,8 +130,9 @@ class RecurringScheduleTests {
 
 	@Test
 	void aNewSchedulePublishesTheComingDaysAtOnce() throws Exception {
-		String created = body(create(tomorrowOn(EVERY_DAY)).andExpect(status().isCreated())
+		String created = body(create(with(tomorrowOn(EVERY_DAY), "\"blockPickupEnabled\":true")).andExpect(status().isCreated())
 			.andExpect(jsonPath("$.schedule.status").value("ACTIVE"))
+			.andExpect(jsonPath("$.schedule.blockPickupEnabled").value(true))
 			.andExpect(jsonPath("$.schedule.route.id").value(route.id().toString()))
 			.andExpect(jsonPath("$.schedule.vehicle.id").value(driver.vehicle().toString()))
 			.andExpect(jsonPath("$.schedule.daysOfWeek", Matchers.contains(1, 2, 3, 4, 5, 6, 7)))
@@ -144,6 +146,7 @@ class RecurringScheduleTests {
 		String ride = JsonPath.read(created, "$.schedule.nextRides[2].rideId");
 		fixtures.as(driver, get("/v1/driver/rides/" + ride), "")
 			.andExpect(jsonPath("$.scheduleId").value(id))
+			.andExpect(jsonPath("$.blockPickupEnabled").value(true))
 			.andExpect(jsonPath("$.occurrenceDate").value(today().plusDays(3).toString()))
 			.andExpect(jsonPath("$.departureAt").value(RideFixtures.morning(3).toString()))
 			.andExpect(jsonPath("$.segments.length()").value(4));
@@ -281,8 +284,8 @@ class RecurringScheduleTests {
 			}
 
 			@Override
-			public Quote quote(UUID passengerId, UUID rideId, Section section, int seats) {
-				return fares.quote(passengerId, rideId, section, seats);
+			public Quote quote(UUID passengerId, UUID rideId, Section section, int seats, Money pickupSurcharge) {
+				return fares.quote(passengerId, rideId, section, seats, pickupSurcharge);
 			}
 
 			@Override
@@ -485,7 +488,7 @@ class RecurringScheduleTests {
 		Schedule create(List<Integer> days, String time) {
 			return schedules.create(test.driver.id(),
 					new NewSchedule(test.driver.vehicle(), test.route.versionId(), days, time, 3, null,
-							List.of(PaymentMethod.CASH), null, null, null, null, null))
+							List.of(PaymentMethod.CASH), null, null, null, null, null, null))
 				.schedule();
 		}
 

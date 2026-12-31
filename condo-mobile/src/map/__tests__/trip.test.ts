@@ -56,3 +56,12 @@ it('looks again only when the vehicle has moved a good way', () => {
   expect(focus(38.76)).toBe(focus(38.7605));
   expect(focus(38.76)).not.toBe(focus(38.77));
 });
+
+it('shows the block and no walk when they are collected there', () => {
+  const homes = [{ id: 'h', label: 'Blk 14', ...at(9.009, 38.78) }];
+  const picture = tripPicture({ line: LINE, stops: STOPS, from: b, to: d, me: at(9.004, 38.78), homes, see: 'meet', vehicle: at(9, 38.779) });
+  expect(picture.homes).toEqual(homes);
+  expect(picture.walk).toBeNull();
+  expect(picture.box[3]).toBeGreaterThanOrEqual(9.009);
+  expect(tripPicture({ line: LINE, stops: STOPS, from: b, to: d, homes, see: 'rest' }).homes).toEqual([]);
+});

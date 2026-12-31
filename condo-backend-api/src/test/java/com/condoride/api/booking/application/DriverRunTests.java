@@ -400,7 +400,8 @@ class DriverRunTests {
 	}
 
 	private String snapshot() {
-		return db.fetch("SELECT * FROM booking.bookings WHERE ride_id = ? ORDER BY id", ride.id()).formatJSON()
+		// As text: without its generated table jOOQ cannot read the location of a block.
+		return db.fetch("SELECT to_jsonb(b)::text FROM booking.bookings b WHERE ride_id = ? ORDER BY id", ride.id()).formatJSON()
 				+ db.fetch("SELECT seq, seats_reserved, version FROM ride.ride_segments WHERE ride_id = ? ORDER BY seq",
 						ride.id()).formatJSON()
 				+ db.fetch("SELECT * FROM booking.driver_ride_events WHERE ride_id = ? ORDER BY event_id", ride.id())

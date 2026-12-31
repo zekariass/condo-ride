@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import com.condoride.api.booking.application.BlockPickups;
 import com.condoride.api.booking.application.BookingViews.EnRoute;
 import com.condoride.api.booking.application.CancellationTerms;
 import com.condoride.api.demand.application.SearchCommands.Tab;
@@ -124,6 +125,7 @@ public final class DiscoveryViews {
 	 * @param position roughly where the vehicle is, only while the ride can be joined on its way
 	 * @param geometry the line of the whole route
 	 * @param repeatable the ride belongs to an active schedule of another driver that the caller does not repeat yet
+	 * @param blockPickup present while the driver can collect the caller at their block instead of at the stop
 	 */
 	@Schema(name = "RideDetails")
 	public record RideDetails(CandidateType candidateType, UUID rideId,
@@ -134,7 +136,22 @@ public final class DiscoveryViews {
 			boolean bookable, @Schema(types = { "string", "null" }) NotBookableReason notBookableReason,
 			boolean needsDriverApproval, @Schema(nullable = true) LatLng position, Instant bookingCutoffAt,
 			List<PassengerStop> stops, LineGeometry geometry, CancellationPolicy cancellationPolicy,
-			boolean repeatable) {
+			boolean repeatable, @Schema(nullable = true) BlockPickupOffer blockPickup) {
+	}
+
+	/**
+	 * @param surcharge once per booking, on top of the fare
+	 * @param maxDistanceMetres from the pickup stop, as the crow flies
+	 * @param minutesBefore the stop's time the driver comes to the block
+	 */
+	@Schema(name = "BlockPickupOffer")
+	public record BlockPickupOffer(Money surcharge, int maxDistanceMetres, int minutesBefore) {
+
+		static BlockPickupOffer of(BlockPickups.Terms terms) {
+			return terms == null ? null
+					: new BlockPickupOffer(terms.surcharge(), terms.maxDistanceMetres(), (int) terms.detour().toMinutes());
+		}
+
 	}
 
 	public enum NotBookableReason {

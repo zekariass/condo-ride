@@ -572,6 +572,7 @@ CREATE TABLE ride.recurring_schedules (
   seats_offered smallint NOT NULL CHECK (seats_offered > 0),
   cash_allowed boolean NOT NULL, digital_allowed boolean NOT NULL,
   en_route_booking_enabled boolean NOT NULL DEFAULT true,
+  block_pickup_enabled boolean NOT NULL DEFAULT false,                   -- V35: copied to its rides
   booking_cutoff_minutes smallint NOT NULL CHECK (booking_cutoff_minutes >= 0),
   paired_schedule_id uuid REFERENCES ride.recurring_schedules(id),       -- convenience link only; inventory and status stay independent
   valid_from date NOT NULL, valid_until date,                            -- valid_until is the last day, inclusive
@@ -616,6 +617,7 @@ CREATE TABLE ride.rides (
   min_passengers smallint CHECK (min_passengers > 0), min_journey_revenue_minor bigint CHECK (min_journey_revenue_minor > 0),
   conditional_deadline_at timestamptz,
   en_route_booking_enabled boolean NOT NULL DEFAULT true,                   -- passengers can ask to join while the ride is IN_PROGRESS; the driver must accept
+  block_pickup_enabled boolean NOT NULL DEFAULT false,                      -- V35: passengers can ask to be collected at their block (technical design §8.7)
   published_at timestamptz, started_at timestamptz, completed_at timestamptz,
   cancelled_at timestamptz, cancel_reason text,                            -- the driver's words, or DRIVER_SUSPENDED / DRIVER_DEACTIVATED; NOT_OPERATED: MINIMUM_NOT_REACHED / NOT_STARTED, without cancelled_at
   created_at timestamptz NOT NULL DEFAULT now(), version int NOT NULL DEFAULT 0,
@@ -745,13 +747,16 @@ CREATE TABLE booking.bookings (
   pickup_seq smallint NOT NULL, dropoff_seq smallint NOT NULL,  -- each with ride_id: FK to ride.ride_stops(ride_id, seq)
   pickup_place_id uuid NOT NULL REFERENCES geo.places(id), dropoff_place_id uuid NOT NULL REFERENCES geo.places(id),
   pickup_route_offset_m int NOT NULL, dropoff_route_offset_m int NOT NULL,
-  pickup_at timestamptz NOT NULL, dropoff_at timestamptz NOT NULL,   -- planned times of the two stops, for EN_ROUTE the estimates; used by the overlap check
+  pickup_at timestamptz NOT NULL, dropoff_at timestamptz NOT NULL,   -- planned times of the two stops, for EN_ROUTE the estimates, with a block the time there; used by the overlap check
 
   source text NOT NULL CHECK (source IN ('BROWSE','SMART_SEARCH','ROUTE_ALERT','RECURRING','WAITLIST','ADMIN')),
   search_id uuid,                                               -- demand.match_searches, without a key: searches are purged after 90 days
   fare_quote_id uuid NOT NULL UNIQUE REFERENCES pricing.fare_quotes(id),        -- ★ a quote is used once
   fare_per_seat_minor bigint NOT NULL, fare_total_minor bigint NOT NULL,        -- copied from the quote; driver fare (commission base)
   platform_discount_minor bigint NOT NULL DEFAULT 0, tax_minor bigint NOT NULL DEFAULT 0,
+  pickup_surcharge_minor bigint NOT NULL DEFAULT 0,             -- V35: copied from the quote; the driver keeps all of it
+  block_label text CHECK (length(block_label) BETWEEN 1 AND 40),                -- V35: as the passenger wrote it, e.g. "Site 2, Blk 14"
+  block_location geography(Point, 4326),                        -- both or neither; erased with the account
   passenger_payable_minor bigint NOT NULL,
   currency char(3) NOT NULL DEFAULT 'ETB',
   commission_rule_id uuid NOT NULL, commission_rate_bps int NOT NULL, commission_minor bigint NOT NULL,   -- snapshot
@@ -773,7 +778,8 @@ CREATE TABLE booking.bookings (
   CHECK (pickup_route_offset_m <= dropoff_route_offset_m),      -- equal when two stops share an offset
   CHECK (pickup_at <= dropoff_at),
   CHECK (fare_total_minor = fare_per_seat_minor * seats),
-  CHECK (passenger_payable_minor = fare_total_minor - platform_discount_minor + tax_minor),
+  CHECK (passenger_payable_minor = fare_total_minor - platform_discount_minor + tax_minor + pickup_surcharge_minor),
+  CHECK (block_label IS NULL OR (pickup_surcharge_minor > 0 AND participation_type = 'ADVANCE')),
   CHECK (commission_minor BETWEEN 0 AND fare_total_minor),
   CHECK ((payment_method = 'CASH') = (cash_collection_status <> 'NOT_APPLICABLE')),
   CHECK (status <> 'HELD' OR hold_expires_at IS NOT NULL),
@@ -1021,7 +1027,8 @@ CREATE TABLE pricing.fare_quotes (                           -- written once, ne
   seats smallint NOT NULL CHECK (seats > 0),
   fare_per_seat_minor bigint NOT NULL, fare_total_minor bigint NOT NULL,    -- CHECK total = per seat × seats
   platform_discount_minor bigint NOT NULL DEFAULT 0, tax_minor bigint NOT NULL DEFAULT 0,
-  passenger_payable_minor bigint NOT NULL, currency char(3) NOT NULL DEFAULT 'ETB',   -- CHECK payable = total - discount + tax
+  pickup_surcharge_minor bigint NOT NULL DEFAULT 0,          -- V35: pickup from the block, once per booking; outside the fare and the commission
+  passenger_payable_minor bigint NOT NULL, currency char(3) NOT NULL DEFAULT 'ETB',   -- CHECK payable = total - discount + tax + surcharge
   lines jsonb NOT NULL,                       -- [{code, amount}] per seat, adding up to fare_per_seat_minor
   fare_rule_ref jsonb NOT NULL,               -- ids + versions of the fare table or distance rule, directional and commission rule
   commission_rule_id uuid NOT NULL REFERENCES pricing.commission_rules(id),
@@ -1187,6 +1194,7 @@ CREATE TABLE settlement.ride_earnings (               -- one row per completed r
   ride_id uuid PRIMARY KEY REFERENCES ride.rides(id),
   driver_id uuid NOT NULL,
   digital_fares_minor bigint NOT NULL, cash_fares_minor bigint NOT NULL,
+  pickup_surcharges_minor bigint NOT NULL DEFAULT 0,   -- V35: for pickups from a block, on top of the fares, no commission
   commission_digital_minor bigint NOT NULL, commission_cash_minor bigint NOT NULL,
   waived_minor bigint NOT NULL DEFAULT 0, tax_minor bigint NOT NULL DEFAULT 0,
   net_to_earnings_minor bigint NOT NULL,

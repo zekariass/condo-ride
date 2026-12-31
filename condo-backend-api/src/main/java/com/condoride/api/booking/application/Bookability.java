@@ -86,7 +86,7 @@ class Bookability {
 				? approach(ride, progress, pickup.seq(), dropoff.seq(), rule.minPickupLead(), now)
 					.orElseThrow(() -> new ApiException(ErrorCode.PICKUP_NOT_REACHABLE))
 				: null;
-		return new Trip(ride, route, pickup, dropoff, approach);
+		return new Trip(ride, route, pickup, dropoff, approach, Duration.ZERO);
 	}
 
 	static boolean ownRide(Ride ride, UUID passengerId) {
@@ -173,11 +173,17 @@ class Bookability {
 	 * The section of a ride that a passenger travels.
 	 *
 	 * @param approach only for a ride on its way
+	 * @param earlier how long before the stop the passenger is collected at the block; zero at the stop
 	 */
-	record Trip(Ride ride, Route route, Stop pickup, Stop dropoff, Approach approach) {
+	record Trip(Ride ride, Route route, Stop pickup, Stop dropoff, Approach approach, Duration earlier) {
+
+		Trip fromBlock(Duration detour) {
+			return new Trip(ride, route, pickup, dropoff, approach, detour);
+		}
+
 
 		Instant pickupAt() {
-			return approach == null ? pickup.plannedDepartureAt() : approach.pickupAt();
+			return approach == null ? pickup.plannedDepartureAt().minus(earlier) : approach.pickupAt();
 		}
 
 		Instant dropoffAt() {

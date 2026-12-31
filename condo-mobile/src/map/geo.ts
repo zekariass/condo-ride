@@ -98,6 +98,18 @@ export function boxAround(spots: Spot[]): Box {
   return [west - lng, south - lat, east + lng, north + lat];
 }
 
+const CORNERS = 72;
+
+/** Around a place, closed. */
+export function circle({ lat, lng }: Spot, radiusM: number): Line {
+  const north = radiusM / METRES_PER_DEGREE;
+  const east = north / Math.cos((lat * Math.PI) / 180);
+  return Array.from({ length: CORNERS + 1 }, (_, i) => {
+    const turn = ((i % CORNERS) / CORNERS) * 2 * Math.PI;
+    return [lng + east * Math.sin(turn), lat + north * Math.cos(turn)];
+  });
+}
+
 /** Points of a map of the whole world, side to side, at zoom 0. */
 const WORLD = 512;
 export const ZOOM = { min: 8, max: 18 };

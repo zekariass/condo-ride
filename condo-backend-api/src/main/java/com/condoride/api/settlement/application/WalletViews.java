@@ -86,7 +86,8 @@ public final class WalletViews {
 
 	/**
 	 * @param from first day in Addis Ababa, {@code to} the last one
-	 * @param net fares minus commission; {@code previousNet} of the period before; while this one is still running,
+	 * @param pickupSurcharges paid on top of the fares for pickups from a block, without commission
+	 * @param net fares and pickup surcharges minus commission; {@code previousNet} of the period before; while this one is still running,
 	 * only of as many days from its start as have begun in this one
 	 * @param riders travellers who were carried, one per seat
 	 * @param seatFillPercent of the seats offered; absent without trips
@@ -94,7 +95,7 @@ public final class WalletViews {
 	 */
 	@Schema(name = "DriverEarnings")
 	public record Earnings(EarningsPeriod period, LocalDate from, LocalDate to, Money net, Money previousNet,
-			Money fares, Money cashFares, Money digitalFares, Money commission, int trips, int riders,
+			Money fares, Money cashFares, Money digitalFares, Money pickupSurcharges, Money commission, int trips, int riders,
 			@Schema(types = { "integer", "null" }) Integer seatFillPercent, List<EarningsDay> days) {
 	}
 

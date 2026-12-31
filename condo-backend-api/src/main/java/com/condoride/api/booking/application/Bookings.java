@@ -17,6 +17,7 @@ import com.condoride.api.booking.application.BookingCommands.NewBooking;
 import com.condoride.api.booking.application.BookingTypes.CancelledBy;
 import com.condoride.api.booking.application.BookingTypes.CashCollectionStatus;
 import com.condoride.api.booking.application.BookingTypes.ParticipationType;
+import com.condoride.api.booking.application.BookingCommands.BlockPickup;
 import com.condoride.api.booking.application.BookingTypes.PaymentMethod;
 import com.condoride.api.booking.application.BookingTypes.PaymentStatus;
 import com.condoride.api.booking.application.BookingTypes.Scope;
@@ -31,6 +32,7 @@ import com.condoride.api.platform.web.paging.CursorPage;
 import com.condoride.api.platform.web.paging.Cursors;
 import com.condoride.api.platform.web.problem.ApiException;
 import com.condoride.api.platform.web.problem.ErrorCode;
+import com.condoride.api.platform.web.problem.FieldErrors;
 import com.condoride.api.pricing.application.Fares;
 import com.condoride.api.pricing.application.Fares.Price;
 import com.condoride.api.pricing.application.Fares.Quote;
@@ -78,6 +80,8 @@ public class Bookings {
 
 	private final Bookability bookability;
 
+	private final BlockPickups blocks;
+
 	private final CashEligibility cash;
 
 	private final CancellationTerms cancellation;
@@ -100,7 +104,7 @@ public class Bookings {
 
 	private final Clock clock;
 
-	Bookings(Rides rides, RideRuns runs, Fares fares, Bookability bookability, CashEligibility cash,
+	Bookings(Rides rides, RideRuns runs, Fares fares, Bookability bookability, BlockPickups blocks, CashEligibility cash,
 			CancellationTerms cancellation, BoardingCodes boarding, BookingTransitions transitions, BookingStore bookings,
 			RepeatedRides repeated, BookingAssembler views, RunProperties run, JoiningRules joining,
 			TransactionTemplate tx, Clock clock) {
@@ -110,6 +114,7 @@ public class Bookings {
 		this.joining = joining;
 		this.fares = fares;
 		this.bookability = bookability;
+		this.blocks = blocks;
 		this.cash = cash;
 		this.cancellation = cancellation;
 		this.boarding = boarding;
@@ -133,6 +138,9 @@ public class Bookings {
 		Quote quote = fares.findQuote(request.fareQuoteId())
 			.filter(found -> found.passengerId().equals(passengerId))
 			.orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+		if (quote.price().pickupSurcharge().isZero() != (request.blockPickup() == null)) {
+			throw FieldErrors.of("blockPickup", "must be given exactly when the quote was asked with one");
+		}
 		Booking booking = create(passengerId, request, quote);
 		if (booking == null) {
 			// It started between the two readings. Now it is on its way, and stays so.
@@ -161,7 +169,10 @@ public class Bookings {
 			requireUsable(quote, now);
 			Trip trip = bookability.check(ride, passengerId, quote.section().fromPlaceId(),
 					quote.section().toPlaceId(), progress.get(ride.id()), now);
-			BookingsRecord booking = take(trip, quote, new Origin(request.source().name(), request.searchId(), null), now);
+			if (request.blockPickup() != null) {
+				trip = trip.fromBlock(blocks.require(ride, trip.pickup().placeId(), request.blockPickup()).detour());
+			}
+			BookingsRecord booking = take(trip, quote, request.blockPickup(), new Origin(request.source().name(), request.searchId(), null), now);
 			return views.booking(booking, progress);
 		});
 	}
@@ -190,14 +201,14 @@ public class Bookings {
 		if (!payable.currency().equals(repeat.getCurrency()) || payable.amountMinor() > repeat.getAgreedPayableMinor()) {
 			throw new NotAgreed(PauseReason.FARE_CHANGED);
 		}
-		return take(trip, quote, new Origin(RECURRING, null, repeat.getId()), now);
+		return take(trip, quote, null, new Origin(RECURRING, null, repeat.getId()), now);
 	}
 
 	/**
 	 * Takes the seats and makes the booking, for cash: CONFIRMED, or waiting for the driver on a ride on its way. The
 	 * passenger and the ride are locked, and the trip has been checked under these locks.
 	 */
-	private BookingsRecord take(Trip trip, Quote quote, Origin origin, Instant now) {
+	private BookingsRecord take(Trip trip, Quote quote, BlockPickup block, Origin origin, Instant now) {
 		Ride ride = trip.ride();
 		bookability.requireFreeTime(trip, quote.passengerId());
 		if (!ride.cashAllowed()) {
@@ -207,7 +218,7 @@ public class Bookings {
 			throw new ApiException(ErrorCode.CASH_NOT_AVAILABLE);
 		}
 		List<Integer> segments = rides.reserve(ride.id(), trip.pickup().seq(), trip.dropoff().seq(), quote.seats());
-		BookingsRecord booking = insert(cashBooking(quote, trip, origin, now));
+		BookingsRecord booking = insert(cashBooking(quote, trip, block, origin, now));
 		bookings.insertAllocations(booking, segments);
 		if (trip.approach() == null) {
 			transitions.confirmed(booking, now);
@@ -308,7 +319,7 @@ public class Bookings {
 				|| status == BookingStatus.PENDING_DRIVER_APPROVAL && ride.status() == RideStatus.IN_PROGRESS;
 	}
 
-	private BookingsRecord cashBooking(Quote quote, Trip trip, Origin origin, Instant now) {
+	private BookingsRecord cashBooking(Quote quote, Trip trip, BlockPickup block, Origin origin, Instant now) {
 		Price price = quote.price();
 		UUID id = Ids.newId();
 		boolean enRoute = trip.approach() != null;
@@ -334,6 +345,9 @@ public class Bookings {
 			.setFareTotalMinor(price.total().amountMinor())
 			.setPlatformDiscountMinor(price.platformDiscount().amountMinor())
 			.setTaxMinor(price.tax().amountMinor())
+			.setPickupSurchargeMinor(price.pickupSurcharge().amountMinor())
+			.setBlockLabel(block == null ? null : block.label().strip())
+			.setBlockLocation(block == null ? null : block.location().toPoint())
 			.setPassengerPayableMinor(price.payable().amountMinor())
 			.setCurrency(price.total().currency())
 			.setCommissionRuleId(price.commissionRuleId())
@@ -344,7 +358,7 @@ public class Bookings {
 			.setCashCollectionStatus(CashCollectionStatus.PENDING.name())
 			.setBoardingPinEnc(boarding.newPin(id))
 			.setPolicyVersions(cancellation.snapshot())
-			.setWalkMinutes(walkMinutes(quote.passengerId(), origin.repeatId()))
+			.setWalkMinutes(block != null ? null : walkMinutes(quote.passengerId(), origin.repeatId()))
 			.setCreatedAt(now)
 			.setConfirmedAt(enRoute ? null : now)
 			.setDriverResponseExpiresAt(enRoute ? answerBy(trip.approach(), now) : null)

@@ -532,6 +532,21 @@ public class RidesRecord extends UpdatableRecordImpl<RidesRecord> {
         return (Instant) get(33);
     }
 
+    /**
+     * Setter for <code>ride.rides.block_pickup_enabled</code>.
+     */
+    public RidesRecord setBlockPickupEnabled(Boolean value) {
+        set(34, value);
+        return this;
+    }
+
+    /**
+     * Getter for <code>ride.rides.block_pickup_enabled</code>.
+     */
+    public Boolean getBlockPickupEnabled() {
+        return (Boolean) get(34);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -555,7 +570,7 @@ public class RidesRecord extends UpdatableRecordImpl<RidesRecord> {
     /**
      * Create a detached, initialised RidesRecord
      */
-    public RidesRecord(UUID id, UUID driverId, UUID vehicleId, String vehicleCategoryCode, UUID routeVersionId, String routeDirectionType, UUID scheduleId, LocalDate occurrenceDate, String status, Instant departureAt, Instant arrivalAt, Instant bookingCutoffAt, Short seatsTotal, Long fullRouteFareMinor, String currency, UUID fareTableId, Boolean cashAllowed, Boolean digitalAllowed, String departureCommitment, Short minPassengers, Long minJourneyRevenueMinor, Instant conditionalDeadlineAt, Boolean enRouteBookingEnabled, Instant publishedAt, Instant startedAt, Instant completedAt, Instant cancelledAt, String cancelReason, Instant createdAt, Integer version, Instant readyAt, Instant operateAnywayAt, Instant conditionMetAt, Instant lateWarnedAt) {
+    public RidesRecord(UUID id, UUID driverId, UUID vehicleId, String vehicleCategoryCode, UUID routeVersionId, String routeDirectionType, UUID scheduleId, LocalDate occurrenceDate, String status, Instant departureAt, Instant arrivalAt, Instant bookingCutoffAt, Short seatsTotal, Long fullRouteFareMinor, String currency, UUID fareTableId, Boolean cashAllowed, Boolean digitalAllowed, String departureCommitment, Short minPassengers, Long minJourneyRevenueMinor, Instant conditionalDeadlineAt, Boolean enRouteBookingEnabled, Instant publishedAt, Instant startedAt, Instant completedAt, Instant cancelledAt, String cancelReason, Instant createdAt, Integer version, Instant readyAt, Instant operateAnywayAt, Instant conditionMetAt, Instant lateWarnedAt, Boolean blockPickupEnabled) {
         super(Rides.RIDES);
 
         setId(id);
@@ -592,6 +607,7 @@ public class RidesRecord extends UpdatableRecordImpl<RidesRecord> {
         setOperateAnywayAt(operateAnywayAt);
         setConditionMetAt(conditionMetAt);
         setLateWarnedAt(lateWarnedAt);
+        setBlockPickupEnabled(blockPickupEnabled);
         resetTouchedOnNotNull();
     }
 }

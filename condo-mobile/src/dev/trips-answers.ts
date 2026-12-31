@@ -166,6 +166,7 @@ function rideFrom(body: NewRide, reserved: number[] = [], extra: Partial<DriverR
     segments,
     paymentMethods: body.paymentMethods,
     enRouteBookingEnabled: body.enRouteBookingEnabled ?? true,
+    blockPickupEnabled: body.blockPickupEnabled ?? false,
     departureCommitment: 'GUARANTEED',
     farePerSeatFullRoute,
     publishedAt: new Date().toISOString(),
@@ -190,6 +191,7 @@ function scheduleFrom(body: NewSchedule, extra: Partial<Schedule> = {}): Schedul
     seatsOffered: body.seatsOffered,
     paymentMethods: body.paymentMethods,
     enRouteBookingEnabled: body.enRouteBookingEnabled ?? true,
+    blockPickupEnabled: body.blockPickupEnabled ?? false,
     bookingCutoffMinutes: 10,
     validFrom: body.validFrom ?? isoDateInAddis(new Date()),
     nextRides: [],
@@ -300,7 +302,7 @@ export async function answerTrips(request: Request): Promise<Response | null> {
   const { pathname, searchParams } = new URL(request.url);
   const body = <T>() => request.clone().json() as Promise<T>;
   const [, resource, id, action] = /^\/v1\/driver\/(rides|recurring-schedules)(?:\/([^/]+))?(?:\/(cancel))?$/.exec(pathname) ?? [];
-  if (!resource && pathname !== '/v1/routes' && pathname !== '/v1/driver/earnings/estimate' && pathname !== '/v1/driver/demand' && pathname !== '/v1/driver/availability') return null;
+  if (!resource && pathname !== '/v1/routes' && pathname !== '/v1/driver/earnings/estimate' && pathname !== '/v1/driver/demand' && pathname !== '/v1/driver/block-pickup' && pathname !== '/v1/driver/availability') return null;
   // Long enough to see the waiting states.
   await new Promise((resolve) => setTimeout(resolve, 400));
   if (scenario === 'down') throw new TypeError('Network request failed');
@@ -319,6 +321,7 @@ export async function answerTrips(request: Request): Promise<Response | null> {
     return json({ online });
   }
 
+  if (pathname === '/v1/driver/block-pickup') return json({ allowed: true, surcharge: etb(1000), maxDistanceMetres: 500, minutesBefore: 4, maxPerRide: 2 });
   if (pathname === '/v1/driver/demand') return json(scenario === 'busy' || scenario === 'none' ? [demand()] : []);
 
   if (resource === 'rides') {

@@ -122,6 +122,7 @@ class RideInventory implements Rides {
 				ride.getRouteVersionId(), ride.getRouteDirectionType(), RideStatus.valueOf(ride.getStatus()),
 				ride.getDepartureAt(), ride.getArrivalAt(), ride.getBookingCutoffAt(), ride.getSeatsTotal(),
 				ride.getCashAllowed(), ride.getDigitalAllowed(), online && ride.getEnRouteBookingEnabled(),
+				ride.getBlockPickupEnabled(),
 				DepartureCommitment.valueOf(ride.getDepartureCommitment()),
 				ride.getMinPassengers() == null ? null : ride.getMinPassengers().intValue(),
 				ride.getMinJourneyRevenueMinor() == null ? null

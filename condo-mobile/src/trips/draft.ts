@@ -22,6 +22,8 @@ export interface TripDraft {
   /** Places of the route the driver does not serve. */
   skipped: string[];
   joinOnTheWay: boolean;
+  /** Riders near a stop may ask to be collected at their block. Absent in a draft of an older version. */
+  fromBlock?: boolean;
   /** Departure of the way back, only with `days`. */
   returnTime: string | null;
 }
@@ -225,7 +227,7 @@ export type TripRequest = { kind: 'ride'; body: NewRide } | { kind: 'schedule'; 
 export function publishRequest(draft: TripDraft, trip: Trip): TripRequest | null {
   const base = estimateRequest(draft, trip);
   if (!base) return null;
-  const terms = { paymentMethods: ['CASH' as const], enRouteBookingEnabled: draft.joinOnTheWay };
+  const terms = { paymentMethods: ['CASH' as const], enRouteBookingEnabled: draft.joinOnTheWay, blockPickupEnabled: !!draft.fromBlock };
   if (!trip.repeats) return { kind: 'ride', body: { ...base, ...terms } };
   const { departureAt: _first, ...rest } = base;
   return {

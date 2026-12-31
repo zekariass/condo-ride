@@ -77,11 +77,19 @@ public class Manifests {
 				stop.pickup() ? stop.plannedDepartureAt() : stop.plannedArrivalAt(), stop.pickup(), stop.dropoff());
 	}
 
+	/** Afterwards the driver no longer needs to know where somebody lives. */
+	private static boolean expected(BookingsRecord booking) {
+		return BookingStatus.CONFIRMED.name().equals(booking.getStatus())
+				|| BookingStatus.BOARDED.name().equals(booking.getStatus());
+	}
+
 	private ManifestPassenger passenger(BookingsRecord booking, Contact contact) {
 		return new ManifestPassenger(booking.getId(), booking.getCode(), contact == null ? null : contact.firstName(),
 				booking.getSeats(), BookingStatus.valueOf(booking.getStatus()),
 				ParticipationType.valueOf(booking.getParticipationType()), booking.getPickupSeq(),
-				booking.getDropoffSeq(), new Money(booking.getPassengerPayableMinor(), booking.getCurrency()),
+				booking.getDropoffSeq(), booking.getPickupAt(), expected(booking) ? BookingAssembler.block(booking) : null,
+				new Money(booking.getPickupSurchargeMinor(), booking.getCurrency()),
+				new Money(booking.getPassengerPayableMinor(), booking.getCurrency()),
 				PaymentMethod.valueOf(booking.getPaymentMethod()),
 				CashCollectionStatus.valueOf(booking.getCashCollectionStatus()),
 				codes.pinCheck(booking.getId(), booking.getBoardingPinEnc()), booking.getBoardedAt(),

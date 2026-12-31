@@ -98,8 +98,8 @@ export function useBookingForm({ request, seen, pending, searchId, userId, askin
           quote: bookingApi.quote,
           find,
           isExpired: (held) => secondsLeft(held, Date.now()) === 0,
-          send: ({ key, quote: { quoteId }, searchId: from }) =>
-            bookingApi.book({ fareQuoteId: quoteId, paymentMethod: 'CASH', source: 'BROWSE', ...(from ? { searchId: from } : {}) }, key),
+          send: ({ key, request: { blockPickup }, quote: { quoteId }, searchId: from }) =>
+            bookingApi.book({ fareQuoteId: quoteId, ...(blockPickup ? { blockPickup } : {}), paymentMethod: 'CASH', source: 'BROWSE', ...(from ? { searchId: from } : {}) }, key),
         },
         searchId,
       );

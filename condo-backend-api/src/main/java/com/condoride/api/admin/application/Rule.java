@@ -41,7 +41,7 @@ public record Rule(String key, int usualVersion, List<Field> fields) {
 
 	public enum Unit {
 
-		MINUTES, SECONDS, PERCENT, POINTS, SWITCH
+		MINUTES, SECONDS, PERCENT, POINTS, SWITCH, BIRR, METRES, PICKUPS
 
 	}
 

@@ -5876,6 +5876,25 @@
         "tags" : [ "Driver rides" ]
       }
     },
+    "/v1/driver/block-pickup" : {
+      "get" : {
+        "operationId" : "getBlockPickupTerms",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BlockPickupTerms"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "What collecting passengers at their block means, before a ride offers it",
+        "tags" : [ "Driver bookings" ]
+      }
+    },
     "/v1/driver/bookings/{id}/accept" : {
       "post" : {
         "operationId" : "acceptJoinRequest",
@@ -9238,6 +9257,61 @@
         },
         "required" : [ "action", "actorType", "at", "id" ]
       },
+      "BlockPickup" : {
+        "type" : "object",
+        "properties" : {
+          "label" : {
+            "type" : "string",
+            "maxLength" : 40,
+            "minLength" : 0
+          },
+          "location" : {
+            "$ref" : "#/components/schemas/LatLng"
+          }
+        },
+        "required" : [ "label", "location" ]
+      },
+      "BlockPickupOffer" : {
+        "type" : "object",
+        "properties" : {
+          "maxDistanceMetres" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "minutesBefore" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "surcharge" : {
+            "$ref" : "#/components/schemas/Money"
+          }
+        },
+        "required" : [ "maxDistanceMetres", "minutesBefore", "surcharge" ]
+      },
+      "BlockPickupTerms" : {
+        "type" : "object",
+        "properties" : {
+          "allowed" : {
+            "type" : "boolean"
+          },
+          "maxDistanceMetres" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "maxPerRide" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "minutesBefore" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "surcharge" : {
+            "$ref" : "#/components/schemas/Money"
+          }
+        },
+        "required" : [ "allowed", "maxDistanceMetres", "maxPerRide", "minutesBefore", "surcharge" ]
+      },
       "BoardingCode" : {
         "type" : "object",
         "properties" : {
@@ -9253,6 +9327,13 @@
       "Booking" : {
         "type" : "object",
         "properties" : {
+          "blockPickup" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/BlockPickup"
+            }, {
+              "type" : "null"
+            } ]
+          },
           "boardedAt" : {
             "type" : [ "string", "null" ],
             "format" : "date-time"
@@ -9418,6 +9499,9 @@
           "payable" : {
             "$ref" : "#/components/schemas/Money"
           },
+          "pickupSurcharge" : {
+            "$ref" : "#/components/schemas/Money"
+          },
           "platformDiscount" : {
             "$ref" : "#/components/schemas/Money"
           },
@@ -9428,7 +9512,7 @@
             "$ref" : "#/components/schemas/Money"
           }
         },
-        "required" : [ "farePerSeat", "payable", "platformDiscount", "tax", "total" ]
+        "required" : [ "farePerSeat", "payable", "pickupSurcharge", "platformDiscount", "tax", "total" ]
       },
       "BookingRide" : {
         "type" : "object",
@@ -11178,6 +11262,9 @@
             "type" : "string",
             "enum" : [ "DAY", "WEEK", "MONTH" ]
           },
+          "pickupSurcharges" : {
+            "$ref" : "#/components/schemas/Money"
+          },
           "previousNet" : {
             "$ref" : "#/components/schemas/Money"
           },
@@ -11198,7 +11285,7 @@
             "format" : "int32"
           }
         },
-        "required" : [ "cashFares", "commission", "days", "digitalFares", "fares", "from", "net", "period", "previousNet", "riders", "to", "trips" ]
+        "required" : [ "cashFares", "commission", "days", "digitalFares", "fares", "from", "net", "period", "pickupSurcharges", "previousNet", "riders", "to", "trips" ]
       },
       "DriverEarningsDay" : {
         "type" : "object",
@@ -11527,6 +11614,9 @@
             "type" : "string",
             "format" : "date-time"
           },
+          "blockPickupEnabled" : {
+            "type" : "boolean"
+          },
           "bookingCutoffAt" : {
             "type" : "string",
             "format" : "date-time"
@@ -11638,7 +11728,7 @@
             "$ref" : "#/components/schemas/RideVehicle"
           }
         },
-        "required" : [ "arrivalAt", "bookingCutoffAt", "canReady", "canStart", "departureAt", "departureCommitment", "enRouteBookingEnabled", "farePerSeatFullRoute", "id", "paymentMethods", "publishedAt", "route", "routeVersionId", "seatsBooked", "seatsTotal", "segments", "status", "stops", "vehicle" ]
+        "required" : [ "arrivalAt", "blockPickupEnabled", "bookingCutoffAt", "canReady", "canStart", "departureAt", "departureCommitment", "enRouteBookingEnabled", "farePerSeatFullRoute", "id", "paymentMethods", "publishedAt", "route", "routeVersionId", "seatsBooked", "seatsTotal", "segments", "status", "stops", "vehicle" ]
       },
       "DriverStatusChange" : {
         "type" : "object",
@@ -12045,6 +12135,13 @@
           "payable" : {
             "$ref" : "#/components/schemas/Money"
           },
+          "pickupAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "pickupSurcharge" : {
+            "$ref" : "#/components/schemas/Money"
+          },
           "platformDiscount" : {
             "$ref" : "#/components/schemas/Money"
           },
@@ -12059,7 +12156,7 @@
             "$ref" : "#/components/schemas/Money"
           }
         },
-        "required" : [ "expiresAt", "farePerSeat", "lines", "payable", "platformDiscount", "quoteId", "tax", "total" ]
+        "required" : [ "expiresAt", "farePerSeat", "lines", "payable", "pickupAt", "pickupSurcharge", "platformDiscount", "quoteId", "tax", "total" ]
       },
       "FareQuoteLine" : {
         "type" : "object",
@@ -13244,6 +13341,14 @@
       "NewBooking" : {
         "type" : "object",
         "properties" : {
+          "blockPickup" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/BlockPickup"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "Exactly when the quote was asked with one"
+          },
           "fareQuoteId" : {
             "type" : "string",
             "format" : "uuid"
@@ -13337,6 +13442,13 @@
       "NewFareQuote" : {
         "type" : "object",
         "properties" : {
+          "blockPickup" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/BlockPickup"
+            }, {
+              "type" : "null"
+            } ]
+          },
           "dropoffPlaceId" : {
             "type" : "string",
             "format" : "uuid"
@@ -13478,6 +13590,10 @@
       "NewRecurringSchedule" : {
         "type" : "object",
         "properties" : {
+          "blockPickupEnabled" : {
+            "type" : [ "boolean", "null" ],
+            "description" : "Passengers may ask to be collected at their block; default false"
+          },
           "bookingCutoffMinutes" : {
             "type" : [ "integer", "null" ],
             "format" : "int32",
@@ -13622,6 +13738,10 @@
       "NewRide" : {
         "type" : "object",
         "properties" : {
+          "blockPickupEnabled" : {
+            "type" : [ "boolean", "null" ],
+            "description" : "Passengers may ask to be collected at their block; default false"
+          },
           "bookingCutoffMinutes" : {
             "type" : [ "integer", "null" ],
             "format" : "int32",
@@ -14602,6 +14722,9 @@
       "RecurringSchedule" : {
         "type" : "object",
         "properties" : {
+          "blockPickupEnabled" : {
+            "type" : "boolean"
+          },
           "bookingCutoffMinutes" : {
             "type" : "integer",
             "format" : "int32"
@@ -14670,7 +14793,7 @@
             "$ref" : "#/components/schemas/RideVehicle"
           }
         },
-        "required" : [ "bookingCutoffMinutes", "daysOfWeek", "departureTime", "enRouteBookingEnabled", "id", "nextRides", "paymentMethods", "route", "routeVersionId", "seatsOffered", "status", "validFrom", "vehicle" ]
+        "required" : [ "blockPickupEnabled", "bookingCutoffMinutes", "daysOfWeek", "departureTime", "enRouteBookingEnabled", "id", "nextRides", "paymentMethods", "route", "routeVersionId", "seatsOffered", "status", "validFrom", "vehicle" ]
       },
       "RecurringSchedulePatch" : {
         "type" : "object",
@@ -15839,6 +15962,13 @@
       "RideDetails" : {
         "type" : "object",
         "properties" : {
+          "blockPickup" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/BlockPickupOffer"
+            }, {
+              "type" : "null"
+            } ]
+          },
           "bookable" : {
             "type" : "boolean"
           },
@@ -16005,9 +16135,12 @@
           },
           "net" : {
             "$ref" : "#/components/schemas/Money"
+          },
+          "pickupSurcharges" : {
+            "$ref" : "#/components/schemas/Money"
           }
         },
-        "required" : [ "cashFares", "commission", "digitalFares", "net" ]
+        "required" : [ "cashFares", "commission", "digitalFares", "net", "pickupSurcharges" ]
       },
       "RideEstimate" : {
         "type" : "object",
@@ -16223,6 +16356,13 @@
       "RideManifestPassenger" : {
         "type" : "object",
         "properties" : {
+          "blockPickup" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/BlockPickup"
+            }, {
+              "type" : "null"
+            } ]
+          },
           "boardedAt" : {
             "type" : [ "string", "null" ],
             "format" : "date-time"
@@ -16260,9 +16400,16 @@
             "type" : "string",
             "enum" : [ "CASH", "GATEWAY", "WALLET" ]
           },
+          "pickupAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
           "pickupSeq" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "pickupSurcharge" : {
+            "$ref" : "#/components/schemas/Money"
           },
           "pinCheck" : {
             "type" : "string"
@@ -16276,7 +16423,7 @@
             "enum" : [ "HELD", "PENDING_DRIVER_APPROVAL", "CONFIRMED", "BOARDED", "COMPLETED", "NO_SHOW", "CANCELLED", "EXPIRED", "REJECTED" ]
           }
         },
-        "required" : [ "bookingId", "cashCollectionStatus", "code", "dropoffSeq", "participationType", "payable", "paymentMethod", "pickupSeq", "pinCheck", "seats", "status" ]
+        "required" : [ "bookingId", "cashCollectionStatus", "code", "dropoffSeq", "participationType", "payable", "paymentMethod", "pickupAt", "pickupSeq", "pickupSurcharge", "pinCheck", "seats", "status" ]
       },
       "RideManifestStop" : {
         "type" : "object",
@@ -17410,7 +17557,7 @@
           },
           "unit" : {
             "type" : "string",
-            "enum" : [ "MINUTES", "SECONDS", "PERCENT", "POINTS", "SWITCH" ]
+            "enum" : [ "MINUTES", "SECONDS", "PERCENT", "POINTS", "SWITCH", "BIRR", "METRES", "PICKUPS" ]
           },
           "usual" : {
             "type" : "integer",

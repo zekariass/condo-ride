@@ -2543,6 +2543,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/driver/block-pickup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What collecting passengers at their block means, before a ride offers it */
+        get: operations["getBlockPickupTerms"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/driver/bookings/{id}/accept": {
         parameters: {
             query?: never;
@@ -3982,11 +3999,33 @@ export interface components {
             targetId?: string | null;
             targetType?: string | null;
         };
+        BlockPickup: {
+            label: string;
+            location: components["schemas"]["LatLng"];
+        };
+        BlockPickupOffer: {
+            /** Format: int32 */
+            maxDistanceMetres: number;
+            /** Format: int32 */
+            minutesBefore: number;
+            surcharge: components["schemas"]["Money"];
+        };
+        BlockPickupTerms: {
+            allowed: boolean;
+            /** Format: int32 */
+            maxDistanceMetres: number;
+            /** Format: int32 */
+            maxPerRide: number;
+            /** Format: int32 */
+            minutesBefore: number;
+            surcharge: components["schemas"]["Money"];
+        };
         BoardingCode: {
             pin: string;
             qrPayload: string;
         };
         Booking: {
+            blockPickup?: components["schemas"]["BlockPickup"] | null;
             /** Format: date-time */
             boardedAt?: string | null;
             boarding?: components["schemas"]["BoardingCode"] | null;
@@ -4048,6 +4087,7 @@ export interface components {
         BookingFare: {
             farePerSeat: components["schemas"]["Money"];
             payable: components["schemas"]["Money"];
+            pickupSurcharge: components["schemas"]["Money"];
             platformDiscount: components["schemas"]["Money"];
             tax: components["schemas"]["Money"];
             total: components["schemas"]["Money"];
@@ -4702,6 +4742,7 @@ export interface components {
             net: components["schemas"]["Money"];
             /** @enum {string} */
             period: "DAY" | "WEEK" | "MONTH";
+            pickupSurcharges: components["schemas"]["Money"];
             previousNet: components["schemas"]["Money"];
             /** Format: int32 */
             riders: number;
@@ -4825,6 +4866,7 @@ export interface components {
         DriverRide: {
             /** Format: date-time */
             arrivalAt: string;
+            blockPickupEnabled: boolean;
             /** Format: date-time */
             bookingCutoffAt: string;
             canReady: boolean;
@@ -5025,6 +5067,9 @@ export interface components {
             farePerSeat: components["schemas"]["Money"];
             lines: components["schemas"]["FareQuoteLine"][];
             payable: components["schemas"]["Money"];
+            /** Format: date-time */
+            pickupAt: string;
+            pickupSurcharge: components["schemas"]["Money"];
             platformDiscount: components["schemas"]["Money"];
             /** Format: uuid */
             quoteId: string;
@@ -5481,6 +5526,8 @@ export interface components {
             currency: string;
         };
         NewBooking: {
+            /** @description Exactly when the quote was asked with one */
+            blockPickup?: components["schemas"]["BlockPickup"] | null;
             /** Format: uuid */
             fareQuoteId: string;
             /**
@@ -5528,6 +5575,7 @@ export interface components {
             summary: string;
         };
         NewFareQuote: {
+            blockPickup?: components["schemas"]["BlockPickup"] | null;
             /** Format: uuid */
             dropoffPlaceId: string;
             /** Format: uuid */
@@ -5578,6 +5626,8 @@ export interface components {
             tags?: ("ON_TIME" | "SAFE_DRIVING" | "CLEAN_CAR" | "FRIENDLY" | "LATE" | "UNSAFE_DRIVING" | "DIRTY_CAR" | "RUDE")[] | null;
         };
         NewRecurringSchedule: {
+            /** @description Passengers may ask to be collected at their block; default false */
+            blockPickupEnabled?: boolean | null;
             /** Format: int32 */
             bookingCutoffMinutes?: number | null;
             /** @description ISO weekdays, Monday = 1 */
@@ -5639,6 +5689,8 @@ export interface components {
             validUntil?: string | null;
         };
         NewRide: {
+            /** @description Passengers may ask to be collected at their block; default false */
+            blockPickupEnabled?: boolean | null;
             /**
              * Format: int32
              * @description Default 10
@@ -6000,6 +6052,7 @@ export interface components {
             routeVersionId: string;
         };
         RecurringSchedule: {
+            blockPickupEnabled: boolean;
             /** Format: int32 */
             bookingCutoffMinutes: number;
             daysOfWeek: number[];
@@ -6482,6 +6535,7 @@ export interface components {
             type: "CASHBACK" | "INVITED_SOMEBODY" | "WAS_INVITED" | "USED" | "EXPIRED" | "TAKEN_BACK";
         };
         RideDetails: {
+            blockPickup?: components["schemas"]["BlockPickupOffer"] | null;
             bookable: boolean;
             /** Format: date-time */
             bookingCutoffAt: string;
@@ -6535,6 +6589,7 @@ export interface components {
             commission: components["schemas"]["Money"];
             digitalFares: components["schemas"]["Money"];
             net: components["schemas"]["Money"];
+            pickupSurcharges: components["schemas"]["Money"];
         };
         RideEstimate: {
             /** Format: date-time */
@@ -6609,6 +6664,7 @@ export interface components {
             stops: components["schemas"]["RideManifestStop"][];
         };
         RideManifestPassenger: {
+            blockPickup?: components["schemas"]["BlockPickup"] | null;
             /** Format: date-time */
             boardedAt?: string | null;
             /** Format: uuid */
@@ -6626,8 +6682,11 @@ export interface components {
             payable: components["schemas"]["Money"];
             /** @enum {string} */
             paymentMethod: "CASH" | "GATEWAY" | "WALLET";
+            /** Format: date-time */
+            pickupAt: string;
             /** Format: int32 */
             pickupSeq: number;
+            pickupSurcharge: components["schemas"]["Money"];
             pinCheck: string;
             /** Format: int32 */
             seats: number;
@@ -7061,7 +7120,7 @@ export interface components {
             min: number;
             name: string;
             /** @enum {string} */
-            unit: "MINUTES" | "SECONDS" | "PERCENT" | "POINTS" | "SWITCH";
+            unit: "MINUTES" | "SECONDS" | "PERCENT" | "POINTS" | "SWITCH" | "BIRR" | "METRES" | "PICKUPS";
             /** Format: int32 */
             usual: number;
             /** Format: int32 */
@@ -11657,6 +11716,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DriverAvailability"];
+                };
+            };
+        };
+    };
+    getBlockPickupTerms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockPickupTerms"];
                 };
             };
         };

@@ -73,6 +73,8 @@ export function rider(bookingId: string, pickupSeq: number, dropoffSeq: number, 
     payable: etb(4500),
     paymentMethod: 'CASH',
     cashCollectionStatus: 'PENDING',
+    pickupAt: at(0),
+    pickupSurcharge: etb(0),
     pinCheck: '',
     ...extra,
   };

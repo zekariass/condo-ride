@@ -42,7 +42,7 @@ export function MissingRider({ view, rider, now }: { view: RunView; rider: Manif
       <RiderRow
         rider={rider}
         tone="amber"
-        detail={left ? `${m.run.notHere} · ${interpolate(m.run.noShowFrom, { time: clockText(left) })}` : m.run.notHere}
+        detail={[rider.blockPickup ? m.run.doorstepNotHere : m.run.notHere, left ? interpolate(m.run.noShowFrom, { time: clockText(left) }) : null].filter(Boolean).join(' · ')}
         right={
           <>
             <Pressable accessibilityRole="button" accessibilityHint={m.run.byHandTitle} hitSlop={{ top: 6, bottom: 6 }} onPress={() => setAsking('byHand')} style={({ pressed }) => [styles.byHand, pressed && styles.pressed]}>
@@ -77,7 +77,7 @@ export function MissingRider({ view, rider, now }: { view: RunView; rider: Manif
 }
 
 /** The PIN alone finds the rider. It is forgotten as soon as it was looked at. */
-function CheckIn({ view, stop }: { view: RunView; stop: RunStop }) {
+export function CheckIn({ view, stop }: { view: RunView; stop: RunStop }) {
   const i18n = useI18n();
   const { m } = i18n;
   const dev = useDevParams();

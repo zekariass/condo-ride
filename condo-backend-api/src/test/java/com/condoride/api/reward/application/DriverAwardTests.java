@@ -96,7 +96,8 @@ class DriverAwardTests {
 
 	private Settled settled(UUID ride, long commission) {
 		return tx.execute(status -> settlement.settle(new CompletedRide(ride, driver.id(), Instant.now(), 4, List
-			.of(new Carried(UUID.randomUUID(), 1, Paid.CASH, Money.etb(commission * 10), Money.etb(commission))))));
+			.of(new Carried(UUID.randomUUID(), 1, Paid.CASH, Money.etb(commission * 10), Money.etb(0),
+					Money.etb(commission))))));
 	}
 
 	/** Without the check of unsettled rides: the copies of {@link RewardFixtures} are completed without a settlement. */

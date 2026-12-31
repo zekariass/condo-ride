@@ -98,7 +98,7 @@ export const en: LegalTexts = {
       body: [
         [
           "Your account: phone number, name and language.",
-          "Your trips: searches, bookings, stops, times, prices, ratings, and the places you save.",
+          "Your trips: searches, bookings, stops, times, prices, ratings, the places you save, and your block if you ask to be picked up there.",
           "Money: what was paid for a trip and how; for drivers also the commission.",
           "Help: what you write to us, and calls for help.",
           "People you trust: the names and phone numbers that you add. Please ask them first.",
@@ -133,7 +133,7 @@ export const en: LegalTexts = {
       title: "Who sees it",
       body: [
         [
-          "The driver sees your first name, your stops and your seats.",
+          "The driver sees your first name, your stops and your seats. If you ask to be picked up at your block, the driver of that trip also sees the block, until the trip is over.",
           "You see the driver's first name, rating, vehicle and number plate.",
           "Passengers and drivers do not see each other's phone numbers.",
           "Whoever has a link to your trip sees your first name, the vehicle and where it is, until you get off or stop sharing.",

@@ -18,6 +18,7 @@ import { formatMoney, formatTime } from '@/lib/format';
 import { inTown, type Spot } from '@/map/geo';
 import { useMyPlace } from '@/map/my-place';
 import { tripPicture, walkTo } from '@/map/trip';
+import { pickupName } from '@/riding/block';
 import { approach, followRide, isBehind, OLD_AFTER_MS, shownStops, type Follow } from '@/riding/follow';
 import { useTick } from '@/running/hooks';
 import { clockText, secondsLeft } from '@/running/timing';
@@ -95,7 +96,7 @@ interface Props {
 function useTrip({ booking, view, live, me }: Pick<Props, 'booking' | 'view' | 'live' | 'me'>) {
   const routes = useRoutes();
   const route = routes.data?.find((one) => one.id === booking.ride.route.id);
-  const { pickup, dropoff } = booking;
+  const { pickup, blockPickup, dropoff } = booking;
   const stops = live?.stops.length
     ? live.stops.map((stop) => ({ id: stop.placeId, seq: stop.seq, ...stop.location, behind: isBehind(stop) }))
     : (route?.locations ?? []).map((stop) => ({ id: stop.placeId, seq: stop.seq, ...stop.place.location }));
@@ -107,6 +108,8 @@ function useTrip({ booking, view, live, me }: Pick<Props, 'booking' | 'view' | '
     to: dropoff.location,
     vehicle: live?.position,
     me,
+    // Once it stands at the stop, that is where to go.
+    homes: blockPickup && view.phase !== 'waiting' ? [{ id: 'block', label: blockPickup.label, ...blockPickup.location }] : [],
     see: aboard ? 'rest' : live?.position ? 'meet' : 'all',
   });
 }
@@ -120,7 +123,8 @@ function Coming({ booking, view, live, now, me, notices }: Props) {
   const [cancelling, setCancelling] = useState(dev.open === 'cancel');
   const walkThere = useDirections('foot');
   const trip = useTrip({ booking, view, live, me });
-  const { boarding, pickup, ride } = booking;
+  const { boarding, blockPickup: block, pickup, ride } = booking;
+  const stop = nameOf(pickup, language);
   const name = ride.driver.firstName;
   const { phase } = view;
   const joined = booking.participationType === 'EN_ROUTE';
@@ -136,7 +140,7 @@ function Coming({ booking, view, live, now, me, notices }: Props) {
       ? interpolate(m.home.minutes, { minutes: `${view.approximate ? '~' : ''}${view.minutes}` })
       : undefined;
   const picture = pictureOf(trip, {
-    from: { name: interpolate(m.follow.yourStop, { stop: nameOf(pickup, language) }), mark: 'own' },
+    from: { name: block ? stop : interpolate(m.follow.yourStop, { stop }), mark: 'own' },
     to: { name: nameOf(booking.dropoff, language) },
     car: { label: [view.positionOld ? m.follow.vehicleOld : m.follow.vehicle, tag].filter(Boolean).join('. '), tag },
   });
@@ -145,7 +149,7 @@ function Coming({ booking, view, live, now, me, notices }: Props) {
   const leaveIn = walk === null ? null : Math.floor((Date.parse(beThere) - now) / 60_000) - walk;
   const done = approach(view, live?.startedAt, now);
   // It counts from the planned time at the earliest.
-  const waitsUntil = Math.max(Date.parse(view.at), Date.parse(pickup.at)) + view.graceMinutes * 60_000;
+  const waitsUntil = Math.max(Date.parse(view.at), Date.parse(pickup.at)) + view.earlierMs + view.graceMinutes * 60_000;
   return (
     <>
       <MapScreen
@@ -182,18 +186,27 @@ function Coming({ booking, view, live, now, me, notices }: Props) {
         {joined && phase === 'coming' ? <Notice tone="success" title={interpolate(m.join.acceptedTitle, { name })} body={m.join.acceptedBody} /> : null}
         {heading.body ? <Notice tone="warning" icon="clock" body={heading.body} /> : null}
         {view.lateMinutes > 0 && !view.overdue && phase === 'coming' ? (
-          <Notice tone="warning" icon="clock" title={interpolate(m.follow.lateTitle, { minutes: view.lateMinutes })} body={[m.follow.lateBody, booking.cancellable ? m.follow.lateCancel : null].filter(Boolean).join(' ')} />
+          <Notice tone="warning" icon="clock" title={interpolate(m.follow.lateTitle, { minutes: view.lateMinutes })} body={[block ? m.follow.blockLate : m.follow.lateBody, booking.cancellable ? m.follow.lateCancel : null].filter(Boolean).join(' ')} />
         ) : null}
 
         {before ? (
           <View style={styles.tiles}>
             {/* Too late for that when the vehicle runs late: the notices above say what to do. */}
-            {Date.parse(beThere) <= now ? null : leaveIn === null ? (
+            {Date.parse(beThere) <= now ? null : block ? (
+              <Fact amber icon="home" title={interpolate(m.riding.beOutside, { time: time(beThere) })} detail={m.follow.beThereHelp} />
+            ) : leaveIn === null ? (
               <Fact amber icon="walk" title={interpolate(m.riding.beAtStop, { time: time(beThere) })} detail={joined ? m.follow.beThereJoin : m.follow.beThereHelp} />
             ) : (
               <Fact amber icon="walk" title={leaveIn > 0 ? interpolate(m.follow.leaveIn, { minutes: leaveIn }) : m.follow.leaveNow} detail={interpolate(m.follow.walkToStop, { minutes: walk as number })} />
             )}
-            <Fact icon="clock" title={interpolate(m.follow.waitsUntil, { time: time(waitsUntil) })} detail={interpolate(m.follow.graceAt, { minutes: view.graceMinutes })} />
+            {/* Without the time of the stop there is nothing to say about waiting there. */}
+            {block && !view.earlierMs ? null : (
+              <Fact
+                icon="clock"
+                title={interpolate(m.follow.waitsUntil, { time: time(waitsUntil) })}
+                detail={block ? interpolate(m.follow.blockGrace, { stop }) : interpolate(m.follow.graceAt, { minutes: view.graceMinutes })}
+              />
+            )}
           </View>
         ) : null}
         {phase === 'coming' && (view.positionOld || !view.positionAt) ? (
@@ -201,16 +214,16 @@ function Coming({ booking, view, live, now, me, notices }: Props) {
             {view.positionOld ? interpolate(m.follow.seenOld, { time: time(view.positionAt as string), minutes: view.positionAgeMinutes }) : m.follow.noPosition}
           </AppText>
         ) : null}
-        {instructions && phase !== 'left' ? (
+        {instructions && phase !== 'left' && (!block || phase === 'waiting') ? (
           <AppText variant="small" color={colors.gray}>
-            {`${nameOf(pickup, language)}: ${instructions}`}
+            {`${stop}: ${instructions}`}
           </AppText>
         ) : null}
 
         <Divider />
         <DriverRow driver={ride.driver} vehicle={ride.vehicle} />
         <SafetyTiles booking={booking}>
-          {before ? <ActionTile icon="walk" label={m.follow.walkTile} onPress={() => walkThere(pickup)} /> : null}
+          {(block ? phase === 'waiting' : before) ? <ActionTile icon="walk" label={m.follow.walkTile} onPress={() => walkThere(pickup)} /> : null}
           {booking.cancellable && userId && phase !== 'left' ? <ActionTile danger icon="close" label={m.follow.cancelTile} onPress={() => setCancelling(true)} /> : null}
         </SafetyTiles>
         {phase === 'left' ? <OtherRides booking={booking} /> : null}
@@ -224,9 +237,12 @@ function Coming({ booking, view, live, now, me, notices }: Props) {
 /** What is happening and what to do about it. */
 function headline(view: Follow, booking: Booking, name: string, now: number, i18n: I18n): { title: string; below?: string; body?: string } {
   const { m, language } = i18n;
+  const block = !!booking.blockPickup;
   const stop = nameOf(booking.pickup, language);
+  // Where it comes to, until it has reached or left the stop.
+  const place = view.phase === 'waiting' || view.phase === 'left' ? stop : pickupName(booking, language);
   const time = formatTime(view.at, i18n);
-  const at = interpolate(m.follow.at, { stop });
+  const at = interpolate(m.follow.at, { stop: place });
   const below = at.charAt(0).toUpperCase() + at.slice(1);
   switch (view.phase) {
     case 'waiting': {
@@ -237,22 +253,22 @@ function headline(view: Follow, booking: Booking, name: string, now: number, i18
           : seconds > 0
             ? interpolate(m.follow.waitingUntil, { name, time: formatTime(view.waitsUntil as string, i18n), left: clockText(seconds) })
             : interpolate(m.follow.waitingOver, { name });
-      return { title: m.follow.waitingTitle, below, body: [until, m.follow.waitingDo].filter(Boolean).join('\n') };
+      return { title: m.follow.waitingTitle, below, body: [until, block ? interpolate(m.follow.blockWaiting, { stop }) : m.follow.waitingDo].filter(Boolean).join('\n') };
     }
     case 'left':
       return { title: m.follow.leftTitle, below, body: interpolate(m.follow.leftBody, { name }) };
     case 'ahead':
       return view.overdue
-        ? { title: m.follow.overdueTitle, below, body: interpolate(m.follow.overdueStart, { time: formatTime(booking.pickup.at, i18n) }) }
+        ? { title: m.follow.overdueTitle, below, body: interpolate(block ? m.follow.blockStart : m.follow.overdueStart, { time: formatTime(booking.pickup.at, i18n) }) }
         : { title: interpolate(m.follow.aheadTitle, { time: formatTime(booking.pickup.at, i18n) }), below: `${below}. ${interpolate(m.follow.aheadBody, { name })}` };
     default:
-      if (view.overdue) return { title: m.follow.overdueTitle, below, body: interpolate(m.follow.overdueBody, { time }) };
+      if (view.overdue) return { title: m.follow.overdueTitle, below, body: interpolate(block ? m.follow.blockOverdue : m.follow.overdueBody, { time, stop }) };
       return {
         title:
           view.minutes < 1
             ? view.approximate ? m.follow.comingAboutNow : m.follow.comingNow
             : interpolate(view.approximate ? m.follow.comingAbout : m.follow.comingTitle, { minutes: view.minutes }),
-        below: view.approximate ? `${below} · ${interpolate(m.follow.about, { time })}` : view.lateMinutes === 0 && booking.participationType === 'ADVANCE' ? interpolate(m.follow.atOnTime, { stop, time }) : `${below} · ${time}`,
+        below: view.approximate ? `${below} · ${interpolate(m.follow.about, { time })}` : view.lateMinutes === 0 && booking.participationType === 'ADVANCE' ? interpolate(m.follow.atOnTime, { stop: place, time }) : `${below} · ${time}`,
       };
   }
 }

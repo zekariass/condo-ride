@@ -294,6 +294,18 @@ States: `CREATED`, `PENDING`, `SUCCEEDED`, `FAILED`, `EXPIRED`, `CANCELLED`. Ver
 - **Daily job** (`DocumentExpiryJob`, 00:10 Addis Ababa, idempotent): marks documents `EXPIRED`; suspends approved drivers when a required driver document has expired, or when expired vehicle documents leave them no usable vehicle; records `DocumentExpiring` once each at 30, 14 and 3 days (sent from M5); deletes upload objects after 24 hours. A driver suspended for expiry can upload a new document; an officer reinstates them.
 - **Lock order:** driver profile, then vehicle, then document. The same licence or ID number submitted by two drivers at once is serialised by an advisory lock on its hash.
 
+### 8.7 Pickup from the passenger's block
+
+Beside the stop, never instead of it (founder, 2026-12-31). The driver offers it per ride or schedule (`block_pickup_enabled`, "Doorstep pickups" on D03, off unless switched on); the passenger chooses it on the ride's details (P06) and pays an amount on top of the fare.
+
+- **Rule `block_pickup`** (§22): allowed at all; amount (10 ETB) once per booking, whatever the seats; distance from the pickup stop at most 500 m, as the crow flies; at most two bookings per ride; the driver comes 4 minutes before the stop. `booking.application.BlockPickups` answers for ride details, quote and booking, so all three follow one rule.
+- **Only booked ahead:** a ride on its way collects at its stops, also when the quote is from before the start. Repeating bookings stay at the stop for now.
+- **Quote and booking** both carry the block. The quote keeps the amount but not the place; the booking checks the block again with the ride locked (§10), so the limit per ride holds under concurrency. Active bookings count; a cancelled one frees its place.
+- **Seats** are those of the pickup stop's section: `pickup_seq` and `pickup_place_id` stay the stop, `pickup_at` is the time at the block. The minutes are a fixed allowance; no route to the block is calculated and the other passengers' planned times do not change.
+- **Money:** the amount is outside the fare. No commission is taken from it and the driver keeps all of it (§12).
+- **At the pickup** the PIN or QR code is checked as at a stop. The driver waits at the stop as usual; somebody who was missed at the block can still get on there.
+- **Who sees the block** (§20.3): its driver, while the passenger is booked or on board. The manifest leaves it out afterwards. The app asks for site and block, never the house number.
+
 ## 9. Search, matching and route alerts
 
 ### 9.1 Principles
@@ -377,7 +389,7 @@ The ranked ride ids are stored with the search (`demand.match_searches`), at mos
 
 **En-route candidate generation** uses the same structure for rides in `IN_PROGRESS` with `en_route_booking_enabled` (partial index `rides_en_route_idx`), without the cutoff and without a time window in SQL: the planned times say little about a ride under way. It runs after the query for published rides, so a ride that starts in between is found by one of the two; one found by both counts as started. `booking.application.JoinableRides` then answers for all sections at once, with the rules of `Bookability` (§9.8) that quotes and requests follow: own ride, already asked or booked, eligibility and route, reachability (§8.3) and seats. What remains needs an estimate inside the window: at the pickup, or at the drop-off for *arrive by*. Fares, best pair and ranking are the same as above, with the estimates in place of the planned times. The number of statements does not grow with the number of rides.
 
-Stops are on the route, so filters 2 and 6 of §9.3 have nothing to measure until exact pins (P2). Passengers get the vehicle's position rounded to three decimals, and only while they can join.
+Stops are on the route, so filters 2 and 6 of §9.3 have nothing to measure until exact pins (P2). A pickup from the block (§8.7) does not change what is found: search, times and ranking are those of the stop. Passengers get the vehicle's position rounded to three decimals, and only while they can join.
 
 Time semantics: the pickup lies inside the window for *leave after* (target: its start) and *around* (target: its middle, so |pickup − target| ≤ half window); for *arrive by* the planned arrival at the drop-off does (target: its end).
 
@@ -567,6 +579,7 @@ The events of the booking module carry ids, seats, statuses, reason codes and, f
 - **Directional rules:** `pricing.directional_pricing_rules` supports route/direction, origin community, time period and vehicle category. One rule applies: the highest priority, then the most specific, then the newest. Its percentage and fixed amount, limited by its own min/max fares, are one visible `DIRECTIONAL` line. It applies after the distance rule's limits, so only its own limits bound the result. **[OPEN]** There are no admin endpoints for these rules yet.
 - **Discounts:** platform-funded only (reduce what the passenger pays, not the driver's fare or the commission base) **[RECOMMENDATION, D-09]**.
 - **Commission:** the most specific `commission_rules` row in effect (route > category > global); `rate_bps` of the driver's total fare, rounded half-up to the santim, plus `fixed_minor` once per priced booking, never more than the fare. Driver-programme and direction scopes, another base and tax lines (`D-14`) are not built yet.
+- **Pickup surcharge:** what a pickup from the block costs (§8.7), once per booking. It is a member of its own on quote and booking, not a line of the fare: payable = total − platform discount + tax + surcharge. It is outside the commission base. How it is taxed is part of `D-14`.
 - **Driver economics estimate:** for a ride, the pricing service returns total passenger fares, estimated commission, applicable taxes/fees, expected driver net and reward effects. These are estimates, not guarantees. They never create ledger postings, liabilities, receivables or reward qualifications before the underlying booking/ride completion events.
 - **Quote:** stored in `pricing.fare_quotes` with a full breakdown (`lines jsonb`), rule versions and expiry (`condoride.pricing.quote-ttl`, 10 minutes). Later rule changes never alter a stored quote. The booking copies the totals and references the quote **[AGREED snapshot]**.
 - **Money:** `bigint` minor units (santim), with currency on every amount. Integer arithmetic only; percentages are basis points; the fare per seat is rounded once, at the end, half-up to the configured step. Breakdown lines are whole santim and the `ROUNDING` line closes the difference, so they always add up to the fare. Typed-in fares and limits must be multiples of the step.
@@ -672,7 +685,7 @@ One way for everything that is not an emergency: lost items, payments, trips, ac
 - **i18n:** all strings externalised (Amharic and English in MVP); Ethiopic fonts verified on low-end devices; numbers, currency (`ETB 120` / `120 ብር`) and dates through a single formatting utility.
 - **Ethiopian time and calendar:** one well-tested utility. Ethiopian hour = `(hour24 − 6) mod 12` (0 shown as 12), with day-period words (ጠዋት morning, ከሰዓት afternoon, ማታ evening, ሌሊት night). Ethiopian-calendar conversion uses a vetted algorithm (13 months; the new year falls on 11 or 12 September depending on the leap year), with unit tests against reference dates. The backend never stores Ethiopian-format times.
 - **Payments UX:** open the provider checkout URL in an in-app browser (`expo-web-browser`); on return, poll the backend for verification. Never treat a return URL as success. Show "Waiting for telebirr confirmation…" with a timeout consistent with the seat hold.
-- **Low-data mode ("Use less data"):** a switch in the account of passengers and drivers, off at first, kept on the phone and not in the account. Maps load no tiles and no letters: the way, the stops with their names, the cars and the person's own position are drawn on a plain ground. What the app asks again by itself every 10 s or more is asked half as often. Unchanged, because somebody waits for it or safety depends on it: a driver's answer to a request to join, requests that reach the driver, calls for help, and how often a driver's phone sends its position.
+- **Low-data mode ("Use less data"):** a switch in the account of passengers and drivers, off at first, kept on the phone and not in the account. Maps load no tiles and no letters: the way, the stops with their names, the cars and the person's own position are drawn on a plain ground. Exception: the map on which a passenger places their block (§8.7) loads its streets, because nobody finds a place without them. What the app asks again by itself every 10 s or more is asked half as often. Unchanged, because somebody waits for it or safety depends on it: a driver's answer to a request to join, requests that reach the driver, calls for help, and how often a driver's phone sends its position.
 - **Release:** EAS Build; OTA updates (`eas update`) for JavaScript fixes; a minimum supported version is enforced via `/v1/app-config`.
 
 ## 18. Admin console and public website
@@ -725,7 +738,7 @@ One way for everything that is not an emergency: lost items, payments, trips, ac
 
 ### 20.3 Data protection [see regulatory review, D-21]
 
-- **Data minimisation:** exact home locations are stored only as private saved places; drivers see hubs, pickup pins and the passenger's first name only.
+- **Data minimisation:** exact home locations are stored only as private saved places; drivers see stops and the passenger's first name only. Exception: a passenger who chooses a pickup from the block (§8.7) shows that ride's driver the block they typed and its point, until they got off or the booking ended. It is erased with the account and in the copy of a person's data.
 - Phone numbers are masked in the UI and revealed only within the contact window.
 - **Encryption:** TLS 1.2+ everywhere; encrypted database storage and backups; field-level encryption (application-managed keys in a KMS or secret manager) for national ID numbers, licence numbers, payout account numbers and document metadata. Document files live in private object storage with short-lived signed URLs.
   - **Document numbers:** AES-256-GCM through `FieldCipher`, bound to the row. Uniqueness uses `FieldCipher.keyedHash` (HMAC-SHA256 with a key derived from `CONDO_DATA_ENCRYPTION_KEY`), so rotating that key also means recomputing the hashes. Numbers are never logged or audited; only the officer's driver detail returns them.
@@ -784,7 +797,7 @@ One way for everything that is not an emergency: lost items, payments, trips, ac
 
 ## 22. Configuration and feature flags
 
-- **Rules that staff change in the console** (M7f, API §2.9.14): cancellation, waiting at the pickup, joining a ride on its way, booking cutoff, ranking weights. The module that a rule belongs to declares it as a bean (`admin.application.Rule`: key, and for each value its unit, usual value and limits) and reads it with `Rules.current(key)`; `admin` stores, checks, versions and audits it. A new rule is one bean and its texts in the console.
+- **Rules that staff change in the console** (M7f, API §2.9.14): cancellation, waiting at the pickup, joining a ride on its way, pickup from the block (§8.7), booking cutoff, ranking weights. The module that a rule belongs to declares it as a bean (`admin.application.Rule`: key, and for each value its unit, usual value and limits) and reads it with `Rules.current(key)`; `admin` stores, checks, versions and audits it. A new rule is one bean and its texts in the console.
   - The usual values stay in `application.yaml`. `admin.policy_settings` holds one row per change, append-only; the newest version counts, for everybody (no scopes per route or community, no start in the future: nothing needs them yet).
   - Rules are read from the database when they are used, once per request, so a change counts at once on every server.
   - What the terms of use promise is a limit, not only a usual value: cancellation can only become cheaper and waiting only longer. Something stricter needs new terms, and with them a new usual value in `application.yaml`; the website's test compares the two.

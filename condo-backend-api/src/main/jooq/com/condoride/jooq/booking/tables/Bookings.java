@@ -4,6 +4,7 @@
 package com.condoride.jooq.booking.tables;
 
 
+import com.condoride.api.platform.persistence.JtsGeometryBinding;
 import com.condoride.jooq.booking.Booking;
 import com.condoride.jooq.booking.Indexes;
 import com.condoride.jooq.booking.Keys;
@@ -50,10 +51,12 @@ import org.jooq.TableLike;
 import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
+import org.jooq.impl.DefaultDataType;
 import org.jooq.impl.Internal;
 import org.jooq.impl.LazySchema;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
+import org.locationtech.jts.geom.Geometry;
 
 
 /**
@@ -316,6 +319,21 @@ public class Bookings extends TableImpl<BookingsRecord> {
      * The column <code>booking.bookings.leave_reminded_at</code>.
      */
     public final TableField<BookingsRecord, Instant> LEAVE_REMINDED_AT = createField(DSL.name("leave_reminded_at"), SQLDataType.INSTANT, this, "");
+
+    /**
+     * The column <code>booking.bookings.pickup_surcharge_minor</code>.
+     */
+    public final TableField<BookingsRecord, Long> PICKUP_SURCHARGE_MINOR = createField(DSL.name("pickup_surcharge_minor"), SQLDataType.BIGINT.nullable(false).defaultValue(DSL.field(DSL.raw("0"), SQLDataType.BIGINT)), this, "");
+
+    /**
+     * The column <code>booking.bookings.block_label</code>.
+     */
+    public final TableField<BookingsRecord, String> BLOCK_LABEL = createField(DSL.name("block_label"), SQLDataType.CLOB, this, "");
+
+    /**
+     * The column <code>booking.bookings.block_location</code>.
+     */
+    public final TableField<BookingsRecord, Geometry> BLOCK_LOCATION = createField(DSL.name("block_location"), DefaultDataType.getDefaultDataType("\"public\".\"geography\""), this, "", new JtsGeometryBinding());
 
     private Bookings(Name alias, Table<BookingsRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
@@ -612,6 +630,8 @@ public class Bookings extends TableImpl<BookingsRecord> {
     @Override
     public List<Check<BookingsRecord>> getChecks() {
         return Arrays.asList(
+            Internal.createCheck(this, DSL.name("bookings_block_check"), "((((block_label IS NULL) = (block_location IS NULL)) AND ((block_label IS NULL) OR ((pickup_surcharge_minor > 0) AND (participation_type = 'ADVANCE'::text)))))", true),
+            Internal.createCheck(this, DSL.name("bookings_block_label_check"), "(((length(block_label) >= 1) AND (length(block_label) <= 40)))", true),
             Internal.createCheck(this, DSL.name("bookings_boarded_check"), "((((boarded_at IS NULL) = (boarding_method IS NULL)) AND ((status <> ALL (ARRAY['BOARDED'::text, 'COMPLETED'::text])) OR (boarded_at IS NOT NULL))))", true),
             Internal.createCheck(this, DSL.name("bookings_boarding_method_check"), "((boarding_method = ANY (ARRAY['PIN'::text, 'QR'::text, 'MANUAL'::text])))", true),
             Internal.createCheck(this, DSL.name("bookings_cancelled_by_check"), "((cancelled_by_type = ANY (ARRAY['PASSENGER'::text, 'DRIVER'::text, 'SYSTEM'::text, 'STAFF'::text])))", true),
@@ -627,7 +647,7 @@ public class Bookings extends TableImpl<BookingsRecord> {
             Internal.createCheck(this, DSL.name("bookings_held_check"), "(((status <> 'HELD'::text) OR (hold_expires_at IS NOT NULL)))", true),
             Internal.createCheck(this, DSL.name("bookings_offsets_check"), "((pickup_route_offset_m <= dropoff_route_offset_m))", true),
             Internal.createCheck(this, DSL.name("bookings_participation_check"), "((participation_type = ANY (ARRAY['ADVANCE'::text, 'EN_ROUTE'::text])))", true),
-            Internal.createCheck(this, DSL.name("bookings_payable_check"), "((((platform_discount_minor >= 0) AND (platform_discount_minor <= fare_total_minor)) AND (tax_minor >= 0) AND (passenger_payable_minor = ((fare_total_minor - platform_discount_minor) + tax_minor))))", true),
+            Internal.createCheck(this, DSL.name("bookings_payable_check"), "((((platform_discount_minor >= 0) AND (platform_discount_minor <= fare_total_minor)) AND (tax_minor >= 0) AND (pickup_surcharge_minor >= 0) AND (passenger_payable_minor = (((fare_total_minor - platform_discount_minor) + tax_minor) + pickup_surcharge_minor))))", true),
             Internal.createCheck(this, DSL.name("bookings_payment_method_check"), "((payment_method = ANY (ARRAY['CASH'::text, 'GATEWAY'::text, 'WALLET'::text])))", true),
             Internal.createCheck(this, DSL.name("bookings_payment_status_check"), "((payment_status = ANY (ARRAY['NOT_REQUIRED'::text, 'PENDING'::text, 'PAID'::text, 'PARTIALLY_REFUNDED'::text, 'REFUNDED'::text, 'FAILED'::text])))", true),
             Internal.createCheck(this, DSL.name("bookings_pending_check"), "(((status <> 'PENDING_DRIVER_APPROVAL'::text) OR (driver_response_expires_at IS NOT NULL)))", true),

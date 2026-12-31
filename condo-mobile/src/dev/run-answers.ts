@@ -64,6 +64,7 @@ let ride: RunRide;
 let riders: Rider[] = [];
 let requests: JoinRequest[] = [];
 let results = new Map<string, EventResult>();
+let departs = 0;
 let live: Map<number, { arrivedAt?: string; departedAt?: string }>;
 
 const iso = (at: number) => new Date(at).toISOString();
@@ -96,6 +97,8 @@ function rider(n: number, firstName: string, pin: string, pickupSeq: number, dro
     payable: etb(4500),
     paymentMethod: 'CASH',
     cashCollectionStatus: 'PENDING',
+    pickupAt: iso(departs + PLACES[pickupSeq - 1][3] * MINUTE - (extra.blockPickup ? 4 * MINUTE : 0)),
+    pickupSurcharge: etb(0),
     pin,
     pinCheck: pinCheckOf(bookingId, pin),
     ...extra,
@@ -120,6 +123,7 @@ function reset(next: Name): void {
   results = new Map();
   const now = Date.now();
   const departure = now + DEPARTS_IN[next] * MINUTE;
+  departs = departure;
   const [behind, at] = POSITION[next] ?? [0, null];
   live = new Map();
   PLACES.forEach(([, , , minutes], i) => {
@@ -136,7 +140,7 @@ function reset(next: Name): void {
   const moving = behind > 0;
   riders = [
     rider(1, 'Hana', '7312', 1, 5, next === 'waited' ? boarded(-1, 'PENDING') : moving ? boarded(-1, next === 'last' ? 'PENDING' : 'COLLECTED') : {}),
-    rider(2, 'Samuel', '4821', 1, 5, moving ? boarded(0) : {}),
+    rider(2, 'Samuel', '4821', 1, 5, { blockPickup: { label: 'Site 2, Blk 14', location: { lat: 9.0249, lng: 38.8733 } }, payable: etb(5500), pickupSurcharge: etb(1000), ...(moving ? boarded(0) : {}) }),
     rider(3, 'Yonas', '9034', 2, 4, { payable: etb(3500), ...(behind > 1 ? boarded(7, next === 'stop' ? 'PENDING' : 'COLLECTED') : {}), ...(behind > 3 ? { status: 'COMPLETED', droppedOffAt: iso(now - 10 * MINUTE) } : {}) }),
     ...(next === 'stop' ? [rider(4, 'Meron', '5560', 4, 5, { payable: etb(2500), participationType: 'EN_ROUTE' })] : []),
   ];
@@ -163,6 +167,7 @@ function reset(next: Name): void {
     segments: PLACES.slice(1).map((_, i) => ({ seq: i + 1, startSeq: i + 1, endSeq: i + 2, capacitySeats: 4, seatsReserved: [2, 3, 3, 2][i] })),
     paymentMethods: ['CASH'],
     enRouteBookingEnabled: true,
+    blockPickupEnabled: true,
     departureCommitment: next === 'conditional' ? 'CONDITIONAL' : 'GUARANTEED',
     ...(next === 'conditional' ? { minimumPassengers: 4, conditionalDeadlineAt: iso(departure - 60 * MINUTE) } : {}),
     farePerSeatFullRoute: etb(4500),
@@ -241,12 +246,15 @@ function command(action: string): Response {
   if (action !== 'complete') return json(rideNow());
   ride.status = 'COMPLETED';
   const paid = riders.filter((r) => r.cashCollectionStatus === 'COLLECTED').reduce((sum, r) => sum + r.payable.amountMinor, 0);
-  const settled = settleTrip(paid, paid / 10);
-  const commission = paid / 10 - (settled?.waived.amountMinor ?? 0);
+  // Of coming to the block nothing is taken.
+  const surcharges = riders.filter((r) => r.cashCollectionStatus === 'COLLECTED').reduce((sum, r) => sum + (r.pickupSurcharge?.amountMinor ?? 0), 0);
+  const charged = (paid - surcharges) / 10;
+  const settled = settleTrip(paid, charged);
+  const commission = charged - (settled?.waived.amountMinor ?? 0);
   const seats = (...of: string[]) => riders.filter((r) => of.includes(r.status)).reduce((sum, r) => sum + r.seats, 0);
   return json({
     rideId: ride.id, status: 'COMPLETED', completedAt: iso(Date.now()), passengers: seats('BOARDED', 'COMPLETED'), noShows: seats('NO_SHOW'),
-    earnings: { cashFares: etb(paid), digitalFares: etb(0), commission: etb(commission), net: etb(paid - commission) },
+    earnings: { cashFares: etb(paid), digitalFares: etb(0), commission: etb(commission), pickupSurcharges: etb(surcharges), net: etb(paid - commission) },
     commissionStatus: settled,
   });
 }

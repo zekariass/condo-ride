@@ -203,8 +203,8 @@ export interface BookingRefusal {
   icon: IconName;
   title: string;
   body: string;
-  /** Where to go on: other rides, the booking they already have, or another try. */
-  help: 'rides' | 'booking' | 'retry';
+  /** Where to go on: other rides, the booking they already have, another try, or the stop instead of the block. */
+  help: 'rides' | 'booking' | 'retry' | 'stop';
 }
 
 /**
@@ -238,6 +238,9 @@ export function bookingRefusal(error: unknown, sent: boolean, m: Messages, askin
       return refusal(m.riding.duplicateTitle, m.riding.duplicateBody, 'booking');
     case 'OVERLAPPING_BOOKING':
       return refusal(m.riding.overlapTitle, m.riding.overlapBody, 'booking');
+    // Two others were quicker, the driver has set off, or the block is too far.
+    case 'BLOCK_PICKUP_NOT_AVAILABLE':
+      return refusal(m.riding.noBlockTitle, detail ?? m.riding.noBlockBody, 'stop');
     case 'INVALID_STOPS':
       return refusal(m.riding.stopsTitle, detail ?? m.riding.stopsBody, 'rides');
     // Never why: what a driver owes is nobody else's business.

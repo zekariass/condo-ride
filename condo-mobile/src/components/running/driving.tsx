@@ -6,13 +6,13 @@ import { Overline } from '@/components/trips/parts';
 import { AppText, Avatar, Icon, StatusPill } from '@/components/ui';
 import { interpolate, useI18n } from '@/i18n/i18n';
 import { formatMoney, formatTime } from '@/lib/format';
-import { minutesText, minutesTo, riderName, seatsAndFare } from '@/running/texts';
+import { doorstepText, minutesText, minutesTo, riderName, seatsAndFare } from '@/running/texts';
 import { gettingOnAt, missingAt, type RunStop, type RunView } from '@/running/view';
 import { colors, radius, shadow, spacing } from '@/theme/tokens';
 import { nameOf } from '@/trips/texts';
 
-import { MissingRider } from './at-stop';
-import { RiderRow, useDirections } from './parts';
+import { CheckIn, MissingRider } from './at-stop';
+import { RiderRow, SmallButton, useDirections } from './parts';
 import { StopLine } from './stop-line';
 
 /** Later than planned by less than this is on time. */
@@ -105,6 +105,8 @@ export function Waiting({ view, stop, now }: { view: RunView; stop: RunStop; now
   const missing = behind > 0 ? missingAt(view, behind) : [];
   const on = gettingOnAt(view, stop.seq).filter((p) => p.status === 'CONFIRMED' && !missing.includes(p));
   const off = view.passengers.filter((p) => p.status === 'BOARDED' && p.dropoffSeq <= stop.seq);
+  const atBlock = on.some((p) => p.blockPickup);
+  const open = useDirections();
   return (
     <>
       {missing.length > 0 ? (
@@ -118,7 +120,9 @@ export function Waiting({ view, stop, now }: { view: RunView; stop: RunStop; now
       {on.length + off.length > 0 ? (
         <View style={styles.riders}>
           {on.map((p) => (
-            <RiderRow key={p.bookingId} rider={p} title={interpolate(m.run.pickUp, { name: riderName(p, m) })} detail={seatsAndFare(p, m, i18n)} />
+            <RiderRow key={p.bookingId} rider={p} title={interpolate(m.run.pickUp, { name: riderName(p, m) })} detail={[doorstepText(p, m, i18n), seatsAndFare(p, m, i18n)].filter(Boolean).join('\n')}>
+              {p.blockPickup ? <SmallButton icon="directions" label={m.run.toBlock} hint={interpolate(m.run.toBlockOf, { block: p.blockPickup.label })} onPress={() => open(p.blockPickup!)} /> : null}
+            </RiderRow>
           ))}
           {off.map((p) => (
             <RiderRow key={p.bookingId} rider={p} title={interpolate(m.run.dropOff, { name: riderName(p, m) })} detail={seatsAndFare(p, m, i18n)} />
@@ -129,6 +133,8 @@ export function Waiting({ view, stop, now }: { view: RunView; stop: RunStop; now
           {m.run.nobodyHere}
         </AppText>
       )}
+      {/* They get on at their block, before the vehicle is at the stop. */}
+      {atBlock ? <CheckIn view={view} stop={stop} /> : null}
     </>
   );
 }

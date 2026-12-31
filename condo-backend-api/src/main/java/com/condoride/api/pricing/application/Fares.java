@@ -29,7 +29,12 @@ public interface Fares {
 	List<Optional<Price>> priceAvailable(List<Section> sections, int seats);
 
 	/** Prices and stores a quote for a passenger; it expires after {@code pricing.quote-ttl} (10 minutes). */
-	Quote quote(UUID passengerId, UUID rideId, Section section, int seats);
+	default Quote quote(UUID passengerId, UUID rideId, Section section, int seats) {
+		return quote(passengerId, rideId, section, seats, Money.etb(0));
+	}
+
+	/** @param pickupSurcharge for the whole booking, on top of the fare; no commission is taken from it */
+	Quote quote(UUID passengerId, UUID rideId, Section section, int seats, Money pickupSurcharge);
 
 	/** Also returns expired quotes: the caller compares {@link Quote#expiresAt()}. */
 	Optional<Quote> findQuote(UUID quoteId);
@@ -45,12 +50,20 @@ public interface Fares {
 
 	/**
 	 * @param total the driver's fare for all seats and the commission base
-	 * @param payable what the passenger pays: total − platform discount + tax
+	 * @param payable what the passenger pays: total − platform discount + tax + pickup surcharge
+	 * @param pickupSurcharge once per booking, for a pickup from the block; not a part of the fare
 	 * @param fareTableId the table used, or {@code null} when the distance rule priced it
 	 * @param lines the visible breakdown per seat, adding up to {@code farePerSeat}
 	 */
-	record Price(Money farePerSeat, Money total, Money platformDiscount, Money tax, Money payable, Money commission,
-			int commissionRateBps, UUID commissionRuleId, UUID fareTableId, List<Line> lines) {
+	record Price(Money farePerSeat, Money total, Money platformDiscount, Money tax, Money pickupSurcharge, Money payable,
+			Money commission, int commissionRateBps, UUID commissionRuleId, UUID fareTableId, List<Line> lines) {
+
+		Price withPickupSurcharge(Money surcharge) {
+			return new Price(farePerSeat, total, platformDiscount, tax, surcharge,
+					payable.minus(pickupSurcharge).plus(surcharge), commission, commissionRateBps, commissionRuleId, fareTableId,
+					lines);
+		}
+
 	}
 
 	/** @param code FIXED_FARE, BASE, DISTANCE, TIME, MINIMUM_FARE, MAXIMUM_FARE, DIRECTIONAL or ROUNDING */

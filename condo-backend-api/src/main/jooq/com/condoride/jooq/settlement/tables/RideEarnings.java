@@ -135,6 +135,11 @@ public class RideEarnings extends TableImpl<RideEarningsRecord> {
      */
     public final TableField<RideEarningsRecord, Instant> COMPUTED_AT = createField(DSL.name("computed_at"), SQLDataType.INSTANT.nullable(false), this, "");
 
+    /**
+     * The column <code>settlement.ride_earnings.pickup_surcharges_minor</code>.
+     */
+    public final TableField<RideEarningsRecord, Long> PICKUP_SURCHARGES_MINOR = createField(DSL.name("pickup_surcharges_minor"), SQLDataType.BIGINT.nullable(false).defaultValue(DSL.field(DSL.raw("0"), SQLDataType.BIGINT)), this, "");
+
     private RideEarnings(Name alias, Table<RideEarningsRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }
@@ -246,6 +251,7 @@ public class RideEarnings extends TableImpl<RideEarningsRecord> {
     public List<Check<RideEarningsRecord>> getChecks() {
         return Arrays.asList(
             Internal.createCheck(this, DSL.name("ride_earnings_amounts_check"), "(((digital_fares_minor >= 0) AND (cash_fares_minor >= 0) AND (commission_digital_minor >= 0) AND (commission_cash_minor >= 0) AND (waived_minor >= 0) AND (tax_minor >= 0)))", true),
+            Internal.createCheck(this, DSL.name("ride_earnings_pickup_surcharges_minor_check"), "((pickup_surcharges_minor >= 0))", true),
             Internal.createCheck(this, DSL.name("ride_earnings_seats_check"), "(((riders >= 0) AND (seats_offered > 0)))", true)
         );
     }

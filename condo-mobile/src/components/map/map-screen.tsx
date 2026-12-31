@@ -15,7 +15,7 @@ import type { TripPicture } from '@/map/trip';
 import { colors, radius, shadow, spacing } from '@/theme/tokens';
 import { useInFront } from '@/trips/hooks';
 
-import { CityMap, type CityMapRef, type MapCar, type MapEnd, type MapStop, type MapWay } from './city-map';
+import { CityMap, type CityMapRef, type MapCar, type MapEnd, type MapHome, type MapStop, type MapWay } from './city-map';
 import { MapSheet } from './map-sheet';
 import { MapSource } from './map-source';
 
@@ -31,6 +31,7 @@ export interface MapPicture {
   cars: MapCar[];
   me?: Spot | null;
   walk?: Line | null;
+  homes?: MapHome[];
 }
 
 /** The marks of one ride. `car`: said and written beside the vehicle. */
@@ -43,6 +44,7 @@ export function pictureOf(trip: TripPicture, { from, to, car }: { from?: Omit<Ma
     cars: trip.vehicle ? [{ id: 'car', ...trip.vehicle.at, heading: trip.vehicle.heading, main: true, label: car?.label ?? '', tag: car?.tag }] : [],
     me: trip.me,
     walk: trip.walk,
+    homes: trip.homes,
   };
 }
 
@@ -127,7 +129,7 @@ export function MapScreen({ picture, sheetTop, banner, right, buttons, footer, g
     <View style={styles.screen} onLayout={({ nativeEvent }) => setHeight(nativeEvent.layout.height)}>
       {height > 0 ? (
         <>
-          <CityMap ref={map} height={height} start={picture.box} covered={covered} stops={picture.stops} way={picture.way} cars={picture.cars} me={picture.me} walk={picture.walk} onMoved={() => setMoved(true)} />
+          <CityMap ref={map} height={height} start={picture.box} covered={covered} stops={picture.stops} way={picture.way} cars={picture.cars} me={picture.me} walk={picture.walk} homes={picture.homes} onMoved={() => setMoved(true)} />
           <View style={[styles.head, { top: insets.top + spacing.xs }]} pointerEvents="box-none" onLayout={({ nativeEvent }) => setHead(nativeEvent.layout.height)}>
             {banner ?? (
               <View style={styles.row} pointerEvents="box-none">

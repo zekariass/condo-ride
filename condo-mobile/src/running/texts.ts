@@ -23,6 +23,11 @@ export function seatsAndFare(rider: Pick<ManifestPassenger, 'seats' | 'payable' 
   return `${seatsText(rider.seats, m)} · ${pay}`;
 }
 
+/** "Doorstep · Blk 14 · 7:26": where and when somebody waits who does not come to the stop. */
+export function doorstepText(rider: Pick<ManifestPassenger, 'blockPickup' | 'pickupAt'>, m: Messages, prefs: DisplayPrefs): string | null {
+  return rider.blockPickup ? interpolate(m.run.doorstepAt, { block: rider.blockPickup.label, time: formatTime(rider.pickupAt, prefs) }) : null;
+}
+
 export function minutesText(minutes: number, m: Messages): string {
   return minutes < 1 ? m.run.now : interpolate(m.trips.minutes, { count: minutes });
 }

@@ -132,7 +132,8 @@ class ScheduleGenerator {
 					schedule.getSeatsOffered(), chosen);
 			publisher.publish(schedule.getDriverId(), plan,
 					new Offer(schedule.getCashAllowed(), schedule.getDigitalAllowed(),
-							schedule.getEnRouteBookingEnabled(), schedule.getBookingCutoffMinutes(), Policy.GUARANTEED,
+							schedule.getEnRouteBookingEnabled(), schedule.getBlockPickupEnabled(),
+							schedule.getBookingCutoffMinutes(), Policy.GUARANTEED,
 							schedule.getId(), day));
 			return true;
 		}));

@@ -80,6 +80,7 @@ class RidePublisher {
 			.setMinJourneyRevenueMinor(offer.policy().minimumRevenueMinor())
 			.setConditionalDeadlineAt(offer.policy().deadlineAt())
 			.setEnRouteBookingEnabled(offer.enRouteBookingEnabled())
+			.setBlockPickupEnabled(offer.blockPickupEnabled())
 			.setPublishedAt(now)
 			.setCreatedAt(now)
 			.setVersion(0);
@@ -149,7 +150,8 @@ class RidePublisher {
 	}
 
 	/** How a journey is offered. {@code scheduleId} and {@code occurrenceDate} are {@code null} for a single ride. */
-	record Offer(boolean cashAllowed, boolean digitalAllowed, boolean enRouteBookingEnabled, int bookingCutoffMinutes,
+	record Offer(boolean cashAllowed, boolean digitalAllowed, boolean enRouteBookingEnabled,
+			boolean blockPickupEnabled, int bookingCutoffMinutes,
 			Policy policy, UUID scheduleId, LocalDate occurrenceDate) {
 	}
 

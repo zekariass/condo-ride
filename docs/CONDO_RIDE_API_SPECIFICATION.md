@@ -147,7 +147,7 @@ Route alerts are managed through `/v1/me/saved-routes` (§2.1). When a matching 
 
 | Method | Path | Purpose |
 |---|---|---|
-| POST | `/v1/fare-quotes` | Quote for `{rideId, pickupPlaceId, dropoffPlaceId, seats}`; reserves nothing (§3.5). 30 per minute |
+| POST | `/v1/fare-quotes` | Quote for `{rideId, pickupPlaceId, dropoffPlaceId, seats, blockPickup?}`; reserves nothing (§3.5). 30 per minute |
 | POST | `/v1/bookings` **(I)** | Create a booking from a quote and payment method |
 | GET | `/v1/bookings?scope=upcoming\|past` | My bookings, `{items, nextCursor?}` (`limit` 20, max 100). Upcoming (default): active, also when the ride runs late, soonest first. Past: all others, newest first |
 | GET | `/v1/bookings/{id}` | Booking (§3.5) with payment, boarding and cash state; somebody else's is `NOT_FOUND` |
@@ -194,6 +194,7 @@ Route alerts are managed through `/v1/me/saved-routes` (§2.1). When a matching 
 | POST | `/v1/driver/locations` | `{rideId, points:[{lat, lng, recordedAt, headingDeg?, speedMps?, accuracyM?}]}`, 1–50 points in any order → 204. For the driver's own ride in `READY_TO_DEPART` or `IN_PROGRESS`, otherwise `NOT_FOUND` / `INVALID_STATE`: stop sending then. Repeating a batch is harmless. Points that cannot count (older than 24 h or than boarding, more than 2 minutes in the future) are ignored without an error. `RATE_LIMITED`: 60 per driver and minute |
 | GET/PUT | `/v1/driver/availability` | `{online}` → the same. Offline, nobody new can ask to join the driver's rides on their way; published rides, bookings and requests already sent are not affected (technical design §8.3). Online unless changed. Setting it twice is harmless |
 | POST | `/v1/driver/rides` **(I)** | **Publish a ride** on a registered route → 201 DriverRide (§3.10) |
+| GET | `/v1/driver/block-pickup` | **Pickup from the block** as the driver can offer it: `{allowed, surcharge, maxDistanceMetres, minutesBefore, maxPerRide}` (§3.10) |
 | POST | `/v1/driver/recurring-schedules` **(I)** | Create a schedule, optionally with a linked but independent return → 201 `{schedule: Schedule, returnSchedule?: Schedule}` |
 | GET | `/v1/driver/recurring-schedules` | → `[Schedule]`, oldest first |
 | GET/PATCH | `/v1/driver/recurring-schedules/{id}` | → Schedule. PATCH: change, pause, resume or end |
@@ -646,7 +647,7 @@ Reports hold numbers only, never who travelled. A trip belongs to the day and ho
 | `VEHICLES` | Vehicle with a trip in these days | 92 | same |
 | `DRIVERS` | Driver with a trip in these days: name, licence grade, state, plates | 92 | same |
 | `POSITIONS` | Recorded position of a vehicle during a trip | 7 | same |
-| `DRIVER_EARNINGS` | Driver: trips, fares in cash and online, commission, earnings | 366 | `FINANCE_OFFICER`, `FINANCE_APPROVER` |
+| `DRIVER_EARNINGS` | Driver: trips, fares in cash and online, pickups from a block, commission, earnings | 366 | `FINANCE_OFFICER`, `FINANCE_APPROVER` |
 
 - No file holds who the passengers were, a driver's phone number or a licence number. Files are UTF-8 with a byte order mark, times have `+03:00`, money is in ETB, and a cell that a spreadsheet would run as a formula starts with `'`.
 - Each file is recorded (with its SHA-256) and audited as `EXPORT_MADE` **before** it is sent. The file itself is not kept. The endpoint has no idempotency key: repeating it makes and records another file.
@@ -662,13 +663,14 @@ What the app works with and staff may change without a deployment (technical des
 | GET | `/admin/v1/rules/{key}/versions` | same | `[{version, values: {name: number}, reason, changedBy: {id, name}, changedAt}]`, the 50 newest. The usual values, which counted before the first change, are not among them |
 | PUT | `/admin/v1/rules/{key}` | `PLATFORM_ADMIN` | `{version, values: {name: number}, reason (5–500)}` → `200 Rule`. Counts at once |
 
-- **Rule** = `{key, version, values: [{name, unit, value, usual, min, max}], changedBy?, changedAt?, reason?}`; the last three are absent while the usual values count. `unit` is `MINUTES`, `SECONDS`, `PERCENT`, `POINTS` or `SWITCH` (0 or 1).
+- **Rule** = `{key, version, values: [{name, unit, value, usual, min, max}], changedBy?, changedAt?, reason?}`; the last three are absent while the usual values count. `unit` is `MINUTES`, `SECONDS`, `PERCENT`, `POINTS`, `BIRR`, `METRES`, `PICKUPS` or `SWITCH` (0 or 1).
 
 | `key` | Names | Limits |
 |---|---|---|
 | `cancellation` | `freeUntilMinutes`, `feePercent` | 0 to the usual value: the terms of use promise it, so only kinder |
 | `waiting` | One per vehicle category, minutes | The usual value to 15: only longer, for the same reason |
 | `joining` | `allowed`, `driverResponseSeconds`, `minPickupLeadSeconds` | Switch; 30–300; 120–1800 |
+| `block_pickup` | `allowed`, `surchargeBirr`, `maxDistanceMetres`, `maxPerRide`, `detourMinutes` (technical design §8.7) | Switch; 1–100; 100–1000; 1–4; 1–15. Bookings and quotes already made keep their amount |
 | `booking_times` | `cutoffMinutes`: when the driver chooses nothing | 0–720 |
 | `ranking` | `time`, `originWalk`, `destinationWalk`, `fare`, `reliability`, `fill` | 0–100, `time` at least 5. Only the relation matters |
 
@@ -807,6 +809,7 @@ Request: `{ "criteria": {…}, "tab": "DEPARTING_SOON", "sort": "EARLIEST", "lim
 | `stops` | As below |
 | `geometry` | GeoJSON line of the ride's route version |
 | `cancellationPolicy` | `{freeUntilMinutes, feePercent, cashFree: true}` |
+| `blockPickup` | `{surcharge, maxDistanceMetres, minutesBefore}`: the driver can collect the caller at their block (§3.5). Only while `bookable`, before the start, when the driver offers it and has a pickup left; otherwise absent |
 
 Without `pickupPlaceId`, a ride on its way answers for the next stop where the caller can join it, or for its first pickup when there is none. `tabs` is empty for a started ride that cannot be joined; its times are then the planned ones.
 
@@ -888,11 +891,15 @@ Response `201` (valid for 10 minutes; `lines` are per seat):
   "total": { "amountMinor": 18000, "currency": "ETB" },
   "platformDiscount": { "amountMinor": 0, "currency": "ETB" },
   "tax": { "amountMinor": 0, "currency": "ETB" },
-  "payable": { "amountMinor": 18000, "currency": "ETB" }
+  "pickupSurcharge": { "amountMinor": 0, "currency": "ETB" },
+  "payable": { "amountMinor": 18000, "currency": "ETB" },
+  "pickupAt": "2026-12-08T04:10:00Z"
 }
 ```
 
 It makes the same checks as the booking, but reserves nothing: the booking checks everything again.
+
+**Pickup from the block.** With `"blockPickup": { "label": "Site 2, Blk 14", "location": { "lat": 9.0249, "lng": 38.8733 } }` (label 1–40 characters: site and block, never the house number) in the quote **and** in the booking, the driver collects the passenger there. `pickupPlaceId` stays the stop it belongs to. `pickupSurcharge` is then above zero, once per booking and on top of `total`, and `pickupAt` is the time at the block. The two requests must agree: `VALIDATION_FAILED` on `blockPickup` when only one has it. `BLOCK_PICKUP_NOT_AVAILABLE` (from both) when the driver does not offer it, has no such pickup left, the ride has started, or the block is too far from the stop; `detail` says which stop to use instead. Whether it is offered: `blockPickup` in Ride details (§3.2.1).
 
 Then the booking. Ride, section and seats come from the quote:
 ```json
@@ -918,7 +925,7 @@ Response `201` (absent members are left out):
   "pickup": { "seq": 1, "placeId": "…", "nameEn": "…", "nameAm": "…", "location": { "lat": 8.96, "lng": 38.71 }, "instructionsEn": "Under the bridge", "at": "2026-12-08T04:10:00Z" },
   "dropoff": { "seq": 3, "placeId": "…", "nameEn": "…", "nameAm": "…", "location": { "lat": 8.99, "lng": 38.78 }, "at": "2026-12-08T04:30:00Z" },
   "seats": 2,
-  "fare": { "farePerSeat": {…}, "total": {…}, "platformDiscount": {…}, "tax": {…}, "payable": {…} },
+  "fare": { "farePerSeat": {…}, "total": {…}, "platformDiscount": {…}, "tax": {…}, "pickupSurcharge": {…}, "payable": {…} },
   "paymentMethod": "CASH",
   "paymentStatus": "NOT_REQUIRED",
   "cashCollectionStatus": "PENDING",
@@ -931,6 +938,7 @@ Response `201` (absent members are left out):
 ```
 
 - A cancelled booking also has `cancelledAt`, `cancelledBy` (`PASSENGER`, `DRIVER`, `SYSTEM`, `STAFF`) and `cancelReason`: the passenger's own words, `DRIVER_CANCELLED`, `RIDE_NOT_OPERATED` (too few passengers by the deadline, or the ride was never started), `REPEAT_PAUSED` (by `SYSTEM`: a repeating booking was paused after missed rides, §3.14), or `RIDE_CANCELLED` for every other reason (that a driver was suspended is not disclosed). There is none when the passenger paused or ended a repeating booking or left a day out.
+- `blockPickup: {label, location}` is there when the passenger is collected at the block; `pickup` is still the stop, with `pickup.at` the time at the block.
 - `boardedAt` and `droppedOffAt` appear once the driver has recorded them.
 - `canRate` is always present: true while the driver of this completed trip can be rated (§2.4). `rating: {stars}` is the caller's own rating, once given.
 - Cash only until digital payment is built (M6): `GATEWAY` and `WALLET` are refused with `PAYMENT_METHOD_NOT_ALLOWED`. A digital booking will be `HELD` with a payment to start (§3.6).
@@ -1002,12 +1010,13 @@ Rejection codes: `VALIDATION_FAILED` (a member the type needs is missing), `NOT_
   "rideId": "…", "status": "READY_TO_DEPART", "generatedAt": "2026-12-08T03:50:00Z",
   "publicKey": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
   "stops": [ { "seq": 0, "placeId": "…", "nameEn": "…", "nameAm": "…", "plannedAt": "2026-12-08T04:00:00Z", "pickup": true, "dropoff": false } ],
-  "passengers": [ { "bookingId": "…", "code": "CR-7KQ2M", "firstName": "Hana", "seats": 2, "status": "CONFIRMED", "participationType": "ADVANCE", "pickupSeq": 0, "dropoffSeq": 3, "payable": {…}, "paymentMethod": "CASH", "cashCollectionStatus": "PENDING", "pinCheck": "9f2c…" } ]
+  "passengers": [ { "bookingId": "…", "code": "CR-7KQ2M", "firstName": "Hana", "seats": 2, "status": "CONFIRMED", "participationType": "ADVANCE", "pickupSeq": 0, "dropoffSeq": 3, "pickupAt": "2026-12-08T03:56:00Z", "blockPickup": { "label": "Site 2, Blk 14", "location": {…} }, "pickupSurcharge": {…}, "payable": {…}, "paymentMethod": "CASH", "cashCollectionStatus": "PENDING", "pinCheck": "9f2c…" } ]
 }
 ```
 
 - Bookings in `CONFIRMED`, `BOARDED`, `COMPLETED` and `NO_SHOW`, in the order of getting on; `boardedAt` and `droppedOffAt` once known.
 - `publicKey`: the raw 32-byte Ed25519 key, base64url, which verifies QR payloads (§3.5). `pinCheck`: lower-case hex SHA-256 of `<bookingId>:<pin>`. It keeps PINs off the driver's screen and is not a secret.
+- `blockPickup` only while the booking is `CONFIRMED` or `BOARDED`: afterwards nobody needs to know where a passenger lives. `payable` contains `pickupSurcharge`.
 - Never a PIN, a QR payload, a last name or a phone number.
 
 ### 3.8 Complete a ride — `POST /v1/driver/rides/{id}/complete` **(I)**
@@ -1024,6 +1033,7 @@ Request: `{ "deviceRecordedAt"? }`. An implausible time (§3.7) is replaced by t
   "earnings": {
     "cashFares":    { "amountMinor": 18000, "currency": "ETB" },
     "digitalFares": { "amountMinor": 0,     "currency": "ETB" },
+    "pickupSurcharges": { "amountMinor": 0, "currency": "ETB" },
     "commission":   { "amountMinor": 1800,  "currency": "ETB" },
     "net":          { "amountMinor": 16200, "currency": "ETB" }
   },
@@ -1039,7 +1049,7 @@ Request: `{ "deviceRecordedAt"? }`. An implausible time (§3.7) is replaced by t
 
 - Only from `IN_PROGRESS`, otherwise `INVALID_STATE`. `BOARDED` bookings with recorded cash become `COMPLETED`; requests to join that nobody answered expire.
 - `BOOKINGS_UNRESOLVED` with `bookingIds` while a booking is `CONFIRMED`, or on board without a word about the cash. Nothing has changed then.
-- `passengers` and `noShows` count travellers, one per seat. Cash that was not collected counts neither as a fare nor for the commission.
+- `passengers` and `noShows` count travellers, one per seat. Cash that was not collected counts neither as a fare nor for the commission. `pickupSurcharges` is what passengers paid for pickups from their block; `net` = fares + surcharges − commission.
 - The ride is settled in the same transaction (payments document §8.3): if that fails, the ride is not completed. `earnings` and `commissionStatus` come from the amounts stored with the bookings. `waived` is the commission that a free journey took off; `earnings.commission` and `net` are already without it. `owedForThisRide` is what is left after that and `paidFromPrepaid`, which is everything the prepaid balance paid at once.
 
 ### 3.9 Driver wallet — `GET /v1/driver/wallet`
@@ -1084,10 +1094,10 @@ All endpoints of this section need the role `DRIVER` and only show the caller's 
 
 The last two change only the earnings balance (+ and −).
 
-**Earnings — `GET /v1/driver/earnings?period=DAY|WEEK|MONTH&date=YYYY-MM-DD`:** `{ "period", "from", "to", "net", "previousNet", "fares", "cashFares", "digitalFares", "commission", "trips", "riders", "seatFillPercent"?, "days": [{ "date", "net", "trips" }] }`.
+**Earnings — `GET /v1/driver/earnings?period=DAY|WEEK|MONTH&date=YYYY-MM-DD`:** `{ "period", "from", "to", "net", "previousNet", "fares", "cashFares", "digitalFares", "pickupSurcharges", "commission", "trips", "riders", "seatFillPercent"?, "days": [{ "date", "net", "trips" }] }`.
 
 - The period contains `date`, in Addis Ababa: that day, the week from Monday, or the Gregorian month. Default: today. A date in the future or more than 13 months ago is `VALIDATION_FAILED`.
-- `net` is fares minus commission; commission that was reversed does not count. `previousNet` is that of the period before, to compare with: the whole of it once the asked period is over. While that is still running (it contains today in Addis Ababa), only the same number of days from the start of the period before: on a Wednesday, Monday to Wednesday of last week; on the 12th, days 1 to 12 of last month, at most to the end of that month. `days` has every day of the period, also those without trips and those to come.
+- `net` is fares and pickup surcharges minus commission; `fares` is without the surcharges. Commission that was reversed does not count. `previousNet` is that of the period before, to compare with: the whole of it once the asked period is over. While that is still running (it contains today in Addis Ababa), only the same number of days from the start of the period before: on a Wednesday, Monday to Wednesday of last week; on the 12th, days 1 to 12 of last month, at most to the end of that month. `days` has every day of the period, also those without trips and those to come.
 - `seatFillPercent` is travellers carried per seat offered, at most 100 (a seat can be sold twice on different sections); absent without trips.
 
 ### 3.10 Publish a ride — `POST /v1/driver/rides` **(I)**
@@ -1106,6 +1116,7 @@ All endpoints of this section need the `DRIVER` role. Another driver's ride or s
   ],
   "paymentMethods": ["CASH"],
   "enRouteBookingEnabled": true,
+  "blockPickupEnabled": false,
   "departureCommitment": "CONDITIONAL",
   "minimumPassengers": 2,
   "minimumJourneyRevenue": { "amountMinor": 18000, "currency": "ETB" },
@@ -1117,13 +1128,13 @@ All endpoints of this section need the `DRIVER` role. Another driver's ride or s
 - **RideDraft** = `{vehicleId, routeVersionId, departureAt, seatsOffered, serviceLocations?}`, the first four members above plus the locations. `routeVersionId` is **required**: all rides operate on a platform-defined registered route.
 - `serviceLocations` left out means every route location with the route's permissions, the first one as initial collection. When given, only these places are served; absent flags are `false`. They must be on the route, not widen its permissions, and hold at least one initial collection pickup with a drop-off after it.
 - `paymentMethods`: only `CASH` until M6; anything else is `VALIDATION_FAILED` on `paymentMethods`.
-- Defaults: `enRouteBookingEnabled` true, `departureCommitment` `GUARANTEED`, `bookingCutoffMinutes` 10 (0–720). `CONDITIONAL` needs `minimumPassengers` (1 to `seatsOffered`) or `minimumJourneyRevenue` (ETB); `conditionalDeadlineAt` defaults to 30 minutes before departure and must be in the future. `GUARANTEED` takes none of the three.
+- Defaults: `enRouteBookingEnabled` true, `blockPickupEnabled` false (passengers can ask to be collected at their block; amount and limits: `GET /v1/driver/block-pickup`), `departureCommitment` `GUARANTEED`, `bookingCutoffMinutes` 10 (0–720). `CONDITIONAL` needs `minimumPassengers` (1 to `seatsOffered`) or `minimumJourneyRevenue` (ETB); `conditionalDeadlineAt` defaults to 30 minutes before departure and must be in the future. `GUARANTEED` takes none of the three.
 
 **Estimate** (`POST /v1/driver/earnings/estimate`, RideDraft) = `{stops:[RideStop], arrivalAt, farePerSeatFullRoute, sections:[{fromPlaceId, toPlaceId, farePerSeat}], fullOccupancy:{passengerFares, commission, driverNet}}`. `sections` lists every pair of a pickup and a later drop-off of this ride. Full occupancy = all seats over the full route. Clients label it an estimate. It applies the publish rules below except `JOURNEY_CONFLICT`.
 
 **RideStop** = `{seq, placeId, nameEn, nameAm, plannedArrivalAt, plannedDepartureAt, pickup, dropoff, arrivedAt?, departedAt?}`: every route location, `seq` from 0. `pickup` and `dropoff` say what this ride does there; both are `false` where it only passes.
 
-**DriverRide** (201, `PUBLISHED`) = `{id, status, route:{id, code, nameEn, nameAm, directionType}, routeVersionId, vehicle:{id, categoryCode, make, model, plate}, departureAt, arrivalAt, bookingCutoffAt, seatsTotal, seatsBooked, stops:[RideStop], segments:[{seq, startSeq, endSeq, capacitySeats, seatsReserved}], paymentMethods, enRouteBookingEnabled, departureCommitment, minimumPassengers?, minimumJourneyRevenue?, conditionalDeadlineAt?, farePerSeatFullRoute, scheduleId?, occurrenceDate?, publishedAt, startedAt?, completedAt?, operateAnyway?, canReady, canStart, cancelReason?}`. `canReady` and `canStart` say whether time and status allow the step now; starting can still fail with `BOOKINGS_UNRESOLVED`. `operateAnyway` is there for `CONDITIONAL` rides. `seatsBooked` is the highest `seatsReserved` of the segments. `farePerSeatFullRoute` is the fare when the ride was published; bookings use their own quote. `cancelReason` is the driver's text, or `DRIVER_SUSPENDED` / `DRIVER_DEACTIVATED`, or for `NOT_OPERATED` `MINIMUM_NOT_REACHED` / `NOT_STARTED`.
+**DriverRide** (201, `PUBLISHED`) = `{id, status, route:{id, code, nameEn, nameAm, directionType}, routeVersionId, vehicle:{id, categoryCode, make, model, plate}, departureAt, arrivalAt, bookingCutoffAt, seatsTotal, seatsBooked, stops:[RideStop], segments:[{seq, startSeq, endSeq, capacitySeats, seatsReserved}], paymentMethods, enRouteBookingEnabled, blockPickupEnabled, departureCommitment, minimumPassengers?, minimumJourneyRevenue?, conditionalDeadlineAt?, farePerSeatFullRoute, scheduleId?, occurrenceDate?, publishedAt, startedAt?, completedAt?, operateAnyway?, canReady, canStart, cancelReason?}`. `canReady` and `canStart` say whether time and status allow the step now; starting can still fail with `BOOKINGS_UNRESOLVED`. `operateAnyway` is there for `CONDITIONAL` rides. `seatsBooked` is the highest `seatsReserved` of the segments. `farePerSeatFullRoute` is the fare when the ride was published; bookings use their own quote. `cancelReason` is the driver's text, or `DRIVER_SUSPENDED` / `DRIVER_DEACTIVATED`, or for `NOT_OPERATED` `MINIMUM_NOT_REACHED` / `NOT_STARTED`.
 
 Errors, each with a `detail` that names the exact cause:
 
@@ -1149,9 +1160,9 @@ Errors, each with a `detail` that names the exact cause:
 }
 ```
 
-- `daysOfWeek` are ISO weekdays (Monday = 1); `departureTime` is `HH:mm` in Addis Ababa. Optional: `serviceLocations`, `enRouteBookingEnabled`, `bookingCutoffMinutes`, `validFrom` (default today), `validUntil` (inclusive), `returnTrip`. The return shares days, vehicle, seats and payment, and serves every location of its own route.
+- `daysOfWeek` are ISO weekdays (Monday = 1); `departureTime` is `HH:mm` in Addis Ababa. Optional: `serviceLocations`, `enRouteBookingEnabled`, `blockPickupEnabled`, `bookingCutoffMinutes`, `validFrom` (default today), `validUntil` (inclusive), `returnTrip`. The return shares days, vehicle, seats and payment, and serves every location of its own route.
 - The publish rules are checked when it is created: eligibility on `validFrom`, seats, route, locations, and service windows on every chosen weekday.
-- **Schedule** = `{id, status: ACTIVE|PAUSED|ENDED, route, routeVersionId, vehicle, daysOfWeek, departureTime, seatsOffered, paymentMethods, enRouteBookingEnabled, bookingCutoffMinutes, validFrom, validUntil?, pairedScheduleId?, nextRides:[{rideId, departureAt, status}], lastSkipReason?}`. `nextRides` holds the rides that have not departed, cancelled ones included. `lastSkipReason` is the error code of the first coming day that could not be published in the latest round, or `INTERNAL_ERROR`.
+- **Schedule** = `{id, status: ACTIVE|PAUSED|ENDED, route, routeVersionId, vehicle, daysOfWeek, departureTime, seatsOffered, paymentMethods, enRouteBookingEnabled, blockPickupEnabled, bookingCutoffMinutes, validFrom, validUntil?, pairedScheduleId?, nextRides:[{rideId, departureAt, status}], lastSkipReason?}`. `nextRides` holds the rides that have not departed, cancelled ones included. `lastSkipReason` is the error code of the first coming day that could not be published in the latest round, or `INTERNAL_ERROR`.
 - Rides for today and the next 14 days are published at once, then hourly (technical design §11.2). A cancelled day is not published again.
 - `PATCH` `{daysOfWeek?, departureTime?, seatsOffered?, validUntil?, status?}` affects only rides that do not exist yet; existing rides are cancelled one by one. `ENDED` is final (`INVALID_STATE` afterwards). Resuming a paused schedule needs an eligible driver and vehicle.
 
@@ -1316,6 +1327,7 @@ Peak hours belong to a route, and so to one direction (§2.9.1). None of these e
 | `REQUEST_IN_PROGRESS` | 409 | The first request with this idempotency key has not finished |
 | `METHOD_NOT_ALLOWED` / `NOT_ACCEPTABLE` / `UNSUPPORTED_MEDIA_TYPE` / `PAYLOAD_TOO_LARGE` / `PRECONDITION_FAILED` | 405 / 406 / 415 / 413 / 412 | HTTP-level errors |
 | `SEATS_UNAVAILABLE`, `RIDE_NOT_BOOKABLE`, `BOOKING_CUTOFF_PASSED`, `INVALID_STOPS`, `DUPLICATE_ACTIVE_BOOKING`, `OVERLAPPING_BOOKING`, `JOIN_REQUEST_CLOSED` | 409 | Booking conflicts. `JOIN_REQUEST_CLOSED`: the passenger has already asked to join this ride. `INVALID_STOPS`: the ride does not collect and drop off at these places in this order |
+| `BLOCK_PICKUP_NOT_AVAILABLE` | 409 | The driver cannot collect this passenger at the block (§3.5). Getting on at the stop is still possible |
 | `ACCOUNT_IN_USE` | 409 | The account cannot be deleted yet; `open` says why (§2.1) |
 | `ALREADY_REPEATED` | 409 | The passenger repeats this schedule already (`recurringBookingId`) (§3.14) |
 | `QUOTE_EXPIRED`, `QUOTE_CHANGED` | 409 | Re-quote required. `QUOTE_EXPIRED` also for a quote that was already used; `QUOTE_CHANGED` for a cancellation preview that no longer holds, and for a repeating booking whose time or price has changed |

@@ -206,6 +206,11 @@ public class FareQuotes extends TableImpl<FareQuotesRecord> {
      */
     public final TableField<FareQuotesRecord, Instant> CREATED_AT = createField(DSL.name("created_at"), SQLDataType.INSTANT.nullable(false).defaultValue(DSL.field(DSL.raw("now()"), SQLDataType.INSTANT)), this, "");
 
+    /**
+     * The column <code>pricing.fare_quotes.pickup_surcharge_minor</code>.
+     */
+    public final TableField<FareQuotesRecord, Long> PICKUP_SURCHARGE_MINOR = createField(DSL.name("pickup_surcharge_minor"), SQLDataType.BIGINT.nullable(false).defaultValue(DSL.field(DSL.raw("0"), SQLDataType.BIGINT)), this, "");
+
     private FareQuotes(Name alias, Table<FareQuotesRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }
@@ -334,7 +339,7 @@ public class FareQuotes extends TableImpl<FareQuotesRecord> {
             Internal.createCheck(this, DSL.name("fare_quotes_direction_check"), "((direction_type = ANY (ARRAY['OUTBOUND'::text, 'RETURN'::text, 'OTHER'::text])))", true),
             Internal.createCheck(this, DSL.name("fare_quotes_expiry_check"), "((expires_at > created_at))", true),
             Internal.createCheck(this, DSL.name("fare_quotes_measures_check"), "(((distance_m >= 0) AND (duration_s >= 0) AND (seats > 0)))", true),
-            Internal.createCheck(this, DSL.name("fare_quotes_payable_check"), "((((platform_discount_minor >= 0) AND (platform_discount_minor <= fare_total_minor)) AND (tax_minor >= 0) AND (passenger_payable_minor = ((fare_total_minor - platform_discount_minor) + tax_minor))))", true),
+            Internal.createCheck(this, DSL.name("fare_quotes_payable_check"), "((((platform_discount_minor >= 0) AND (platform_discount_minor <= fare_total_minor)) AND (tax_minor >= 0) AND (pickup_surcharge_minor >= 0) AND (passenger_payable_minor = (((fare_total_minor - platform_discount_minor) + tax_minor) + pickup_surcharge_minor))))", true),
             Internal.createCheck(this, DSL.name("fare_quotes_ride_check"), "(((context <> 'RIDE'::text) OR ((ride_id IS NOT NULL) AND (passenger_user_id IS NOT NULL))))", true),
             Internal.createCheck(this, DSL.name("fare_quotes_total_check"), "(((fare_per_seat_minor >= 0) AND (fare_total_minor = (fare_per_seat_minor * seats))))", true)
         );

@@ -42,6 +42,17 @@ function seed(): State {
   });
   return {
     rules: [
+      {
+        key: "block_pickup",
+        version: 1,
+        values: [
+          value("allowed", "SWITCH", 1, 0, 1),
+          value("surchargeBirr", "BIRR", 10, 1, 100),
+          value("maxDistanceMetres", "METRES", 500, 100, 1000),
+          value("maxPerRide", "PICKUPS", 2, 1, 4),
+          value("detourMinutes", "MINUTES", 4, 1, 15),
+        ],
+      },
       { key: "booking_times", version: 1, values: [value("cutoffMinutes", "MINUTES", 10, 0, 720)] },
       { key: "cancellation", ...changed, values: [value("freeUntilMinutes", "MINUTES", 60, 0, 60), value("feePercent", "PERCENT", 50, 0, 50, 30)] },
       { key: "joining", version: 1, values: [value("allowed", "SWITCH", 1, 0, 1), value("driverResponseSeconds", "SECONDS", 120, 30, 300), value("minPickupLeadSeconds", "SECONDS", 180, 120, 1800)] },

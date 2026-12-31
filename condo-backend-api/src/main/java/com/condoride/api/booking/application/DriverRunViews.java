@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import com.condoride.api.booking.application.BookingCommands.BlockPickup;
 import com.condoride.api.booking.application.BookingTypes.CashCollectionStatus;
 import com.condoride.api.booking.application.BookingTypes.ParticipationType;
 import com.condoride.api.booking.application.BookingTypes.PaymentMethod;
@@ -32,12 +33,16 @@ public final class DriverRunViews {
 	/**
 	 * Never a last name, a phone number, a PIN or a QR payload.
 	 *
+	 * @param pickupAt planned, at the block or at the stop
+	 * @param blockPickup where to collect this passenger; absent for the stop, and once the passenger has got off
+	 * @param pickupSurcharge part of {@code payable}, without commission
 	 * @param pinCheck lower-case hex SHA-256 of {@code <bookingId>:<pin>}, to check a PIN without a connection
 	 */
 	@Schema(name = "RideManifestPassenger")
 	public record ManifestPassenger(UUID bookingId, String code,
 			@Schema(types = { "string", "null" }) String firstName, int seats, BookingStatus status,
-			ParticipationType participationType, int pickupSeq, int dropoffSeq, Money payable,
+			ParticipationType participationType, int pickupSeq, int dropoffSeq, Instant pickupAt,
+			@Schema(nullable = true) BlockPickup blockPickup, Money pickupSurcharge, Money payable,
 			PaymentMethod paymentMethod, CashCollectionStatus cashCollectionStatus, String pinCheck,
 			@Schema(types = { "string", "null" }, format = "date-time") Instant boardedAt,
 			@Schema(types = { "string", "null" }, format = "date-time") Instant droppedOffAt) {
@@ -81,9 +86,13 @@ public final class DriverRunViews {
 			Earnings earnings, CommissionStatus commissionStatus) {
 	}
 
-	/** Fares that were paid. Cash the driver did not get counts neither as a fare nor for the commission. */
+	/**
+	 * Fares that were paid. Cash the driver did not get counts neither as a fare nor for the commission.
+	 *
+	 * @param pickupSurcharges paid on top of the fares for pickups from a block, without commission
+	 */
 	@Schema(name = "RideEarnings")
-	public record Earnings(Money cashFares, Money digitalFares, Money commission, Money net) {
+	public record Earnings(Money cashFares, Money digitalFares, Money pickupSurcharges, Money commission, Money net) {
 	}
 
 	/**
@@ -140,6 +149,16 @@ public final class DriverRunViews {
 	/** @param status CONFIRMED or REJECTED */
 	@Schema(name = "JoinDecision")
 	public record JoinDecision(UUID bookingId, BookingStatus status) {
+	}
+
+	/**
+	 * @param allowed {@code false}: no ride offers it at the moment
+	 * @param surcharge once per booking, all of it for the driver
+	 * @param maxDistanceMetres from a stop, as the crow flies
+	 * @param minutesBefore the stop's time the driver comes to the block
+	 */
+	public record BlockPickupTerms(boolean allowed, Money surcharge, int maxDistanceMetres, int minutesBefore,
+			int maxPerRide) {
 	}
 
 }

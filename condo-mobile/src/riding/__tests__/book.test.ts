@@ -1,7 +1,7 @@
 import { ApiError, NETWORK_ERROR } from '@/api/client';
 import type { Booking, QuoteRequest } from '@/api/booking-types';
 
-import { book, findBooking, type BookingAttempt, type BookingPorts } from '../book';
+import { book, findBooking, type BookingAttempt, sameBooking, type BookingPorts } from '../book';
 import type { HeldQuote } from '../quote';
 
 const etb = (amountMinor: number) => ({ amountMinor, currency: 'ETB' });
@@ -163,4 +163,10 @@ it('does not take a cancelled booking for the one that was asked for', () => {
   expect(findBooking([{ ...BOOKING, status: 'CANCELLED' }], REQUEST)).toBeUndefined();
   expect(findBooking([{ ...BOOKING, seats: 2 }], REQUEST)).toBeUndefined();
   expect(findBooking([BOOKING], REQUEST)).toBe(BOOKING);
+});
+
+it('does not repeat a pickup at the stop for one at the block', () => {
+  const block = { label: 'Blk 14', location: { lat: 9.02, lng: 38.87 } };
+  expect(sameBooking(REQUEST, { ...REQUEST, blockPickup: block })).toBe(false);
+  expect(sameBooking({ ...REQUEST, blockPickup: block }, { ...REQUEST, blockPickup: { ...block } })).toBe(true);
 });

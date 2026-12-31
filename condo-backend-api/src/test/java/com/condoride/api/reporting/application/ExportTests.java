@@ -162,9 +162,9 @@ class ExportTests {
 		fixtures.settled(ride, addis(day, "08:20"), 2, 20_050, 2_000, 500);
 		String finance = staff.staffToken("FINANCE_OFFICER");
 		assertThat(lines(finance, "DRIVER_EARNINGS")).containsExactly(
-				"driver_id,driver_name,trips,passengers,fares_in_cash_etb,fares_paid_online_etb,commission_etb,"
-						+ "net_earnings_etb",
-				ride.driverId() + ",Abel Tesfaye,1,2,200.50,0.00,15.00,185.50");
+				"driver_id,driver_name,trips,passengers,fares_in_cash_etb,fares_paid_online_etb,block_pickups_etb,"
+						+ "commission_etb,net_earnings_etb",
+				ride.driverId() + ",Abel Tesfaye,1,2,200.50,0.00,0.00,15.00,185.50");
 		make(finance, "TRIPS", day, day).andExpect(status().isForbidden());
 		make(operations.bearer(), "DRIVER_EARNINGS", day, day).andExpect(status().isForbidden());
 		make(staff.staffToken("PLATFORM_ADMIN"), "DRIVER_EARNINGS", day, day).andExpect(status().isForbidden());

@@ -110,6 +110,7 @@ public class RideCompletions {
 			.filter(is(BookingStatus.COMPLETED))
 			.map(booking -> new Carried(booking.getId(), booking.getSeats(), paid(booking),
 					new Money(booking.getFareTotalMinor(), booking.getCurrency()),
+					new Money(booking.getPickupSurchargeMinor(), booking.getCurrency()),
 					new Money(booking.getCommissionMinor(), booking.getCurrency())))
 			.toList();
 		Settled settled = settlement
@@ -117,10 +118,11 @@ public class RideCompletions {
 		Money cash = sum(carried, booking -> booking.paid() == Paid.CASH, Carried::fare);
 		Money digital = sum(carried, booking -> booking.paid() == Paid.DIGITAL, Carried::fare);
 		Money commission = sum(carried, booking -> booking.paid() != Paid.NOT_PAID, Carried::commission);
+		Money surcharges = sum(carried, booking -> booking.paid() != Paid.NOT_PAID, Carried::pickupSurcharge);
 		Money due = commission.minus(settled.waived());
 		return new Completion(ride.id(), RideStatus.COMPLETED, at, carried.stream().mapToInt(Carried::seats).sum(),
 				ended.stream().filter(is(BookingStatus.NO_SHOW)).mapToInt(BookingsRecord::getSeats).sum(),
-				new Earnings(cash, digital, due, cash.plus(digital).minus(due)),
+				new Earnings(cash, digital, surcharges, due, cash.plus(digital).plus(surcharges).minus(due)),
 				new CommissionStatus(settled.waived(), settled.owedForThisRide(), settled.paidFromPrepaid(), settled.totalOwed(),
 						CashEligibilityView.of(settled.standing())));
 	}

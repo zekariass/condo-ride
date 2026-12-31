@@ -51,7 +51,8 @@ export function LeaveReminder({ booking }: { booking: Booking }) {
     return () => clearTimeout(timer);
   }, [press]);
 
-  if (!userId || booking.status !== 'CONFIRMED') return null;
+  // Collected at the block, there is no walk to be told about.
+  if (!userId || booking.status !== 'CONFIRMED' || booking.blockPickup) return null;
   return (
     <Card style={styles.card}>
       <View style={styles.row}>

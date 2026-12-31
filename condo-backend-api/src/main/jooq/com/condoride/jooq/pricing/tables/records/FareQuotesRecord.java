@@ -442,6 +442,21 @@ public class FareQuotesRecord extends UpdatableRecordImpl<FareQuotesRecord> {
         return (Instant) get(27);
     }
 
+    /**
+     * Setter for <code>pricing.fare_quotes.pickup_surcharge_minor</code>.
+     */
+    public FareQuotesRecord setPickupSurchargeMinor(Long value) {
+        set(28, value);
+        return this;
+    }
+
+    /**
+     * Getter for <code>pricing.fare_quotes.pickup_surcharge_minor</code>.
+     */
+    public Long getPickupSurchargeMinor() {
+        return (Long) get(28);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -465,7 +480,7 @@ public class FareQuotesRecord extends UpdatableRecordImpl<FareQuotesRecord> {
     /**
      * Create a detached, initialised FareQuotesRecord
      */
-    public FareQuotesRecord(UUID id, String context, UUID rideId, UUID passengerUserId, UUID routeId, String directionType, UUID originCommunityId, String vehicleCategoryCode, UUID fromPlaceId, UUID toPlaceId, Integer distanceM, Integer durationS, Instant pickupAt, Short seats, Long farePerSeatMinor, Long fareTotalMinor, Long platformDiscountMinor, Long taxMinor, Long passengerPayableMinor, String currency, JSONB lines, JSONB fareRuleRef, UUID commissionRuleId, Integer commissionRateBps, Long commissionMinor, String taxRegime, Instant expiresAt, Instant createdAt) {
+    public FareQuotesRecord(UUID id, String context, UUID rideId, UUID passengerUserId, UUID routeId, String directionType, UUID originCommunityId, String vehicleCategoryCode, UUID fromPlaceId, UUID toPlaceId, Integer distanceM, Integer durationS, Instant pickupAt, Short seats, Long farePerSeatMinor, Long fareTotalMinor, Long platformDiscountMinor, Long taxMinor, Long passengerPayableMinor, String currency, JSONB lines, JSONB fareRuleRef, UUID commissionRuleId, Integer commissionRateBps, Long commissionMinor, String taxRegime, Instant expiresAt, Instant createdAt, Long pickupSurchargeMinor) {
         super(FareQuotes.FARE_QUOTES);
 
         setId(id);
@@ -496,6 +511,7 @@ public class FareQuotesRecord extends UpdatableRecordImpl<FareQuotesRecord> {
         setTaxRegime(taxRegime);
         setExpiresAt(expiresAt);
         setCreatedAt(createdAt);
+        setPickupSurchargeMinor(pickupSurchargeMinor);
         resetTouchedOnNotNull();
     }
 }
