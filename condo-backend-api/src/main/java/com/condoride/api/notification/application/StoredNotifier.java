@@ -96,7 +96,7 @@ class StoredNotifier implements Notifier {
 	private static Duration timeToLive(NoticeType type) {
 		return switch (type) {
 			case JOIN_REQUESTED -> Duration.ofMinutes(2);
-			case LEAVE_NOW -> Duration.ofMinutes(10);
+			case LEAVE_NOW, DRIVER_ARRIVING, DRIVER_HERE -> Duration.ofMinutes(10);
 			case RIDES_TOMORROW, TRIPS_TOMORROW -> Duration.ofHours(5);
 			case JOIN_ACCEPTED, JOIN_DECLINED, JOIN_EXPIRED -> Duration.ofMinutes(30);
 			case BOOKING_CONFIRMED, RIDE_CANCELLED, RIDE_NOT_OPERATED, SEAT_BOOKED, SEAT_CANCELLED,

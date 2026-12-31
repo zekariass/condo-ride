@@ -1236,7 +1236,7 @@ STOMP 1.2 over WebSocket at `/ws`, text frames. The `CONNECT` frame carries `Aut
 
 | `category` | Types | Can be turned off |
 |---|---|---|
-| `BOOKING` | `BOOKING_CONFIRMED`, `JOIN_ACCEPTED`, `JOIN_DECLINED`, `JOIN_EXPIRED`, `RIDE_CANCELLED`, `RIDE_NOT_OPERATED`, `CHAT_FROM_DRIVER` | no |
+| `BOOKING` | `BOOKING_CONFIRMED`, `JOIN_ACCEPTED`, `JOIN_DECLINED`, `JOIN_EXPIRED`, `RIDE_CANCELLED`, `RIDE_NOT_OPERATED`, `CHAT_FROM_DRIVER`, `DRIVER_ARRIVING`, `DRIVER_HERE` | no |
 | `DRIVING` | `JOIN_REQUESTED`, `SEAT_BOOKED`, `SEAT_CANCELLED`, `RIDE_NOT_OPERATED_DRIVER`, `CHAT_FROM_PASSENGER` | no |
 | `ACCOUNT` | `DRIVER_APPROVED`, `DRIVER_CHANGES_REQUESTED`, `DRIVER_REJECTED`, `DRIVER_SUSPENDED`, `DOCUMENT_REJECTED`, `DOCUMENT_EXPIRING`, `DOCUMENT_EXPIRED`, `CASH_PAUSED`, `CASH_RESTORED`, `SUPPORT_ANSWERED`, `SUPPORT_CLOSED` (with the code of the case only), `REWARD_MONEY`, `REWARD_FREE_JOURNEYS`, `CREDIT_FOR_RIDE`, `CREDIT_FOR_INVITATION` | no |
 | `ROUTE_ALERT` | `ROUTE_ALERT_MATCHED` | `routeAlerts` |
@@ -1246,6 +1246,7 @@ STOMP 1.2 over WebSocket at `/ws`, text frames. The `CONNECT` frame carries `Aut
 | `NEWS` | later; off unless turned on | `news` |
 
 - `target` = `{kind, id, query?}` says what a tap opens: `BOOKING`, `RIDE` (with `query.pickup`, `query.dropoff`, `query.seats`), `SAVED_ROUTE` (with `query.day`), `RECURRING_BOOKING`, `DRIVER_RIDE`, `DRIVER_APPLICATION`, `DRIVER_WALLET`, `DRIVER_REWARDS`, `RIDE_CREDIT`, `SUPPORT_CASE`, `CHAT` (`id` is the booking). A target that is gone answers `NOT_FOUND`; the message stays.
+- `DRIVER_ARRIVING`: about 3 minutes before the vehicle gets to the passenger, by where it is. `DRIVER_HERE`: instead, when the driver said first that they are at the stop. One of the two per booking, or none when nobody knows where the vehicle is. The target is the booking.
 - The two chat types say on which trip there is something to read, never what was written or by whom. Reading the chat marks them as read.
 - A category that is off sends nothing to the phone; its messages still appear in the inbox.
 - **Push** = `{title, body, data: {type, messageId, target}}`. Its text is general ("A ride for your alert is available"), without stop names, people, amounts or booking codes: it passes through Google's and Apple's servers and shows on a locked screen. The app reads the message itself after the tap.

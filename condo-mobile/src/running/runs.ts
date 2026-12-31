@@ -9,6 +9,7 @@ import { rideKeys } from '@/api/rides';
 import { runApi } from '@/api/runs';
 import type { RunEventDetail } from '@/api/run-types';
 
+import { watchTrip } from './background';
 import { clockOffsetMs, learnServerTime, restoreClock, serverNow } from './clock';
 import { LocationSharer } from './location';
 import { RunQueue } from './queue';
@@ -21,11 +22,10 @@ export const runStore = new RunStore();
 
 export const locationSharer = new LocationSharer({
   now: serverNow,
-  async watch(onFix) {
+  async watch(onFixes) {
     const { granted } = await Location.getForegroundPermissionsAsync();
     if (!granted || !(await Location.hasServicesEnabledAsync())) return null;
-    // The sharer decides what to keep; asking for less would also stop the updates of a waiting vehicle.
-    return Location.watchPositionAsync({ accuracy: Location.Accuracy.High, timeInterval: 5_000, distanceInterval: 0 }, onFix);
+    return watchTrip(onFixes);
   },
   locate: () => Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }),
   async send(rideId, points) {

@@ -436,6 +436,29 @@ public class BookingStore {
 			.execute() == 1;
 	}
 
+	/** Who boards until then and has not heard that the vehicle comes, soonest first. */
+	public List<BookingsRecord> withoutArrivalNotice(Instant until, Position after, int limit) {
+		return db.selectFrom(BOOKINGS)
+			.where(CONFIRMED)
+			.and(BOOKINGS.PICKUP_AT.le(until))
+			.and(BOOKINGS.ARRIVAL_TOLD_AT.isNull())
+			.and(after == null ? DSL.noCondition()
+					: DSL.row(BOOKINGS.PICKUP_AT, BOOKINGS.ID).gt(after.pickupAt(), after.id()))
+			.orderBy(BOOKINGS.PICKUP_AT, BOOKINGS.ID)
+			.limit(limit)
+			.fetch();
+	}
+
+	/** @return {@code false} when it was decided already or the passenger is not waiting any more */
+	public boolean arrivalTold(UUID id, Instant now) {
+		return db.update(BOOKINGS)
+			.set(BOOKINGS.ARRIVAL_TOLD_AT, now)
+			.where(BOOKINGS.ID.eq(id))
+			.and(CONFIRMED)
+			.and(BOOKINGS.ARRIVAL_TOLD_AT.isNull())
+			.execute() == 1;
+	}
+
 	/** Passengers who board between the two, in the order of their ids. @param after the last of the previous page */
 	public List<UUID> passengersBetween(Instant from, Instant to, UUID after, int limit) {
 		return db.selectDistinct(BOOKINGS.BOOKER_USER_ID)

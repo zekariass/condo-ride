@@ -6,6 +6,7 @@ import java.util.UUID;
 
 import com.condoride.api.IntegrationTest;
 import com.condoride.api.booking.application.BookingApi.Passenger;
+import com.condoride.api.notification.StoredMessages;
 import com.condoride.api.platform.security.AccessTokens;
 import com.condoride.api.ride.application.PublishedRides.Published;
 import org.jooq.DSLContext;
@@ -42,6 +43,9 @@ class WholeRideTests {
 
 	@Autowired
 	AccessTokens tokens;
+
+	@Autowired
+	ArrivalNotices arrivals;
 
 	@Test
 	void bookBoardJoinAndComplete() throws Exception {
@@ -111,6 +115,33 @@ class WholeRideTests {
 		assertThat(db.fetchValue("SELECT count(*) FROM ride.ride_positions WHERE ride_id = ?", ride.id()))
 			.isEqualTo(0L);
 		live(api, hana, ride).andExpect(jsonPath("$.position").doesNotExist());
+	}
+
+	/** From the positions of the driver's phone to the message, by way of the estimate. */
+	@Test
+	void whoWaitsHearsThatTheDriverIsArriving() throws Exception {
+		BookingApi api = new BookingApi(mvc, db, tokens);
+		OnTheWay way = new OnTheWay(api, null);
+		StoredMessages messages = new StoredMessages(db);
+		Published ride = way.today(2);
+		Passenger hana = api.passenger();
+		UUID booking = api.booked(hana, ride, 1, 4, 1);
+		way.shouldHaveLeft(ride, Duration.ofMinutes(5));
+		db.execute("UPDATE booking.bookings SET confirmed_at = now() - interval '1 day' WHERE id = ?", booking);
+		step(api, ride, "ready").andExpect(status().isOk());
+		step(api, ride, "start").andExpect(status().isOk());
+		arrivals.run();
+		drivesAt(api, ride, -2);
+		arrivals.run();
+		assertThat(messages.to(hana.id())).doesNotContain("DRIVER_ARRIVING");
+
+		// The road network is asked again only after a while.
+		db.execute("UPDATE ride.ride_positions SET legs_requested_at = legs_requested_at - interval '1 minute' "
+				+ "WHERE ride_id = ?", ride.id());
+		drivesAt(api, ride, 0.95);
+		arrivals.run();
+		arrivals.run();
+		assertThat(messages.to(hana.id())).containsOnlyOnce("DRIVER_ARRIVING").doesNotContain("DRIVER_HERE");
 	}
 
 	private static ResultActions step(BookingApi api, Published ride, String step) throws Exception {

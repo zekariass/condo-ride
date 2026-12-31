@@ -292,6 +292,11 @@ condoride:
       leave-buffer: 5m
       latest: 10m
       look-ahead: 3h
+    # "Your driver is arriving" (technical design §16): told when the vehicle is this near, but not longer than
+    # "earliest" before the time the passenger was told.
+    arrival:
+      within: 3m
+      earliest: 10m
   data-protection:
     # The console shows until when a person's request about their data has to be answered, and until when the authority
     # and the people have to know of a breach. 72 hours is the law (Proclamation 1321/2024, Arts. 43–44); the days for
