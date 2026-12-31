@@ -1,0 +1,63 @@
+# promtool test rules alerts-test.yml: the alerts on what the API says about itself. rehearse.sh runs it.
+rule_files: [alerts.yml]
+evaluation_interval: 1m
+tests:
+  - name: all is well
+    interval: 1m
+    input_series:
+      - { series: 'condoride_outbox_oldest_seconds{instance="api-1"}', values: "0+0x90" }
+      - { series: 'condoride_messages_late_seconds{instance="api-1"}', values: "12+0x90" }
+      - { series: 'condoride_bookings_lapsed{instance="api-1"}', values: "0+0x90" }
+      - { series: 'condoride_rides_overdue{instance="api-1"}', values: "0+0x90" }
+      # Only one instance runs a job at a time, so the other stands still.
+      - { series: 'condoride_jobs_seconds_count{instance="api-1",name="outbox-resubmission",outcome="ok"}', values: "1+1x90" }
+      - { series: 'condoride_jobs_seconds_count{instance="api-2",name="outbox-resubmission",outcome="ok"}', values: "5+0x90" }
+      - { series: 'condoride_sms_total{instance="api-1",kind="code",outcome="accepted"}', values: "0+5x90" }
+      - { series: 'condoride_sms_total{instance="api-1",kind="code",outcome="failed"}', values: "0+0.5x90" }
+    alert_rule_test: &none
+      - { eval_time: 80m, alertname: EventsWait }
+      - { eval_time: 80m, alertname: JobsStopped }
+      - { eval_time: 80m, alertname: JobFails }
+      - { eval_time: 80m, alertname: SeatsNotReleased }
+      - { eval_time: 80m, alertname: MessagesLate }
+      - { eval_time: 80m, alertname: SmsFails }
+      - { eval_time: 80m, alertname: RideNotEnded }
+
+  - name: the database could not be read, so there are no values
+    interval: 1m
+    input_series:
+      - { series: 'condoride_outbox_oldest_seconds{instance="api-1"}', values: "NaN+0x90" }
+      - { series: 'condoride_messages_late_seconds{instance="api-1"}', values: "NaN+0x90" }
+      - { series: 'condoride_bookings_lapsed{instance="api-1"}', values: "NaN+0x90" }
+      - { series: 'condoride_rides_overdue{instance="api-1"}', values: "NaN+0x90" }
+    alert_rule_test: *none
+
+  - name: everything goes wrong
+    interval: 1m
+    input_series:
+      - { series: 'condoride_outbox_oldest_seconds{instance="api-1"}', values: "0+60x90" }
+      - { series: 'condoride_messages_late_seconds{instance="api-1"}', values: "0+60x90" }
+      - { series: 'condoride_bookings_lapsed{instance="api-1"}', values: "2+0x90" }
+      - { series: 'condoride_rides_overdue{instance="api-1"}', values: "1+0x90" }
+      - { series: 'condoride_jobs_seconds_count{instance="api-1",name="message-delivery",outcome="failed"}', values: "0+1x60 60+0x30" }
+      - { series: 'condoride_sms_total{instance="api-1",kind="code",outcome="accepted"}', values: "0+1x90" }
+      - { series: 'condoride_sms_total{instance="api-2",kind="code",outcome="failed"}', values: "0+1x90" }
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 50m
+        exp_samples:
+          - { labels: '{alertname="EventsWait"}', value: 1 }
+          - { labels: '{alertname="JobFails"}', value: 1 }
+          - { labels: '{alertname="MessagesLate"}', value: 1 }
+          - { labels: '{alertname="SeatsNotReleased"}', value: 1 }
+          - { labels: '{alertname="SmsFails"}', value: 1 }
+          # Without numbers from the proxy, the database and Redis these fire, too.
+          - { labels: '{alertname="ApiDown"}', value: 1 }
+          - { labels: '{alertname="DatabaseDown"}', value: 1 }
+          - { labels: '{alertname="RedisDown"}', value: 1 }
+      # The jobs stop after an hour, and the ride is an hour late by then.
+      - expr: count by (alertname) (ALERTS{alertstate="firing",alertname=~"JobsStopped|RideNotEnded"})
+        eval_time: 80m
+        exp_samples:
+          - { labels: '{alertname="JobsStopped"}', value: 1 }
+          - { labels: '{alertname="RideNotEnded"}', value: 1 }

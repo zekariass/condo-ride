@@ -1,5 +1,11 @@
 package com.condoride.api.notification.application;
 
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+
+import com.condoride.api.notification.infrastructure.DeliveryStore;
+import com.condoride.api.platform.metrics.Level;
 import org.quartz.Job;
 import org.quartz.JobBuilder;
 import org.quartz.JobDetail;
@@ -14,6 +20,15 @@ import org.springframework.context.annotation.Configuration;
 class NotificationConfig {
 
 	private static final String GROUP = "notification";
+
+	@Bean
+	Level messagesLate(DeliveryStore deliveries, Clock clock) {
+		return new Level("condoride.messages.late.seconds", "How long the push or SMS that waits longest is late", () -> {
+			Instant now = clock.instant();
+			Instant oldest = deliveries.oldestDue(now);
+			return oldest == null ? 0 : Duration.between(oldest, now).toSeconds();
+		});
+	}
 
 	@Bean
 	JobDetail messageDeliveryJob() {

@@ -21,6 +21,7 @@ import com.condoride.api.ride.application.RideEvents.RideCancelled;
 import com.condoride.api.ride.application.RideFixtures;
 import com.condoride.api.ride.application.RideStatus;
 import com.jayway.jsonpath.JsonPath;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.jooq.DSLContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -81,6 +82,9 @@ class BookingTests {
 	@Autowired
 	TransactionTemplate tx;
 
+	@Autowired
+	MeterRegistry numbers;
+
 	private BookingApi api;
 
 	private Passenger passenger;
@@ -126,6 +130,7 @@ class BookingTests {
 
 	@Test
 	void aCashBookingIsConfirmedAtOnce() throws Exception {
+		double before = numbers.counter("condoride.bookings", "from", "NONE", "to", "CONFIRMED").count();
 		db.execute("UPDATE geo.places SET instructions_en = 'Under the bridge' WHERE id = ?", ride.places().get(1));
 		// The account's name is what the driver typed; passengers see the one verified with the documents.
 		db.execute("UPDATE identity.users SET first_name = 'Speedy' WHERE id = ?", ride.driverId());
@@ -168,6 +173,7 @@ class BookingTests {
 		assertThat(body(api.view(passenger, id).andExpect(status().isOk()))).isEqualTo(created);
 		assertThat(api.seats(ride)).containsExactly(0, 2, 2, 0);
 		assertThat(api.history(id)).containsExactly("null>CONFIRMED PASSENGER -");
+		assertThat(numbers.counter("condoride.bookings", "from", "NONE", "to", "CONFIRMED").count()).isEqualTo(before + 1);
 		await(() -> events.confirmed(id).size() == 1);
 		assertThat(events.confirmed(id).getFirst().seats()).isEqualTo(2);
 		// What the driver and other modules see

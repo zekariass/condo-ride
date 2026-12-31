@@ -69,3 +69,42 @@ groups:
         for: 5m
         labels: { severity: working-day }
         annotations: { summary: "The monitoring gets nothing from {{ $labels.job }}." }
+  # What the API says about itself (technical design §24). What waits is the same for both instances, so the greatest counts.
+  - name: api
+    rules:
+      - alert: EventsWait
+        expr: max(condoride_outbox_oldest_seconds) > 600
+        for: 5m
+        labels: { severity: urgent }
+        annotations: { summary: "An event has waited for more than 10 minutes: messages or money may not follow a booking. Runbooks §2." }
+      - alert: JobsStopped
+        expr: sum(increase(condoride_jobs_seconds_count[10m])) == 0
+        for: 5m
+        labels: { severity: urgent }
+        annotations: { summary: "No job has run for 10 minutes: seats stay held, messages wait. Runbooks §2." }
+      - alert: JobFails
+        expr: sum by (name) (increase(condoride_jobs_seconds_count{outcome="failed"}[30m])) > 2
+        labels: { severity: working-day }
+        annotations: { summary: "The job {{ $labels.name }} keeps failing; the log says why. Runbooks §2." }
+      - alert: SeatsNotReleased
+        expr: max(condoride_bookings_lapsed) > 0
+        for: 10m
+        labels: { severity: urgent }
+        annotations: { summary: "Requests whose time is over still hold seats. Runbooks §2." }
+      - alert: MessagesLate
+        expr: max(condoride_messages_late_seconds) > 600
+        for: 5m
+        labels: { severity: urgent }
+        annotations: { summary: "Pushes or SMS are more than 10 minutes late. Runbooks §9." }
+      - alert: SmsFails
+        expr: |
+          sum(increase(condoride_sms_total{outcome="failed"}[10m])) > 3
+            and sum(increase(condoride_sms_total{outcome="failed"}[10m])) / sum(increase(condoride_sms_total[10m])) > 0.2
+        for: 2m
+        labels: { severity: urgent }
+        annotations: { summary: "The SMS provider refuses more than one message in five; codes to sign in go the same way. Runbooks §9." }
+      - alert: RideNotEnded
+        expr: max(condoride_rides_overdue) > 0
+        for: 1h
+        labels: { severity: working-day }
+        annotations: { summary: "A ride is still on its way long after its planned arrival. Look at it in the console (Rides), and call the driver." }

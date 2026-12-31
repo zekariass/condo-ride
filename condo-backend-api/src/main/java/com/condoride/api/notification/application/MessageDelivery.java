@@ -23,6 +23,7 @@ import com.condoride.api.notification.application.SmsSender.SmsNotSentException;
 import com.condoride.api.notification.infrastructure.DeliveryStore;
 import com.condoride.api.notification.infrastructure.DeliveryStore.Channel;
 import com.condoride.api.notification.infrastructure.DeliveryStore.Delivery;
+import com.condoride.api.platform.metrics.Tally;
 import com.condoride.api.platform.ratelimit.RateLimitedException;
 import com.condoride.api.platform.ratelimit.RateLimiter;
 import com.condoride.api.platform.time.TimeConfig;
@@ -71,9 +72,11 @@ public class MessageDelivery {
 
 	private final Clock clock;
 
+	private final Tally tally;
+
 	MessageDelivery(DeliveryStore deliveries, Recipients recipients, MessageSettings settings, NoticeTexts texts,
 			NoticeJson json, QuietHours quietHours, PushSender push, SmsSender sms, RateLimiter rateLimiter,
-			NotificationProperties properties, TransactionTemplate tx, Clock clock) {
+			NotificationProperties properties, TransactionTemplate tx, Clock clock, Tally tally) {
 		this.deliveries = deliveries;
 		this.recipients = recipients;
 		this.settings = settings;
@@ -86,6 +89,9 @@ public class MessageDelivery {
 		this.properties = properties;
 		this.tx = tx;
 		this.clock = clock;
+		this.tally = tally;
+		tally.startAtZero(SmsSender.TALLY, "kind", "message", "outcome", "accepted");
+		tally.startAtZero(SmsSender.TALLY, "kind", "message", "outcome", "failed");
 	}
 
 	/** Everything that is due. Pushes first: one that fails for good may turn into an SMS. */
@@ -198,6 +204,7 @@ public class MessageDelivery {
 	}
 
 	private void record(Delivery delivery, Push message, Result result) {
+		tally.count("condoride.push", "outcome", result.outcome().name());
 		switch (result.outcome()) {
 			case SENT -> deliveries.sent(delivery, result.ref(), null, now());
 			case UNREGISTERED -> {
@@ -259,6 +266,7 @@ public class MessageDelivery {
 			rateLimiter.hit("sms:messages", properties.smsPlatform());
 			String text = texts.render(delivery.type(), Part.SMS, json.params(delivery.params()), recipient);
 			String ref = sms.sendText(recipient.phoneE164(), text);
+			countSms(true);
 			deliveries.sent(delivery, ref, SmsSegments.count(text), now());
 		}
 		catch (RateLimitedException ex) {
@@ -267,6 +275,7 @@ public class MessageDelivery {
 			return false;
 		}
 		catch (SmsNotSentException ex) {
+			countSms(false);
 			if (ex.worthRetrying()) {
 				retryOrFail(delivery, ex.errorCode());
 			}
@@ -275,10 +284,15 @@ public class MessageDelivery {
 			}
 		}
 		catch (RuntimeException ex) {
+			countSms(false);
 			log.error("SMS of message {} failed unexpectedly ({})", delivery.messageId(), ex.getClass().getSimpleName());
 			retryOrFail(delivery, "UNEXPECTED");
 		}
 		return true;
+	}
+
+	private void countSms(boolean accepted) {
+		tally.count(SmsSender.TALLY, "kind", "message", "outcome", accepted ? "accepted" : "failed");
 	}
 
 	/** A day is a calendar day in Addis Ababa. The lock keeps two instances from both taking the last one. */

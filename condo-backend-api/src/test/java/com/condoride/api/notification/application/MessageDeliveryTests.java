@@ -28,7 +28,9 @@ import com.condoride.api.notification.application.PushSender.Result;
 import com.condoride.api.notification.application.SmsSender.SmsNotSentException;
 import com.condoride.api.notification.infrastructure.DeliveryStore;
 import com.condoride.api.notification.infrastructure.MessageStore;
+import com.condoride.api.platform.metrics.Tally;
 import com.condoride.api.platform.ratelimit.RateLimiter;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.jooq.DSLContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -86,6 +88,8 @@ class MessageDeliveryTests {
 
 	private final Phones phones = new Phones();
 
+	private final SimpleMeterRegistry numbers = new SimpleMeterRegistry();
+
 	private MessageDelivery delivery;
 
 	private StoredNotifier notifier;
@@ -108,7 +112,7 @@ class MessageDeliveryTests {
 
 	private MessageDelivery delivery(NotificationProperties properties) {
 		return new MessageDelivery(deliveries, recipients, settings, texts, json, quietHours, phones, phones, rateLimiter,
-				properties, tx, clock);
+				properties, tx, clock, new Tally(numbers));
 	}
 
 	private UUID user() {
@@ -405,6 +409,7 @@ class MessageDeliveryTests {
 		clock.now = clock.now.plusSeconds(10);
 		delivery.run();
 		assertThat(outcomes(user)).containsExactly("SMS FAILED BLOCKED");
+		assertThat(numbers.get(SmsSender.TALLY).tags("kind", "message", "outcome", "failed").counter().count()).isEqualTo(2);
 	}
 
 	@Test

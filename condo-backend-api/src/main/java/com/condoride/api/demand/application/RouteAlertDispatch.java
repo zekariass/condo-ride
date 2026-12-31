@@ -26,6 +26,7 @@ import com.condoride.api.notification.application.NoticeType;
 import com.condoride.api.notification.application.Notifier;
 import com.condoride.api.passenger.application.SavedRoute;
 import com.condoride.api.passenger.application.SavedRoutes;
+import com.condoride.api.platform.metrics.Tally;
 import com.condoride.api.platform.time.TimeConfig;
 import com.condoride.jooq.demand.tables.records.RouteAlertMatchesRecord;
 import org.slf4j.Logger;
@@ -67,9 +68,11 @@ class RouteAlertDispatch {
 
 	private final Clock clock;
 
+	private final Tally tally;
+
 	RouteAlertDispatch(RouteAlertMatchStore matches, RouteAlertMatching matching, SavedRoutes savedRoutes,
 			RideBookings bookings, PlaceCatalog places, Notifier notifier, DemandProperties properties,
-			TransactionTemplate tx, Clock clock) {
+			TransactionTemplate tx, Clock clock, Tally tally) {
 		this.matches = matches;
 		this.matching = matching;
 		this.savedRoutes = savedRoutes;
@@ -79,6 +82,7 @@ class RouteAlertDispatch {
 		this.properties = properties;
 		this.tx = tx;
 		this.clock = clock;
+		this.tally = tally;
 	}
 
 	void run() {
@@ -137,6 +141,7 @@ class RouteAlertDispatch {
 		}
 		matches.notified(announced, clock.instant());
 		notifier.send(notice(alert.orElseThrow(), found));
+		tally.count("condoride.route.alerts.sent");
 		return true;
 	}
 

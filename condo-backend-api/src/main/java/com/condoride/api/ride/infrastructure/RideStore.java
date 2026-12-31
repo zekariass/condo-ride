@@ -214,6 +214,16 @@ public class RideStore {
 		return db.selectFrom(RIDES).where(RIDES.ID.eq(id)).forUpdate().skipLocked().fetchOptional();
 	}
 
+	/** @param plannedArrival counts only those that should have arrived by then */
+	public int countInProgress(Instant plannedArrival) {
+		return db.fetchCount(RIDES,
+				RIDES.STATUS.eq(RideStatus.IN_PROGRESS.name()).and(RIDES.ARRIVAL_AT.le(plannedArrival)));
+	}
+
+	public int countInProgress() {
+		return db.fetchCount(RIDES, RIDES.STATUS.eq(RideStatus.IN_PROGRESS.name()));
+	}
+
 	/** Rides the transitions job has to look at, soonest departure first; it decides again with each one locked. */
 	public List<UUID> dueForTransition(Instant readyUntil, Instant decidedUntil, Instant notStartedSince,
 			Instant overdueSince, int limit) {

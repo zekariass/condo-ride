@@ -2,6 +2,7 @@ package com.condoride.api.platform.web.problem;
 
 import java.util.Locale;
 
+import com.condoride.api.platform.metrics.Tally;
 import com.condoride.api.platform.web.CorrelationId;
 
 import org.springframework.context.MessageSource;
@@ -15,8 +16,11 @@ public class Problems {
 
 	private final MessageSource messages;
 
-	Problems(MessageSource messages) {
+	private final Tally tally;
+
+	Problems(MessageSource messages, Tally tally) {
 		this.messages = messages;
+		this.tally = tally;
 	}
 
 	public ProblemDetail of(ErrorCode code) {
@@ -50,6 +54,7 @@ public class Problems {
 			problem.setDetail(message("problem." + code.name() + ".detail", new Object[0], locale, null));
 		}
 		problem.setProperty("code", code.name());
+		tally.count("condoride.refusals", "code", code.name());
 		String correlationId = CorrelationId.current();
 		if (correlationId != null) {
 			problem.setProperty("correlationId", correlationId);

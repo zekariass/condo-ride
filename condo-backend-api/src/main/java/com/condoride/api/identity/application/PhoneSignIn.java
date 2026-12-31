@@ -19,6 +19,7 @@ import com.condoride.api.identity.infrastructure.UserStore;
 import com.condoride.api.notification.application.SmsSender;
 import com.condoride.api.platform.id.Ids;
 import com.condoride.api.platform.logging.Redact;
+import com.condoride.api.platform.metrics.Tally;
 import com.condoride.api.platform.ratelimit.RateLimiter;
 import com.condoride.api.platform.security.AccessTokens;
 import com.condoride.api.platform.security.AccessTokens.IssuedToken;
@@ -74,10 +75,12 @@ public class PhoneSignIn {
 
 	private final Clock clock;
 
+	private final Tally tally;
+
 	PhoneSignIn(IdentityProperties properties, OtpChallengeStore challenges, UserStore users,
 			ClosureStore closures, RefreshTokenStore refreshTokens, DeviceStore devices, ConsentStore consents, SmsSender sms,
 			RateLimiter rateLimiter, RateLimitKeys keys, AppConfigProperties appConfig, AccessTokens accessTokens,
-			TransactionTemplate tx, Clock clock) {
+			TransactionTemplate tx, Clock clock, Tally tally) {
 		this.properties = properties;
 		this.challenges = challenges;
 		this.users = users;
@@ -92,6 +95,9 @@ public class PhoneSignIn {
 		this.accessTokens = accessTokens;
 		this.tx = tx;
 		this.clock = clock;
+		this.tally = tally;
+		tally.startAtZero(SmsSender.TALLY, "kind", "code", "outcome", "accepted");
+		tally.startAtZero(SmsSender.TALLY, "kind", "code", "outcome", "failed");
 	}
 
 	/** {@code POST /v1/auth/otp}. */
@@ -119,8 +125,10 @@ public class PhoneSignIn {
 				codeHash(challengeId, code), expiresAt, deviceId, ip, now));
 		try {
 			sms.sendOtp(phone, code, otp.ttl(), language);
+			tally.count(SmsSender.TALLY, "kind", "code", "outcome", "accepted");
 		}
 		catch (RuntimeException ex) {
+			tally.count(SmsSender.TALLY, "kind", "code", "outcome", "failed");
 			tx.executeWithoutResult(status -> challenges.consume(challengeId, now));
 			// No SMS went out, so the user may try again at once.
 			rateLimiter.reset(resendKey);

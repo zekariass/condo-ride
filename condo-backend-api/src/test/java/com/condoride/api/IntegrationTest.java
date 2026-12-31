@@ -32,6 +32,8 @@ import org.springframework.test.context.ActiveProfiles;
 		"condoride.safety.desk-phones=+251900000001", "condoride.routing.provider=straight-line",
 		// Counted again for every request, so that a test sees what it has just done.
 		"condoride.demand.board-age=0s",
+		// Tests read the levels themselves (platform.metrics.Levels).
+		"spring.test.metrics.export=true", "condoride.metrics.token=test-metrics-token", "condoride.metrics.refresh=0s",
 		// Files live in memory (platform.storage.InMemoryObjectStorage).
 		"condoride.storage.provider=in-memory-test",
 		// Test-only: the publicly known development key (FieldCipher.DEV_KEY_BASE64).

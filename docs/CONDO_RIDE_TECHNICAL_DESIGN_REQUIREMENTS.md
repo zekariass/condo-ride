@@ -840,9 +840,13 @@ One way for everything that is not an emergency: lost items, payments, trips, ac
 
 - What to do when something breaks: [runbooks](CONDO_RIDE_RUNBOOKS.md).
 - Correlation ID per request, propagated to events, journals and provider calls.
-- **Logs and numbers** (`infra/deploy/monitoring`): Loki and Prometheus for 30 days on the server, alerts through Alertmanager to Telegram without personal data, one Grafana overview. The API itself exports no metrics yet, so of the dashboards below only latency, errors and the database exist.
-- **Dashboards:** API latency and errors; booking conflicts; hold expiries; payment success rate per provider and method; webhook lag; outbox backlog; Quartz misfires; SMS delivery rate; location ingestion rate; reconciliation exceptions; route alert match rate; en-route booking acceptance rate.
-- **Alerts:** payment success rate drop, outbox backlog above threshold, reconciliation mismatch, ledger imbalance (must never happen), stale in-progress rides, calls for help (log lines that start with `SOS:`, paged to the safety desk, §15.1).
+- **Logs and numbers** (`infra/deploy/monitoring`): Loki and Prometheus for 30 days on the server, alerts through Alertmanager to Telegram without personal data, two Grafana dashboards: the server, and rides and messages.
+- **Numbers of the API** (`platform.metrics`, `GET /actuator/prometheus`): only the monitoring reads them, inside the server and with a token of its own (`CONDO_METRICS_TOKEN`; without one the page is closed). The proxy does not lead there, and no sign-in opens it.
+  - What happened (`Tally`, counted once the transaction has committed, per instance: add them up): `condoride.bookings {from, to}`, `condoride.refusals {code}`, `condoride.sms {kind, outcome}`, `condoride.push {outcome}`, `condoride.locations {outcome}`, `condoride.route.alerts.sent`; `condoride.jobs {name, outcome}` with the time each run took, `condoride.jobs.misfired {name}`; requests by pattern of the address, never the address itself.
+  - What waits now (`Level`, read from the database every 15 seconds, the same for every instance: take the greatest): `condoride.outbox.waiting`, `condoride.outbox.oldest.seconds`, `condoride.messages.late.seconds`, `condoride.bookings.lapsed`, `condoride.rides.in.progress`, `condoride.rides.overdue`. One that cannot be read has no value.
+  - Labels are short lists of codes. Never an id, a person, a phone number, a place or a text. The library's own numbers of outgoing requests are off, because their label would hold the coordinates sent to the road network.
+- **Dashboards** (payments, webhooks and reconciliation come with M6): API latency and errors; booking conflicts; hold expiries; payment success rate per provider and method; webhook lag; outbox backlog; Quartz misfires; SMS delivery rate; location ingestion rate; reconciliation exceptions; route alert match rate; en-route booking acceptance rate.
+- **Alerts** (`alerts.yml`, `log-alerts.yml`; those for payments come with M6): payment success rate drop, outbox backlog above threshold, reconciliation mismatch, ledger imbalance (must never happen), stale in-progress rides, calls for help (log lines that start with `SOS:`, paged to the safety desk, §15.1).
 - Logs never contain OTPs, tokens, full phone numbers, ID numbers or payout account numbers.
 
 ## 25. Testing strategy
