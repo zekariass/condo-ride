@@ -18,12 +18,14 @@ import { BookingCard, DepartureRow } from '@/components/riding/parts';
 import { PlacePicker } from '@/components/riding/place-picker';
 import { RIDE_CARD, RideCard } from '@/components/riding/ride-card';
 import { PeakRow, UsualRideCard } from '@/components/riding/usual-ride';
+import { NewPolicies } from '@/components/new-policies';
 import { Divider, LinkCard, LoadFailed } from '@/components/trips/parts';
 import { AppText, Card, Chip, EmptyState, Icon } from '@/components/ui';
 import { useI18n } from '@/i18n/i18n';
 import { greetingPeriod } from '@/lib/format';
 import { ADDIS, distanceM, inTown, onRoad, viewAround } from '@/map/geo';
 import { useMyPlace } from '@/map/my-place';
+import { followable } from '@/riding/follow';
 import { departuresAhead, isNear, nearestFirst, peakPill, routeToOpen } from '@/riding/home-route';
 import { toParam } from '@/riding/params';
 import { newSearch, type PlaceRef } from '@/riding/search';
@@ -342,6 +344,7 @@ export default function Home() {
           </MapSheet>
         </>
       ) : null}
+      <NewPolicies hold={!upcoming.bookings || upcoming.bookings.some((booking) => followable(booking, now.getTime()))} />
       {asking ? <PlacePicker title={asking === 'home' ? m.home.homeStop : m.home.workStop} suggestions={known} onSelect={savePlace} onClose={() => setAsking(null)} /> : null}
     </View>
   );

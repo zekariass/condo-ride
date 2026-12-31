@@ -66,7 +66,8 @@ class AuthController {
 		Tokens tokens = signedIn.tokens();
 		Session session = new Session(tokens.accessToken(), tokens.accessTokenExpiresAt(), tokens.refreshToken(),
 				tokens.refreshTokenExpiresAt(), signedIn.newUser(), signedIn.restored(),
-				MeResponse.of(signedIn.user(), profiles.capabilities(signedIn.user())));
+				MeResponse.of(signedIn.user(), profiles.capabilities(signedIn.user()),
+						profiles.newPolicies(signedIn.user().id())));
 		return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(session);
 	}
 

@@ -1,8 +1,8 @@
 import { CONTENT } from "@/lib/content";
 import { am } from "@/lib/legal/am";
 import { en } from "@/lib/legal/en";
-import { isDraft, VERSIONS, type LegalName } from "@/lib/legal/versions";
-import { fill, type Language } from "@/lib/shared-trip";
+import { APPLIES_FROM, isDraft, VERSIONS, type LegalName } from "@/lib/legal/versions";
+import { fill, longDay, type Language } from "@/lib/shared-trip";
 import { SITE } from "@/lib/site";
 
 import { PageTop } from "./section";
@@ -13,6 +13,7 @@ const LEGAL = { en, am };
 export function LegalPage({ name, language }: { name: LegalName; language: Language }) {
   const m = CONTENT[language];
   const sections = LEGAL[language][name];
+  const from = APPLIES_FROM[name];
   const ways = [SITE.contactPhone, SITE.contactEmail].filter((way) => way !== null);
   return (
     <>
@@ -35,6 +36,12 @@ export function LegalPage({ name, language }: { name: LegalName; language: Langu
             <div className="rounded-card bg-amber-light p-5">
               <p className="font-semibold text-amber-dark">{m.legal.draftTitle}</p>
               <p>{m.legal.draftBody}</p>
+            </div>
+          ) : null}
+          {from ? (
+            <div className="rounded-card bg-canvas p-5">
+              <p className="font-semibold">{fill(m.legal.fromTitle, { date: longDay(from, language) })}</p>
+              <p>{m.legal.fromBody}</p>
             </div>
           ) : null}
           {sections.map((section, index) => (

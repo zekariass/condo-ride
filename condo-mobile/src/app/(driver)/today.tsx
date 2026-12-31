@@ -12,6 +12,7 @@ import { Notice, Loading } from '@/components/driver/parts';
 import { PublishNotice } from '@/components/driver/entry';
 import { CashNotice } from '@/components/earnings/parts';
 import { MapScreen, pictureOf, type MapPicture } from '@/components/map/map-screen';
+import { NewPolicies } from '@/components/new-policies';
 import { MapButton } from '@/components/riding/home-parts';
 import { LoadFailed, Toggle } from '@/components/trips/parts';
 import { PushNotice } from '@/components/messages/parts';
@@ -30,7 +31,7 @@ import { useSession } from '@/session/session';
 import { colors, shadow, spacing } from '@/theme/tokens';
 import { useFresh, useNow } from '@/trips/hooks';
 import { nameOf } from '@/trips/texts';
-import { tripsAhead } from '@/trips/view';
+import { isTimeToRun, tripsAhead } from '@/trips/view';
 
 const LATER = 4;
 /** Where the sheet begins, as a part of the screen above the tab bar (Figma D02: 278 of 760). */
@@ -68,6 +69,7 @@ export default function DriverToday() {
 
   return (
     <MapScreen gray picture={picture} sheetTop={SHEET_TOP} banner={<Head name={name ?? ''} />}>
+      <NewPolicies hold={!query.data || trips.some((ride) => isTimeToRun(ride, now))} />
       <View style={styles.hello}>
         <View style={styles.flex}>
           <AppText variant="title" accessibilityRole="header">

@@ -75,6 +75,14 @@ const DAYS: Record<Language, Intl.DateTimeFormat> = {
   am: new Intl.DateTimeFormat("am", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }),
 };
 
+const LONG_DAYS: Record<Language, Intl.DateTimeFormat> = {
+  en: new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" }),
+  am: new Intl.DateTimeFormat("am", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" }),
+};
+
+/** "1 March 2027" for "2027-03-01". */
+export const longDay = (isoDate: string, language: Language) => LONG_DAYS[language].format(new Date(isoDate));
+
 /** Like {@link clock}, with the day in front unless it is the day of `now` in Addis Ababa. */
 export function moment(instant: string, now: string, language: Language): string {
   const day = (one: string) => Math.floor((Date.parse(one) + ADDIS_MS) / 86_400_000);

@@ -340,6 +340,29 @@ class PhoneSignInTests {
 	}
 
 	@Test
+	void whoAgreedToAnEarlierVersionIsToldOfTheNewOneUntilTheyAgree() throws Exception {
+		Phone phone = Phone.random();
+		String auth = bearer(signIn(phone, device()));
+		mvc.perform(get("/v1/me").header(HttpHeaders.AUTHORIZATION, auth))
+			.andExpect(jsonPath("$.newPolicies.length()").value(0));
+
+		db.execute("UPDATE identity.consents SET document_version = '2026-01' WHERE user_id = "
+				+ "(SELECT id FROM identity.users WHERE phone_e164 = ?)", phone.e164());
+		mvc.perform(get("/v1/me").header(HttpHeaders.AUTHORIZATION, auth))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.newPolicies[*].document").value(org.hamcrest.Matchers.contains("TERMS", "PRIVACY")))
+			.andExpect(jsonPath("$.newPolicies[0].version").value("2026-12-draft"));
+
+		mvc.perform(post("/v1/me/consents").header(HttpHeaders.AUTHORIZATION, auth)
+			.contentType(MediaType.APPLICATION_JSON)
+			.content("""
+					{"grants":[{"type":"TERMS","documentVersion":"2026-12-draft"}],"withdrawals":[]}"""))
+			.andExpect(status().isNoContent());
+		mvc.perform(get("/v1/me").header(HttpHeaders.AUTHORIZATION, auth))
+			.andExpect(jsonPath("$.newPolicies[*].document").value(org.hamcrest.Matchers.contains("PRIVACY")));
+	}
+
+	@Test
 	void rateLimitKeysHoldNoPhoneNumberOrAddressInClear() throws Exception {
 		Phone phone = Phone.random();
 		String device = device();

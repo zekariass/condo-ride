@@ -8,7 +8,7 @@ import { useI18n } from '@/i18n/i18n';
 import { colors, spacing } from '@/theme/tokens';
 
 /** Opens a page over the app; empty until the server has said where the website is. */
-function useLegalPages(): { page: 'terms' | 'privacy'; label: string; open: () => void }[] {
+export function useLegalPages(): { page: 'terms' | 'privacy'; label: string; open: () => void }[] {
   const { m, language } = useI18n();
   const website = useAppConfig().data?.websiteUrl;
   if (!website) return [];

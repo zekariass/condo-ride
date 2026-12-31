@@ -21,11 +21,7 @@ public class ConsentStore {
 
 	/** Records a grant unless the same document version is already granted and not withdrawn. */
 	public void grant(UUID userId, String type, String documentVersion, Instant now) {
-		boolean current = db.fetchExists(CONSENTS, CONSENTS.USER_ID.eq(userId)
-			.and(CONSENTS.CONSENT_TYPE.eq(type))
-			.and(CONSENTS.DOCUMENT_VERSION.eq(documentVersion))
-			.and(CONSENTS.WITHDRAWN_AT.isNull()));
-		if (!current) {
+		if (!agreed(userId, type, documentVersion)) {
 			db.insertInto(CONSENTS)
 				.set(CONSENTS.ID, Ids.newId())
 				.set(CONSENTS.USER_ID, userId)
@@ -34,6 +30,14 @@ public class ConsentStore {
 				.set(CONSENTS.GRANTED_AT, now)
 				.execute();
 		}
+	}
+
+	/** Agreed to exactly this version of the document. */
+	public boolean agreed(UUID userId, String type, String documentVersion) {
+		return db.fetchExists(CONSENTS, CONSENTS.USER_ID.eq(userId)
+			.and(CONSENTS.CONSENT_TYPE.eq(type))
+			.and(CONSENTS.DOCUMENT_VERSION.eq(documentVersion))
+			.and(CONSENTS.WITHDRAWN_AT.isNull()));
 	}
 
 	public void withdraw(UUID userId, String type, Instant now) {

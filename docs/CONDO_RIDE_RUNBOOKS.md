@@ -154,3 +154,19 @@ The law gives **72 hours** from the moment we know (Proclamation 1321/2024, Arts
 5. The app in the stores updates slowly. An API change must work with versions of the app that are months old, or the minimum version in the app's configuration has to be raised, which locks people out until they update.
 
 Not in the morning (5:30–9:30) or evening (16:00–20:00) peak, and not on a Friday afternoon.
+
+## 13. New terms or a new privacy policy
+
+Correcting a spelling mistake is not a new version. Anything that changes what people may expect is, and needs counsel first.
+
+1. Choose the first day it applies to people who already have an account. Counsel says how long before that they have to know.
+2. In one change: the text in `condo-website/lib/legal/en.ts` and `am.ts`; the version and `APPLIES_FROM` in `versions.ts`; and in the API's `application.yaml` the same version and `terms-change` or `privacy-change` with that day and what changes, in one or two sentences in both languages. The website's test fails if they differ.
+3. Deploy (§12). From then on new accounts agree to the new version, and everybody else sees a sheet in the app until they press OK. The app reads this when it starts, so not everybody sees it on the first day.
+4. Before the day it applies, count who has not seen it, and decide with counsel whether they get an SMS too:
+
+   ```sql
+   SELECT count(*) FROM identity.users u
+   WHERE u.status = 'ACTIVE' AND NOT EXISTS (
+     SELECT FROM identity.consents c
+     WHERE c.user_id = u.id AND c.consent_type = 'TERMS' AND c.document_version = '<version>' AND c.withdrawn_at IS NULL);
+   ```

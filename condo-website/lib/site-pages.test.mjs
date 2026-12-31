@@ -7,8 +7,9 @@ import { am } from "./content/am.ts";
 import { en } from "./content/en.ts";
 import { am as legalAm } from "./legal/am.ts";
 import { en as legalEn } from "./legal/en.ts";
-import { VERSIONS } from "./legal/versions.ts";
+import { APPLIES_FROM, VERSIONS } from "./legal/versions.ts";
 import { PAYMENT_RETURN } from "./payment-return.ts";
+import { longDay } from "./shared-trip.ts";
 import { birr, byDirection, highlights } from "./routes.ts";
 
 /** Names, list lengths and `{values}`, without the words. */
@@ -41,6 +42,13 @@ test("no text is left in the other language", () => {
 test("the pages show the versions that people agree to in the app", () => {
   const config = readFileSync(new URL("../../condo-backend-api/src/main/resources/application.yaml", import.meta.url), "utf8");
   for (const name of ["terms", "privacy"]) assert.equal(config.match(new RegExp(`${name}-version: "([^"]+)"`))?.[1], VERSIONS[name], name);
+  const from = (name) => config.match(new RegExp(`^    ${name}-change:\\s*\\{?\\s*from: (\\S+?),?\\s`, "m"))?.[1];
+  for (const name of ["terms", "privacy"]) assert.equal(from(name), APPLIES_FROM[name], `${name}: the first day it applies`);
+});
+
+test("a day is written out in both languages", () => {
+  assert.equal(longDay("2027-03-01", "en"), "1 March 2027");
+  assert.match(longDay("2027-03-01", "am"), /2027/);
 });
 
 test("numbers in the texts are those of the service", () => {

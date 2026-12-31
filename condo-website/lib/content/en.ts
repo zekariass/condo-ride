@@ -151,6 +151,8 @@ export const en = {
   legal: {
     version: "Version {version}",
     contents: "Contents",
+    fromTitle: "New from {date}",
+    fromBody: "Until then the version before it applies to everybody who already has an account. New accounts start with this one.",
     draftTitle: "This is a draft",
     draftBody: "It is not in force. A lawyer checks it before Condo Ride starts, and the company's details follow.",
     contact: "You reach us by {ways}, or in the app under Account, Help.",

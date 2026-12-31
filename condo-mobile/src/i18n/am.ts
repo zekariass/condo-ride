@@ -1688,6 +1688,17 @@ export const am: Messages = {
     other: 'ሌላ',
   },
   // DRAFT (M8b own data): needs native review like the rest of this file.
+  newPolicies: {
+    terms: 'አዲስ የአገልግሎት ውል',
+    privacy: 'አዲስ የግላዊነት ፖሊሲ',
+    both: 'አዲስ የአገልግሎት ውል እና የግላዊነት ፖሊሲ',
+    from: 'ከ{date} ጀምሮ',
+    readTerms: 'የአገልግሎት ውሉን ያንብቡ',
+    readPrivacy: 'የግላዊነት ፖሊሲውን ያንብቡ',
+    disagree: 'ካልተስማሙ፣ በመለያ፣ የእርስዎ መረጃ ሥር መለያዎን መሰረዝ ይችላሉ።',
+    ok: 'እሺ',
+    later: 'በኋላ',
+  },
   myData: {
     title: 'የእርስዎ መረጃ',
     intro: 'ስለ እርስዎ የምናውቀው የእርስዎ ነው። ማየት፣ መውሰድ ወይም እንዲሰረዝ ማድረግ ይችላሉ።',

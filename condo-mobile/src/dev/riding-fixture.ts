@@ -13,6 +13,7 @@
  *   chosen.
  * - `credit=<some|new|entered|cashback|none|down|off>` for ride credit (reward-answers.ts): `…/--/riding/credit` (`press=send`) and
  *   `…/--/riding/code?credit=new&press=use&open=CONDO-22222`; `tab=account` shows the way in.
+ * - `policies=<terms|both|bare|down|off>`, with `tab=home` (and `press=ok`): a new version of the terms or the privacy policy (policies-answers.ts).
  * - Route alerts and messages have their own: messages-fixture.ts.
  *
  * Riding (M3c): the rides `joinable` and `joinlate` are on their way; ask from `ride/joinable?pickup=p-cmc&dropoff=p-meskel`
@@ -36,11 +37,13 @@ import { setDevInterceptor } from '@/api/client';
 import { queryClient } from '@/api/queries';
 import { rewardKeys } from '@/api/rewards';
 import { useI18n } from '@/i18n/i18n';
+import { useSession } from '@/session/session';
 import { lowData } from '@/storage/low-data';
 import { rideSearchStore } from '@/storage/ride-search';
 
 import { answer } from './driver-fixture';
 import { answerPassenger, chooseRepeats } from './repeat-answers';
+import { choosePolicies } from './policies-answers';
 import { chooseRideCredit } from './reward-answers';
 import { chooseRiding } from './riding-answers';
 
@@ -48,9 +51,10 @@ export function RidingFixture(): null {
   const params = useGlobalSearchParams<Record<string, string | undefined>>();
   const { setLanguage, setClock, setCalendar } = useI18n();
   const router = useRouter();
+  const { refreshUser } = useSession();
 
   const apply = useEffectEvent(() => {
-    const { rides, repeats, lang, clock, calendar, tab, keep, open, credit, less } = params;
+    const { rides, repeats, lang, clock, calendar, tab, keep, open, credit, less, policies } = params;
     if (lang === 'am' || lang === 'en') setLanguage(lang);
     if (clock === 'ethiopian' || clock === 'international') setClock(clock);
     if (calendar === 'ethiopian' || calendar === 'gregorian') setCalendar(calendar);
@@ -69,8 +73,12 @@ export function RidingFixture(): null {
       setDevInterceptor(async (request) => (await answerPassenger(request)) ?? answer(request));
       void queryClient.resetQueries({ queryKey: rewardKeys.credit });
     }
+    if (policies && choosePolicies(policies)) {
+      setDevInterceptor(async (request) => (await answerPassenger(request)) ?? answer(request));
+      void refreshUser();
+    }
     if (tab === 'account') router.dismissTo('/account');
-    if (tab === 'home') router.dismissTo('/');
+    if (tab === 'home') router.dismissTo(params.press ? { pathname: '/', params: { press: params.press } } : '/');
     if (tab === 'rides') router.dismissTo({ pathname: '/rides', params: open ? { open } : {} });
   });
   const link = JSON.stringify(params);

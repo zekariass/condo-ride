@@ -16,6 +16,7 @@
  *   `open=week-2` for two weeks back. With `run=…` completing the trip adds its commission.
  * - `rewards=<some|many|none|down|off>` on `…/--/driving/rewards` (reward-answers.ts); `money=rewards` has money from rewards to
  *   pay with on `…/--/driving/commission`.
+ * - `policies=<terms|both|bare|down|off>`, with `tab=today`: a new version of the terms or the privacy policy.
  * - `tab=today|trips|earnings|account` goes to a tab (`tab=account&open=signout`: the question before signing out). Trip ids of the busy scenario: next, past, cancelled; schedules: first, paused.
  */
 import { useEffect, useEffectEvent } from 'react';
@@ -37,6 +38,7 @@ import { DEFAULT_TIME, nextDate, type TripDraft } from '@/trips/draft';
 
 import { answer } from './driver-fixture';
 import { chooseEarnings } from './earnings-answers';
+import { choosePolicies } from './policies-answers';
 import { chooseDriverRewards } from './reward-answers';
 import { answerRun, chooseRun, chooseTrouble, passOf } from './run-answers';
 import { chooseScenario } from './trips-answers';
@@ -95,11 +97,11 @@ async function act(list: string): Promise<void> {
 export function TripsFixture(): null {
   const params = useGlobalSearchParams<Record<string, string | undefined>>();
   const { setLanguage, setClock, setCalendar } = useI18n();
-  const { session } = useSession();
+  const { session, refreshUser } = useSession();
   const router = useRouter();
 
   const apply = useEffectEvent(() => {
-    const { trips, lang, clock, calendar, draft, tab, run, trouble, open, money, rewards } = params;
+    const { trips, lang, clock, calendar, draft, tab, run, trouble, open, money, rewards, policies } = params;
     if (lang === 'am' || lang === 'en') setLanguage(lang);
     if (clock === 'ethiopian' || clock === 'international') setClock(clock);
     if (calendar === 'ethiopian' || calendar === 'gregorian') setCalendar(calendar);
@@ -119,6 +121,10 @@ export function TripsFixture(): null {
     if (rewards && chooseDriverRewards(rewards)) {
       setDevInterceptor(answerAll);
       void queryClient.resetQueries({ queryKey: rewardKeys.driver });
+    }
+    if (policies && choosePolicies(policies)) {
+      setDevInterceptor(answerAll);
+      void refreshUser();
     }
     if (trouble) chooseTrouble(trouble);
     if (run && session.status === 'signedIn' && chooseRun(run)) {
