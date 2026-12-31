@@ -6,7 +6,7 @@ import { LANGUAGES } from "@/lib/site";
 export function Missing() {
   return (
     <main className="flex flex-1 flex-col items-center gap-8 bg-canvas px-6 py-16">
-      <Logo tone="dark" />
+      <Logo />
       {LANGUAGES.map((language) => {
         const m = CONTENT[language].missing;
         return (
