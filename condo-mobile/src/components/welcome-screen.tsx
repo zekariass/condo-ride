@@ -1,24 +1,28 @@
 /** The teal screen with the brand and the switch of language: P01 Welcome and P01c Update the app. */
-import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { type ReactNode, useState } from 'react';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Image } from 'expo-image';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText, Icon } from '@/components/ui';
 import { useI18n } from '@/i18n/i18n';
 import { colors, radius, spacing } from '@/theme/tokens';
 
+/** Height by width of the drawing (Figma 21:3 without its two circles; exported, as the app draws no vectors). */
+const DRAWING = 236 / 390;
+
 /** `children`: the buttons. */
 export function WelcomeScreen({ title, body, children }: { title: string; body: string; children: ReactNode }) {
   const { m, language, setLanguage } = useI18n();
+  const { width } = useWindowDimensions();
+  const [room, setRoom] = useState(0);
+  const height = width * DRAWING;
   return (
     <SafeAreaView style={styles.safe}>
+      <View style={[styles.circle, styles.sun]} />
       <View style={styles.header}>
         <View style={styles.brand}>
-          <View style={styles.logo}>
-            <AppText variant="title" color={colors.white}>
-              C
-            </AppText>
-          </View>
+          <Image source={require('@/assets/images/logo.png')} style={styles.logo} accessible={false} />
           <AppText variant="heading" color={colors.white}>
             {m.common.appName}
           </AppText>
@@ -35,10 +39,18 @@ export function WelcomeScreen({ title, body, children }: { title: string; body: 
         </Pressable>
       </View>
 
-      <View style={styles.illustration} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <View style={styles.road} />
-        <View style={[styles.stop, { left: '14%' }]} />
-        <View style={[styles.stop, styles.stopEnd, { right: '14%' }]} />
+      <View
+        style={styles.picture}
+        onLayout={(event) => setRoom(event.nativeEvent.layout.height)}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants">
+        {/* Rather no drawing than half of one: small phones, large text. */}
+        {room >= height ? (
+          <View style={{ height }}>
+            <View style={[styles.circle, styles.ground]} />
+            <Image source={require('@/assets/images/welcome.png')} style={StyleSheet.absoluteFill} contentFit="fill" />
+          </View>
+        ) : null}
       </View>
 
       <View style={styles.copy}>
@@ -56,17 +68,10 @@ export function WelcomeScreen({ title, body, children }: { title: string; body: 
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.teal, paddingHorizontal: spacing.xxl },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: spacing.md },
+  safe: { flex: 1, backgroundColor: colors.teal, overflow: 'hidden' },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: spacing.md, paddingHorizontal: spacing.xxl },
   brand: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  logo: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.md,
-    backgroundColor: colors.amber,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  logo: { width: 40, height: 40 },
   language: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -76,18 +81,10 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     backgroundColor: 'rgba(255,255,255,0.16)',
   },
-  illustration: { flex: 1, justifyContent: 'center' },
-  road: { height: 22, borderRadius: 11, backgroundColor: colors.tealDark, transform: [{ rotate: '-6deg' }] },
-  stop: {
-    position: 'absolute',
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    borderWidth: 4,
-    borderColor: colors.white,
-    backgroundColor: colors.teal,
-  },
-  stopEnd: { borderRadius: 4, backgroundColor: colors.amber, borderColor: colors.white },
-  copy: { gap: spacing.md, paddingBottom: spacing.xxl },
-  actions: { gap: spacing.md, paddingBottom: spacing.lg },
+  circle: { position: 'absolute', backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: 120 },
+  sun: { top: -30, right: -60, width: 240, height: 240 },
+  ground: { top: '61%', left: -50, width: 180, height: 180 },
+  picture: { flex: 1, justifyContent: 'center' },
+  copy: { gap: spacing.md, paddingHorizontal: spacing.xxl, paddingBottom: spacing.xxl },
+  actions: { gap: spacing.md, paddingHorizontal: spacing.xxl, paddingBottom: spacing.lg },
 });
