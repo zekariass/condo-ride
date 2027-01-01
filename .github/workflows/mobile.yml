@@ -38,3 +38,8 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test -- --ci
+      # As in a release build. A development build never makes this bundle, and `expo export` hides some of its failures.
+      - run: |
+          for platform in android ios; do
+            npx expo export:embed --platform $platform --dev false --entry-file node_modules/expo-router/entry.js --bundle-output /tmp/$platform.js --assets-dest /tmp/$platform
+          done

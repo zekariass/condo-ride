@@ -1,5 +1,5 @@
 import Constants from 'expo-constants';
-import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, View, type TextInputInstance } from 'react-native';
 
@@ -28,6 +28,7 @@ function Verify({ initial }: { initial: Challenge }) {
   const router = useRouter();
   const { signIn } = useSession();
   const config = useAppConfig();
+  const navigation = useNavigation();
   const input = useRef<TextInputInstance>(null);
   const [challenge, setChallenge] = useState(initial);
   const [code, setCode] = useState('');
@@ -44,6 +45,17 @@ function Verify({ initial }: { initial: Challenge }) {
     const timer = setInterval(tick, 1000);
     return () => clearInterval(timer);
   }, [challenge]);
+
+  // Android closes the keyboard of the last screen while this one comes in, and does not open it for a field that has the focus.
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    // An event of the native stack, which the type of `useNavigation` does not know.
+    const stop = navigation.addListener('transitionEnd' as 'focus', () => {
+      stop();
+      input.current?.focus();
+    });
+    return stop;
+  }, [navigation]);
 
   const policies = config.data?.policies;
 
@@ -152,7 +164,7 @@ function Verify({ initial }: { initial: Challenge }) {
           onChangeText={onChange}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
-          autoFocus
+          autoFocus={Platform.OS === 'ios'}
           // The policy versions the person agrees to come from the app config; wait for them.
           editable={!busy && !!policies}
           keyboardType="number-pad"

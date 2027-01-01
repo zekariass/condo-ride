@@ -1,7 +1,10 @@
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
-import type { ColorValue } from 'react-native';
+import symbols from 'expo-symbols/androidWeights/regular';
+import { type ColorValue, Platform, Text } from 'react-native';
 
-import { colors } from '@/theme/tokens';
+import { colors, fontFamily } from '@/theme/tokens';
+
+import { ICON_CODES } from './icon-codes';
 
 /** The app's icon set: SF Symbols on iOS, Material Symbols on Android and web. */
 const ICONS = {
@@ -70,5 +73,17 @@ const ICONS = {
 export type IconName = keyof typeof ICONS;
 
 export function Icon({ name, size = 22, color = colors.dark }: { name: IconName; size?: number; color?: ColorValue }) {
-  return <SymbolView name={ICONS[name]} size={size} tintColor={color} />;
+  if (Platform.OS !== 'android') return <SymbolView name={ICONS[name]} size={size} tintColor={color} />;
+  // The symbol font has outlines only; Inter brings a full star.
+  const full = name === 'starFull';
+  // Not SymbolView: there the icon grows with the phone's letter size, its box does not, and half of it is cut off.
+  return (
+    <Text
+      allowFontScaling={false}
+      aria-hidden
+      importantForAccessibility="no"
+      style={{ width: size, height: size, fontFamily: full ? fontFamily.latin : symbols.name, fontSize: size, lineHeight: size, color }}>
+      {full ? '★' : String.fromCodePoint(ICON_CODES[ICONS[name].android])}
+    </Text>
+  );
 }

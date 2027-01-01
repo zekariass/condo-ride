@@ -21,7 +21,7 @@ export function PeakPill({ label }: { label: string }) {
       <View style={styles.bolt}>
         <Icon name="bolt" size={12} color={colors.white} />
       </View>
-      <AppText variant="captionStrong" numberOfLines={1} style={styles.shrink}>
+      <AppText variant="captionStrong" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={styles.shrink}>
         {label}
       </AppText>
     </View>

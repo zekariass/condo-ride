@@ -1,5 +1,5 @@
 /** P04a Choose a place by its English or Amharic name (Figma 77:98). Mount it to open it. */
-import { useState } from 'react';
+import { type ComponentRef, useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -24,6 +24,7 @@ export function PlacePicker({ title, suggestions, initialText = '', onSelect, on
 }) {
   const { m, language } = useI18n();
   const [text, setText] = useState(initialText);
+  const field = useRef<ComponentRef<typeof TextInput>>(null);
   const query = useSettled(text.trim(), 250);
   const places = usePlaces(query);
   const typed = text.trim().length > 0;
@@ -34,9 +35,9 @@ export function PlacePicker({ title, suggestions, initialText = '', onSelect, on
     type ? { HUB: m.riding.placeHub, LANDMARK: m.riding.placeLandmark, DESTINATION: m.riding.placeDestination, STOP: m.riding.placeStop }[type] : null;
 
   return (
-    <Modal animationType="slide" onRequestClose={onClose}>
+    <Modal animationType="slide" onRequestClose={onClose} onShow={() => field.current?.focus()}>
       <SafeAreaView edges={['top', 'bottom']} style={styles.safe}>
-        <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardAvoidingView style={styles.flex} behavior="padding">
           <View style={styles.header}>
             <Pressable accessibilityRole="button" accessibilityLabel={m.drive.back} hitSlop={8} onPress={onClose} style={styles.back}>
               <Icon name="back" size={24} />
@@ -48,7 +49,9 @@ export function PlacePicker({ title, suggestions, initialText = '', onSelect, on
           <View style={styles.field}>
             <Icon name="search" size={18} color={colors.gray} />
             <TextInput
-              autoFocus
+              ref={field}
+              // Android shows no keyboard for a field that has the focus before its window is there.
+              autoFocus={Platform.OS === 'ios'}
               value={text}
               onChangeText={setText}
               autoCorrect={false}
