@@ -7,9 +7,10 @@ import type { Spot } from './geo';
 
 const KNOWN_MS = 2 * 60_000;
 
-async function position(): Promise<Spot | null> {
+/** `ask`: Android may offer to switch on better positions, in a dialog over the screen. */
+async function position(ask: boolean): Promise<Spot | null> {
   try {
-    const found = (await Location.getLastKnownPositionAsync({ maxAge: KNOWN_MS })) ?? (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
+    const found = (await Location.getLastKnownPositionAsync({ maxAge: KNOWN_MS })) ?? (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced, mayShowUserSettingsDialog: ask }));
     return { lat: found.coords.latitude, lng: found.coords.longitude };
   } catch {
     // Location is switched off, or the phone cannot tell.
@@ -25,7 +26,7 @@ export function useMyPlace(): { me: Spot | null | undefined; locate: () => Promi
       let left = false;
       void (async () => {
         const allowed = await Location.getForegroundPermissionsAsync().catch(() => null);
-        const found = allowed?.granted ? await position() : null;
+        const found = allowed?.granted ? await position(false) : null;
         if (!left) setMe((known) => found ?? known ?? null);
       })();
       return () => {
@@ -36,7 +37,7 @@ export function useMyPlace(): { me: Spot | null | undefined; locate: () => Promi
   const locate = async () => {
     const { granted } = await Location.requestForegroundPermissionsAsync();
     if (!granted) return 'refused';
-    const found = await position();
+    const found = await position(true);
     if (found) setMe(found);
     return found;
   };

@@ -1,6 +1,6 @@
 /** P06b Where the passenger's block is (Figma 135:2), P06c too far from the stop (135:267). Mount it to open it. */
 import { useRef, useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, Modal, Platform, StyleSheet, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Modal, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { BlockPickup, BlockPickupOffer, SectionEnd } from '@/api/booking-types';
@@ -61,7 +61,7 @@ export function BlockPicker({ stop, offer, chosen, me, onSelect, onClose }: {
 
   return (
     <Modal animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={styles.screen} behavior="padding">
         <View style={styles.map} onLayout={({ nativeEvent }) => setHeight(nativeEvent.layout.height)}>
           {height > 0 ? (
             <CityMap

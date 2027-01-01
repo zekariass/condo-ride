@@ -21,7 +21,8 @@ export const sosKeeper = new SosKeeper({
     const { granted } = await Location.getForegroundPermissionsAsync();
     if (!granted) return null;
     try {
-      return positionOf(await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }));
+      // No dialog of Android's in the way of a call for help.
+      return positionOf(await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High, mayShowUserSettingsDialog: false }));
     } catch {
       const known = await Location.getLastKnownPositionAsync({ maxAge: KNOWN_MS });
       return known && positionOf(known);

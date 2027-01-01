@@ -1,6 +1,6 @@
 /** The frame of every application step (Figma D08–D12): header with step count, progress, content, one main action. */
 import { useEffect, useRef, type ComponentRef, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -58,7 +58,7 @@ export function StepScreen({ title, subtitle, aside, closes, onLeave, white, pro
   const hasFooter = !!action || !!footer || !!error;
   return (
     <SafeAreaView edges={['top']} style={[styles.safe, white && styles.white]}>
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={styles.flex} behavior="padding">
         <View style={styles.header}>
           <Pressable accessibilityRole="button" accessibilityLabel={closes ? m.drive.close : m.drive.back} hitSlop={8} onPress={goBack} style={styles.back}>
             <Icon name={closes ? 'close' : 'back'} size={closes ? 20 : 24} />

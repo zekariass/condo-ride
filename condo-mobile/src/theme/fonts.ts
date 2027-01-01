@@ -11,6 +11,8 @@ import {
   NotoSansEthiopic_700Bold,
 } from '@expo-google-fonts/noto-sans-ethiopic';
 import type { FontFamilyDefinition } from 'expo-font';
+import symbols from 'expo-symbols/androidWeights/regular';
+import { Platform } from 'react-native';
 
 import { fontFamily } from './tokens';
 
@@ -34,4 +36,6 @@ export const APP_FONTS: FontFamilyDefinition[] = [
       { path: NotoSansEthiopic_700Bold, weight: 700, style: 'normal' },
     ],
   },
+  // The icons of Android (components/ui/icon.tsx); iOS has its own.
+  ...(Platform.OS === 'android' ? [{ fontFamily: symbols.name, fontDefinitions: [{ path: symbols.font, weight: 400, style: 'normal' } as const] }] : []),
 ];

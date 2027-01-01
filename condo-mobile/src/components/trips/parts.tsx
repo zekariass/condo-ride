@@ -1,6 +1,6 @@
 /** Pieces of the trips screens (Figma D02a, D03a–h, D13, D14). */
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ApiError, NETWORK_ERROR } from '@/api/client';
@@ -13,7 +13,7 @@ export function Sheet({ title, gray, onClose, footer, children }: { title: strin
   return (
     <Modal transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={styles.scrim} accessibilityRole="button" accessibilityLabel={m.drive.close} onPress={onClose} />
-      <KeyboardAvoidingView pointerEvents="box-none" style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView pointerEvents="box-none" style={styles.flex} behavior="padding">
         <SafeAreaView edges={['bottom']} style={[styles.sheet, gray && styles.sheetGray]} accessibilityViewIsModal>
           <View style={styles.sheetHandle} />
           <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.sheetBody} keyboardShouldPersistTaps="handled">
