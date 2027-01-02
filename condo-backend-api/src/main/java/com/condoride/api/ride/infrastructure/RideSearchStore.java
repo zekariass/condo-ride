@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import com.condoride.api.payment.application.CashPayment;
 import com.condoride.api.payment.application.OnlinePayment;
 import com.condoride.api.platform.money.Money;
 import com.condoride.api.ride.application.Punctuality;
@@ -61,10 +60,7 @@ public class RideSearchStore {
 
 	private final OnlinePayment onlinePayment;
 
-	private final CashPayment cashPayment;
-
-	RideSearchStore(DSLContext db, OnlinePayment onlinePayment, CashPayment cashPayment) {
-		this.cashPayment = cashPayment;
+	RideSearchStore(DSLContext db, OnlinePayment onlinePayment) {
 		this.onlinePayment = onlinePayment;
 		this.db = db;
 	}
@@ -283,22 +279,20 @@ public class RideSearchStore {
 		return DSL.any(ids.toArray(UUID[]::new));
 	}
 
-	/** The switches are only read when there is a ride to say it of: a list of route alerts searches once for each. */
+	/** The switch is only read when there is a ride to say it of: a list of route alerts searches once for each. */
 	private List<Section> sections(Result<? extends Record> rows) {
 		boolean payOnline = !rows.isEmpty() && onlinePayment.on();
-		boolean payCash = !rows.isEmpty() && cashPayment.on();
-		return rows.stream().map(row -> section(row, payOnline, payCash)).toList();
+		return rows.stream().map(row -> section(row, payOnline)).toList();
 	}
 
-	/** @param payOnline whether the platform takes online payments, and {@code payCash} whether it allows cash */
-	private static Section section(Record row, boolean payOnline, boolean payCash) {
+	/** @param payOnline whether the platform takes online payments */
+	private static Section section(Record row, boolean payOnline) {
 		String currency = row.get(RIDES.CURRENCY);
 		Long minimumRevenue = row.get(RIDES.MIN_JOURNEY_REVENUE_MINOR);
 		Short minimumPassengers = row.get(RIDES.MIN_PASSENGERS);
 		Offer ride = new Offer(row.get(RIDES.ID), row.get(RIDES.DRIVER_ID), row.get(RIDES.VEHICLE_ID),
 				row.get(RIDES.VEHICLE_CATEGORY_CODE), row.get(RIDES.ROUTE_VERSION_ID), row.get(RIDES.DEPARTURE_AT),
-				row.get(RIDES.PUBLISHED_AT), row.get(RIDES.SEATS_TOTAL),
-				payCash && row.get(RIDES.CASH_ALLOWED),
+				row.get(RIDES.PUBLISHED_AT), row.get(RIDES.SEATS_TOTAL), row.get(RIDES.CASH_ALLOWED),
 				payOnline && row.get(RIDES.DIGITAL_ALLOWED), DepartureCommitment.valueOf(row.get(RIDES.DEPARTURE_COMMITMENT)),
 				minimumPassengers == null ? null : minimumPassengers.intValue(),
 				minimumRevenue == null ? null : new Money(minimumRevenue, currency),

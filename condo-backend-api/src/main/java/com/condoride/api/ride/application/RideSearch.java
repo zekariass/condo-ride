@@ -108,7 +108,13 @@ public class RideSearch {
 	public record Point(int seq, UUID placeId, int offsetM, Instant at) {
 	}
 
-	/** The ride itself. {@code minimumPassengers}, {@code minimumJourneyRevenue}, {@code decisionDeadlineAt}: CONDITIONAL only */
+	/**
+	 * The ride itself. {@code minimumPassengers}, {@code minimumJourneyRevenue}, {@code decisionDeadlineAt}: CONDITIONAL
+	 * only.
+	 *
+	 * @param cashAllowed in results of a search: whether the driver agreed to cash. Whether the platform has it on is for
+	 * the caller to ask, once for all results.
+	 */
 	public record Offer(UUID id, UUID driverId, UUID vehicleId, String vehicleCategoryCode, UUID routeVersionId,
 			Instant departureAt, Instant publishedAt, int seatsTotal, boolean cashAllowed, boolean digitalAllowed,
 			DepartureCommitment departureCommitment, Integer minimumPassengers, Money minimumJourneyRevenue,

@@ -28,6 +28,7 @@ import com.condoride.api.geo.application.PlaceCatalog.StopPlace;
 import com.condoride.api.geo.application.RouteCatalog;
 import com.condoride.api.geo.application.RouteCatalog.Route;
 import com.condoride.api.geo.application.RouteCatalog.RouteVersion;
+import com.condoride.api.payment.application.CashPayment;
 import com.condoride.api.platform.money.Money;
 import com.condoride.api.platform.time.TimeConfig;
 import com.condoride.api.pricing.application.Fares;
@@ -58,6 +59,8 @@ class OfferedSections {
 
 	private final Fares fares;
 
+	private final CashPayment cashPayment;
+
 	private final CashEligibility cash;
 
 	private final StopWaits waits;
@@ -66,11 +69,12 @@ class OfferedSections {
 
 	private final Clock clock;
 
-	OfferedSections(PublishEligibility eligibility, RouteCatalog routes, Fares fares, CashEligibility cash,
-			StopWaits waits, DemandProperties properties, Clock clock) {
+	OfferedSections(PublishEligibility eligibility, RouteCatalog routes, Fares fares, CashPayment cashPayment,
+			CashEligibility cash, StopWaits waits, DemandProperties properties, Clock clock) {
 		this.eligibility = eligibility;
 		this.routes = routes;
 		this.fares = fares;
+		this.cashPayment = cashPayment;
 		this.cash = cash;
 		this.waits = waits;
 		this.properties = properties;
@@ -79,7 +83,8 @@ class OfferedSections {
 
 	/**
 	 * The sections whose driver, vehicle, documents and route are still valid on the departure day, that have a fare, and
-	 * that can be paid: a driver who owes too much commission takes no cash. Same order.
+	 * that can be paid: nobody takes cash while the platform has it off, nor does a driver who owes too much commission.
+	 * Same order.
 	 */
 	List<Offered> valid(List<Section> sections, int seats) {
 		if (sections.isEmpty()) {
@@ -89,8 +94,8 @@ class OfferedSections {
 			.checkAll(sections.stream().map(section -> trip(section.ride())).collect(Collectors.toSet()));
 		Map<UUID, RouteVersion> versions = routes
 			.findAll(sections.stream().map(section -> section.ride().routeVersionId()).collect(Collectors.toSet()));
-		Set<UUID> withoutCash = cash
-			.restricted(sections.stream().map(section -> section.ride().driverId()).collect(Collectors.toSet()));
+		Set<UUID> drivers = sections.stream().map(section -> section.ride().driverId()).collect(Collectors.toSet());
+		Set<UUID> withoutCash = cashPayment.on() ? cash.restricted(drivers) : drivers;
 		List<Section> valid = sections.stream()
 			.filter(section -> standings.get(trip(section.ride())).eligibility().blocker() == null)
 			.filter(section -> versions.get(section.ride().routeVersionId()).route().active())

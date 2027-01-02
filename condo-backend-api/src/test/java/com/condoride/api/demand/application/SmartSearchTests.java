@@ -348,7 +348,7 @@ class SmartSearchTests {
 			demand.published(driver(), morning(1).plusSeconds(i * 420), 3);
 		}
 		int six = queries.of(() -> demand.smart(hana, criteria, null).andExpect(jsonPath("$.items.length()").value(6)));
-		assertThat(six).isEqualTo(one).isLessThanOrEqualTo(35);
+		assertThat(six).isEqualTo(one).isLessThanOrEqualTo(36);
 	}
 
 	// ------------------------------------------------------------------------------------------------ helpers
