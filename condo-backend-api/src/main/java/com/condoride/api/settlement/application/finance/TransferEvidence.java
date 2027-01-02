@@ -93,7 +93,7 @@ public class TransferEvidence {
 		TransferEvidenceRecord upload = evidence.find(evidenceId)
 			.filter(found -> found.getUploadedBy().equals(staffId))
 			.orElseThrow(() -> FieldErrors.of("evidenceId", "unknown evidence"));
-		if (upload.getApprovalId() != null) {
+		if (upload.getApprovalId() != null || upload.getRefundId() != null) {
 			throw used();
 		}
 		if (upload.getUploadKey() == null) {
@@ -129,6 +129,13 @@ public class TransferEvidence {
 		}
 	}
 
+	@Transactional(propagation = Propagation.MANDATORY)
+	void attachToRefund(CheckedFile file, UUID refundId) {
+		if (!evidence.attachToRefund(file.evidenceId(), refundId, file.storageKey(), now())) {
+			throw used();
+		}
+	}
+
 	void discard(CheckedFile file) {
 		try {
 			storage.delete(file.storageKey());
@@ -140,12 +147,21 @@ public class TransferEvidence {
 
 	/** A short-lived link to the evidence of a request. Every call is audited. */
 	public EvidenceLink view(UUID staffId, String role, UUID approvalId) {
-		TransferEvidenceRecord found = evidence.ofApproval(approvalId)
-			.orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+		return view(evidence.ofApproval(approvalId),
+				AuditEntry.staff(staffId, "APPROVAL_EVIDENCE_VIEWED", "APPROVAL", approvalId.toString()).role(role));
+	}
+
+	/** Like {@link #view}, of a refund that was sent. @param approvalId of the refund, or {@code null} */
+	EvidenceLink viewOfRefund(UUID staffId, String role, UUID refundId, UUID approvalId) {
+		return view(evidence.ofRefund(refundId, approvalId),
+				AuditEntry.staff(staffId, "REFUND_EVIDENCE_VIEWED", "REFUND", refundId.toString()).role(role));
+	}
+
+	private EvidenceLink view(Optional<TransferEvidenceRecord> wanted, AuditEntry entry) {
+		TransferEvidenceRecord found = wanted.orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
 		PresignedDownload link = storage.presignGet(found.getStorageKey(), found.getContentType(),
 				properties.viewUrlTtl());
-		tx.executeWithoutResult(status -> audit
-			.record(AuditEntry.staff(staffId, "APPROVAL_EVIDENCE_VIEWED", "APPROVAL", approvalId.toString()).role(role)));
+		tx.executeWithoutResult(status -> audit.record(entry));
 		return new EvidenceLink(link.url(), found.getContentType(), link.expiresAt());
 	}
 

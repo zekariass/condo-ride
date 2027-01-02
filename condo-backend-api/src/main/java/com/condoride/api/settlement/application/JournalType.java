@@ -9,6 +9,8 @@ enum JournalType {
 	ONLINE_FARES,
 	/** §6.9 */
 	FARE_GIVEN_BACK,
+	/** §6.9, when somebody has sent the money */
+	REFUND_SENT,
 	/** J4 */
 	CASH_COMMISSION,
 	/** J5 */

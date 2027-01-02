@@ -31,7 +31,9 @@ import com.condoride.api.notification.application.Notice.Target;
 import com.condoride.api.notification.application.Notice.TargetKind;
 import com.condoride.api.notification.application.NoticeType;
 import com.condoride.api.notification.application.Notifier;
+import com.condoride.api.payment.application.PaymentCodes.Purpose;
 import com.condoride.api.payment.application.PaymentCodes.RefundReason;
+import com.condoride.api.payment.application.PaymentEvents.RefundSent;
 import com.condoride.api.platform.money.Money;
 import com.condoride.api.ride.application.Rides;
 import com.condoride.jooq.booking.tables.records.BookingsRecord;
@@ -152,6 +154,19 @@ class BookingNotices {
 		Map<String, Param> params = params(booking);
 		params.put("amount", new Amount(new Money(event.amountMinor(), event.currency())));
 		send(NoticeType.MONEY_BACK, booking.getBookerUserId(), params,
+				new Target(TargetKind.BOOKING, booking.getId(), Map.of()), event.eventId(), null, event.at());
+	}
+
+	/** Also to somebody who cancelled: until now they only knew that it would come. */
+	@ApplicationModuleListener
+	void on(RefundSent event) {
+		if (event.purpose() != Purpose.BOOKING) {
+			return;
+		}
+		BookingsRecord booking = booking(event.subjectId());
+		Map<String, Param> params = params(booking);
+		params.put("amount", new Amount(new Money(event.amountMinor(), event.currency())));
+		send(NoticeType.MONEY_SENT, booking.getBookerUserId(), params,
 				new Target(TargetKind.BOOKING, booking.getId(), Map.of()), event.eventId(), null, event.at());
 	}
 

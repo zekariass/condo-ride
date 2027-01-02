@@ -17,7 +17,7 @@ public final class ApprovalViews {
 	@Schema(name = "Approval")
 	public record Approval(UUID id,
 			@Schema(allowableValues = { "MANUAL_SETTLEMENT", "LIABILITY_REVERSAL", "LIABILITY_WRITE_OFF", "CASH_OVERRIDE",
-					"CASH_LIMITS", "REWARD_START", "REWARD_BUDGET", "REWARD_REVERSAL" }) String type,
+					"CASH_LIMITS", "REWARD_START", "REWARD_BUDGET", "REWARD_REVERSAL", "REFUND_SENT" }) String type,
 			ApprovalStatus status, ApprovalTarget target, ApprovalDetails details, String reason,
 			StaffReference requestedBy, Instant requestedAt, Instant expiresAt,
 			@Schema(nullable = true) StaffReference decidedBy,
@@ -27,8 +27,8 @@ public final class ApprovalViews {
 
 	@Schema(name = "ApprovalTarget")
 	public record ApprovalTarget(@Schema(allowableValues = { "DRIVER", "LIABILITY", "GENERAL", "REWARD_PROGRAMME",
-			"REWARD_GIVEN" }) String type, String id,
-			@Schema(description = "The driver's name, \"All drivers\", or the name of the programme") String label) {
+			"REWARD_GIVEN", "REFUND" }) String type, String id,
+			@Schema(description = "The name of the driver or passenger, \"All drivers\", or the name of the programme") String label) {
 	}
 
 	@Schema(name = "StaffReference")
@@ -59,7 +59,8 @@ public final class ApprovalViews {
 					"REFERRAL" }) String programmeKind,
 			@Schema(nullable = true, description = "REWARD_BUDGET: the budget until now") Money previousAmount,
 			@Schema(types = { "integer", "null" },
-					description = "REWARD_REVERSAL: free journeys that are left") Integer journeys) {
+					description = "REWARD_REVERSAL: free journeys that are left") Integer journeys,
+			@Schema(types = { "string", "null" }, description = "REFUND_SENT: of the booking") String bookingCode) {
 	}
 
 }

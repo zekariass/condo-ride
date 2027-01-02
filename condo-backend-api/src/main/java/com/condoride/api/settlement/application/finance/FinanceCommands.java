@@ -52,6 +52,21 @@ public final class FinanceCommands {
 
 	}
 
+	@Schema(name = "SentRefundRequest")
+	public record SentRefundRequest(@NotNull TransferMethod method,
+			@Schema(description = "Of the bank or telebirr; stored in capitals and without spaces") @NotBlank @Size(
+					max = 100) String reference,
+			@Schema(description = "In Addis Ababa: today or earlier, not before it was owed") @NotNull LocalDate sentOn,
+			@NotNull UUID evidenceId) {
+
+		/** Leaves out the reference. */
+		@Override
+		public String toString() {
+			return "SentRefundRequest[method=" + method + "]";
+		}
+
+	}
+
 	@Schema(name = "CashOverrideRequest")
 	public record OverrideRequest(
 			@Schema(types = { "string", "null" },

@@ -69,6 +69,11 @@ public class ApprovalQueries {
 		return views(viewer, requests.open(payloadMember, value));
 	}
 
+	/** Open requests about these targets: the request id by target id. */
+	public Map<String, UUID> openAbout(String targetType, Collection<String> targetIds) {
+		return targetIds.isEmpty() ? Map.of() : requests.openAbout(targetType, targetIds);
+	}
+
 	/** Whether a request with these payload members is open or was carried out. Takes no lock. */
 	public boolean openOrExecuted(String type, Map<String, String> payloadMembers) {
 		return requests.openOrExecuted(type, payloadMembers);

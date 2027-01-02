@@ -3161,6 +3161,212 @@
         "tags" : [ "Admin: geography" ]
       }
     },
+    "/admin/v1/refunds" : {
+      "get" : {
+        "operationId" : "adminListRefunds",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "TO_SEND",
+            "enum" : [ "TO_SEND", "SENT" ]
+          }
+        }, {
+          "description" : "A booking code, or at least the last 4 digits of the phone number",
+          "in" : "query",
+          "name" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          }
+        }, {
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CursorPageAdminRefund"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "To be sent, who waits longest first; or sent, the latest first",
+        "tags" : [ "Admin: finance" ]
+      }
+    },
+    "/admin/v1/refunds/summary" : {
+      "get" : {
+        "operationId" : "adminGetRefundSummary",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RefundSummary"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "How much is to be sent, and what was sent this month",
+        "tags" : [ "Admin: finance" ]
+      }
+    },
+    "/admin/v1/refunds/{id}" : {
+      "get" : {
+        "operationId" : "adminGetRefund",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminRefund"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "One refund, with a masked phone number",
+        "tags" : [ "Admin: finance" ]
+      }
+    },
+    "/admin/v1/refunds/{id}/contact" : {
+      "get" : {
+        "operationId" : "adminGetRefundContact",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RefundContact"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "The full phone number of the passenger; every reading is audited",
+        "tags" : [ "Admin: finance" ]
+      }
+    },
+    "/admin/v1/refunds/{id}/evidence" : {
+      "get" : {
+        "operationId" : "adminViewRefundEvidence",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EvidenceLink"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Signed link to the receipt, 5 minutes (audited)",
+        "tags" : [ "Admin: finance" ]
+      }
+    },
+    "/admin/v1/refunds/{id}/sent" : {
+      "post" : {
+        "operationId" : "adminRecordSentRefund",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "One key per intended action; send the same key when repeating a request.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 16,
+            "pattern" : "^[A-Za-z0-9-]+$"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SentRefundRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminRefund"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Records that the money was sent; a large refund waits for a finance approver first",
+        "tags" : [ "Admin: finance" ]
+      }
+    },
     "/admin/v1/reports/exports" : {
       "get" : {
         "operationId" : "adminListExports",
@@ -9092,6 +9298,54 @@
         },
         "required" : [ "items", "serverTime" ]
       },
+      "AdminRefund" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "approvalId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "booking" : {
+            "$ref" : "#/components/schemas/RefundBooking"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "needsApproval" : {
+            "type" : "boolean"
+          },
+          "owedSince" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "passenger" : {
+            "$ref" : "#/components/schemas/RefundPassenger"
+          },
+          "payment" : {
+            "$ref" : "#/components/schemas/RefundPayment"
+          },
+          "reason" : {
+            "type" : "string",
+            "enum" : [ "PAID_TOO_LATE", "PAID_TWICE", "PASSENGER_CANCELLED", "RIDE_CANCELLED", "LATE_FEE_RETURNED" ]
+          },
+          "sent" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/SentRefund"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "TO_SEND", "WAITS_FOR_APPROVAL", "SENT" ]
+          }
+        },
+        "required" : [ "amount", "booking", "id", "needsApproval", "owedSince", "passenger", "payment", "reason", "state" ]
+      },
       "AdminRide" : {
         "type" : "object",
         "properties" : {
@@ -9470,7 +9724,7 @@
           },
           "type" : {
             "type" : "string",
-            "enum" : [ "MANUAL_SETTLEMENT", "LIABILITY_REVERSAL", "LIABILITY_WRITE_OFF", "CASH_OVERRIDE", "CASH_LIMITS", "REWARD_START", "REWARD_BUDGET", "REWARD_REVERSAL" ]
+            "enum" : [ "MANUAL_SETTLEMENT", "LIABILITY_REVERSAL", "LIABILITY_WRITE_OFF", "CASH_OVERRIDE", "CASH_LIMITS", "REWARD_START", "REWARD_BUDGET", "REWARD_REVERSAL", "REFUND_SENT" ]
           },
           "version" : {
             "type" : "integer",
@@ -9488,6 +9742,10 @@
             }, {
               "type" : "null"
             } ]
+          },
+          "bookingCode" : {
+            "type" : [ "string", "null" ],
+            "description" : "REFUND_SENT: of the booking"
           },
           "currentMaxAmount" : {
             "anyOf" : [ {
@@ -9591,11 +9849,11 @@
           },
           "label" : {
             "type" : "string",
-            "description" : "The driver's name, \"All drivers\", or the name of the programme"
+            "description" : "The name of the driver or passenger, \"All drivers\", or the name of the programme"
           },
           "type" : {
             "type" : "string",
-            "enum" : [ "DRIVER", "LIABILITY", "GENERAL", "REWARD_PROGRAMME", "REWARD_GIVEN" ]
+            "enum" : [ "DRIVER", "LIABILITY", "GENERAL", "REWARD_PROGRAMME", "REWARD_GIVEN", "REFUND" ]
           }
         },
         "required" : [ "id", "label", "type" ]
@@ -10731,6 +10989,21 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/AdminLiability"
+            }
+          },
+          "nextCursor" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "items", "nextCursor" ]
+      },
+      "CursorPageAdminRefund" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminRefund"
             }
           },
           "nextCursor" : {
@@ -12903,7 +13176,7 @@
         "properties" : {
           "check" : {
             "type" : "string",
-            "enum" : [ "JOURNALS_BALANCE", "BALANCES_MATCH_POSTINGS", "LIABILITIES_MATCH_ALLOCATIONS", "RECEIVABLES_MATCH_LIABILITIES", "POSITIONS_MATCH_LIABILITIES", "RIDES_SETTLED" ]
+            "enum" : [ "JOURNALS_BALANCE", "BALANCES_MATCH_POSTINGS", "LIABILITIES_MATCH_ALLOCATIONS", "RECEIVABLES_MATCH_LIABILITIES", "POSITIONS_MATCH_LIABILITIES", "RIDES_SETTLED", "REFUNDS_MATCH_LEDGER" ]
           },
           "count" : {
             "type" : "integer",
@@ -12983,11 +13256,15 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "refundsToSend" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "settledThisMonth" : {
             "$ref" : "#/components/schemas/Money"
           }
         },
-        "required" : [ "commissionThisMonth", "driversNearLimit", "driversOwing", "driversRestricted", "outstanding", "pendingApprovals", "settledThisMonth" ]
+        "required" : [ "commissionThisMonth", "driversNearLimit", "driversOwing", "driversRestricted", "outstanding", "pendingApprovals", "refundsToSend", "settledThisMonth" ]
       },
       "FreeJourneys" : {
         "type" : "object",
@@ -13824,7 +14101,7 @@
           },
           "type" : {
             "type" : "string",
-            "enum" : [ "BOOKING_CONFIRMED", "JOIN_ACCEPTED", "JOIN_PAY_NOW", "JOIN_DECLINED", "JOIN_EXPIRED", "SEAT_NOT_PAID", "MONEY_BACK", "RIDE_CANCELLED", "RIDE_NOT_OPERATED", "CHAT_FROM_DRIVER", "DRIVER_ARRIVING", "DRIVER_HERE", "JOIN_REQUESTED", "SEAT_BOOKED", "SEAT_CANCELLED", "RIDE_NOT_OPERATED_DRIVER", "CHAT_FROM_PASSENGER", "REPEAT_STARTED", "REPEAT_DAYS_MISSED", "REPEAT_PAUSED_NO_SHOWS", "REPEAT_PAUSED_CHANGED", "REPEAT_ENDED", "REPEAT_SEAT_BOOKED", "REPEAT_SEAT_ENDED", "DRIVER_APPROVED", "DRIVER_CHANGES_REQUESTED", "DRIVER_REJECTED", "DRIVER_SUSPENDED", "DOCUMENT_REJECTED", "DOCUMENT_EXPIRING", "DOCUMENT_EXPIRED", "CASH_PAUSED", "CASH_RESTORED", "SUPPORT_ANSWERED", "SUPPORT_CLOSED", "REWARD_MONEY", "REWARD_FREE_JOURNEYS", "CREDIT_FOR_RIDE", "CREDIT_FOR_INVITATION", "ROUTE_ALERT_MATCHED", "RIDES_TOMORROW", "LEAVE_NOW", "TRIPS_TOMORROW" ]
+            "enum" : [ "BOOKING_CONFIRMED", "JOIN_ACCEPTED", "JOIN_PAY_NOW", "JOIN_DECLINED", "JOIN_EXPIRED", "SEAT_NOT_PAID", "MONEY_BACK", "MONEY_SENT", "RIDE_CANCELLED", "RIDE_NOT_OPERATED", "CHAT_FROM_DRIVER", "DRIVER_ARRIVING", "DRIVER_HERE", "JOIN_REQUESTED", "SEAT_BOOKED", "SEAT_CANCELLED", "RIDE_NOT_OPERATED_DRIVER", "CHAT_FROM_PASSENGER", "REPEAT_STARTED", "REPEAT_DAYS_MISSED", "REPEAT_PAUSED_NO_SHOWS", "REPEAT_PAUSED_CHANGED", "REPEAT_ENDED", "REPEAT_SEAT_BOOKED", "REPEAT_SEAT_ENDED", "DRIVER_APPROVED", "DRIVER_CHANGES_REQUESTED", "DRIVER_REJECTED", "DRIVER_SUSPENDED", "DOCUMENT_REJECTED", "DOCUMENT_EXPIRING", "DOCUMENT_EXPIRED", "CASH_PAUSED", "CASH_RESTORED", "SUPPORT_ANSWERED", "SUPPORT_CLOSED", "REWARD_MONEY", "REWARD_FREE_JOURNEYS", "CREDIT_FOR_RIDE", "CREDIT_FOR_INVITATION", "ROUTE_ALERT_MATCHED", "RIDES_TOMORROW", "LEAVE_NOW", "TRIPS_TOMORROW" ]
           }
         },
         "required" : [ "body", "category", "createdAt", "id", "read", "title", "type" ]
@@ -15828,6 +16105,101 @@
           }
         },
         "required" : [ "deviceId", "refreshToken" ]
+      },
+      "RefundBooking" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "pickupAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "routeCode" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "id", "pickupAt", "routeCode" ]
+      },
+      "RefundContact" : {
+        "type" : "object",
+        "properties" : {
+          "phone" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "phone" ]
+      },
+      "RefundPassenger" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "phoneMasked" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "name", "phoneMasked" ]
+      },
+      "RefundPayment" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "provider" : {
+            "type" : "string",
+            "enum" : [ "CHAPA", "ARIFPAY" ]
+          },
+          "providerReference" : {
+            "type" : [ "string", "null" ]
+          },
+          "reference" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "amount", "at", "provider", "reference" ]
+      },
+      "RefundSummary" : {
+        "type" : "object",
+        "properties" : {
+          "amountSentThisMonth" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "amountToSend" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "approvalAbove" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "sentThisMonth" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "toSend" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "waitingSince" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "amountSentThisMonth", "amountToSend", "approvalAbove", "sentThisMonth", "toSend" ]
       },
       "ReportDay" : {
         "type" : "object",
@@ -18451,6 +18823,55 @@
             "pattern" : "^([01][0-9]|2[0-3]):[0-5][0-9]$"
           }
         }
+      },
+      "SentRefund" : {
+        "type" : "object",
+        "properties" : {
+          "method" : {
+            "type" : "string",
+            "enum" : [ "BANK_TRANSFER", "TELEBIRR" ]
+          },
+          "recordedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "recordedBy" : {
+            "$ref" : "#/components/schemas/StaffReference"
+          },
+          "reference" : {
+            "type" : "string"
+          },
+          "sentOn" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        },
+        "required" : [ "method", "recordedAt", "recordedBy", "reference", "sentOn" ]
+      },
+      "SentRefundRequest" : {
+        "type" : "object",
+        "properties" : {
+          "evidenceId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "method" : {
+            "type" : "string",
+            "enum" : [ "BANK_TRANSFER", "TELEBIRR" ]
+          },
+          "reference" : {
+            "type" : "string",
+            "description" : "Of the bank or telebirr; stored in capitals and without spaces",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "sentOn" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "In Addis Ababa: today or earlier, not before it was owed"
+          }
+        },
+        "required" : [ "evidenceId", "method", "reference", "sentOn" ]
       },
       "ServiceWindow" : {
         "type" : "object",

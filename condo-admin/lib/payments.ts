@@ -34,6 +34,9 @@ export function isDay(day: string): boolean {
 /** The calendar day in Addis Ababa at an instant, moved by whole days. */
 export const addisDay = (ms: number, plusDays = 0): string => new Date(ms + ADDIS + plusDays * DAY).toISOString().slice(0, 10);
 
+/** How many times the day in Addis Ababa has changed since. */
+export const daysBetween = (from: number, to: number): number => Math.max(0, (Date.parse(addisDay(to)) - Date.parse(addisDay(from))) / DAY);
+
 /** The last second of a day in Addis Ababa, so that showing the instant shows the same day. */
 export const endOfAddisDay = (day: string): string => new Date(Date.parse(`${day}T23:59:59Z`) - ADDIS).toISOString();
 

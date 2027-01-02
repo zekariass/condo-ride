@@ -7,10 +7,8 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
-import java.util.regex.Pattern;
 
 import com.condoride.api.admin.application.ApprovalQueries;
 import com.condoride.api.admin.application.ApprovalViews.Approval;
@@ -56,8 +54,6 @@ public class FinanceRequests {
 	private static final Money MAX_LIMIT = Money.birr(100_000);
 
 	private static final Duration MAX_OVERRIDE = Duration.ofDays(30);
-
-	private static final Pattern REFERENCE = Pattern.compile("[A-Z0-9/._#-]{3,64}");
 
 	private static final int MIN_REASON = 5;
 
@@ -267,10 +263,7 @@ public class FinanceRequests {
 	private String validate(SettlementRequest request) {
 		FieldErrors errors = new FieldErrors();
 		checkAmount(errors, "amount", request.amount(), MIN_TRANSFER, MAX_TRANSFER);
-		String reference = request.reference().replaceAll("[\\s\\p{Z}]", "").toUpperCase(Locale.ROOT);
-		if (!REFERENCE.matcher(reference).matches()) {
-			errors.add("reference", "must be 3 to 64 letters, digits or / . _ # -");
-		}
+		String reference = TransferReference.normalise(errors, request.reference());
 		LocalDate today = LocalDate.now(clock.withZone(TimeConfig.ADDIS_ABABA));
 		if (request.paidOn().isAfter(today) || request.paidOn().isBefore(today.minusDays(MAX_PAID_DAYS_AGO))) {
 			errors.add("paidOn", "must be today or at most " + MAX_PAID_DAYS_AGO + " days ago");

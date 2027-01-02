@@ -9,6 +9,7 @@ import com.condoride.jooq.admin.Indexes;
 import com.condoride.jooq.admin.Keys;
 import com.condoride.jooq.admin.tables.records.ApprovalRequestsRecord;
 import com.condoride.jooq.identity.tables.StaffUsers.StaffUsersPath;
+import com.condoride.jooq.payment.tables.Refunds.RefundsPath;
 import com.condoride.jooq.settlement.tables.TransferEvidence.TransferEvidencePath;
 
 import java.time.Instant;
@@ -246,6 +247,19 @@ public class ApprovalRequests extends TableImpl<ApprovalRequestsRecord> {
             _approvalRequestsRequestedByFkey = new StaffUsersPath(this, Keys.APPROVAL_REQUESTS__APPROVAL_REQUESTS_REQUESTED_BY_FKEY, null);
 
         return _approvalRequestsRequestedByFkey;
+    }
+
+    private transient RefundsPath _refunds;
+
+    /**
+     * Get the implicit to-many join path to the <code>payment.refunds</code>
+     * table
+     */
+    public RefundsPath refunds() {
+        if (_refunds == null)
+            _refunds = new RefundsPath(this, null, com.condoride.jooq.payment.Keys.REFUNDS__REFUNDS_APPROVAL_FKEY.getInverseKey());
+
+        return _refunds;
     }
 
     private transient TransferEvidencePath _transferEvidence;

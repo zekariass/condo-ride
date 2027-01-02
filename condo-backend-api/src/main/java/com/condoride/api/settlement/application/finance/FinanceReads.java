@@ -22,6 +22,7 @@ import com.condoride.api.booking.application.RideRoutes.RouteName;
 import com.condoride.api.driver.application.DriverDirectory;
 import com.condoride.api.driver.application.DriverDirectory.DriverContact;
 import com.condoride.api.fleet.application.Vehicles;
+import com.condoride.api.payment.application.Refunds;
 import com.condoride.api.platform.money.Money;
 import com.condoride.api.platform.time.TimeConfig;
 import com.condoride.api.platform.web.paging.CursorPage;
@@ -85,13 +86,15 @@ public class FinanceReads {
 
 	private final Vehicles vehicles;
 
+	private final Refunds refunds;
+
 	private final SettlementProperties properties;
 
 	private final Clock clock;
 
 	FinanceReads(PositionReads positions, LiabilityReads liabilities, DriverMoney money, DriverStatements statements,
 			DriverDirectory drivers, ApprovalQueries approvals, StaffNames staffNames, RideRoutes rideRoutes,
-			Rides rides, Vehicles vehicles, SettlementProperties properties, Clock clock) {
+			Rides rides, Vehicles vehicles, Refunds refunds, SettlementProperties properties, Clock clock) {
 		this.positions = positions;
 		this.liabilities = liabilities;
 		this.money = money;
@@ -102,19 +105,25 @@ public class FinanceReads {
 		this.rideRoutes = rideRoutes;
 		this.rides = rides;
 		this.vehicles = vehicles;
+		this.refunds = refunds;
 		this.properties = properties;
 		this.clock = clock;
 	}
 
 	public FinanceSummary summary() {
 		Totals totals = positions.totals(properties.warningAtPercent(), clock.instant());
-		Instant month = LocalDate.now(clock.withZone(TimeConfig.ADDIS_ABABA))
+		Instant month = startOfMonth(clock);
+		return new FinanceSummary(Money.etb(totals.outstandingMinor()), totals.owing(), totals.restricted(),
+				totals.nearLimit(), approvals.countPending(), Money.etb(positions.commissionSince(month)),
+				Money.etb(positions.settledSince(month)), refunds.waiting().count());
+	}
+
+	/** In Addis Ababa. */
+	static Instant startOfMonth(Clock clock) {
+		return LocalDate.now(clock.withZone(TimeConfig.ADDIS_ABABA))
 			.withDayOfMonth(1)
 			.atStartOfDay(TimeConfig.ADDIS_ABABA)
 			.toInstant();
-		return new FinanceSummary(Money.etb(totals.outstandingMinor()), totals.owing(), totals.restricted(),
-				totals.nearLimit(), approvals.countPending(), Money.etb(positions.commissionSince(month)),
-				Money.etb(positions.settledSince(month)));
 	}
 
 	/**

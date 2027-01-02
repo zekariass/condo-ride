@@ -6,7 +6,9 @@ import java.util.Optional;
 import java.util.UUID;
 
 import com.condoride.jooq.settlement.tables.records.TransferEvidenceRecord;
+import org.jooq.Condition;
 import org.jooq.DSLContext;
+import org.jooq.TableField;
 import org.jooq.impl.DSL;
 
 import org.springframework.stereotype.Repository;
@@ -15,6 +17,9 @@ import static com.condoride.jooq.settlement.Tables.TRANSFER_EVIDENCE;
 
 @Repository
 public class EvidenceStore {
+
+	private static final Condition UNUSED = TRANSFER_EVIDENCE.APPROVAL_ID.isNull()
+		.and(TRANSFER_EVIDENCE.REFUND_ID.isNull());
 
 	private final DSLContext db;
 
@@ -41,14 +46,30 @@ public class EvidenceStore {
 		return db.selectFrom(TRANSFER_EVIDENCE).where(TRANSFER_EVIDENCE.APPROVAL_ID.eq(approvalId)).fetchOptional();
 	}
 
-	/** @return {@code false} when the evidence belongs to a request already, or was cleaned up */
+	/** Whether the refund was recorded by one person or went through a request. */
+	public Optional<TransferEvidenceRecord> ofRefund(UUID refundId, UUID approvalId) {
+		return approvalId != null ? ofApproval(approvalId)
+				: db.selectFrom(TRANSFER_EVIDENCE).where(TRANSFER_EVIDENCE.REFUND_ID.eq(refundId)).fetchOptional();
+	}
+
+	/** @return {@code false} when the evidence belongs to something already, or was cleaned up */
 	public boolean attach(UUID id, UUID approvalId, String storageKey, Instant now) {
+		return attach(id, TRANSFER_EVIDENCE.APPROVAL_ID, approvalId, storageKey, now);
+	}
+
+	/** @return like {@link #attach} */
+	public boolean attachToRefund(UUID id, UUID refundId, String storageKey, Instant now) {
+		return attach(id, TRANSFER_EVIDENCE.REFUND_ID, refundId, storageKey, now);
+	}
+
+	private boolean attach(UUID id, TableField<TransferEvidenceRecord, UUID> owner, UUID ownerId, String storageKey,
+			Instant now) {
 		return db.update(TRANSFER_EVIDENCE)
-			.set(TRANSFER_EVIDENCE.APPROVAL_ID, approvalId)
+			.set(owner, ownerId)
 			.set(TRANSFER_EVIDENCE.STORAGE_KEY, storageKey)
 			.set(TRANSFER_EVIDENCE.ATTACHED_AT, now)
 			.where(TRANSFER_EVIDENCE.ID.eq(id))
-			.and(TRANSFER_EVIDENCE.APPROVAL_ID.isNull())
+			.and(UNUSED)
 			.execute() == 1;
 	}
 
@@ -68,11 +89,11 @@ public class EvidenceStore {
 			.fetch();
 	}
 
-	/** Evidence that never became part of a request goes with it. */
+	/** Evidence that was never used goes with it. */
 	public void forgetUploadObject(UUID id) {
 		int unused = db.deleteFrom(TRANSFER_EVIDENCE)
 			.where(TRANSFER_EVIDENCE.ID.eq(id))
-			.and(TRANSFER_EVIDENCE.APPROVAL_ID.isNull())
+			.and(UNUSED)
 			.execute();
 		if (unused == 0) {
 			db.update(TRANSFER_EVIDENCE)

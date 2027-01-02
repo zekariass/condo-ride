@@ -6,6 +6,7 @@ package com.condoride.jooq.settlement.tables;
 
 import com.condoride.jooq.admin.tables.ApprovalRequests.ApprovalRequestsPath;
 import com.condoride.jooq.identity.tables.StaffUsers.StaffUsersPath;
+import com.condoride.jooq.payment.tables.Refunds.RefundsPath;
 import com.condoride.jooq.settlement.Indexes;
 import com.condoride.jooq.settlement.Keys;
 import com.condoride.jooq.settlement.Settlement;
@@ -109,6 +110,11 @@ public class TransferEvidence extends TableImpl<TransferEvidenceRecord> {
      */
     public final TableField<TransferEvidenceRecord, Instant> ATTACHED_AT = createField(DSL.name("attached_at"), SQLDataType.INSTANT, this, "");
 
+    /**
+     * The column <code>settlement.transfer_evidence.refund_id</code>.
+     */
+    public final TableField<TransferEvidenceRecord, UUID> REFUND_ID = createField(DSL.name("refund_id"), SQLDataType.UUID, this, "");
+
     private TransferEvidence(Name alias, Table<TransferEvidenceRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }
@@ -190,12 +196,12 @@ public class TransferEvidence extends TableImpl<TransferEvidenceRecord> {
 
     @Override
     public List<UniqueKey<TransferEvidenceRecord>> getUniqueKeys() {
-        return Arrays.asList(Keys.TRANSFER_EVIDENCE_APPROVAL_KEY);
+        return Arrays.asList(Keys.TRANSFER_EVIDENCE_APPROVAL_KEY, Keys.TRANSFER_EVIDENCE_REFUND_KEY);
     }
 
     @Override
     public List<ForeignKey<TransferEvidenceRecord, ?>> getReferences() {
-        return Arrays.asList(Keys.TRANSFER_EVIDENCE__TRANSFER_EVIDENCE_APPROVAL_FKEY, Keys.TRANSFER_EVIDENCE__TRANSFER_EVIDENCE_UPLOADED_BY_FKEY);
+        return Arrays.asList(Keys.TRANSFER_EVIDENCE__TRANSFER_EVIDENCE_APPROVAL_FKEY, Keys.TRANSFER_EVIDENCE__TRANSFER_EVIDENCE_REFUND_FKEY, Keys.TRANSFER_EVIDENCE__TRANSFER_EVIDENCE_UPLOADED_BY_FKEY);
     }
 
     private transient ApprovalRequestsPath _approvalRequests;
@@ -209,6 +215,18 @@ public class TransferEvidence extends TableImpl<TransferEvidenceRecord> {
             _approvalRequests = new ApprovalRequestsPath(this, Keys.TRANSFER_EVIDENCE__TRANSFER_EVIDENCE_APPROVAL_FKEY, null);
 
         return _approvalRequests;
+    }
+
+    private transient RefundsPath _refunds;
+
+    /**
+     * Get the implicit join path to the <code>payment.refunds</code> table.
+     */
+    public RefundsPath refunds() {
+        if (_refunds == null)
+            _refunds = new RefundsPath(this, Keys.TRANSFER_EVIDENCE__TRANSFER_EVIDENCE_REFUND_FKEY, null);
+
+        return _refunds;
     }
 
     private transient StaffUsersPath _staffUsers;
@@ -227,7 +245,7 @@ public class TransferEvidence extends TableImpl<TransferEvidenceRecord> {
     @Override
     public List<Check<TransferEvidenceRecord>> getChecks() {
         return Arrays.asList(
-            Internal.createCheck(this, DSL.name("transfer_evidence_attached_check"), "((((approval_id IS NULL) = (storage_key IS NULL)) AND ((approval_id IS NULL) = (attached_at IS NULL))))", true),
+            Internal.createCheck(this, DSL.name("transfer_evidence_attached_check"), "(((num_nonnulls(approval_id, refund_id) <= 1) AND ((num_nonnulls(approval_id, refund_id) = 1) = (storage_key IS NOT NULL)) AND ((num_nonnulls(approval_id, refund_id) = 1) = (attached_at IS NOT NULL))))", true),
             Internal.createCheck(this, DSL.name("transfer_evidence_size_check"), "(((size_bytes >= 1) AND (size_bytes <= 10485760)))", true),
             Internal.createCheck(this, DSL.name("transfer_evidence_type_check"), "((content_type = ANY (ARRAY['image/jpeg'::text, 'image/png'::text, 'application/pdf'::text])))", true)
         );

@@ -72,7 +72,7 @@ public class DriverStatements {
 			case PREPAID_DEPOSIT, DIRECT_SETTLEMENT, MANUAL_SETTLEMENT -> TransactionType.PAYMENT;
 			case COMMISSION_REVERSAL -> TransactionType.CORRECTION;
 			case COMMISSION_WRITE_OFF -> TransactionType.WRITE_OFF;
-			case FARE_RECEIVED, ONLINE_FARES, FARE_GIVEN_BACK -> throw new IllegalStateException(
+			case FARE_RECEIVED, ONLINE_FARES, FARE_GIVEN_BACK, REFUND_SENT -> throw new IllegalStateException(
 					entry.journalType() + " does not touch what a driver owes");
 		};
 	}

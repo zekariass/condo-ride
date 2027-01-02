@@ -85,7 +85,7 @@ Built so far (`payment.application.PaymentProvider`): `code`, `startCheckout`, `
 
 ## 5. Payment intents
 
-Built for drivers' deposits and commission (V39) and for bookings (V40). Refunds are recorded as owed; the list with which finance sends them, and payouts, are not built.
+Built for drivers' deposits and commission (V39) and for bookings (V40). Refunds are sent by finance staff (V41, §6.9). Payouts are not built.
 
 One `payment.payment_intents` row per attempt to collect money, keyed by our own reference (`tx_ref` for Chapa, `nonce` for ArifPay), which is unique.
 
@@ -345,7 +345,11 @@ The amount for a pickup from the block (technical design §8.7) is paid on top o
 | Refund after completion (dispute upheld) | Reverse J2 proportionally (Dr driver earnings payable, Dr commission revenue, Cr refunds payable). If earnings were already paid out, the driver's payable may go negative only through a "driver receivable — adjustments" account, recovered from future proceeds |
 | Cash ride invalidated or dispute upheld | Reverse J4: Dr commission revenue, Cr driver commission receivable for what is outstanding. What had already been paid, from whatever source, is credited to the driver prepaid balance, which then pays the driver's other open liabilities (J6) |
 
-**Refunds are sent by hand for now:** each is a row of `payment.refunds` (`MANUAL_PENDING`), owed once per payment and reason and never more than was paid. The list for finance comes next.
+**Refunds are sent by hand for now:** each is a row of `payment.refunds` (`MANUAL_PENDING`), owed once per payment and reason and never more than was paid. The console lists them (Payments, Refunds [A08e]), who waits longest first.
+
+- **Who:** a finance officer sends the money outside Condo Ride and records how, the transaction number, the day and the receipt. **Above ETB 1,000** (an assumption, `condoride.finance.refund-alone-up-to-minor`) a finance approver checks it before it counts.
+- **Where to:** the account that paid, which the provider shows under our payment number. If that is not possible, the officer may look up the passenger's phone number and ask; each look is audited.
+- **Journal `REFUND_SENT`:** Dr refunds payable, Cr bank, once per refund. The passenger gets a message. An account cannot be deleted while money is owed to it.
 
 **Refund destinations**
 
@@ -516,7 +520,8 @@ The app shows each part separately, with transaction history drill-down to rides
 | Provider transactions (settlement report or API) vs payment intents (amount, status, reference) | Daily | Missing internal intent → J14 plus investigation; internal `SUCCEEDED` but missing at the provider → alert, freeze any payout depending on it |
 | `PENDING` intents older than 72 h | Daily | Final verify; mark `EXPIRED`/`FAILED` |
 | Duplicate or late webhooks | Continuous | Logged; no double posting (idempotency) |
-| Refunds initiated vs provider refund status | Daily | Retry or manual queue |
+| Refunds still to be sent vs account 2410 (`REFUNDS_MATCH_LEDGER`) | Nightly | Alert |
+| Refunds initiated vs provider refund status (once a provider can refund) | Daily | Retry or manual queue |
 | Payouts submitted vs provider transfer status | Daily | Reverse failed payouts (J8 reversal) |
 | Gateway clearing balance vs provider-reported balance (`GET /v1/balances` for Chapa) | Daily | Variance report |
 | Bank statement vs J13 settlements | Daily/weekly | Manual match |
@@ -532,7 +537,7 @@ Reconciliation runs and exceptions with providers are stored (`payment.reconcili
 ## 11. Controls
 
 - **Dual approval** (requester ≠ approver): manual journals, write-offs, refunds above the threshold, payout batches above the threshold, cash-limit overrides, changes to commission rules or cash thresholds, and changes to a driver's payout destination initiated by staff.
-- Cash commission (M4) uses this for manual settlements, reversals, write-offs, overrides and limits: API specification §2.9.7 and §2.9.8. Rewards (M7c) use it to start a programme, to raise its budget and to take a reward back (§2.9.12).
+- Cash commission (M4) uses this for manual settlements, reversals, write-offs, overrides and limits: API specification §2.9.7 and §2.9.8. So do refunds above ETB 1,000. Rewards (M7c) use it to start a programme, to raise its budget and to take a reward back (§2.9.12).
 - **No balance edits.** Admins create adjustment journals with a reason code; they cannot edit balances.
 - **Daily close:** a report of journals by type, revenue, expenses and clearing balances, exportable for accounting.
 - **Commercial spend control:** promotion and reward expenditure is reported daily against commission revenue and contribution margin by route, direction and campaign; configurable alerts require finance review when spend exceeds approved ratios.

@@ -1358,6 +1358,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/v1/refunds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** To be sent, who waits longest first; or sent, the latest first */
+        get: operations["adminListRefunds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/refunds/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How much is to be sent, and what was sent this month */
+        get: operations["adminGetRefundSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/refunds/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One refund, with a masked phone number */
+        get: operations["adminGetRefund"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/refunds/{id}/contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The full phone number of the passenger; every reading is audited */
+        get: operations["adminGetRefundContact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/refunds/{id}/evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Signed link to the receipt, 5 minutes (audited) */
+        get: operations["adminViewRefundEvidence"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/refunds/{id}/sent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Records that the money was sent; a large refund waits for a finance approver first */
+        post: operations["adminRecordSentRefund"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/v1/reports/exports": {
         parameters: {
             query?: never;
@@ -3969,6 +4071,24 @@ export interface components {
             /** Format: date-time */
             serverTime: string;
         };
+        AdminRefund: {
+            amount: components["schemas"]["Money"];
+            /** Format: uuid */
+            approvalId?: string | null;
+            booking: components["schemas"]["RefundBooking"];
+            /** Format: uuid */
+            id: string;
+            needsApproval: boolean;
+            /** Format: date-time */
+            owedSince: string;
+            passenger: components["schemas"]["RefundPassenger"];
+            payment: components["schemas"]["RefundPayment"];
+            /** @enum {string} */
+            reason: "PAID_TOO_LATE" | "PAID_TWICE" | "PASSENGER_CANCELLED" | "RIDE_CANCELLED" | "LATE_FEE_RETURNED";
+            sent?: components["schemas"]["SentRefund"] | null;
+            /** @enum {string} */
+            state: "TO_SEND" | "WAITS_FOR_APPROVAL" | "SENT";
+        };
         AdminRide: {
             /** Format: date-time */
             arrivalAt: string;
@@ -4115,12 +4235,14 @@ export interface components {
             status: "PENDING" | "EXECUTED" | "REJECTED" | "WITHDRAWN" | "EXPIRED";
             target: components["schemas"]["ApprovalTarget"];
             /** @enum {string} */
-            type: "MANUAL_SETTLEMENT" | "LIABILITY_REVERSAL" | "LIABILITY_WRITE_OFF" | "CASH_OVERRIDE" | "CASH_LIMITS" | "REWARD_START" | "REWARD_BUDGET" | "REWARD_REVERSAL";
+            type: "MANUAL_SETTLEMENT" | "LIABILITY_REVERSAL" | "LIABILITY_WRITE_OFF" | "CASH_OVERRIDE" | "CASH_LIMITS" | "REWARD_START" | "REWARD_BUDGET" | "REWARD_REVERSAL" | "REFUND_SENT";
             /** Format: int32 */
             version: number;
         };
         ApprovalDetails: {
             amount?: components["schemas"]["Money"] | null;
+            /** @description REFUND_SENT: of the booking */
+            bookingCode?: string | null;
             currentMaxAmount?: components["schemas"]["Money"] | null;
             /** Format: int32 */
             currentMaxRides?: number | null;
@@ -4164,10 +4286,10 @@ export interface components {
         };
         ApprovalTarget: {
             id: string;
-            /** @description The driver's name, "All drivers", or the name of the programme */
+            /** @description The name of the driver or passenger, "All drivers", or the name of the programme */
             label: string;
             /** @enum {string} */
-            type: "DRIVER" | "LIABILITY" | "GENERAL" | "REWARD_PROGRAMME" | "REWARD_GIVEN";
+            type: "DRIVER" | "LIABILITY" | "GENERAL" | "REWARD_PROGRAMME" | "REWARD_GIVEN" | "REFUND";
         };
         ApprovalVersion: {
             /** Format: int32 */
@@ -4587,6 +4709,10 @@ export interface components {
         };
         CursorPageAdminLiability: {
             items: components["schemas"]["AdminLiability"][];
+            nextCursor: string;
+        };
+        CursorPageAdminRefund: {
+            items: components["schemas"]["AdminRefund"][];
             nextCursor: string;
         };
         CursorPageAdminRide: {
@@ -5401,7 +5527,7 @@ export interface components {
         };
         FinanceCheckFinding: {
             /** @enum {string} */
-            check: "JOURNALS_BALANCE" | "BALANCES_MATCH_POSTINGS" | "LIABILITIES_MATCH_ALLOCATIONS" | "RECEIVABLES_MATCH_LIABILITIES" | "POSITIONS_MATCH_LIABILITIES" | "RIDES_SETTLED";
+            check: "JOURNALS_BALANCE" | "BALANCES_MATCH_POSTINGS" | "LIABILITIES_MATCH_ALLOCATIONS" | "RECEIVABLES_MATCH_LIABILITIES" | "POSITIONS_MATCH_LIABILITIES" | "RIDES_SETTLED" | "REFUNDS_MATCH_LEDGER";
             /** Format: int32 */
             count: number;
             /** Format: int32 */
@@ -5430,6 +5556,8 @@ export interface components {
             outstanding: components["schemas"]["Money"];
             /** Format: int32 */
             pendingApprovals: number;
+            /** Format: int32 */
+            refundsToSend: number;
             settledThisMonth: components["schemas"]["Money"];
         };
         FreeJourneys: {
@@ -5747,7 +5875,7 @@ export interface components {
             target?: components["schemas"]["MessageTarget"] | null;
             title: string;
             /** @enum {string} */
-            type: "BOOKING_CONFIRMED" | "JOIN_ACCEPTED" | "JOIN_PAY_NOW" | "JOIN_DECLINED" | "JOIN_EXPIRED" | "SEAT_NOT_PAID" | "MONEY_BACK" | "RIDE_CANCELLED" | "RIDE_NOT_OPERATED" | "CHAT_FROM_DRIVER" | "DRIVER_ARRIVING" | "DRIVER_HERE" | "JOIN_REQUESTED" | "SEAT_BOOKED" | "SEAT_CANCELLED" | "RIDE_NOT_OPERATED_DRIVER" | "CHAT_FROM_PASSENGER" | "REPEAT_STARTED" | "REPEAT_DAYS_MISSED" | "REPEAT_PAUSED_NO_SHOWS" | "REPEAT_PAUSED_CHANGED" | "REPEAT_ENDED" | "REPEAT_SEAT_BOOKED" | "REPEAT_SEAT_ENDED" | "DRIVER_APPROVED" | "DRIVER_CHANGES_REQUESTED" | "DRIVER_REJECTED" | "DRIVER_SUSPENDED" | "DOCUMENT_REJECTED" | "DOCUMENT_EXPIRING" | "DOCUMENT_EXPIRED" | "CASH_PAUSED" | "CASH_RESTORED" | "SUPPORT_ANSWERED" | "SUPPORT_CLOSED" | "REWARD_MONEY" | "REWARD_FREE_JOURNEYS" | "CREDIT_FOR_RIDE" | "CREDIT_FOR_INVITATION" | "ROUTE_ALERT_MATCHED" | "RIDES_TOMORROW" | "LEAVE_NOW" | "TRIPS_TOMORROW";
+            type: "BOOKING_CONFIRMED" | "JOIN_ACCEPTED" | "JOIN_PAY_NOW" | "JOIN_DECLINED" | "JOIN_EXPIRED" | "SEAT_NOT_PAID" | "MONEY_BACK" | "MONEY_SENT" | "RIDE_CANCELLED" | "RIDE_NOT_OPERATED" | "CHAT_FROM_DRIVER" | "DRIVER_ARRIVING" | "DRIVER_HERE" | "JOIN_REQUESTED" | "SEAT_BOOKED" | "SEAT_CANCELLED" | "RIDE_NOT_OPERATED_DRIVER" | "CHAT_FROM_PASSENGER" | "REPEAT_STARTED" | "REPEAT_DAYS_MISSED" | "REPEAT_PAUSED_NO_SHOWS" | "REPEAT_PAUSED_CHANGED" | "REPEAT_ENDED" | "REPEAT_SEAT_BOOKED" | "REPEAT_SEAT_ENDED" | "DRIVER_APPROVED" | "DRIVER_CHANGES_REQUESTED" | "DRIVER_REJECTED" | "DRIVER_SUSPENDED" | "DOCUMENT_REJECTED" | "DOCUMENT_EXPIRING" | "DOCUMENT_EXPIRED" | "CASH_PAUSED" | "CASH_RESTORED" | "SUPPORT_ANSWERED" | "SUPPORT_CLOSED" | "REWARD_MONEY" | "REWARD_FREE_JOURNEYS" | "CREDIT_FOR_RIDE" | "CREDIT_FOR_INVITATION" | "ROUTE_ALERT_MATCHED" | "RIDES_TOMORROW" | "LEAVE_NOW" | "TRIPS_TOMORROW";
         };
         MessagePage: {
             items: components["schemas"]["Message"][];
@@ -6513,6 +6641,43 @@ export interface components {
         RefreshRequest: {
             deviceId: string;
             refreshToken: string;
+        };
+        RefundBooking: {
+            code: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            pickupAt: string;
+            routeCode: string;
+        };
+        RefundContact: {
+            phone: string;
+        };
+        RefundPassenger: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            phoneMasked: string;
+        };
+        RefundPayment: {
+            amount: components["schemas"]["Money"];
+            /** Format: date-time */
+            at: string;
+            /** @enum {string} */
+            provider: "CHAPA" | "ARIFPAY";
+            providerReference?: string | null;
+            reference: string;
+        };
+        RefundSummary: {
+            amountSentThisMonth: components["schemas"]["Money"];
+            amountToSend: components["schemas"]["Money"];
+            approvalAbove: components["schemas"]["Money"];
+            /** Format: int32 */
+            sentThisMonth: number;
+            /** Format: int32 */
+            toSend: number;
+            /** Format: date-time */
+            waitingSince?: string | null;
         };
         ReportDay: {
             /** Format: date */
@@ -7507,6 +7672,29 @@ export interface components {
             seats?: number | null;
             windowEnd?: string | null;
             windowStart?: string | null;
+        };
+        SentRefund: {
+            /** @enum {string} */
+            method: "BANK_TRANSFER" | "TELEBIRR";
+            /** Format: date-time */
+            recordedAt: string;
+            recordedBy: components["schemas"]["StaffReference"];
+            reference: string;
+            /** Format: date */
+            sentOn: string;
+        };
+        SentRefundRequest: {
+            /** Format: uuid */
+            evidenceId: string;
+            /** @enum {string} */
+            method: "BANK_TRANSFER" | "TELEBIRR";
+            /** @description Of the bank or telebirr; stored in capitals and without spaces */
+            reference: string;
+            /**
+             * Format: date
+             * @description In Addis Ababa: today or earlier, not before it was owed
+             */
+            sentOn: string;
         };
         ServiceWindow: {
             end: string;
@@ -10098,6 +10286,147 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Place"];
+                };
+            };
+        };
+    };
+    adminListRefunds: {
+        parameters: {
+            query?: {
+                status?: "TO_SEND" | "SENT";
+                /** @description A booking code, or at least the last 4 digits of the phone number */
+                query?: string;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CursorPageAdminRefund"];
+                };
+            };
+        };
+    };
+    adminGetRefundSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefundSummary"];
+                };
+            };
+        };
+    };
+    adminGetRefund: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminRefund"];
+                };
+            };
+        };
+    };
+    adminGetRefundContact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefundContact"];
+                };
+            };
+        };
+    };
+    adminViewRefundEvidence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvidenceLink"];
+                };
+            };
+        };
+    };
+    adminRecordSentRefund: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description One key per intended action; send the same key when repeating a request. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SentRefundRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminRefund"];
                 };
             };
         };

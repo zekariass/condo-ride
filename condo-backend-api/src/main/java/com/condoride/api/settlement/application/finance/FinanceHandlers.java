@@ -1,15 +1,18 @@
 package com.condoride.api.settlement.application.finance;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
 
 import com.condoride.api.admin.application.ApprovalHandler;
+import com.condoride.api.payment.application.Refunds.Transfer;
 import com.condoride.api.platform.money.Money;
 import com.condoride.api.settlement.application.DriverAccounts;
 import com.condoride.api.settlement.application.DriverAccounts.Decision;
 import com.condoride.api.settlement.application.DriverAccounts.Limits;
+import com.condoride.api.settlement.application.SentRefunds;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -54,6 +57,18 @@ class FinanceHandlers {
 					: null;
 			accounts.setLimits(decision(request),
 					payload.containsKey(FinancePayload.GENERAL_LIMITS) ? null : driver(payload), limits);
+		});
+	}
+
+	@Bean
+	ApprovalHandler refundSentHandler(SentRefunds refunds) {
+		return new Handler(FinancePayload.REFUND_SENT, request -> {
+			Map<String, Object> payload = request.payload();
+			refunds.sent(UUID.fromString(request.targetId()),
+					new Transfer((String) payload.get(FinancePayload.METHOD),
+							(String) payload.get(FinancePayload.REFERENCE),
+							LocalDate.parse((String) payload.get(FinancePayload.SENT_ON)), request.requestedBy(),
+							request.id()));
 		});
 	}
 

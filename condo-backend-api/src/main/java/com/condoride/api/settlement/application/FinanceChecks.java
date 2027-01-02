@@ -17,7 +17,9 @@ import com.condoride.api.booking.application.CollectedCommissions;
 import com.condoride.api.ledger.application.Ledger;
 import com.condoride.api.ledger.application.LedgerAccount;
 import com.condoride.api.ledger.application.LedgerChecks;
+import com.condoride.api.payment.application.Refunds;
 import com.condoride.api.platform.id.Ids;
+import com.condoride.api.platform.money.Money;
 import com.condoride.api.settlement.application.CashPositions.Cause;
 import com.condoride.api.settlement.application.CashPositions.Reason;
 import com.condoride.api.settlement.application.CheckViews.Check;
@@ -72,6 +74,8 @@ public class FinanceChecks {
 
 	private final CollectedCommissions collected;
 
+	private final Refunds refunds;
+
 	private final CheckStore runs;
 
 	private final AuditTrail audit;
@@ -85,7 +89,7 @@ public class FinanceChecks {
 	private final Clock clock;
 
 	FinanceChecks(LedgerChecks ledgerChecks, Ledger ledger, CashPositions positions, PositionStore positionStore,
-			LiabilityStore liabilities, EarningsStore earnings, CollectedCommissions collected, CheckStore runs,
+			LiabilityStore liabilities, EarningsStore earnings, CollectedCommissions collected, Refunds refunds, CheckStore runs,
 			AuditTrail audit, JsonMapper json, TransactionTemplate tx, PlatformTransactionManager transactions, Clock clock) {
 		this.ledgerChecks = ledgerChecks;
 		this.ledger = ledger;
@@ -94,6 +98,7 @@ public class FinanceChecks {
 		this.liabilities = liabilities;
 		this.earnings = earnings;
 		this.collected = collected;
+		this.refunds = refunds;
 		this.runs = runs;
 		this.audit = audit;
 		this.json = json;
@@ -130,6 +135,7 @@ public class FinanceChecks {
 			found(findings, Check.LIABILITIES_MATCH_ALLOCATIONS, liabilities.inconsistent(), 0);
 			found(findings, Check.RECEIVABLES_MATCH_LIABILITIES, wrongReceivables(), 0);
 			found(findings, Check.RIDES_SETTLED, unsettledRides(), 0);
+			checkRefunds(findings);
 		});
 		List<UUID> wrong = snapshot.execute(status -> wrongPositions());
 		found(findings, Check.POSITIONS_MATCH_LIABILITIES, wrong, repair(wrong));
@@ -149,6 +155,15 @@ public class FinanceChecks {
 		log.error("Finance check {} failed for {} (repaired {}): {}", check, ids.size(), repaired,
 				ids.stream().limit(LOGGED_IDS).toList());
 		findings.add(new Finding(check, ids.size(), repaired));
+	}
+
+	private void checkRefunds(List<Finding> findings) {
+		Money booked = ledger.balance(LedgerAccount.REFUNDS_PAYABLE);
+		Money waiting = refunds.waiting().amount();
+		if (!booked.equals(waiting)) {
+			log.error("Finance check {} failed: {} in the books, {} to be sent", Check.REFUNDS_MATCH_LEDGER, booked, waiting);
+			findings.add(new Finding(Check.REFUNDS_MATCH_LEDGER, 1, 0));
+		}
 	}
 
 	private List<UUID> wrongReceivables() {

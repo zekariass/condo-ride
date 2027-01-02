@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { formatMinor, inputMinor, parseHundredths } from "./money.ts";
-import { addisDay, afterPayment, endOfAddisDay, isDay, isReference, lastOverrideDay, normaliseReference, parseRides, sniffType, statusNow } from "./payments.ts";
+import { addisDay, afterPayment, daysBetween, endOfAddisDay, isDay, isReference, lastOverrideDay, normaliseReference, parseRides, sniffType, statusNow } from "./payments.ts";
 
 test("typed amounts become exact santim", () => {
   const good = {
@@ -91,4 +91,12 @@ test("what a payment leaves", () => {
   assert.deepEqual(afterPayment(trips, [5000, 5000], 5000), { owed: 45000, prepaid: 0, cash: "again" });
   assert.deepEqual(afterPayment({ ...trips, unsettledRides: 13 }, [5000, 5000], 20000), { owed: 30000, prepaid: 0, cash: null });
   assert.equal(afterPayment({ ...trips, state: "OK" }, [5000], 5000).cash, null);
+});
+
+test("days of waiting change at midnight in Addis Ababa", () => {
+  const at = (iso) => Date.parse(iso);
+  assert.equal(daysBetween(at("2026-12-30T15:42:00Z"), at("2026-12-30T20:59:00Z")), 0);
+  assert.equal(daysBetween(at("2026-12-30T15:42:00Z"), at("2026-12-30T21:01:00Z")), 1);
+  assert.equal(daysBetween(at("2026-12-30T22:00:00Z"), at("2027-01-02T05:00:00Z")), 2);
+  assert.equal(daysBetween(at("2026-12-30T15:42:00Z"), at("2026-12-30T15:41:00Z")), 0);
 });

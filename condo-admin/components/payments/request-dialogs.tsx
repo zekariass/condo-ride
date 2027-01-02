@@ -1,22 +1,20 @@
 "use client";
 
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 
 import { Modal } from "@/components/modal";
 import { AmountField } from "@/components/pricing/parts";
 import { describedBy, Field } from "@/components/routes/field";
 import { cls } from "@/components/ui";
 import { problemText } from "@/components/verification/action-dialog";
-import { createReceiptAction, requestCorrectionAction, requestLimitsAction, requestOverrideAction, requestPaymentAction } from "@/lib/actions/payments";
+import { requestCorrectionAction, requestLimitsAction, requestOverrideAction, requestPaymentAction } from "@/lib/actions/payments";
 import type { ActionError } from "@/lib/api";
-import type { DriverPosition, EvidenceType, Liability, PaymentMethod } from "@/lib/api-types-m4";
+import type { DriverPosition, Liability, PaymentMethod } from "@/lib/api-types-m4";
 import { formatAddisDateTime, formatAddisDayMonth } from "@/lib/format";
 import { formatBirr, inputMinor, parseHundredths } from "@/lib/money";
 import {
   addisDay,
-  EVIDENCE_MAX,
   isDay,
-  isReference,
   lastOverrideDay,
   LIMIT_MAX,
   LIMIT_MIN,
@@ -27,11 +25,11 @@ import {
   PAYMENT_MIN,
   REASON_MAX,
   REASON_MIN,
-  sniffType,
 } from "@/lib/payments";
-import { PAYMENT_METHOD_LABEL, t } from "@/lib/strings";
+import { t } from "@/lib/strings";
 
 import { ErrorBanner, wideSecondary } from "./parts";
+import { MethodField, ReceiptField, ReferenceField, referenceError, useReceipt } from "./transfer-fields";
 import { fieldError, useSubmission } from "./use-submission";
 
 const f = t.payments.form;
@@ -61,6 +59,8 @@ export function RequestForm({
   error,
   pending,
   status,
+  sendLabel = f.ask,
+  sendingLabel = f.asking,
   onSubmit,
   onClose,
   children,
@@ -72,6 +72,9 @@ export function RequestForm({
   error: ActionError | null;
   pending: boolean;
   status?: string | null;
+  /** Of the button, where the request is not for somebody else to decide. */
+  sendLabel?: string;
+  sendingLabel?: string;
   onSubmit: () => void;
   onClose: () => void;
   children: ReactNode;
@@ -100,7 +103,7 @@ export function RequestForm({
             {t.common.cancel}
           </button>
           <button type="submit" disabled={pending} className={cls.btnPrimary}>
-            {pending ? f.asking : f.ask}
+            {pending ? sendingLabel : sendLabel}
           </button>
         </div>
       </form>
@@ -126,25 +129,12 @@ export function TextArea({ id, label, value, onChange, error, placeholder }: { i
   );
 }
 
-function DayField({ id, label, value, min, max, onChange, error, hint }: { id: string; label: string; value: string; min: string; max: string; onChange: (v: string) => void; error?: string; hint?: string }) {
+export function DayField({ id, label, value, min, max, onChange, error, hint }: { id: string; label: string; value: string; min: string; max: string; onChange: (v: string) => void; error?: string; hint?: string }) {
   return (
     <Field id={id} label={label} error={error} hint={hint}>
       <input id={id} type="date" value={value} min={min} max={max} onChange={(e) => onChange(e.target.value)} aria-invalid={!!error || undefined} aria-describedby={describedBy(id, error, hint)} className={cls.input} />
     </Field>
   );
-}
-
-const sizeText = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
-
-/** Straight from the browser to storage: the receipt never passes through this app. @return whether it arrived */
-async function upload(file: File, to: { url: string; headers: Record<string, string> }): Promise<boolean> {
-  // Browsers set these two themselves and refuse them from a page.
-  const headers = Object.entries(to.headers).filter(([name]) => !/^(host|content-length)$/i.test(name));
-  try {
-    return (await fetch(to.url, { method: "PUT", headers, body: file, referrerPolicy: "no-referrer", signal: AbortSignal.timeout(120_000) })).ok;
-  } catch {
-    return false;
-  }
 }
 
 /** 84:107 · Record a payment that arrived in the Condo Ride account. */
@@ -157,66 +147,30 @@ export function PaymentDialog({ position, onClose, onSent }: DialogProps & { pos
   const [amount, setAmount] = useState("");
   const [reference, setReference] = useState("");
   const [paidOn, setPaidOn] = useState(today);
-  const [receipt, setReceipt] = useState<{ file: File; type: EvidenceType } | null>(null);
   const [note, setNote] = useState("");
-  const [uploading, setUploading] = useState(false);
-  const uploaded = useRef<{ file: File; evidenceId: string } | null>(null);
-  const picker = useRef<HTMLInputElement>(null);
   const { submit, pending, error, setError } = useSubmission();
+  const receipt = useReceipt((problem) => setError(problem ? invalid({ evidenceId: problem }) : null));
 
   const minor = parseHundredths(amount);
   const over = minor !== null && minor <= PAYMENT_MAX ? minor - outstanding.amountMinor : 0;
 
-  async function choose(file: File | undefined) {
-    if (!file) return;
-    let problem: string | undefined;
-    let type: EvidenceType | null = null;
-    if (!file.size) problem = p.receiptEmpty;
-    else if (file.size > EVIDENCE_MAX) problem = p.receiptSize;
-    else {
-      type = await file.slice(0, 8).arrayBuffer().then((head) => sniffType(new Uint8Array(head)), () => null);
-      if (!type) problem = p.receiptType;
-    }
-    setReceipt(type ? { file, type } : null);
-    setError(problem ? invalid({ evidenceId: problem }) : null);
-  }
-
   function send() {
     const refused = invalid({
       amount: rangeError(minor, PAYMENT_MIN, PAYMENT_MAX),
-      reference: !normaliseReference(reference) ? p.referenceMissing : isReference(normaliseReference(reference)) ? undefined : p.referenceInvalid,
+      reference: referenceError(reference),
       paidOn: isDay(paidOn) && paidOn <= today && paidOn >= earliest ? undefined : p.paidOnInvalid,
-      evidenceId: receipt ? undefined : p.receiptMissing,
+      evidenceId: receipt.chosen ? undefined : p.receiptMissing,
       reason: reasonError(note, true),
     });
-    if (refused || !receipt || minor === null) return setError(refused);
-    const { file, type } = receipt;
+    if (refused || minor === null) return setError(refused);
     const input = { amountMinor: minor, method, reference: normaliseReference(reference), paidOn, note: note.trim() };
     submit(
-      { ...input, file: [file.name, file.size, file.lastModified] },
-      async (key) => {
-        if (uploaded.current?.file !== file) {
-          setUploading(true);
-          try {
-            const ticket = await createReceiptAction(type, file.size, key);
-            if (!ticket.ok) return ticket;
-            // A definite failure, so that the next attempt starts with a new key and a new place to upload to.
-            if (!(await upload(file, ticket.data.upload))) return { ok: false, code: "UPLOAD_FAILED", message: p.uploadFailed };
-            uploaded.current = { file, evidenceId: ticket.data.evidenceId };
-          } finally {
-            setUploading(false);
-          }
-        }
-        const res = await requestPaymentAction(driver.id, { ...input, evidenceId: uploaded.current.evidenceId }, key);
-        // INVALID_STATE can mean that the file never arrived or belongs to another request: the next attempt uploads it again.
-        if (!res.ok && (res.code === "INVALID_STATE" || fieldError(res, "evidenceId"))) uploaded.current = null;
-        return res;
-      },
+      { ...input, file: receipt.fingerprint },
+      (key) => receipt.send(key, (evidenceId) => requestPaymentAction(driver.id, { ...input, evidenceId }, key)),
       onSent,
     );
   }
 
-  const receiptError = fieldError(error, "evidenceId");
   return (
     <RequestForm
       id="pay"
@@ -225,61 +179,15 @@ export function PaymentDialog({ position, onClose, onSent }: DialogProps & { pos
       fields={["amount", "reference", "paidOn", "evidenceId", "reason"]}
       error={error}
       pending={pending}
-      status={uploading ? p.uploading : null}
+      status={receipt.uploading ? p.uploading : null}
       onSubmit={send}
       onClose={onClose}
     >
-      <Field id="pay-method" label={p.method}>
-        <select id="pay-method" value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)} className={`${cls.input} pr-8`}>
-          {Object.entries(PAYMENT_METHOD_LABEL).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </Field>
+      <MethodField id="pay-method" label={p.method} value={method} onChange={setMethod} />
       <AmountField id="pay-amount" label={p.amount} value={amount} onChange={setAmount} error={fieldError(error, "amount")} hint={over > 0 ? p.over(formatBirr(over)) : undefined} />
-      <Field id="pay-reference" label={p.reference} error={fieldError(error, "reference")} hint={p.referenceHint}>
-        <input
-          id="pay-reference"
-          value={reference}
-          maxLength={100}
-          autoComplete="off"
-          autoCapitalize="characters"
-          spellCheck={false}
-          onChange={(e) => setReference(e.target.value)}
-          aria-invalid={!!fieldError(error, "reference") || undefined}
-          aria-describedby={describedBy("pay-reference", fieldError(error, "reference"), p.referenceHint)}
-          className={cls.input}
-        />
-      </Field>
+      <ReferenceField id="pay-reference" value={reference} onChange={setReference} error={fieldError(error, "reference")} />
       <DayField id="pay-day" label={p.paidOn} value={paidOn} min={earliest} max={today} onChange={setPaidOn} error={fieldError(error, "paidOn")} />
-      <Field id="pay-receipt" label={p.receipt} error={receiptError} hint={p.receiptHint}>
-        <div className={`${cls.input} flex items-center gap-2 ${receiptError ? "border-danger" : ""}`}>
-          {receipt ? (
-            <span className="min-w-0 truncate">
-              {receipt.file.name} · {sizeText(receipt.file.size)}
-            </span>
-          ) : null}
-          <button type="button" onClick={() => picker.current?.click()} disabled={pending} className="shrink-0 font-semibold text-teal hover:text-teal-dark focus-visible:outline-2 focus-visible:outline-teal">
-            {receipt ? p.change : p.choose}
-          </button>
-          <input
-            ref={picker}
-            id="pay-receipt"
-            type="file"
-            tabIndex={-1}
-            accept="image/jpeg,image/png,application/pdf"
-            aria-describedby={describedBy("pay-receipt", receiptError, p.receiptHint)}
-            onChange={(e) => {
-              void choose(e.target.files?.[0]);
-              // Choosing the same file again must count as a change.
-              e.target.value = "";
-            }}
-            className="sr-only"
-          />
-        </div>
-      </Field>
+      <ReceiptField id="pay-receipt" receipt={receipt} disabled={pending} error={fieldError(error, "evidenceId")} />
       <TextArea id="pay-note" label={p.note} value={note} onChange={setNote} placeholder={p.notePlaceholder} error={fieldError(error, "reason")} />
     </RequestForm>
   );

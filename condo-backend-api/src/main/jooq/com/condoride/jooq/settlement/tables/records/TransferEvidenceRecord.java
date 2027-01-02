@@ -156,6 +156,21 @@ public class TransferEvidenceRecord extends UpdatableRecordImpl<TransferEvidence
         return (Instant) get(8);
     }
 
+    /**
+     * Setter for <code>settlement.transfer_evidence.refund_id</code>.
+     */
+    public TransferEvidenceRecord setRefundId(UUID value) {
+        set(9, value);
+        return this;
+    }
+
+    /**
+     * Getter for <code>settlement.transfer_evidence.refund_id</code>.
+     */
+    public UUID getRefundId() {
+        return (UUID) get(9);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -179,7 +194,7 @@ public class TransferEvidenceRecord extends UpdatableRecordImpl<TransferEvidence
     /**
      * Create a detached, initialised TransferEvidenceRecord
      */
-    public TransferEvidenceRecord(UUID id, UUID uploadedBy, String uploadKey, String storageKey, String contentType, Long sizeBytes, UUID approvalId, Instant createdAt, Instant attachedAt) {
+    public TransferEvidenceRecord(UUID id, UUID uploadedBy, String uploadKey, String storageKey, String contentType, Long sizeBytes, UUID approvalId, Instant createdAt, Instant attachedAt, UUID refundId) {
         super(TransferEvidence.TRANSFER_EVIDENCE);
 
         setId(id);
@@ -191,6 +206,7 @@ public class TransferEvidenceRecord extends UpdatableRecordImpl<TransferEvidence
         setApprovalId(approvalId);
         setCreatedAt(createdAt);
         setAttachedAt(attachedAt);
+        setRefundId(refundId);
         resetTouchedOnNotNull();
     }
 }

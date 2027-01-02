@@ -10,7 +10,7 @@ const DAY_MS = 24 * HOUR_MS;
 // ---------- Audit log ----------
 
 /** What the filter offers; the API finds every action that starts with these words. */
-export const AUDIT_FAMILIES = ["STAFF", "DRIVER", "VEHICLE", "GEO", "PRICING", "APPROVAL", "FINANCE_CHECKS", "REWARD", "EXPORT", "INCIDENT", "SUPPORT_CASE", "RULES", "DATA"] as const;
+export const AUDIT_FAMILIES = ["STAFF", "DRIVER", "VEHICLE", "GEO", "PRICING", "APPROVAL", "REFUND", "FINANCE_CHECKS", "REWARD", "EXPORT", "INCIDENT", "SUPPORT_CASE", "RULES", "DATA"] as const;
 export type AuditFamily = (typeof AUDIT_FAMILIES)[number];
 
 export type AuditFilters = { action?: AuditFamily; actorId?: string; targetId?: string; from?: string; to?: string };

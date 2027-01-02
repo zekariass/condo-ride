@@ -50,6 +50,8 @@ export function ApprovalDialog({ approval: a, access, now, onClose, onNotice }: 
   const { amount, evidenceUrlAvailable, programmeId } = a.details;
   const title = a.type === "MANUAL_SETTLEMENT" ? r.title.MANUAL_SETTLEMENT(methodName(a)) : a.type === "CASH_OVERRIDE" && !a.details.until ? r.endOverride : r.title[a.type];
   const asked = formatAddisDateTime(a.requestedAt);
+  /** A transfer, in or out. */
+  const hasReceipt = a.type === "MANUAL_SETTLEMENT" || a.type === "REFUND_SENT";
 
   return (
     <Modal open onClose={onClose} labelledBy="approval-title">
@@ -71,7 +73,7 @@ export function ApprovalDialog({ approval: a, access, now, onClose, onNotice }: 
         <Facts rows={[...facts(a, waiting, standing.data), ...closing(a, status === "PENDING")]} />
         {standing.failed ? <p className="text-xs text-muted">{r.loadFailed}</p> : null}
 
-        {a.type === "MANUAL_SETTLEMENT" ? (
+        {hasReceipt ? (
           evidenceUrlAvailable ? (
             <button type="button" onClick={() => setDialog("receipt")} className={`${wideSecondary} w-full justify-start px-3.5`}>
               <FileText size={16} aria-hidden />
@@ -93,7 +95,7 @@ export function ApprovalDialog({ approval: a, access, now, onClose, onNotice }: 
         {decide && !impossible ? (
           <Banner tone="warning">
             <AlertTriangle size={18} className="mt-px shrink-0" aria-hidden />
-            <span>{a.type === "MANUAL_SETTLEMENT" ? r.checkMoney : a.type === "REWARD_START" ? r.checkProgramme : r.checkReason}</span>
+            <span>{a.type === "MANUAL_SETTLEMENT" ? r.checkMoney : a.type === "REFUND_SENT" ? r.checkRefund : a.type === "REWARD_START" ? r.checkProgramme : r.checkReason}</span>
           </Banner>
         ) : waiting && a.mine ? (
           <TitledBanner tone="info" title={r.ownTitle}>
@@ -129,7 +131,7 @@ export function ApprovalDialog({ approval: a, access, now, onClose, onNotice }: 
         </div>
       </div>
 
-      {amount && a.type === "MANUAL_SETTLEMENT" ? <ReceiptViewer approval={a} open={dialog === "receipt"} onClose={() => setDialog(null)} /> : null}
+      {amount && hasReceipt ? <ReceiptViewer approval={a} open={dialog === "receipt"} onClose={() => setDialog(null)} /> : null}
       <ActionDialog
         open={dialog === "reject"}
         onClose={() => setDialog(null)}
@@ -238,6 +240,15 @@ function facts(a: Approval, waiting: boolean, now: Standing | null): [string, Re
         [r.amountLimit, d.currentMaxAmount ? r.change(money(d.currentMaxAmount), money(d.maxAmount)) : money(d.maxAmount)],
       ];
     }
+    case "REFUND_SENT":
+      return [
+        [r.passenger, a.target.label],
+        [r.booking, d.bookingCode ?? "—"],
+        [r.amount, money(d.amount)],
+        [r.sentHow, methodName(a)],
+        [r.reference, <span key="ref" className="break-all">{d.reference ?? "—"}</span>],
+        [r.sentOn, d.paidOn ? formatDay(d.paidOn) : "—"],
+      ];
     case "REWARD_START":
       return [[r.programme, a.target.label], ...kindOf(d), [r.budget, money(d.amount)]];
     case "REWARD_BUDGET":

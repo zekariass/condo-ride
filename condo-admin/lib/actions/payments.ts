@@ -7,10 +7,13 @@ import {
   approveApproval,
   getApproval,
   getPosition,
+  getRefundContact,
   listApprovals,
   listLiabilities,
   listPositions,
+  listRefunds,
   listTransactions,
+  recordSentRefund,
   requestCorrection,
   rejectApproval,
   requestDriverLimits,
@@ -19,12 +22,14 @@ import {
   requestSettlement,
   runChecks,
   viewEvidence,
+  viewRefundEvidence,
   withdrawApproval,
 } from "@/lib/admin-api";
 import { toActionError, type ActionError } from "@/lib/api";
 import {
   EVIDENCE_TYPES,
   POSITION_FILTERS,
+  REFUND_FILTERS,
   type Approval,
   type CashPosition,
   type EvidenceLink,
@@ -35,6 +40,9 @@ import {
   type Page,
   type PaymentMethod,
   type PositionFilter,
+  type Refund,
+  type RefundContact,
+  type RefundFilter,
   type Transaction,
 } from "@/lib/api-types-m4";
 import { birr, formatBirr } from "@/lib/money";
@@ -122,6 +130,11 @@ export async function listApprovalsAction(status: "PENDING" | "DECIDED", cursor:
   return read(() => listApprovals({ status: status === "DECIDED" ? "DECIDED" : "PENDING", cursor, limit: PAGE_SIZE }));
 }
 
+export async function listRefundsAction(status: RefundFilter, query: string, cursor: string): Promise<Data<Page<Refund>>> {
+  const filter = REFUND_FILTERS.find((x) => x === status) ?? "TO_SEND";
+  return read(() => listRefunds({ status: filter, query: query.trim().slice(0, 100) || undefined, cursor, limit: PAGE_SIZE }));
+}
+
 /** What the driver owes now, for whoever reviews a payment. At most the 100 oldest trips. */
 export async function standingAction(driverId: string): Promise<Data<{ position: CashPosition; open: number[] }>> {
   return read(async () => {
@@ -168,6 +181,16 @@ export async function viewReceiptAction(approvalId: string): Promise<Data<Eviden
   return read(() => viewEvidence(approvalId));
 }
 
+/** The same for the receipt of a refund that was sent. */
+export async function viewRefundReceiptAction(refundId: string): Promise<Data<EvidenceLink>> {
+  return read(() => viewRefundEvidence(refundId));
+}
+
+/** The full phone number; the API records who looked. */
+export async function refundContactAction(refundId: string): Promise<Data<RefundContact>> {
+  return read(() => getRefundContact(refundId));
+}
+
 // ---------- requests: 202, and nothing changes until somebody else approves ----------
 
 export async function createReceiptAction(contentType: EvidenceType, sizeBytes: number, key: string): Promise<Data<EvidenceTicket>> {
@@ -193,6 +216,20 @@ export async function requestPaymentAction(driverId: string, input: PaymentInput
   const res = await write(() =>
     requestSettlement(driverId, { amount: birr(input.amountMinor), method: input.method, reference, paidOn: input.paidOn, evidenceId: String(input.evidenceId), reason: note || undefined }, key),
   );
+  return !res.ok && res.code === "REFERENCE_ALREADY_USED" ? { ...res, fieldErrors: { reference: res.message } } : res;
+}
+
+export type SentRefundInput = { method: PaymentMethod; reference: string; sentOn: string; evidenceId: string };
+
+/** The money was sent. Done at once, or a request when the amount is above the limit for one person. */
+export async function recordRefundAction(refundId: string, input: SentRefundInput, key: string): Promise<Done> {
+  if (input.method !== "BANK_TRANSFER" && input.method !== "TELEBIRR") return bad("method", f.refund.method);
+  const reference = normaliseReference(String(input.reference));
+  if (!reference) return bad("reference", f.pay.referenceMissing);
+  if (!isReference(reference)) return bad("reference", f.pay.referenceInvalid);
+  if (!isDay(input.sentOn) || input.sentOn > addisDay(Date.now())) return bad("sentOn", f.refund.sentOnInvalid);
+  if (!input.evidenceId) return bad("evidenceId", f.pay.receiptMissing);
+  const res = await write(() => recordSentRefund(refundId, { method: input.method, reference, sentOn: input.sentOn, evidenceId: String(input.evidenceId) }, key));
   return !res.ok && res.code === "REFERENCE_ALREADY_USED" ? { ...res, fieldErrors: { reference: res.message } } : res;
 }
 

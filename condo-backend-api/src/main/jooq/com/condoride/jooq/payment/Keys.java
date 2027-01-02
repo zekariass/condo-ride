@@ -4,7 +4,11 @@
 package com.condoride.jooq.payment;
 
 
+import com.condoride.jooq.admin.tables.ApprovalRequests;
+import com.condoride.jooq.admin.tables.records.ApprovalRequestsRecord;
+import com.condoride.jooq.identity.tables.StaffUsers;
 import com.condoride.jooq.identity.tables.Users;
+import com.condoride.jooq.identity.tables.records.StaffUsersRecord;
 import com.condoride.jooq.identity.tables.records.UsersRecord;
 import com.condoride.jooq.payment.tables.PaymentIntentTargets;
 import com.condoride.jooq.payment.tables.PaymentIntents;
@@ -45,6 +49,7 @@ public class Keys {
     public static final UniqueKey<ReconciliationExceptionsRecord> RECONCILIATION_EXCEPTIONS_PKEY = Internal.createUniqueKey(ReconciliationExceptions.RECONCILIATION_EXCEPTIONS, DSL.name("reconciliation_exceptions_pkey"), new TableField[] { ReconciliationExceptions.RECONCILIATION_EXCEPTIONS.ID }, true);
     public static final UniqueKey<RefundsRecord> REFUNDS_PKEY = Internal.createUniqueKey(Refunds.REFUNDS, DSL.name("refunds_pkey"), new TableField[] { Refunds.REFUNDS.ID }, true);
     public static final UniqueKey<RefundsRecord> REFUNDS_REASON_KEY = Internal.createUniqueKey(Refunds.REFUNDS, DSL.name("refunds_reason_key"), new TableField[] { Refunds.REFUNDS.PAYMENT_INTENT_ID, Refunds.REFUNDS.REASON }, true);
+    public static final UniqueKey<RefundsRecord> REFUNDS_TRANSFER_KEY = Internal.createUniqueKey(Refunds.REFUNDS, DSL.name("refunds_transfer_key"), new TableField[] { Refunds.REFUNDS.METHOD, Refunds.REFUNDS.REFERENCE }, true);
 
     // -------------------------------------------------------------------------
     // FOREIGN KEY definitions
@@ -53,5 +58,7 @@ public class Keys {
     public static final ForeignKey<PaymentIntentTargetsRecord, PaymentIntentsRecord> PAYMENT_INTENT_TARGETS__PAYMENT_INTENT_TARGETS_INTENT_FKEY = Internal.createForeignKey(PaymentIntentTargets.PAYMENT_INTENT_TARGETS, DSL.name("payment_intent_targets_intent_fkey"), new TableField[] { PaymentIntentTargets.PAYMENT_INTENT_TARGETS.PAYMENT_INTENT_ID }, Keys.PAYMENT_INTENTS_PKEY, new TableField[] { PaymentIntents.PAYMENT_INTENTS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<PaymentIntentsRecord, UsersRecord> PAYMENT_INTENTS__PAYMENT_INTENTS_PAYER_FKEY = Internal.createForeignKey(PaymentIntents.PAYMENT_INTENTS, DSL.name("payment_intents_payer_fkey"), new TableField[] { PaymentIntents.PAYMENT_INTENTS.PAYER_USER_ID }, com.condoride.jooq.identity.Keys.USERS_PKEY, new TableField[] { Users.USERS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<ReconciliationExceptionsRecord, PaymentIntentsRecord> RECONCILIATION_EXCEPTIONS__RECONCILIATION_EXCEPTIONS_INTENT_FKEY = Internal.createForeignKey(ReconciliationExceptions.RECONCILIATION_EXCEPTIONS, DSL.name("reconciliation_exceptions_intent_fkey"), new TableField[] { ReconciliationExceptions.RECONCILIATION_EXCEPTIONS.PAYMENT_INTENT_ID }, Keys.PAYMENT_INTENTS_PKEY, new TableField[] { PaymentIntents.PAYMENT_INTENTS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<RefundsRecord, ApprovalRequestsRecord> REFUNDS__REFUNDS_APPROVAL_FKEY = Internal.createForeignKey(Refunds.REFUNDS, DSL.name("refunds_approval_fkey"), new TableField[] { Refunds.REFUNDS.APPROVAL_ID }, com.condoride.jooq.admin.Keys.APPROVAL_REQUESTS_PKEY, new TableField[] { ApprovalRequests.APPROVAL_REQUESTS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<RefundsRecord, PaymentIntentsRecord> REFUNDS__REFUNDS_INTENT_FKEY = Internal.createForeignKey(Refunds.REFUNDS, DSL.name("refunds_intent_fkey"), new TableField[] { Refunds.REFUNDS.PAYMENT_INTENT_ID }, Keys.PAYMENT_INTENTS_PKEY, new TableField[] { PaymentIntents.PAYMENT_INTENTS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<RefundsRecord, StaffUsersRecord> REFUNDS__REFUNDS_RECORDED_BY_FKEY = Internal.createForeignKey(Refunds.REFUNDS, DSL.name("refunds_recorded_by_fkey"), new TableField[] { Refunds.REFUNDS.RECORDED_BY }, com.condoride.jooq.identity.Keys.STAFF_USERS_PKEY, new TableField[] { StaffUsers.STAFF_USERS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
 }

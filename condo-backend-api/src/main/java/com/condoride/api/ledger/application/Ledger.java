@@ -114,6 +114,14 @@ public class Ledger {
 		return Money.etb(store.balances(account, List.of(ownerId)).getOrDefault(ownerId, 0L));
 	}
 
+	/** Of an account of the platform, without a lock. */
+	public Money balance(LedgerAccount account) {
+		if (account.owner() != LedgerAccount.Owner.PLATFORM) {
+			throw new IllegalArgumentException("account " + account.code() + " has owners");
+		}
+		return Money.etb(store.balances(account, null).values().stream().mapToLong(Long::longValue).sum());
+	}
+
 	/** By owner, everybody whose balance is not zero, in ETB. */
 	public Map<UUID, Long> balances(LedgerAccount account) {
 		return store.balances(account, null);

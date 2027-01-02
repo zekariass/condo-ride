@@ -8,7 +8,15 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+import com.condoride.api.payment.application.PaymentCodes.Provider;
+import com.condoride.api.payment.application.PaymentCodes.RefundReason;
+import com.condoride.api.payment.application.Refunds.Only;
+import com.condoride.api.payment.application.Refunds.Owed;
+import com.condoride.api.payment.application.Refunds.Payment;
+import com.condoride.api.payment.application.Refunds.Position;
 import com.condoride.api.payment.application.Refunds.Refund;
+import com.condoride.api.payment.application.Refunds.Totals;
+import com.condoride.api.payment.application.Refunds.Transfer;
 import com.condoride.api.platform.money.Money;
 import com.condoride.jooq.payment.tables.records.PaymentIntentsRecord;
 import com.condoride.jooq.payment.tables.records.ProviderEventsRecord;
@@ -16,6 +24,8 @@ import com.condoride.jooq.payment.tables.records.ReconciliationExceptionsRecord;
 import com.condoride.jooq.payment.tables.records.RefundsRecord;
 import org.jooq.Condition;
 import org.jooq.DSLContext;
+import org.jooq.Record;
+import org.jooq.SelectConditionStep;
 import org.jooq.impl.DSL;
 
 import org.springframework.stereotype.Repository;
@@ -32,6 +42,10 @@ public class PaymentStore {
 	private static final String LIABILITY = "COMMISSION_LIABILITY";
 
 	private static final Condition LIVE = PAYMENT_INTENTS.STATUS.in(DSL.inline("CREATED"), DSL.inline("PENDING"));
+
+	private static final Condition WAITING = REFUNDS.STATUS.eq(DSL.inline("MANUAL_PENDING"));
+
+	private static final Condition SENT = REFUNDS.STATUS.eq(DSL.inline("SUCCEEDED"));
 
 	private final DSLContext db;
 
@@ -182,8 +196,95 @@ public class PaymentStore {
 			.fetchInto(REFUNDS);
 	}
 
+	public PaymentIntentsRecord payment(UUID id) {
+		return db.selectFrom(PAYMENT_INTENTS).where(PAYMENT_INTENTS.ID.eq(id)).fetchSingle();
+	}
+
+	public Optional<RefundsRecord> lockRefund(UUID id) {
+		return db.selectFrom(REFUNDS).where(REFUNDS.ID.eq(id)).forUpdate().fetchOptional();
+	}
+
+	/** Only the columns that were set. */
+	public void update(RefundsRecord refund) {
+		db.update(REFUNDS).set(refund).where(REFUNDS.ID.eq(refund.getId())).execute();
+	}
+
+	public boolean refundTransferUsed(String method, String reference) {
+		return db.fetchExists(REFUNDS, REFUNDS.METHOD.eq(method).and(REFUNDS.REFERENCE.eq(reference)));
+	}
+
+	public List<Owed> refunds(Collection<UUID> ids) {
+		return owed(REFUNDS.ID.eq(DSL.any(ids.toArray(UUID[]::new)))).fetch(PaymentStore::owed);
+	}
+
+	/** Waiting ones oldest first, sent ones newest first. */
+	public List<Owed> refunds(boolean sent, Only only, Position after, int limit) {
+		Condition wanted = sent ? SENT : WAITING;
+		if (only != null) {
+			wanted = wanted.and(PAYMENT_INTENTS.PAYER_USER_ID.eq(DSL.any(only.payerIds().toArray(UUID[]::new)))
+				.or(PAYMENT_INTENTS.SUBJECT_ID.eq(DSL.any(only.subjectIds().toArray(UUID[]::new)))));
+		}
+		if (after != null) {
+			wanted = wanted.and(sent ? DSL.row(REFUNDS.COMPLETED_AT, REFUNDS.ID).lt(after.at(), after.id())
+					: DSL.row(REFUNDS.CREATED_AT, REFUNDS.ID).gt(after.at(), after.id()));
+		}
+		return owed(wanted)
+			.orderBy(sent ? List.of(REFUNDS.COMPLETED_AT.desc(), REFUNDS.ID.desc())
+					: List.of(REFUNDS.CREATED_AT.asc(), REFUNDS.ID.asc()))
+			.limit(limit)
+			.fetch(PaymentStore::owed);
+	}
+
+	private SelectConditionStep<Record> owed(Condition wanted) {
+		return db.select(REFUNDS.fields())
+			.select(PAYMENT_INTENTS.fields())
+			.from(REFUNDS)
+			.join(PAYMENT_INTENTS)
+			.on(PAYMENT_INTENTS.ID.eq(REFUNDS.PAYMENT_INTENT_ID))
+			.where(wanted);
+	}
+
+	private static Owed owed(Record row) {
+		RefundsRecord refund = row.into(REFUNDS);
+		PaymentIntentsRecord payment = row.into(PAYMENT_INTENTS);
+		return new Owed(refund.getId(), payment.getPayerUserId(), payment.getSubjectId(),
+				new Money(refund.getAmountMinor(), refund.getCurrency()), RefundReason.valueOf(refund.getReason()),
+				refund.getCreatedAt(),
+				new Payment(new Money(payment.getAmountMinor(), payment.getCurrency()), payment.getVerifiedAt(),
+						Provider.valueOf(payment.getProvider()), payment.getReference(), payment.getProviderReference()),
+				refund.getMethod() == null ? null
+						: new Transfer(refund.getMethod(), refund.getReference(), refund.getSentOn(),
+								refund.getRecordedBy(), refund.getApprovalId()),
+				refund.getCompletedAt());
+	}
+
+	public Totals refundsWaiting() {
+		return totals(WAITING);
+	}
+
+	public Totals refundsSentSince(Instant from) {
+		return totals(SENT.and(REFUNDS.COMPLETED_AT.ge(from)));
+	}
+
+	private Totals totals(Condition wanted) {
+		return db
+			.select(DSL.count(), DSL.coalesce(DSL.sum(REFUNDS.AMOUNT_MINOR), 0), DSL.min(REFUNDS.CREATED_AT))
+			.from(REFUNDS)
+			.where(wanted)
+			.fetchSingle(row -> new Totals(row.value1(), Money.etb(row.get(1, long.class)), row.value3()));
+	}
+
+	public boolean hasWaitingRefund(UUID payerId) {
+		return db.fetchExists(db.selectOne()
+			.from(REFUNDS)
+			.join(PAYMENT_INTENTS)
+			.on(PAYMENT_INTENTS.ID.eq(REFUNDS.PAYMENT_INTENT_ID))
+			.where(PAYMENT_INTENTS.PAYER_USER_ID.eq(payerId))
+			.and(WAITING));
+	}
+
 	public int countWaitingRefunds() {
-		return db.fetchCount(REFUNDS, REFUNDS.STATUS.eq(DSL.inline("MANUAL_PENDING")));
+		return db.fetchCount(REFUNDS, WAITING);
 	}
 
 	// ------------------------------------------------------------------------------------------------ providers

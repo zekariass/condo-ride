@@ -6,18 +6,19 @@ import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
 import com.condoride.api.booking.application.Bookability.Trip;
+import com.condoride.api.booking.application.BookingCommands.BlockPickup;
 import com.condoride.api.booking.application.BookingCommands.Cancellation;
 import com.condoride.api.booking.application.BookingCommands.NewBooking;
 import com.condoride.api.booking.application.BookingTypes.CancelledBy;
 import com.condoride.api.booking.application.BookingTypes.CashCollectionStatus;
 import com.condoride.api.booking.application.BookingTypes.ParticipationType;
-import com.condoride.api.booking.application.BookingCommands.BlockPickup;
 import com.condoride.api.booking.application.BookingTypes.PaymentMethod;
 import com.condoride.api.booking.application.BookingTypes.PaymentStatus;
 import com.condoride.api.booking.application.BookingTypes.Scope;
@@ -61,6 +62,8 @@ public class Bookings {
 
 	/** Without characters that look alike: 0 O, 1 I L. */
 	private static final String CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+
+	private static final int CODE_LENGTH = 5;
 
 	private static final int CODE_ATTEMPTS = 10;
 
@@ -414,9 +417,19 @@ public class Bookings {
 		throw new IllegalStateException("no free booking code found");
 	}
 
+	/** What somebody typed as a booking code, as it is stored; empty when it cannot be one. */
+	static Optional<String> code(String typed) {
+		String code = typed.replaceAll("[\\s-]", "").toUpperCase(Locale.ROOT);
+		if (code.length() == CODE_LENGTH + 2 && code.startsWith("CR")) {
+			code = code.substring(2);
+		}
+		return code.length() == CODE_LENGTH && code.chars().allMatch(letter -> CODE_ALPHABET.indexOf(letter) >= 0)
+				? Optional.of("CR-" + code) : Optional.empty();
+	}
+
 	private static String newCode() {
 		StringBuilder code = new StringBuilder("CR-");
-		for (int i = 0; i < 5; i++) {
+		for (int i = 0; i < CODE_LENGTH; i++) {
 			code.append(CODE_ALPHABET.charAt(RANDOM.nextInt(CODE_ALPHABET.length())));
 		}
 		return code.toString();

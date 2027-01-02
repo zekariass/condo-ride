@@ -1,10 +1,14 @@
 package com.condoride.api.booking.application;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import com.condoride.api.booking.infrastructure.BookingStore;
 import com.condoride.jooq.booking.tables.records.BookingsRecord;
@@ -26,6 +30,20 @@ public class FollowedTrips {
 
 	public Optional<Trip> find(UUID bookingId) {
 		return bookings.find(bookingId).map(FollowedTrips::trip);
+	}
+
+	/** By booking id; unknown ids are left out. */
+	public Map<UUID, Trip> findAll(Collection<UUID> bookingIds) {
+		return bookingIds.isEmpty() ? Map.of()
+				: bookings.findAll(bookingIds)
+					.stream()
+					.map(FollowedTrips::trip)
+					.collect(Collectors.toMap(Trip::bookingId, Function.identity()));
+	}
+
+	/** @param typed in capitals or not, also without the letters in front */
+	public Optional<Trip> byCode(String typed) {
+		return Bookings.code(typed).flatMap(bookings::byCode).map(FollowedTrips::trip);
 	}
 
 	/**

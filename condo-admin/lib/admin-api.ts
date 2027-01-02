@@ -75,6 +75,11 @@ import type {
   OverrideRequest,
   Page,
   PositionQuery,
+  Refund,
+  RefundContact,
+  RefundQuery,
+  RefundSummary,
+  SentRefundRequest,
   SettlementRequest,
   Transaction,
 } from "./api-types-m4";
@@ -358,6 +363,24 @@ export function listTransactions(driverId: string, cursor?: string, limit?: numb
 }
 
 export const getCashLimits = cache(() => api<CashLimits>("GET", `${A}/cash-limits`));
+
+/** TO_SEND: who waits longest first; SENT: the latest first. `query`: a booking code, or the last 4 digits or more of the phone. */
+export function listRefunds(q: RefundQuery) {
+  return api<Page<Refund>>("GET", `${A}/refunds`, { query: q });
+}
+
+export const getRefundSummary = () => api<RefundSummary>("GET", `${A}/refunds/summary`);
+
+/** Audited, every time. */
+export const getRefundContact = (refundId: string) => api<RefundContact>("GET", `${A}/refunds/${id(refundId)}/contact`);
+
+/** The receipt of a sent one. Signed for 5 minutes, and audited. */
+export const viewRefundEvidence = (refundId: string) => api<EvidenceLink>("GET", `${A}/refunds/${id(refundId)}/evidence`);
+
+/** Done at once, or WAITS_FOR_APPROVAL above the limit for one person. */
+export function recordSentRefund(refundId: string, body: SentRefundRequest, idempotencyKey: string) {
+  return api<Refund>("POST", `${A}/refunds/${id(refundId)}/sent`, { body, idempotencyKey });
+}
 
 export function listApprovals(q: ApprovalQuery) {
   return api<Page<Approval>>("GET", `${A}/approvals`, { query: q });

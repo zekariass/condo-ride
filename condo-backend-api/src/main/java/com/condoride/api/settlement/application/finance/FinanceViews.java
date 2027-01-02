@@ -22,10 +22,11 @@ public final class FinanceViews {
 	 * @param commissionThisMonth of the rides completed since the first of the month in Addis Ababa, without what was
 	 * reversed
 	 * @param settledThisMonth commission paid since then, by transfer or from prepaid balances
+	 * @param refundsToSend to passengers, also those that wait for an approval
 	 */
 	@Schema(name = "FinanceSummary")
 	public record FinanceSummary(Money outstanding, int driversOwing, int driversRestricted, int driversNearLimit,
-			int pendingApprovals, Money commissionThisMonth, Money settledThisMonth) {
+			int pendingApprovals, Money commissionThisMonth, Money settledThisMonth, int refundsToSend) {
 	}
 
 	@Schema(name = "CashPositionDriver")
