@@ -217,8 +217,9 @@ Route alerts are managed through `/v1/me/saved-routes` (§2.1). When a matching 
 | GET | `/v1/driver/wallet/transactions?cursor=&limit=` | What changed the commission owed and the prepaid balance, newest first (§3.9) |
 | GET | `/v1/driver/liabilities?status=OPEN\|CLOSED&cursor=&limit=` | Commission by ride: `OPEN` (default) oldest first, `CLOSED` newest first (§3.9) |
 | GET | `/v1/driver/earnings?period=DAY\|WEEK\|MONTH&date=` | Fares, commission and trips of a period (§3.9) |
-| POST | `/v1/driver/deposits` **(I)** | Prepaid deposit → payment intent |
-| POST | `/v1/driver/settlements` **(I)** | Direct settlement payment `{liabilityIds?}` → payment intent |
+| POST | `/v1/driver/deposits` **(I)** | `{amountMinor, method}` → 201 OnlinePayment: starts a deposit to the prepaid balance (§3.9a) |
+| POST | `/v1/driver/settlements` **(I)** | `{method, liabilityIds?}` → 201 OnlinePayment: starts a payment of the commission owed (§3.9a) |
+| GET | `/v1/payments/{id}` | → OnlinePayment: what became of my payment (§3.9a) |
 | POST | `/v1/driver/prepaid-refund-requests` **(I)** | Request a refund of the unused prepaid balance |
 | GET/PUT | `/v1/driver/payout-destination` | View or change (OTP step-up; 48 h cooling-off) |
 | POST | `/v1/driver/payouts` **(I)** | On-request payout (≥ minimum) |
@@ -291,7 +292,12 @@ There is no endpoint for the way back from a payment: the website's page `/payme
 |---|---|---|
 | POST | `/webhooks/chapa` | Verify HMAC (`x-chapa-signature` / `chapa-signature`) over the raw body; store the event; verify by `tx_ref`; respond 200 |
 | POST | `/webhooks/arifpay` | No signature: store the event, then always `verify` by session ID before acting; respond 200 |
-| POST | `/webhooks/chapa/payouts` | `payout.*` events (if a separate URL is configured) |
+| POST | `/webhooks/chapa/payouts` | `payout.*` events (if a separate URL is configured). Not built |
+
+- The address is built (`/webhooks/{provider}`), the adapters are not: `NOT_FOUND` for a provider that is not configured.
+- A webhook only makes the server ask the provider at once. What it says is never believed (payments document §5), so the answer `200` means "heard", not "paid".
+- `UNAUTHENTICATED` when the signature is missing or wrong, `PAYLOAD_TOO_LARGE` above 64 KiB, `RATE_LIMITED` above 1,200 a minute from one address.
+- Not in `openapi.json`: the apps never call it.
 
 ### 2.9 Admin (`/admin/v1`, summary)
 
@@ -1099,7 +1105,7 @@ All endpoints of this section need the role `DRIVER` and only show the caller's 
 
 - `cashEligibility`: reaching either limit ends new cash bookings (`eligible: false`, with `reason` `MAX_RIDES`, `MAX_AMOUNT` or `BOTH`). `warning` is true from `warningAtPercent` of either limit on, also after it was reached. `overrideUntil` is present while finance allows cash in spite of the limits.
 - `payTo` are Condo Ride's own accounts (`condoride.settlement.pay-to`). Empty: tell the driver to get in touch. `oldestOwedSince` is absent when nothing is owed.
-- `earningsBalance` holds cash rewards (§3.17); fares follow when rides can be paid digitally (M6). Payouts and deposits by gateway come with M6; until then `pay-from-earnings` is the only use.
+- `earningsBalance` holds cash rewards (§3.17); fares follow when rides can be paid digitally (M6). Payouts come with M6; until then `pay-from-earnings` is the only use. Paying online: §3.9a.
 
 **Commission by ride — `GET /v1/driver/liabilities`:** `{ "items": [{ "id", "rideId", "route": { "code", "nameEn", "nameAm" }, "completedAt", "cashFares", "amount", "outstanding", "status" }], "nextCursor"? }`. `OPEN` lists `OPEN` and `PARTIALLY_SETTLED`, in the order in which they are paid; `CLOSED` lists `SETTLED`, `REVERSED` and `WRITTEN_OFF`.
 
@@ -1123,6 +1129,20 @@ The last two change only the earnings balance (+ and −).
 - The period contains `date`, in Addis Ababa: that day, the week from Monday, or the Gregorian month. Default: today. A date in the future or more than 13 months ago is `VALIDATION_FAILED`.
 - `net` is fares and pickup surcharges minus commission; `fares` is without the surcharges. Commission that was reversed does not count. `previousNet` is that of the period before, to compare with: the whole of it once the asked period is over. While that is still running (it contains today in Addis Ababa), only the same number of days from the start of the period before: on a Wednesday, Monday to Wednesday of last week; on the 12th, days 1 to 12 of last month, at most to the end of that month. `days` has every day of the period, also those without trips and those to come.
 - `seatFillPercent` is travellers carried per seat offered, at most 100 (a seat can be sold twice on different sections); absent without trips.
+
+### 3.9a A driver pays online — `POST /v1/driver/deposits`, `POST /v1/driver/settlements` **(I)**
+
+**OnlinePayment** = `{ "id", "purpose": "DRIVER_DEPOSIT|DRIVER_SETTLEMENT", "method": "TELEBIRR|CBE_BIRR", "amount", "status", "checkoutUrl"?, "createdAt", "expiresAt" }`. The money rules are in the payments document (§5, §6.4, §6.5).
+
+1. The app starts the payment and opens `checkoutUrl` in a browser inside the app. It is there only while the status is `PENDING`.
+2. When the person is back, the app asks `GET /v1/payments/{id}` every 3 s. Coming back says nothing about the money. Asking makes the server ask the provider, at most every 5 s.
+3. `SUCCEEDED`: the commission is paid or the balance has grown; read the wallet again.
+
+- `status`: `PENDING`, `SUCCEEDED`, `FAILED`, `EXPIRED` (30 minutes), `CANCELLED` (another payment was started instead), `UNDER_REVIEW` (the provider confirmed another amount: show the way to support), and `CREATED` for a moment while it starts. After `FAILED`, `EXPIRED` and `CANCELLED` the person can start again. If the money arrives after all, within 72 hours, the payment still becomes `SUCCEEDED`.
+- There is one payment at a time for each purpose. Starting the same again returns the one that is `PENDING`; another amount, method or choice of rides starts a new one.
+- **Deposit:** at least ETB 50. It pays what is owed first, and what is left may bring the prepaid balance to ETB 5,000 at most, otherwise `PREPAID_LIMIT_EXCEEDED`. `FEATURE_DISABLED` until deposits are cleared (`D-06`, `condoride.settlement.deposits`).
+- **Settlement:** always the whole of what is owed, or of the chosen rides. `INVALID_STATE` when nothing is owed, or when one of `liabilityIds` is closed or somebody else's.
+- Errors of both: `METHOD_UNAVAILABLE` (no provider for the method, or the amount is outside its limits), `PROVIDER_UNAVAILABLE` (503, try again), `REQUEST_IN_PROGRESS` (the same is being started at this moment), `RATE_LIMITED` above 20 an hour.
 
 ### 3.10 Publish a ride — `POST /v1/driver/rides` **(I)**
 

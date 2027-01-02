@@ -2714,6 +2714,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/driver/deposits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Starts a deposit to the prepaid balance; open checkoutUrl to pay */
+        post: operations["startDeposit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/driver/documents": {
         parameters: {
             query?: never;
@@ -3092,6 +3109,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/driver/settlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Starts a payment of the commission owed; open checkoutUrl to pay */
+        post: operations["startSettlement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/driver/vehicles": {
         parameters: {
             query?: never;
@@ -3415,6 +3449,23 @@ export interface paths {
         };
         /** A ride like the caller's last ones, on the next day that fits; books nothing */
         get: operations["getUsualRide"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/payments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What became of an online payment; ask every 3 seconds while it is PENDING */
+        get: operations["getMyPayment"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4738,6 +4789,11 @@ export interface components {
             /** Format: date-time */
             suggestedDepartureAt: string;
         };
+        DepositRequest: {
+            /** Format: int64 */
+            amountMinor: number;
+            method: components["schemas"]["OnlinePaymentMethod"];
+        };
         DeviceRequest: {
             appVersion?: string | null;
             platform: string;
@@ -6015,6 +6071,23 @@ export interface components {
             driverId: string;
             reason: string;
         };
+        OnlinePayment: {
+            amount: components["schemas"]["Money"];
+            checkoutUrl?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: uuid */
+            id: string;
+            method: components["schemas"]["OnlinePaymentMethod"];
+            purpose: components["schemas"]["PaymentPurpose"];
+            status: components["schemas"]["OnlinePaymentStatus"];
+        };
+        /** @enum {string} */
+        OnlinePaymentMethod: "TELEBIRR" | "CBE_BIRR";
+        /** @enum {string} */
+        OnlinePaymentStatus: "CREATED" | "PENDING" | "SUCCEEDED" | "FAILED" | "EXPIRED" | "CANCELLED" | "UNDER_REVIEW";
         /** @enum {string} */
         OpenBusiness: "CALL_FOR_HELP" | "BOOKED_RIDES" | "PLANNED_RIDES" | "COMMISSION_OWED" | "MONEY_HELD";
         OpenSos: {
@@ -6050,6 +6123,12 @@ export interface components {
             /** Format: int32 */
             seq: number;
         };
+        PayCommissionRequest: {
+            liabilityIds?: string[] | null;
+            method: components["schemas"]["OnlinePaymentMethod"];
+        };
+        /** @enum {string} */
+        PaymentPurpose: "DRIVER_DEPOSIT" | "DRIVER_SETTLEMENT";
         PeakDemandReport: {
             /** Format: date */
             date: string;
@@ -12199,6 +12278,33 @@ export interface operations {
             };
         };
     };
+    startDeposit: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description One key per intended action; send the same key when repeating a request. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DepositRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnlinePayment"];
+                };
+            };
+        };
+    };
     createDriverDocument: {
         parameters: {
             query?: never;
@@ -12819,6 +12925,33 @@ export interface operations {
             };
         };
     };
+    startSettlement: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description One key per intended action; send the same key when repeating a request. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayCommissionRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnlinePayment"];
+                };
+            };
+        };
+    };
     listMyVehicles: {
         parameters: {
             query?: never;
@@ -13414,6 +13547,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UsualRide"];
+                };
+            };
+        };
+    };
+    getMyPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnlinePayment"];
                 };
             };
         };

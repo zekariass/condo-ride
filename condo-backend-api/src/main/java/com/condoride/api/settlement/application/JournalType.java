@@ -5,6 +5,8 @@ enum JournalType {
 
 	/** J4 */
 	CASH_COMMISSION,
+	/** J5 */
+	PREPAID_DEPOSIT,
 	/** J6 */
 	PREPAID_APPLIED,
 	/** J3 */

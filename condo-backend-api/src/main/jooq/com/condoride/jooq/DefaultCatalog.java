@@ -15,6 +15,7 @@ import com.condoride.jooq.identity.Identity;
 import com.condoride.jooq.ledger.Ledger;
 import com.condoride.jooq.notification.Notification;
 import com.condoride.jooq.passenger.Passenger;
+import com.condoride.jooq.payment.Payment;
 import com.condoride.jooq.platform.Platform;
 import com.condoride.jooq.pricing.Pricing;
 import com.condoride.jooq.reporting.Reporting;
@@ -100,6 +101,11 @@ public class DefaultCatalog extends CatalogImpl {
     public final Passenger PASSENGER = Passenger.PASSENGER;
 
     /**
+     * The schema <code>payment</code>.
+     */
+    public final Payment PAYMENT = Payment.PAYMENT;
+
+    /**
      * The schema <code>platform</code>.
      */
     public final Platform PLATFORM = Platform.PLATFORM;
@@ -155,6 +161,7 @@ public class DefaultCatalog extends CatalogImpl {
             Ledger.LEDGER,
             Notification.NOTIFICATION,
             Passenger.PASSENGER,
+            Payment.PAYMENT,
             Platform.PLATFORM,
             Pricing.PRICING,
             Reporting.REPORTING,

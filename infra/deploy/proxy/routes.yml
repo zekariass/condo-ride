@@ -6,10 +6,10 @@
 {{- end }}
 http:
   routers:
-    # Only what the apps and the website need. The staff's part of the API (/admin/v1) is not reachable from outside: the
+    # Only what the apps, the website and the payment providers need. The staff's part of the API (/admin/v1) is not reachable from outside: the
     # console asks for it from inside. Readiness is for a check from another machine.
     api:
-      rule: Host(`{{ env "API_HOST" }}`) && (PathPrefix(`/v1/`) || PathPrefix(`/public/v1/`) || Path(`/ws`) || Path(`/actuator/health/readiness`))
+      rule: Host(`{{ env "API_HOST" }}`) && (PathPrefix(`/v1/`) || PathPrefix(`/public/v1/`) || PathPrefix(`/webhooks/`) || Path(`/ws`) || Path(`/actuator/health/readiness`))
       service: api
       middlewares: [api-limit, secure]
       {{- template "tls" }}

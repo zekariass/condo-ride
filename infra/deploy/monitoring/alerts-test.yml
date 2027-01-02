@@ -39,6 +39,8 @@ tests:
       - { series: 'condoride_messages_late_seconds{instance="api-1"}', values: "0+60x90" }
       - { series: 'condoride_bookings_lapsed{instance="api-1"}', values: "2+0x90" }
       - { series: 'condoride_rides_overdue{instance="api-1"}', values: "1+0x90" }
+      - { series: 'condoride_payment_exceptions{instance="api-1"}', values: "1+0x90" }
+      - { series: 'condoride_payment_webhooks_total{instance="api-1",provider="CHAPA",outcome="refused"}', values: "0+1x90" }
       - { series: 'condoride_jobs_seconds_count{instance="api-1",name="message-delivery",outcome="failed"}', values: "0+1x60 60+0x30" }
       - { series: 'condoride_sms_total{instance="api-1",kind="code",outcome="accepted"}', values: "0+1x90" }
       - { series: 'condoride_sms_total{instance="api-2",kind="code",outcome="failed"}', values: "0+1x90" }
@@ -51,6 +53,8 @@ tests:
           - { labels: '{alertname="MessagesLate"}', value: 1 }
           - { labels: '{alertname="SeatsNotReleased"}', value: 1 }
           - { labels: '{alertname="SmsFails"}', value: 1 }
+          - { labels: '{alertname="PaymentNeedsALook"}', value: 1 }
+          - { labels: '{alertname="WebhooksRefused"}', value: 1 }
           # Without numbers from the proxy, the database and Redis these fire, too.
           - { labels: '{alertname="ApiDown"}', value: 1 }
           - { labels: '{alertname="DatabaseDown"}', value: 1 }

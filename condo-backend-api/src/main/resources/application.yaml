@@ -346,9 +346,32 @@ condoride:
     default-limits: { max-rides: 10, max-amount-minor: 100000 }
     # Warn the driver from this share of either limit on.
     warning-at-percent: 80
+    # Adding to the prepaid balance online. Off until counsel has cleared it (D-06). Paying commission online only needs
+    # a payment provider (condoride.payments).
+    deposits: { enabled: "${CONDO_DRIVER_DEPOSITS:false}", min-amount-minor: 5000, max-prepaid-minor: 500000 }
     # Condo Ride's own accounts for transfers: {bank-en, bank-am, account-name, account-number}. Empty: the app asks
     # drivers to get in touch.
     pay-to: []
+  payments:
+    # Online payments (payments document §5). Who collects with each method, and the least and the most at once (Chapa's
+    # limits). A method whose provider has no adapter here is METHOD_UNAVAILABLE: that is all of them until M6 is done.
+    methods:
+      TELEBIRR: { provider: CHAPA, min-minor: 100, max-minor: 7500000 }
+      CBE_BIRR: { provider: CHAPA, min-minor: 100, max-minor: 15000000 }
+    # A provider that is played by this server, in place of Chapa (local and tests only).
+    test-provider: false
+    return-url: ${condoride.network.website-origin}/payment-return
+    checkout-valid-for: 30m
+    # When the provider is asked what became of a payment: at once after a webhook; otherwise first after this, then with
+    # pauses of half the payment's age, never longer than longest-pause, and not any more after check-until.
+    first-check-after: 30s
+    longest-pause: 1h
+    check-until: 72h
+    nudge-every: 5s
+    lease: 1m
+    check-at-once: true
+    starts-per-user: { max: 20, window: 1h }
+    webhooks-per-address: { max: 1200, window: 1m }
   safety:
     # Sharing trips and calls for help (technical design §15.1). The links open condo-website.
     share-base-url: ${condoride.network.website-origin}

@@ -115,6 +115,9 @@ class SomebodyElsesRecordsTests {
 		targets.put("/v1/rides/{id}/live", new Target(driver, Map.of("id", ride.id()), Set.of(hana, fellow)));
 		targets.put("/v1/contacts/{bookingId}", new Target(hana, Map.of("bookingId", booking), Set.of(driver)));
 		owns(driver, "/v1/driver/vehicles/{id}", ride.vehicleId());
+		owns(driver, "/v1/payments/{id}", read(api.send(driver,
+				post("/v1/driver/deposits").header("Idempotency-Key", UUID.randomUUID().toString()),
+				"{\"amountMinor\":20000,\"method\":\"TELEBIRR\"}").andExpect(status().isCreated()), "$.id"));
 		owns(driver, "/v1/driver/documents/{id}", db.fetchValue(
 				"SELECT id FROM driver.verification_documents WHERE uploaded_by = ? LIMIT 1", driver.id()));
 		RepeatApi repeating = new RepeatApi(mvc, db, tokens);
@@ -293,8 +296,8 @@ class SomebodyElsesRecordsTests {
 		targets.values().forEach(target -> target.variables().values().forEach(id -> ids.add(id.toString())));
 		StringBuilder rows = new StringBuilder();
 		for (String table : db.resultQuery("SELECT schemaname || '.' || tablename FROM pg_tables WHERE schemaname IN "
-				+ "('booking', 'contact', 'demand', 'driver', 'fleet', 'identity', 'ledger', 'passenger', 'reward', 'ride', "
-				+ "'safety', 'settlement') ORDER BY 1").fetchInto(String.class)) {
+				+ "('booking', 'contact', 'demand', 'driver', 'fleet', 'identity', 'ledger', 'passenger', 'payment', 'reward', "
+				+ "'ride', 'safety', 'settlement') ORDER BY 1").fetchInto(String.class)) {
 			rows.append(table).append('\n');
 			db.resultQuery("SELECT t::text FROM " + table + " t WHERE t::text ~ ? ORDER BY 1", String.join("|", ids))
 				.fetchInto(String.class)

@@ -26,6 +26,7 @@ import com.condoride.jooq.identity.tables.records.UsersRecord;
 import com.condoride.jooq.notification.tables.Preferences.PreferencesPath;
 import com.condoride.jooq.passenger.tables.SavedRoutes.SavedRoutesPath;
 import com.condoride.jooq.passenger.tables.TrustedContacts.TrustedContactsPath;
+import com.condoride.jooq.payment.tables.PaymentIntents.PaymentIntentsPath;
 import com.condoride.jooq.pricing.tables.FareQuotes.FareQuotesPath;
 import com.condoride.jooq.reward.tables.Credits.CreditsPath;
 import com.condoride.jooq.reward.tables.ReferralCodes.ReferralCodesPath;
@@ -488,6 +489,19 @@ public class Users extends TableImpl<UsersRecord> {
             _trustedContacts = new TrustedContactsPath(this, null, com.condoride.jooq.passenger.Keys.TRUSTED_CONTACTS__TRUSTED_CONTACTS_USER_FKEY.getInverseKey());
 
         return _trustedContacts;
+    }
+
+    private transient PaymentIntentsPath _paymentIntents;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>payment.payment_intents</code> table
+     */
+    public PaymentIntentsPath paymentIntents() {
+        if (_paymentIntents == null)
+            _paymentIntents = new PaymentIntentsPath(this, null, com.condoride.jooq.payment.Keys.PAYMENT_INTENTS__PAYMENT_INTENTS_PAYER_FKEY.getInverseKey());
+
+        return _paymentIntents;
     }
 
     private transient FareQuotesPath _fareQuotes;

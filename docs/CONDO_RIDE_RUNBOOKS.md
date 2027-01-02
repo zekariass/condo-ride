@@ -46,6 +46,7 @@ Log lines that the monitoring alerts on (`infra/deploy/monitoring/log-alerts.yml
 | `JobFails` | One job fails again and again | The log line after `threw an` says why: a defect |
 | `SeatsNotReleased` | Requests whose time is over still hold seats | As `JobsStopped`; if the jobs run, the log says `Could not expire holds of ride` |
 | `MessagesLate`, `SmsFails` | Pushes or SMS do not go out | §9 |
+| `PaymentNeedsALook`, `WebhooksRefused` | A payment that does not add up, or webhooks with a wrong signature | §14 |
 | `RideNotEnded` | A ride is on its way long after its planned arrival | Console, Rides: call the driver. Usually the button was forgotten |
 
 ## 3. The app or the console is down, and somebody may need help
@@ -170,3 +171,20 @@ Correcting a spelling mistake is not a new version. Anything that changes what p
      SELECT FROM identity.consents c
      WHERE c.user_id = u.id AND c.consent_type = 'TERMS' AND c.document_version = '<version>' AND c.withdrawn_at IS NULL);
    ```
+
+## 14. An online payment does not add up
+
+Only for payments through Chapa or ArifPay; until their adapters are built, none of this can happen.
+
+1. **What it is.** There is no page in the console yet, so a developer reads it:
+
+   ```sql
+   SELECT e.created_at, e.exception_type, e.provider, e.reference, i.id, i.payer_user_id, i.amount_minor, i.verified_amount_minor
+   FROM payment.reconciliation_exceptions e LEFT JOIN payment.payment_intents i ON i.id = e.payment_intent_id
+   WHERE e.status IN ('OPEN', 'INVESTIGATING') ORDER BY e.created_at;
+   ```
+2. `AMOUNT_MISMATCH`: the provider confirmed another amount than we asked for. The driver has been given nothing. Look the reference up in the provider's dashboard. What really arrived is recorded as a transfer, with a second person (console, Payments), or paid back from the dashboard.
+3. `UNKNOWN_REFERENCE`: the provider signed a message about a payment that is not ours. Usually another system uses the same merchant account, or staging and production share one.
+4. When it is done: `UPDATE payment.reconciliation_exceptions SET status = 'RESOLVED', resolution_note = '<what was done, without names>', resolved_at = now() WHERE id = '<id>';`
+5. **`WebhooksRefused`:** compare the webhook secret in the provider's dashboard with ours. Meanwhile payments are still found, because the server also asks by itself; they only take longer.
+6. **"I paid and nothing happened":** `SELECT status, next_check_at FROM payment.payment_intents WHERE reference = '…'`. The server asks for 72 hours. Later, or if the provider says it was paid and we do not, record the transfer as in 2.

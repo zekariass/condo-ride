@@ -76,10 +76,14 @@ public interface PaymentProvider {
 }
 ```
 
-- **Configuration:** `payments.providers.{code}.enabled`; per-method routing (`payments.routing.TELEBIRR = CHAPA`, fallback `ARIFPAY`); method limits; checkout expiry.
+Built so far (`payment.application.PaymentProvider`): `code`, `methods`, `startCheckout`, `verify` and `read` for webhooks. Direct charges, refunds, payouts and reports are added with the first adapter that can do them. There is no adapter for Chapa or ArifPay yet; `TestPaymentProvider` plays Chapa without money, under the `local` and `test` profiles only.
+
+- **Configuration:** `condoride.payments.methods`: for each method who collects, and the least and the most at once. A fallback to the other provider follows with the second adapter.
 - **Every provider call** has a timeout, a retry with backoff (for idempotent operations only) and a circuit breaker. If all providers for a method are down, the app offers cash with a banner.
 
 ## 5. Payment intents
+
+Built for drivers' deposits and commission (V39). Bookings, refunds and payouts are not built.
 
 One `payment.payment_intents` row per attempt to collect money, keyed by our own reference (`tx_ref` for Chapa, `nonce` for ArifPay), which is unique.
 
@@ -92,7 +96,7 @@ One `payment.payment_intents` row per attempt to collect money, keyed by our own
 
 **Rules**
 
-- **One active intent per purpose target.** A booking can have only one `PENDING` intent; a retry reuses it until it is terminal. This prevents ArifPay double sessions (each new nonce is chargeable).
+- **One active intent per purpose target.** A booking can have only one `PENDING` intent; a retry reuses it until it is terminal. This prevents ArifPay double sessions (each new nonce is chargeable). A driver has one live intent for each purpose (unique index); asking for another amount, method or choice of rides gives up the one before (`CANCELLED`).
 - **Amount check.** The verified amount and currency must equal the intent. A mismatch goes to `UNDER_REVIEW` with a reconciliation exception, and no value is given.
 - **Webhook handling:**
   1. Store the raw event in `payment.provider_events` with dedupe key (provider, provider event or reference, status).
@@ -100,8 +104,11 @@ One `payment.payment_intents` row per attempt to collect money, keyed by our own
   3. Call `verify()`.
   4. Transition the intent and post journals in one transaction.
   5. Respond 200 quickly; process asynchronously if needed.
-- **Polling:** every `PENDING` intent is polled 30 s after creation, then with backoff (1, 2, 5, 10 min), then hourly up to 72 h. After that it is left to reconciliation.
-- **Late success:** a `SUCCEEDED` result after the booking hold expired confirms the booking if seats are still free. Otherwise it triggers an automatic refund (Chapa API, or the manual ArifPay refund queue) and notifies the passenger.
+  The raw body is not kept, because it can hold names and phone numbers: only the event type, reference, status and a hash of the body, which is the dedupe key. The webhook makes the intent due at once; the same check that polls does the rest. A signed event about an unknown reference becomes a reconciliation exception; an unsigned one is dropped.
+- **Polling:** every intent is checked 30 s after creation, then with pauses of half its age, at most an hour, up to 72 h. After that it is left to reconciliation. This goes on after `FAILED`, `EXPIRED` and `CANCELLED`, because people can pay late; only `SUCCEEDED` and `UNDER_REVIEW` end it. An app that waits for the result makes the next check come sooner (at most every 5 s).
+- **Late success of deposits and settlements** always counts: what is not owed any more becomes prepaid balance.
+- **Locks:** the driver's cash position before the intent, both when a payment starts and when its money is booked. No provider is called inside a transaction.
+- **Late success of bookings (not built):** a `SUCCEEDED` result after the booking hold expired confirms the booking if seats are still free. Otherwise it triggers an automatic refund (Chapa API, or the manual ArifPay refund queue) and notifies the passenger.
 
 ## 6. Flows
 
@@ -181,6 +188,8 @@ A liability is created only at ride completion, and only for bookings marked `CO
 **Mixed rides.** For a ride with both cash and digital bookings, J2 and J4 are posted together. J3 then runs FIFO, so this ride's own new cash liability is settled from its own digital proceeds once older liabilities are cleared.
 
 ### 6.4 Driver prepaid deposit (settlement method A) [AGREED]
+
+Built, and off in production until counsel has cleared deposits (`D-06`, `CONDO_DRIVER_DEPOSITS`).
 
 **J5 — deposit verified** (500 ETB via telebirr through Chapa)
 

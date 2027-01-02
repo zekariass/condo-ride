@@ -276,7 +276,7 @@ For a ride already in progress with `en_route_booking_enabled = true` whose driv
 
 ### 8.4 Payment intent
 
-States: `CREATED`, `PENDING`, `SUCCEEDED`, `FAILED`, `EXPIRED`, `CANCELLED`. Verification sources: `WEBHOOK`, `POLL`, `RECONCILIATION`. A `SUCCEEDED` intent for an `EXPIRED` booking triggers late-confirmation handling: confirm if segment seats are free, otherwise refund automatically. Full detail is in the payments document.
+States: `CREATED`, `PENDING`, `SUCCEEDED`, `FAILED`, `EXPIRED`, `CANCELLED`, `UNDER_REVIEW`. `SUCCEEDED` and `UNDER_REVIEW` are final; money that arrives after the other ends still counts. Verification sources: `WEBHOOK`, `POLL`, `RECONCILIATION`. `payment` knows no other module: who wants money calls `Payments.open` in its own transaction and then `begin`, and implements `PaymentReceiver`, which books the money in the transaction that makes the intent `SUCCEEDED`. Built for drivers (`settlement.OnlinePayments`, `OnlineReceipts`); for bookings: A `SUCCEEDED` intent for an `EXPIRED` booking triggers late-confirmation handling: confirm if segment seats are free, otherwise refund automatically. Full detail is in the payments document.
 
 ### 8.5 Commission liability
 
@@ -543,7 +543,7 @@ Consumers are idempotent: `platform.processed_events(consumer, event_id)` has a 
 | Leave-now reminders (`leave-reminders`) | 1 min | §16. Bookings that board within the next 3 hours |
 | Driver arriving (`arrival-notices`) | 30 s | §16. Bookings that board within the next 10 minutes or should have |
 | Reminders for tomorrow (`tomorrow-reminders`) | Daily, 19:00 Addis Ababa | §16. One job in `booking` for passengers, one in `ride` for drivers; one message each |
-| Payment status polling for `PENDING` intents | 1 min with backoff | Covers missed webhooks |
+| Payment checks (`payment-checks`) | 30 s | Asks the provider about payments that are due (payments document §5); right after a webhook without the job. One claim per payment with a lease, so several instances share the work |
 | Provider settlement import and reconciliation | Daily (configurable) | |
 | Payout batch | Weekly (configurable) | Requires finance approval above a threshold |
 | Cash position upkeep (`cash-position-upkeep`) | 5 min | Records overrides that ended (they stop counting at once, without the job) and applies changed default limits |
@@ -854,8 +854,8 @@ One way for everything that is not an emergency: lost items, payments, trips, ac
 - Correlation ID per request, propagated to events, journals and provider calls.
 - **Logs and numbers** (`infra/deploy/monitoring`): Loki and Prometheus for 30 days on the server, alerts through Alertmanager to Telegram without personal data, two Grafana dashboards: the server, and rides and messages.
 - **Numbers of the API** (`platform.metrics`, `GET /actuator/prometheus`): only the monitoring reads them, inside the server and with a token of its own (`CONDO_METRICS_TOKEN`; without one the page is closed). The proxy does not lead there, and no sign-in opens it.
-  - What happened (`Tally`, counted once the transaction has committed, per instance: add them up): `condoride.bookings {from, to}`, `condoride.refusals {code}`, `condoride.sms {kind, outcome}`, `condoride.push {outcome}`, `condoride.locations {outcome}`, `condoride.route.alerts.sent`; `condoride.jobs {name, outcome}` with the time each run took, `condoride.jobs.misfired {name}`; requests by pattern of the address, never the address itself.
-  - What waits now (`Level`, read from the database every 15 seconds, the same for every instance: take the greatest): `condoride.outbox.waiting`, `condoride.outbox.oldest.seconds`, `condoride.messages.late.seconds`, `condoride.bookings.lapsed`, `condoride.rides.in.progress`, `condoride.rides.overdue`. One that cannot be read has no value.
+  - What happened (`Tally`, counted once the transaction has committed, per instance: add them up): `condoride.bookings {from, to}`, `condoride.refusals {code}`, `condoride.sms {kind, outcome}`, `condoride.push {outcome}`, `condoride.locations {outcome}`, `condoride.route.alerts.sent`, `condoride.payments {purpose, outcome}`, `condoride.payment.webhooks {provider, outcome}`; `condoride.jobs {name, outcome}` with the time each run took, `condoride.jobs.misfired {name}`; requests by pattern of the address, never the address itself.
+  - What waits now (`Level`, read from the database every 15 seconds, the same for every instance: take the greatest): `condoride.outbox.waiting`, `condoride.outbox.oldest.seconds`, `condoride.messages.late.seconds`, `condoride.bookings.lapsed`, `condoride.rides.in.progress`, `condoride.rides.overdue`, `condoride.payment.exceptions`. One that cannot be read has no value.
   - Labels are short lists of codes. Never an id, a person, a phone number, a place or a text. The library's own numbers of outgoing requests are off, because their label would hold the coordinates sent to the road network.
 - **Dashboards** (payments, webhooks and reconciliation come with M6): API latency and errors; booking conflicts; hold expiries; payment success rate per provider and method; webhook lag; outbox backlog; Quartz misfires; SMS delivery rate; location ingestion rate; reconciliation exceptions; route alert match rate; en-route booking acceptance rate.
 - **Alerts** (`alerts.yml`, `log-alerts.yml`; those for payments come with M6): payment success rate drop, outbox backlog above threshold, reconciliation mismatch, ledger imbalance (must never happen), stale in-progress rides, calls for help (log lines that start with `SOS:`, paged to the safety desk, §15.1).
