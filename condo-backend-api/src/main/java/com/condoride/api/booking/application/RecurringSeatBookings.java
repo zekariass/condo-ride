@@ -302,6 +302,9 @@ public class RecurringSeatBookings {
 		if (schedule.status() != ScheduleStatus.ACTIVE) {
 			throw new ApiException(ErrorCode.INVALID_STATE, "problem.repeat.noSchedule");
 		}
+		if (!schedule.cashAllowed()) {
+			throw new ApiException(ErrorCode.PAYMENT_METHOD_NOT_ALLOWED);
+		}
 	}
 
 	private void requireNotRepeated(UUID passengerId, UUID scheduleId) {

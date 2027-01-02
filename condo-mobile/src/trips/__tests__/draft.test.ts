@@ -4,12 +4,14 @@ import { addDays, addisInstant, stepTime, weekdayOf } from '@/lib/addis-time';
 
 import {
   askedDraft,
+  canBePaid,
   estimateRequest,
   firstOccurrence,
   lastTripOf,
   newDraft,
   nextDate,
   outsideHours,
+  payQuestion,
   publishRequest,
   readDraft,
   restoreDraft,
@@ -74,7 +76,7 @@ describe('defaults', () => {
     expect(nextDate('07:30', new Date('2026-12-25T23:00:00Z'))).toBe('2026-12-26');
   });
 
-  it('takes the last route and time, every approved seat, every stop, cash and joining on the way', () => {
+  it('takes the last route and time, every approved seat, every stop, joining on the way, and no cash', () => {
     const draft = newDraft(ROUTES, { routeId: 'back', time: '17:45' }, NOW);
     expect(draft).toMatchObject({ routeId: 'back', time: '17:45', date: '2026-12-25', joinOnTheWay: true });
     const trip = readDraft(draft, ROUTES, [CAR], NOW);
@@ -85,7 +87,7 @@ describe('defaults', () => {
         routeVersionId: 'back-v1',
         departureAt: '2026-12-25T14:45:00.000Z',
         seatsOffered: 4,
-        paymentMethods: ['CASH'],
+        paymentMethods: ['GATEWAY'],
         enRouteBookingEnabled: true,
         blockPickupEnabled: false,
       },
@@ -178,7 +180,7 @@ describe('repeating', () => {
         daysOfWeek: [1, 5],
         departureTime: '07:30',
         seatsOffered: 4,
-        paymentMethods: ['CASH'],
+        paymentMethods: ['GATEWAY'],
         enRouteBookingEnabled: true,
         blockPickupEnabled: false,
         validFrom: '2026-12-28',
@@ -192,6 +194,40 @@ describe('repeating', () => {
   it('asks for no way back for one trip', () => {
     const { draft, trip } = read({ returnTime: '17:30' });
     expect(returnEstimateRequest(draft, trip)).toBeNull();
+  });
+});
+
+describe('how riders pay', () => {
+  const [both, online, cash, none] = [
+    { online: true, cash: true },
+    { online: true, cash: false },
+    { online: false, cash: true },
+    { online: false, cash: false },
+  ];
+
+  it('asks for cash only while the platform allows it', () => {
+    expect([both, online, cash, none].map(payQuestion)).toEqual(['alsoCash', 'onlineOnly', 'cashOnly', 'noWay']);
+  });
+
+  it('offers cash only when the driver has switched it on', () => {
+    const methods = (patch: Partial<TripDraft>) => {
+      const { draft, trip } = read(patch);
+      return publishRequest(draft, trip)?.body.paymentMethods;
+    };
+    expect(methods({})).toEqual(['GATEWAY']);
+    expect(methods({ cash: true })).toEqual(['CASH', 'GATEWAY']);
+    expect(methods({ cash: true, days: [1] })).toEqual(['CASH', 'GATEWAY']);
+  });
+
+  it('starts every trip without cash, also the way back', () => {
+    const ride = { route: { id: 'out' }, vehicle: { id: 'car' }, departureAt: '2026-12-26T04:30:00Z', arrivalAt: '2026-12-26T05:20:00Z', paymentMethods: ['CASH', 'GATEWAY'] } as DriverRide;
+    expect([newDraft(ROUTES, null, NOW).cash, wayBackDraft(ride, ROUTES, NOW)?.cash]).toEqual([undefined, undefined]);
+  });
+
+  it('can be published only when somebody could pay', () => {
+    const paid = (draft: TripDraft) => [both, online, cash, none].map((ways) => canBePaid(draft, ways));
+    expect(paid(base)).toEqual([true, true, false, false]);
+    expect(paid({ ...base, cash: true })).toEqual([true, true, true, false]);
   });
 });
 

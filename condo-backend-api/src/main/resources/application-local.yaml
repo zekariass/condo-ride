@@ -51,6 +51,8 @@ condoride:
     secret-key: condoride-local-secret
   # No money moves: this server plays the payment provider, with a page to choose what happens (TestPaymentProvider).
   payments:
+    # Online payments are off until somebody switches them on: without cash nothing could be booked here.
+    cash: true
     test-provider: true
     test-page: ${CONDO_TEST_PAYMENT_PAGE:http://localhost:8095/dev/v1/test-payment}
   settlement:

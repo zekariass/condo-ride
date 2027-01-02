@@ -82,7 +82,8 @@ class RuleTests {
 	void theUsualValuesCountUntilSomebodyChangesThem() throws Exception {
 		read(admin.bearer(), "").andExpect(status().isOk())
 			.andExpect(jsonPath("$[*].key",
-					Matchers.contains("block_pickup", "booking_times", "cancellation", "joining", "ranking", "waiting")))
+					Matchers.contains("block_pickup", "booking_times", "cancellation", "cash", "joining", "ranking",
+							"waiting")))
 			.andExpect(jsonPath("$[2].version").value(1))
 			.andExpect(jsonPath("$[2].values[0].name").value("freeUntilMinutes"))
 			.andExpect(jsonPath("$[2].values[0].unit").value("MINUTES"))
@@ -90,9 +91,9 @@ class RuleTests {
 			.andExpect(jsonPath("$[2].values[0].usual").value(60))
 			.andExpect(jsonPath("$[2].values[0].max").value(60))
 			.andExpect(jsonPath("$[2].changedBy").doesNotExist())
-			.andExpect(jsonPath("$[3].values[0].unit").value("SWITCH"))
-			.andExpect(jsonPath("$[4].version").value(3))
-			.andExpect(jsonPath("$[5].values[*].name", Matchers.contains("CAR", "MINIBUS", "MINIVAN")));
+			.andExpect(jsonPath("$[4].values[0].unit").value("SWITCH"))
+			.andExpect(jsonPath("$[5].version").value(3))
+			.andExpect(jsonPath("$[6].values[*].name", Matchers.contains("CAR", "MINIBUS", "MINIVAN")));
 		read(admin.bearer(), "/cancellation/versions").andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
 	}
 

@@ -39,6 +39,8 @@ export const rideApi = {
       api.POST('/v1/driver/rides/{id}/cancel', { params: { path: { id }, header: idempotent(key) }, body: { reason } }),
     ),
 
+  /** What the platform has switched on: riders pay online, or in cash where the driver agrees to it. */
+  paymentWays: () => unwrap(api.GET('/v1/driver/payment-ways')),
   blockPickup: () => unwrap(api.GET('/v1/driver/block-pickup')),
 
   /** Peak hours that lack seats and at which the driver is free, the best one first. */
@@ -59,6 +61,7 @@ export const rideKeys = {
   /** Routes are public data, but kept with the driver's so a sign-out or a fixture clears them together. */
   routes: ['driver', 'routes'] as const,
   blockPickup: ['driver', 'blockPickup'] as const,
+  paymentWays: ['driver', 'paymentWays'] as const,
   rides: ['driver', 'rides'] as const,
   upcoming: ['driver', 'rides', 'upcoming'] as const,
   past: ['driver', 'rides', 'past'] as const,
@@ -138,6 +141,11 @@ export function useEstimate(body: RideDraft | null) {
 /** What collecting riders at their block means at the moment: Condo Ride can change it. */
 export function useBlockPickup() {
   return useQuery({ queryKey: rideKeys.blockPickup, queryFn: rideApi.blockPickup, staleTime: 5 * 60_000 });
+}
+
+/** How riders can pay at the moment: Condo Ride can change it, and it decides what the driver is asked. */
+export function usePaymentWays() {
+  return useQuery({ queryKey: rideKeys.paymentWays, queryFn: rideApi.paymentWays, staleTime: 60_000 });
 }
 
 /** After publishing, cancelling or changing a schedule: every list that may show it is read again. */

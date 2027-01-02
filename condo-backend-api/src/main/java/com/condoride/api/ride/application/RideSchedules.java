@@ -29,9 +29,10 @@ public interface RideSchedules {
 	 * @param daysOfWeek bit 0 = Monday … bit 6 = Sunday
 	 * @param departureTime in Addis Ababa; rides published before the driver changed it keep their own
 	 * @param validUntil last day, inclusive, or {@code null}
+	 * @param cashAllowed by the driver and, at present, by the platform
 	 */
 	record Schedule(UUID id, UUID driverId, UUID vehicleId, UUID routeVersionId, int daysOfWeek, LocalTime departureTime,
-			LocalDate validUntil, RideTypes.ScheduleStatus status) {
+			LocalDate validUntil, boolean cashAllowed, RideTypes.ScheduleStatus status) {
 	}
 
 	/** @param day the calendar day in Addis Ababa the ride was published for */

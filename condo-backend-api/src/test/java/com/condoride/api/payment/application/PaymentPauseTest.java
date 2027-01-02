@@ -22,7 +22,7 @@ class PaymentPauseTest {
 	private static final Instant LATER = START.plus(Duration.ofDays(30));
 
 	private final PaymentChecks checks = new PaymentChecks(null, List.of(), List.of(),
-			new PaymentsProperties(Provider.ARIFPAY, 100, 7_500_000, URI.create("https://example.test"), Duration.ofMinutes(30),
+			new PaymentsProperties(false, Provider.ARIFPAY, 100, 7_500_000, URI.create("https://example.test"), Duration.ofMinutes(30),
 					Duration.ofSeconds(30), Duration.ofHours(1), Duration.ofHours(72), Duration.ofSeconds(5),
 					Duration.ofMinutes(1), false, new Limit(1, Duration.ofHours(1)), new Limit(1, Duration.ofHours(1))),
 			null, null, Clock.systemUTC(), new Tally(new SimpleMeterRegistry()));

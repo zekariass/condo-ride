@@ -2969,6 +2969,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/driver/payment-ways": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How passengers can pay at present: online on every ride, in cash where the driver agrees to it */
+        get: operations["getPaymentWays"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/driver/profile": {
         parameters: {
             query?: never;
@@ -6037,7 +6054,7 @@ export interface components {
             /** @description HH:mm in Addis Ababa */
             departureTime: string;
             enRouteBookingEnabled?: boolean | null;
-            /** @description CASH when the driver takes it; online payment (GATEWAY) is always possible while the platform has it on */
+            /** @description CASH when the driver takes it, which counts while the platform allows cash; online payment (GATEWAY) is always possible while the platform has it on */
             paymentMethods: ("CASH" | "GATEWAY")[];
             returnTrip?: components["schemas"]["RecurringReturnTrip"] | null;
             /** Format: uuid */
@@ -6115,7 +6132,7 @@ export interface components {
             minimumJourneyRevenue?: components["schemas"]["Money"] | null;
             /** Format: int32 */
             minimumPassengers?: number | null;
-            /** @description CASH when the driver takes it; online payment (GATEWAY) is always possible while the platform has it on */
+            /** @description CASH when the driver takes it, which counts while the platform allows cash; online payment (GATEWAY) is always possible while the platform has it on */
             paymentMethods: ("CASH" | "GATEWAY")[];
             /** Format: uuid */
             routeVersionId: string;
@@ -6276,6 +6293,10 @@ export interface components {
         };
         /** @enum {string} */
         PaymentPurpose: "BOOKING" | "DRIVER_DEPOSIT" | "DRIVER_SETTLEMENT";
+        PaymentWays: {
+            cash: boolean;
+            online: boolean;
+        };
         PeakDemandReport: {
             /** Format: date */
             date: string;
@@ -12834,6 +12855,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OperatorType"][];
+                };
+            };
+        };
+    };
+    getPaymentWays: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentWays"];
                 };
             };
         };

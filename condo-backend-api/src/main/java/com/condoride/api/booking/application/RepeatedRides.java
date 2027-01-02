@@ -41,7 +41,7 @@ class RepeatedRides implements RepeatableRides {
 		Set<UUID> repeated = repeats.schedulesRepeated(passengerId, known.keySet());
 		return occurrences.values().stream().filter(occurrence -> {
 			Schedule schedule = known.get(occurrence.scheduleId());
-			return schedule.status() == ScheduleStatus.ACTIVE && !schedule.driverId().equals(passengerId)
+			return schedule.status() == ScheduleStatus.ACTIVE && schedule.cashAllowed() && !schedule.driverId().equals(passengerId)
 					&& !repeated.contains(schedule.id());
 		}).map(Occurrence::rideId).collect(Collectors.toSet());
 	}

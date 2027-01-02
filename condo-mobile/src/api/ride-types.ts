@@ -18,6 +18,9 @@ export type RideStatus = DriverRide['status'];
 /** The driver's switch: offline, nobody new can ask to join a trip on its way. */
 export type DriverAvailability = Schemas['DriverAvailability'];
 
+/** What the platform has switched on; cash also needs the driver's agreement, trip by trip. */
+export type PaymentWays = Schemas['PaymentWays'];
+
 /** ISO weekdays (Monday = 1); `departureTime` is `HH:mm`, Addis Ababa wall clock. */
 export type NewSchedule = Schemas['NewRecurringSchedule'];
 export type Schedule = Schemas['RecurringSchedule'];

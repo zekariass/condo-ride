@@ -39,6 +39,20 @@ const BUFFER_MS = 15 * 60_000;
 const FARE = 4500;
 const COMMISSION_BPS = 1000;
 
+/** What the platform has switched on. */
+const WAYS = {
+  both: { online: true, cash: true },
+  online: { online: true, cash: false },
+  cash: { online: false, cash: true },
+  none: { online: false, cash: false },
+};
+let ways = WAYS.both;
+
+/** `pay=both|online|cash|none` in a link. */
+export function choosePay(name: string): void {
+  ways = WAYS[name as keyof typeof WAYS] ?? WAYS.both;
+}
+
 let scenario: Scenario | null = null;
 let rides: DriverRide[] = [];
 let schedules: Schedule[] = [];
@@ -302,7 +316,7 @@ export async function answerTrips(request: Request): Promise<Response | null> {
   const { pathname, searchParams } = new URL(request.url);
   const body = <T>() => request.clone().json() as Promise<T>;
   const [, resource, id, action] = /^\/v1\/driver\/(rides|recurring-schedules)(?:\/([^/]+))?(?:\/(cancel))?$/.exec(pathname) ?? [];
-  if (!resource && pathname !== '/v1/routes' && pathname !== '/v1/driver/earnings/estimate' && pathname !== '/v1/driver/demand' && pathname !== '/v1/driver/block-pickup' && pathname !== '/v1/driver/availability') return null;
+  if (!resource && pathname !== '/v1/routes' && pathname !== '/v1/driver/earnings/estimate' && pathname !== '/v1/driver/demand' && pathname !== '/v1/driver/block-pickup' && pathname !== '/v1/driver/payment-ways' && pathname !== '/v1/driver/availability') return null;
   // Long enough to see the waiting states.
   await new Promise((resolve) => setTimeout(resolve, 400));
   if (scenario === 'down') throw new TypeError('Network request failed');
@@ -321,6 +335,7 @@ export async function answerTrips(request: Request): Promise<Response | null> {
     return json({ online });
   }
 
+  if (pathname === '/v1/driver/payment-ways') return json(ways);
   if (pathname === '/v1/driver/block-pickup') return json({ allowed: true, surcharge: etb(1000), maxDistanceMetres: 500, minutesBefore: 4, maxPerRide: 2 });
   if (pathname === '/v1/driver/demand') return json(scenario === 'busy' || scenario === 'none' ? [demand()] : []);
 

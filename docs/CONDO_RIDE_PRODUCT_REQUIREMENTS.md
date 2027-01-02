@@ -687,7 +687,7 @@ Decided by the founder on 2027-01-02 (`D-35`). It replaces the cash-first plan.
 3. **Condo Wallet** — passenger wallet (promotional balance in MVP; deposited balance subject to Section 16.3).
 
 - A driver cannot refuse online payment.
-- When the platform switches cash off, no new cash bookings are made; confirmed ones stay as agreed.
+- When the platform switches cash off, no new cash bookings are made; confirmed ones stay as agreed. Trips that drivers opened for cash take it again when it is switched on again.
 - The limits for unpaid commission (§16.8) apply on top: a driver over a limit gets no new cash bookings.
 - **Drivers pay commission** online, in the same way as passengers, or by bank transfer that is checked with Veritas (§16.7).
 

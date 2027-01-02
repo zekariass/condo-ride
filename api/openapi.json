@@ -6725,6 +6725,25 @@
         "tags" : [ "Driver onboarding" ]
       }
     },
+    "/v1/driver/payment-ways" : {
+      "get" : {
+        "operationId" : "getPaymentWays",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaymentWays"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "How passengers can pay at present: online on every ride, in cash where the driver agrees to it",
+        "tags" : [ "Driver rides" ]
+      }
+    },
     "/v1/driver/profile" : {
       "get" : {
         "operationId" : "getDriverProfile",
@@ -14516,7 +14535,7 @@
           },
           "paymentMethods" : {
             "type" : "array",
-            "description" : "CASH when the driver takes it; online payment (GATEWAY) is always possible while the platform has it on",
+            "description" : "CASH when the driver takes it, which counts while the platform allows cash; online payment (GATEWAY) is always possible while the platform has it on",
             "items" : {
               "type" : "string",
               "enum" : [ "CASH", "GATEWAY" ]
@@ -14675,7 +14694,7 @@
           },
           "paymentMethods" : {
             "type" : "array",
-            "description" : "CASH when the driver takes it; online payment (GATEWAY) is always possible while the platform has it on",
+            "description" : "CASH when the driver takes it, which counts while the platform allows cash; online payment (GATEWAY) is always possible while the platform has it on",
             "items" : {
               "type" : "string",
               "enum" : [ "CASH", "GATEWAY" ]
@@ -15133,6 +15152,18 @@
       "PaymentPurpose" : {
         "type" : "string",
         "enum" : [ "BOOKING", "DRIVER_DEPOSIT", "DRIVER_SETTLEMENT" ]
+      },
+      "PaymentWays" : {
+        "type" : "object",
+        "properties" : {
+          "cash" : {
+            "type" : "boolean"
+          },
+          "online" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "cash", "online" ]
       },
       "PeakDemandReport" : {
         "type" : "object",

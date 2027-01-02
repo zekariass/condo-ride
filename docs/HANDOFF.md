@@ -42,7 +42,12 @@ In the order in which it holds things up. Details: plan §7, [decision register]
 | A native reader for the Amharic | All Amharic texts are drafts | — |
 | Penetration test | Likely a condition of the permit | D-27 |
 
-**Changed on 2027-01-02 (D-35):** online payment is the main method, through ArifPay by default or Chapa. Cash is offered only when the platform has switched it on and the driver accepts it for the trip. **Half of it is built:** passengers can pay online and get money back, behind the switch `digital_payments`, which is off until there is a real provider. Until the switches for cash are built (§5), cash is still offered as before.
+**Changed on 2027-01-02 (D-35):** online payment is the main method, through ArifPay by default or Chapa. Cash is offered only when the platform has switched it on and the driver accepts it for the trip. **Built for passengers:** they can pay online and get money back, behind the switch `digital_payments`, which is off until there is a real provider; and cash has its two switches.
+
+**Cash as an option** [P07e, D03i–D03l, A14]. The platform's switch is on the console's page Rules ("Cash"), **off as delivered**; the driver's is on the form of each trip, also off. Under `local` and in the tests the platform's is on, because nobody can pay online there by default. Code: `CashPayment` in `payment`, `PublishRules` in `ride`; in the app `HowRidersPay` in `publish-form.tsx`. Try it: CLAUDE.md, `pay=`.
+
+- **With cash off and `digital_payments` off, nobody can publish or book.** That is how production starts: it needs the provider, or the founder switches cash on for the pilot.
+- Repeating bookings take cash only, so none can be started while cash is off; days already booked stay.
 
 ## 4. The last pieces of work: paying online, and refunds
 
@@ -66,6 +71,8 @@ In the order in which it holds things up. Details: plan §7, [decision register]
 |---|---|
 | Who gets the fee of a late cancellation (D-10) | 50 % of the fare, all of it to the driver, no commission |
 | What a passenger pays who paid online and did not come | The whole fare; the driver gets it less the commission |
+| Trips and repeating trips published before the driver was asked | They keep the cash they were published with, and take it while the platform has cash on |
+| A driver who changes their mind about cash | The choice is made when the trip is published; it cannot be changed afterwards |
 | Up to which amount one person may send a refund alone | ETB 1,000 (`condoride.finance.refund-alone-up-to-minor`) |
 
 ## 5. What to do next
@@ -73,11 +80,10 @@ In the order in which it holds things up. Details: plan §7, [decision register]
 The order follows D-35. Everything can be built with the test provider; real money needs the keys. The app's screens are drawn and approved; console screens are drawn first.
 
 1. **Payouts** of what drivers earned online (payments §6.7): where the money goes [P15 wallet card], with a code to confirm a change; in the console batches with a second person, and the receipt as for refunds. Design the console screens first.
-2. **Cash only where both allow it** [P07e, D03i, D03j]: a switch of the platform and one of the driver for each trip, both off by default, and what to do with published trips that take cash today.
-3. **Drivers pay commission** online [D07f, D07g, D18–D18g] or by bank transfer checked with Veritas [D20–D20d] (payments §6.5b). The wallet has to say which payment is not confirmed yet (D07g).
-4. **Repeating bookings paid online**, day by day. They take cash only, so they stop when cash is off.
-5. **The adapters:** ArifPay, then Chapa: classes that implement `PaymentProvider`, with settings and secrets (also in `infra/deploy`). Payments §3 marks with U what the documentation leaves open; find out in the sandbox first.
-6. Messages when a driver's payment arrives; the console's list of payments that need a look (`payment.reconciliation_exceptions`; until then the query in [runbook §14](CONDO_RIDE_RUNBOOKS.md)); reconciliation with the provider's reports; a nightly check that the fares held in the ledger are those of open bookings.
+2. **Drivers pay commission** online [D07f, D07g, D18–D18g] or by bank transfer checked with Veritas [D20–D20d] (payments §6.5b). The wallet has to say which payment is not confirmed yet (D07g).
+3. **Repeating bookings paid online**, day by day. They take cash only, so they stop when cash is off.
+4. **The adapters:** ArifPay, then Chapa: classes that implement `PaymentProvider`, with settings and secrets (also in `infra/deploy`). Payments §3 marks with U what the documentation leaves open; find out in the sandbox first.
+5. Messages when a driver's payment arrives; the console's list of payments that need a look (`payment.reconciliation_exceptions`; until then the query in [runbook §14](CONDO_RIDE_RUNBOOKS.md)); reconciliation with the provider's reports; a nightly check that the fares held in the ledger are those of open bookings.
 
 Later, and only if prepaid balances are cleared (D-06): "Add money" [D07h, D19–D19b]. Apart from payments: route alerts are not looked at again when a driver comes back online during a trip.
 

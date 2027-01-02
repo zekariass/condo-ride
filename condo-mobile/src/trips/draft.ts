@@ -3,7 +3,7 @@
  * Days and times are Addis Ababa wall-clock.
  */
 import type { Vehicle } from '@/api/driver-types';
-import type { DriverRide, NewRide, NewSchedule, RideDraft, Route, RouteLocation, ServiceLocation } from '@/api/ride-types';
+import type { DriverRide, NewRide, NewSchedule, PaymentWays, RideDraft, Route, RouteLocation, ServiceLocation } from '@/api/ride-types';
 import { addDays, addisInstant, minutesOf, timeInAddis, weekdayOf } from '@/lib/addis-time';
 import { isoDateInAddis } from '@/lib/format';
 
@@ -24,6 +24,8 @@ export interface TripDraft {
   joinOnTheWay: boolean;
   /** Riders near a stop may ask to be collected at their block. Absent in a draft of an older version. */
   fromBlock?: boolean;
+  /** The driver also takes cash. Never chosen for them; counts while the platform allows cash. Absent in an older draft. */
+  cash?: boolean;
   /** Departure of the way back, only with `days`. */
   returnTime: string | null;
 }
@@ -227,7 +229,8 @@ export type TripRequest = { kind: 'ride'; body: NewRide } | { kind: 'schedule'; 
 export function publishRequest(draft: TripDraft, trip: Trip): TripRequest | null {
   const base = estimateRequest(draft, trip);
   if (!base) return null;
-  const terms = { paymentMethods: ['CASH' as const], enRouteBookingEnabled: draft.joinOnTheWay, blockPickupEnabled: !!draft.fromBlock };
+  const paymentMethods: NewRide['paymentMethods'] = draft.cash ? ['CASH', 'GATEWAY'] : ['GATEWAY'];
+  const terms = { paymentMethods, enRouteBookingEnabled: draft.joinOnTheWay, blockPickupEnabled: !!draft.fromBlock };
   if (!trip.repeats) return { kind: 'ride', body: { ...base, ...terms } };
   const { departureAt: _first, ...rest } = base;
   return {
@@ -243,6 +246,22 @@ export function publishRequest(draft: TripDraft, trip: Trip): TripRequest | null
         : {}),
     },
   };
+}
+
+/**
+ * What the form says about paying. Online needs no consent; cash is asked for while the platform allows it, and is the
+ * only way while nobody can pay online.
+ */
+export type PayQuestion = 'alsoCash' | 'onlineOnly' | 'cashOnly' | 'noWay';
+
+export function payQuestion({ online, cash }: PaymentWays): PayQuestion {
+  if (online) return cash ? 'alsoCash' : 'onlineOnly';
+  return cash ? 'cashOnly' : 'noWay';
+}
+
+/** Riders could pay for the trip as it stands. The server refuses one that nobody could pay for. */
+export function canBePaid(draft: TripDraft, ways: PaymentWays): boolean {
+  return ways.online || (ways.cash && !!draft.cash);
 }
 
 /** The route's hours on that day when the departure is outside them; null when it is inside or there are none. */

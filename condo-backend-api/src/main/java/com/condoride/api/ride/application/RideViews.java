@@ -111,6 +111,11 @@ public final class RideViews {
 			@Schema(types = { "string", "null" }) String lastSkipReason) {
 	}
 
+	/** What the platform has switched on. {@code cash} only asks the driver, who decides for each trip. */
+	@Schema(name = "PaymentWays")
+	public record PaymentWays(boolean online, boolean cash) {
+	}
+
 	@Schema(name = "RecurringScheduleRide")
 	public record NextRide(UUID rideId, Instant departureAt, RideStatus status) {
 	}

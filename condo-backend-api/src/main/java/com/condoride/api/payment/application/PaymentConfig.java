@@ -1,5 +1,6 @@
 package com.condoride.api.payment.application;
 
+import com.condoride.api.admin.application.Rule;
 import com.condoride.api.payment.infrastructure.PaymentStore;
 import com.condoride.api.platform.metrics.Level;
 import org.quartz.JobBuilder;
@@ -13,6 +14,11 @@ import org.springframework.context.annotation.Configuration;
 
 @Configuration(proxyBeanMethods = false)
 class PaymentConfig {
+
+	@Bean
+	Rule cashRule(PaymentsProperties properties) {
+		return CashPayment.rule(properties);
+	}
 
 	@Bean
 	JobDetail paymentCheckJob() {

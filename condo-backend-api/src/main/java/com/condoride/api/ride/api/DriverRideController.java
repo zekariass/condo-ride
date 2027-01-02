@@ -19,6 +19,7 @@ import com.condoride.api.ride.application.RideOperations;
 import com.condoride.api.ride.application.RideTypes.Scope;
 import com.condoride.api.ride.application.RideViews.DriverRide;
 import com.condoride.api.ride.application.RideViews.Estimate;
+import com.condoride.api.ride.application.RideViews.PaymentWays;
 import com.condoride.api.ride.application.RideViews.Schedule;
 import com.condoride.api.ride.application.RideViews.SchedulePair;
 import io.swagger.v3.oas.annotations.Operation;
@@ -63,6 +64,13 @@ class DriverRideController {
 	@PostMapping("/earnings/estimate")
 	Estimate estimate(@Valid @RequestBody RideDraft draft) {
 		return rides.estimate(CurrentUser.id(), draft);
+	}
+
+	@Operation(operationId = "getPaymentWays",
+			summary = "How passengers can pay at present: online on every ride, in cash where the driver agrees to it")
+	@GetMapping("/payment-ways")
+	PaymentWays paymentWays() {
+		return rides.paymentWays();
 	}
 
 	@Operation(operationId = "publishRide", summary = "Publish a ride on a registered route")

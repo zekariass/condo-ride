@@ -9,6 +9,7 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import com.condoride.api.payment.application.CashPayment;
 import com.condoride.api.payment.application.OnlinePayment;
 import com.condoride.api.platform.money.Money;
 import com.condoride.api.platform.web.problem.ApiException;
@@ -34,7 +35,10 @@ class RideInventory implements Rides {
 
 	private final OnlinePayment onlinePayment;
 
-	RideInventory(RideStore store, JoinPauseStore pauses, OnlinePayment onlinePayment) {
+	private final CashPayment cashPayment;
+
+	RideInventory(RideStore store, JoinPauseStore pauses, OnlinePayment onlinePayment, CashPayment cashPayment) {
+		this.cashPayment = cashPayment;
 		this.store = store;
 		this.pauses = pauses;
 		this.onlinePayment = onlinePayment;
@@ -104,13 +108,14 @@ class RideInventory implements Rides {
 			.map(RidesRecord::getDriverId)
 			.collect(Collectors.toSet()));
 		boolean payOnline = onlinePayment.on();
+		boolean payCash = cashPayment.on();
 		return rides.stream()
-			.map(ride -> view(ride, payOnline, !offline.contains(ride.getDriverId()), locations.getOrDefault(ride.getId(), List.of()),
-					stops.getOrDefault(ride.getId(), List.of()), segments.getOrDefault(ride.getId(), List.of())))
+			.map(ride -> view(ride, payOnline, payCash, !offline.contains(ride.getDriverId()),
+					locations.getOrDefault(ride.getId(), List.of()), stops.getOrDefault(ride.getId(), List.of()), segments.getOrDefault(ride.getId(), List.of())))
 			.collect(Collectors.toMap(Ride::id, Function.identity()));
 	}
 
-	private static Ride view(RidesRecord ride, boolean payOnline, boolean online,
+	private static Ride view(RidesRecord ride, boolean payOnline, boolean payCash, boolean online,
 			List<RideServiceLocationsRecord> serviceLocations,
 			List<RideStopsRecord> rideStops, List<RideSegmentsRecord> rideSegments) {
 		Map<UUID, RideServiceLocationsRecord> locations = serviceLocations.stream()
@@ -127,7 +132,7 @@ class RideInventory implements Rides {
 		return new Ride(ride.getId(), ride.getDriverId(), ride.getVehicleId(), ride.getVehicleCategoryCode(),
 				ride.getRouteVersionId(), ride.getRouteDirectionType(), RideStatus.valueOf(ride.getStatus()),
 				ride.getDepartureAt(), ride.getArrivalAt(), ride.getBookingCutoffAt(), ride.getSeatsTotal(),
-				ride.getCashAllowed(), payOnline && ride.getDigitalAllowed(), online && ride.getEnRouteBookingEnabled(),
+				payCash && ride.getCashAllowed(), payOnline && ride.getDigitalAllowed(), online && ride.getEnRouteBookingEnabled(),
 				ride.getBlockPickupEnabled(),
 				DepartureCommitment.valueOf(ride.getDepartureCommitment()),
 				ride.getMinPassengers() == null ? null : ride.getMinPassengers().intValue(),

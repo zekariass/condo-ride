@@ -67,7 +67,7 @@ export function wholeWithin(text: string, min: number, max: number): number | nu
 
 /** The two columns of the page; a rule that this version of the console does not know comes last. */
 const COLUMNS = [
-  ["cancellation", "waiting", "booking_times", "block_pickup"],
+  ["cancellation", "waiting", "booking_times", "cash", "block_pickup"],
   ["joining", "ranking"],
 ];
 

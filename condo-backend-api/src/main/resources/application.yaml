@@ -358,6 +358,9 @@ condoride:
     # drivers to get in touch.
     pay-to: []
   payments:
+    # Whether passengers may pay drivers in cash where the driver agrees to it, until staff change it in the console
+    # (Settings, Rules). Off: the founder's decision D-35.
+    cash: false
     # Online payments (payments document §5). Who collects: ARIFPAY or CHAPA. The feature flag digital_payments switches
     # them on, but only a provider with an adapter here can collect: that is neither until M6 is done.
     provider: ${CONDO_PAYMENT_PROVIDER:ARIFPAY}

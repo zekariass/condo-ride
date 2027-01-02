@@ -15,6 +15,7 @@ import com.condoride.api.driver.domain.DriverStatus;
 import com.condoride.api.fleet.application.Vehicles;
 import com.condoride.api.geo.application.RouteCatalog;
 import com.condoride.api.notification.StoredMessages;
+import com.condoride.api.payment.application.CashPayment;
 import com.condoride.api.payment.application.OnlinePayment;
 import com.condoride.api.platform.security.AccessTokens;
 import com.condoride.api.platform.money.Money;
@@ -113,6 +114,9 @@ class RecurringScheduleTests {
 
 	@Autowired
 	OnlinePayment onlinePayment;
+
+	@Autowired
+	CashPayment cashPayment;
 
 	@Autowired
 	Scheduler scheduler;
@@ -479,14 +483,14 @@ class RecurringScheduleTests {
 
 		At(RecurringScheduleTests test, Clock clock, Fares fares) {
 			this.test = test;
-			PublishRules rules = new PublishRules(test.properties, test.rideRules, test.onlinePayment, clock);
+			PublishRules rules = new PublishRules(test.properties, test.rideRules, test.onlinePayment, test.cashPayment, clock);
 			RidePublisher publisher = new RidePublisher(test.rides, new JourneyFares(fares), test.history,
 					test.properties, clock);
 			this.generator = new ScheduleGenerator(test.schedules, test.rides, test.eligibility, test.routes, rules,
 					publisher, test.properties, test.tx, clock);
 			this.schedules = new RecurringSchedules(test.eligibility, test.routes, test.vehicles, rules, generator,
 					test.schedules, new DriverRideViews(test.rides, test.routes, test.vehicles, test.run,
-							test.onlinePayment, clock), test.tx,
+							test.onlinePayment, test.cashPayment, clock), test.tx,
 					test.publisher, clock);
 		}
 

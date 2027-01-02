@@ -3,8 +3,9 @@
  * `…/--/drive?fixture=approved&then=drive` for an approved driver in driving mode, then for example:
  *
  * - `…/--/driving/publish?trips=<scenario>` with a name from SCENARIOS (trips-answers.ts); `trips=off` ends it.
+ * - `pay=<both|online|cash|none>`: how riders can pay at the moment (D03i, D03j).
  * - `lang=am|en`, `clock=ethiopian|international`, `calendar=ethiopian|gregorian`: on this phone only.
- * - `draft=<field:value,…>` prefills the form: route, days (12345), back (17:30), time, seats, skip, date; `draft=clear`
+ * - `draft=<field:value,…>` prefills the form: route, days (12345), back (17:30), time, seats, skip, date, cash (on); `draft=clear`
  *   forgets it, and what was used last time.
  * - `open=<sheet>` and `press=publish|twice` and `scroll=end` are read by the screens (src/trips/dev-params.ts). `n=<anything>` starts again.
  * - `run=<scenario>` with a name from RUN_SCENARIOS (run-answers.ts) on `…/--/driving/run/run`: a trip of its own that keeps
@@ -41,7 +42,7 @@ import { chooseEarnings } from './earnings-answers';
 import { choosePolicies } from './policies-answers';
 import { chooseDriverRewards } from './reward-answers';
 import { answerRun, chooseRun, chooseTrouble, passOf } from './run-answers';
-import { chooseScenario } from './trips-answers';
+import { choosePay, chooseScenario } from './trips-answers';
 
 function draftFrom(text: string): TripDraft {
   const values = Object.fromEntries(text.split(',').map((pair) => pair.split(/:(.*)/s)));
@@ -55,6 +56,7 @@ function draftFrom(text: string): TripDraft {
     seats: values.seats ? Number(values.seats) : null,
     skipped: values.skip ? values.skip.split('+') : [],
     joinOnTheWay: true,
+    cash: values.cash === 'on',
     returnTime: values.back ?? null,
   };
 }
@@ -111,6 +113,7 @@ export function TripsFixture(): null {
       if (draft !== 'clear') tripDraftStore.save(session.user.id, { draft: draftFrom(draft), attempt: null });
     }
     if (trips && chooseScenario(trips)) {
+      choosePay(params.pay ?? 'both');
       setDevInterceptor(answerAll);
       void queryClient.resetQueries({ queryKey: ['driver'] });
     }
