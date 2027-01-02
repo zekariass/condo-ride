@@ -1,5 +1,6 @@
 package com.condoride.api.settlement.application;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -23,6 +24,9 @@ import com.condoride.api.settlement.application.CashPositions.Reason;
 import com.condoride.api.settlement.application.CommissionPayments.Source;
 import com.condoride.api.settlement.application.CommissionPayments.SourceType;
 import com.condoride.api.settlement.application.DriverAccounts.Limits;
+import com.condoride.api.settlement.infrastructure.EarningsStore;
+import com.condoride.api.settlement.infrastructure.LiabilityStore;
+import org.springframework.context.ApplicationContext;
 import org.jooq.DSLContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -57,6 +61,9 @@ class RideSettlementTests {
 
 	@Autowired
 	RideSettlement settlement;
+
+	@Autowired
+	ApplicationContext context;
 
 	@Autowired
 	CommissionPayments payments;
@@ -147,13 +154,70 @@ class RideSettlementTests {
 		assertThat(balance(LedgerAccount.DRIVER_COMMISSION_RECEIVABLE)).isEqualTo(500);
 	}
 
-	/** Nothing can take digital money before M6; dropping it silently would cost the driver the fare. */
 	@Test
-	void digitalMoneyIsRefusedForNow() {
+	void onlineFaresAreTheDriversWithoutTheCommission() {
 		Instant at = Instant.now();
 		UUID ride = fixtures.ride(driver, at);
-		assertThatIllegalStateException()
-			.isThrownBy(() -> fixtures.settle(completed(ride, driver, at, carried(Paid.DIGITAL, 1, 4_500, 450))));
+		// Who did not come has paid like the others; a late cancellation costs no commission.
+		Settled settled = fixtures.settle(completed(ride, driver, at, carried(Paid.DIGITAL, 2, 9_000, 900),
+				carried(Paid.DIGITAL_KEPT, 1, 4_500, 450), carried(Paid.DIGITAL_KEPT, 1, 2_250, 0)));
+		assertThat(settled.totalOwed()).isEqualTo(Money.etb(0));
+		assertThat(settled.paidFromEarnings()).isEqualTo(Money.etb(0));
+		assertThat(balance(LedgerAccount.DRIVER_EARNINGS_PAYABLE)).isEqualTo(15_750 - 1_350);
+		assertThat(fixtures.journals(ride)).containsExactly("ONLINE_FARES");
+		assertThat(earnings(ride)).isEqualTo("[2, 0, 0, 15750, 1350, 0, 14400]");
+		assertThat(fixtures.position(driver)).isEqualTo("0 0 OK");
+	}
+
+	/** J3: what the driver owes is taken from what the driver gets, the oldest first. */
+	@Test
+	void onlineFaresPayWhatIsOwedForCash() {
+		UUID before = fixtures.settled(driver, 800);
+		pay(100);
+		Instant at = Instant.now();
+		UUID mixed = fixtures.ride(driver, at);
+		Settled settled = fixtures.settle(completed(mixed, driver, at, carried(Paid.CASH, 1, 5_000, 500),
+				carried(Paid.DIGITAL, 1, 1_000, 100)));
+		// 900 for the driver: 700 for the earlier ride, 200 for this one.
+		assertThat(settled.paidFromEarnings()).isEqualTo(Money.etb(900));
+		assertThat(settled.owedForThisRide()).isEqualTo(Money.etb(300));
+		assertThat(fixtures.liabilityOf(before)).isEqualTo("SETTLED 0");
+		assertThat(fixtures.liabilityOf(mixed)).isEqualTo("PARTIALLY_SETTLED 300");
+		assertThat(balance(LedgerAccount.DRIVER_EARNINGS_PAYABLE)).isZero();
+		assertThat(balance(LedgerAccount.DRIVER_COMMISSION_RECEIVABLE)).isEqualTo(300);
+		assertThat(fixtures.journals(mixed)).containsExactly("ONLINE_FARES", "CASH_COMMISSION", "PROCEEDS_APPLIED");
+		assertThat(fixtures.position(driver)).isEqualTo("1 300 OK");
+
+		UUID online = fixtures.ride(driver, at);
+		Settled next = fixtures.settle(completed(online, driver, at, carried(Paid.DIGITAL, 1, 2_000, 200)));
+		assertThat(next.paidFromEarnings()).isEqualTo(Money.etb(300));
+		assertThat(balance(LedgerAccount.DRIVER_EARNINGS_PAYABLE)).isEqualTo(1_500);
+		assertThat(fixtures.position(driver)).isEqualTo("0 0 OK");
+	}
+
+	/** What the driver would owe for cash first, then what would be kept of the online fares. */
+	@Test
+	void aFreeJourneyCountsForCashFirst() {
+		RideSettlements free = new RideSettlements(positions, payments, context.getBean(LiabilityStore.class),
+				context.getBean(EarningsStore.class), ledger, (driverId, rideId, commission, at) -> Money.etb(700),
+				Clock.systemUTC());
+		Instant at = Instant.now();
+		UUID ride = fixtures.ride(driver, at);
+		Settled settled = tx.execute(status -> free.settle(completed(ride, driver, at,
+				carried(Paid.CASH, 1, 5_000, 500), carried(Paid.DIGITAL, 1, 6_000, 600))));
+		assertThat(settled.waived()).isEqualTo(Money.etb(700));
+		assertThat(settled.totalOwed()).isEqualTo(Money.etb(0));
+		assertThat(balance(LedgerAccount.DRIVER_EARNINGS_PAYABLE)).isEqualTo(6_000 - 400);
+		assertThat(earnings(ride)).isEqualTo("[2, 5000, 500, 6000, 600, 700, 5600]");
+		// The nightly check compares the liability with this.
+		assertThat(context.getBean(EarningsStore.class).settled(List.of(ride)).get(ride))
+			.isEqualTo(new EarningsStore.Settled(500, 500));
+	}
+
+	private String earnings(UUID ride) {
+		return db.fetchOne("SELECT riders, cash_fares_minor, commission_cash_minor, digital_fares_minor, "
+				+ "commission_digital_minor, waived_minor, net_to_earnings_minor FROM settlement.ride_earnings "
+				+ "WHERE ride_id = ?", ride).intoList().toString();
 	}
 
 	@Test
@@ -245,7 +309,7 @@ class RideSettlementTests {
 		});
 	}
 
-	/** What a digitally paid ride will bring (M6). */
+	/** As from rides that were paid online. */
 	private void earned(long santim) {
 		String key = "TEST:" + UUID.randomUUID();
 		tx.executeWithoutResult(status -> ledger.post(new Journal("TEST", key,

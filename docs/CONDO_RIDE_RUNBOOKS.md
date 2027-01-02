@@ -174,7 +174,7 @@ Correcting a spelling mistake is not a new version. Anything that changes what p
 
 ## 14. An online payment does not add up
 
-Only for payments through Chapa or ArifPay; until their adapters are built, none of this can happen.
+Only for payments through Chapa or ArifPay; until their adapters are built, none of this can happen. To stop new online payments at once, switch the feature flag `digital_payments` off; payments that have started are still finished.
 
 1. **What it is.** There is no page in the console yet, so a developer reads it:
 
@@ -183,7 +183,7 @@ Only for payments through Chapa or ArifPay; until their adapters are built, none
    FROM payment.reconciliation_exceptions e LEFT JOIN payment.payment_intents i ON i.id = e.payment_intent_id
    WHERE e.status IN ('OPEN', 'INVESTIGATING') ORDER BY e.created_at;
    ```
-2. `AMOUNT_MISMATCH`: the provider confirmed another amount than we asked for. The driver has been given nothing. Look the reference up in the provider's dashboard. What really arrived is recorded as a transfer, with a second person (console, Payments), or paid back from the dashboard.
+2. `AMOUNT_MISMATCH`: the provider confirmed another amount than we asked for. Nobody has been given anything for it: a seat is given up when its time is over, a driver still owes. Look the reference up in the provider's dashboard. What really arrived is recorded as a transfer, with a second person (console, Payments), or paid back from the dashboard.
 3. `UNKNOWN_REFERENCE`: the provider signed a message about a payment that is not ours. Usually another system uses the same merchant account, or staging and production share one.
 4. When it is done: `UPDATE payment.reconciliation_exceptions SET status = 'RESOLVED', resolution_note = '<what was done, without names>', resolved_at = now() WHERE id = '<id>';`
 5. **`WebhooksRefused`:** compare the webhook secret in the provider's dashboard with ours. Meanwhile payments are still found, because the server also asks by itself; they only take longer.

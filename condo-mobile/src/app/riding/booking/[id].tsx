@@ -17,6 +17,7 @@ import { FollowRide } from '@/components/riding/follow-ride';
 import { JoinEnded, JoinWaiting } from '@/components/riding/join-answer';
 import { LeaveReminder } from '@/components/riding/leave-reminder';
 import { OtherRides } from '@/components/riding/other-rides';
+import { PayBooking } from '@/components/riding/pay-booking';
 import { Ticket } from '@/components/riding/ticket';
 import { GetHelp } from '@/components/support/parts';
 import { Divider, KeyValue, LoadFailed } from '@/components/trips/parts';
@@ -27,6 +28,7 @@ import { pickupName } from '@/riding/block';
 import { addToCalendar, calendarEntry } from '@/riding/calendar';
 import { bookingPollMs, followable } from '@/riding/follow';
 import { joinState } from '@/riding/join';
+import { payState } from '@/riding/paying';
 import { bookingStatus, cancelledText, carText } from '@/riding/texts';
 import { serverNow } from '@/running/clock';
 import { colors, spacing } from '@/theme/tokens';
@@ -36,7 +38,7 @@ import { dayText, nameOf } from '@/trips/texts';
 
 /**
  * One booking (Figma 78:301), P08 right after it was made (`booked`, Figma 18:2, 78:251), and everything it becomes on
- * the day: waiting for the driver (P12a), not accepted (P12b), the vehicle on its way (P09), on board (P10) and over
+ * the day: to be paid (P07f–P07h, P12c), waiting for the driver (P12a), not accepted (P12b), the vehicle on its way (P09), on board (P10) and over
  * (P11). Always one address and always what the server says now, so it does not matter whether the app was open when
  * something changed. Works from the copy on this phone when there is no network, because that is where people stand at
  * the stop.
@@ -44,7 +46,7 @@ import { dayText, nameOf } from '@/trips/texts';
 export default function BookingScreen() {
   const { m } = useI18n();
   const router = useRouter();
-  const { id, booked } = useLocalSearchParams<{ id: string; booked?: 'now' | 'earlier' }>();
+  const { id, booked, pay } = useLocalSearchParams<{ id: string; booked?: 'now' | 'earlier'; pay?: 'now' }>();
   const dev = useDevParams();
   const inFront = useInFront();
   // Moves on by itself when the time to follow the ride has come.
@@ -57,6 +59,8 @@ export default function BookingScreen() {
 
   if (booking && !missing) {
     const shared = { booking, stale: query.isError, refreshControl };
+    const paying = payState(booking);
+    if (paying) return <PayBooking key={dev.link} booking={booking} stale={query.isError} state={paying} payNow={pay === 'now' && booking.participationType === 'ADVANCE'} />;
     const asked = joinState(booking);
     if (asked === 'waiting') return <JoinWaiting key={dev.link} booking={booking} stale={query.isError} />;
     if (asked) return <JoinEnded key={dev.link} booking={booking} state={asked} />;
@@ -184,6 +188,7 @@ function Details({ booking, stale }: { booking: Booking; stale: boolean }) {
     <>
       {stale ? <Notice tone="warning" icon="wifiOff" body={booking.boarding ? m.riding.offlineSaved : m.common.offline} /> : null}
       <Ended booking={booking} />
+      <MoneyBack booking={booking} />
       <Ticket booking={booking} />
       <ReachCards bookingId={booking.id} name={booking.ride.driver.firstName} />
       {lostToday(booking) ? <OtherRides booking={booking} /> : null}
@@ -260,8 +265,16 @@ function Ended({ booking }: { booking: Booking }) {
   }
   if (booking.status !== 'CANCELLED') return null;
   const why = cancelledText(booking, m);
+  // What was paid is said below.
   if (!cash) return <Notice tone="danger" icon="info" body={why} />;
   return <Notice tone="danger" icon="info" title={why} body={booking.cancelReason === 'RIDE_NOT_OPERATED' ? m.follow.notRunBody : m.riding.cancelledBody} />;
+}
+
+/** Of what was paid online, all or a part goes back. */
+function MoneyBack({ booking: { refund } }: { booking: Booking }) {
+  const { m, language } = useI18n();
+  if (!refund) return null;
+  return <Notice title={interpolate(refund.sent ? m.pay.sentTitle : m.pay.backTitle, { amount: formatMoney(refund.amount, language) })} body={refund.sent ? m.pay.sentBody : m.pay.backBody} />;
 }
 
 /** The ticket lies this much over the teal. */

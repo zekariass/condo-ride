@@ -44,6 +44,8 @@ public final class BookingViews {
 	 * @param cancellable whether the passenger can cancel now
 	 * @param cancelReason the passenger's words, or DRIVER_CANCELLED / RIDE_CANCELLED / RIDE_NOT_OPERATED
 	 * @param driverResponseExpiresAt only while PENDING_DRIVER_APPROVAL
+	 * @param holdExpiresAt only while HELD: until then it has to be paid online
+	 * @param refund what goes back of online payments for this booking, also of one that came too late
 	 * @param enRoute only for EN_ROUTE, while the passenger waits for the vehicle
 	 * @param rating what the passenger gave the driver
 	 * @param canRate completed, not rated yet, and still in time
@@ -64,7 +66,8 @@ public final class BookingViews {
 			@Schema(types = { "string", "null" }, format = "date-time") Instant boardedAt,
 			@Schema(types = { "string", "null" }, format = "date-time") Instant droppedOffAt,
 			@Schema(types = { "string", "null" }, format = "date-time") Instant driverResponseExpiresAt,
-			@Schema(nullable = true) EnRoute enRoute, @Schema(nullable = true) GivenRating rating, boolean canRate,
+			@Schema(types = { "string", "null" }, format = "date-time") Instant holdExpiresAt,
+			@Schema(nullable = true) BookingRefund refund, @Schema(nullable = true) EnRoute enRoute, @Schema(nullable = true) GivenRating rating, boolean canRate,
 			boolean repeatable,
 			@Schema(types = { "string", "null" }, format = "uuid") UUID recurringBookingId,
 			@Schema(types = { "integer", "null" }, format = "int32", minimum = "0", maximum = "60") Integer walkMinutes,
@@ -85,6 +88,11 @@ public final class BookingViews {
 					Approach.stopsAway(progress, pickupSeq));
 		}
 
+	}
+
+	/** @param sent the money is on its way; before, somebody still has to send it */
+	@Schema(name = "BookingRefund")
+	public record BookingRefund(Money amount, boolean sent) {
 	}
 
 	@Schema(name = "GivenRating")

@@ -25,6 +25,10 @@
  * Pickup from the block: the cars `soon`, `car` and `tomorrow-car` offer it; `rides=noblock` refuses it when the fare is read.
  * On the way: `booking/<blockahead|block|blocklost|blockhere>?rides=road`.
  *
+ * Paying online: `riding/confirm?rideId=tomorrow-car&pickup=p-ayat&dropoff=p-meskel&seats=1&rides=pay` (`open=cash` chooses cash, `press=book`
+ * books, and the payment page is example.com), in the scenarios `pay`, `payonly`, `payfails`, `paynever`, `paylate` and `paydown`; the states
+ * by themselves: `booking/<held|accepted|unpaid|toolate|back|sentback>?rides=pay`, with `open=cancel`.
+ *
  * Rides: soon, conditional, revenue, car, tomorrow, back, full, closed, own, gone, nofare, nocash, nocashjoin (its driver takes no
  * cash; `rides=paused` refuses the booking itself). Bookings: next, late, terms, fee, block (from the passenger's block),
  * past, cancelled, noshow, mine, rideoff. For example `…/--/riding/ride/conditional?rides=busy&lang=en`.

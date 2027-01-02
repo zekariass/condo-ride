@@ -81,7 +81,7 @@ export function criteriaOf(search: RideSearch, now: Date): SearchCriteria | null
     window,
     seats: search.seats,
     maxWalkMeters: search.walkMeters,
-    paymentPreference: 'CASH',
+    paymentPreference: 'ANY',
   };
 }
 

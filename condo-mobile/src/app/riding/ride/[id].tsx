@@ -102,11 +102,11 @@ function Ride({ ride, section, busy, stale, onSection }: RideViewProps) {
   const [placing, setPlacing] = useState(dev.open === 'block');
   const seats = section.seats ?? 1;
   const { pickup, dropoff, stops, waitMinutes } = ride;
-  const cash = ride.paymentMethods.includes('CASH');
+  const [online, payable] = [ride.paymentMethods.includes('GATEWAY'), ride.paymentMethods.length > 0];
   const refused = ride.bookable
-    ? cash
+    ? payable
       ? null
-      : { title: m.riding.noCashTitle, body: m.riding.noCashBody }
+      : { title: m.pay.noWayTitle, body: m.pay.noWayBody }
     : notBookableText(ride.notBookableReason, m);
   const condition = ride.conditionalDeparture ? conditionText(ride.conditionalDeparture, m, i18n) : null;
   // Every weekday, as they searched for: only a repeating trip of the driver can be, and always from the stop.
@@ -116,7 +116,8 @@ function Ride({ ride, section, busy, stale, onSection }: RideViewProps) {
   const pickupAt = block && offer ? atBlock(pickup.at, offer) : pickup.at;
   const total = block && offer ? { ...ride.total, amountMinor: ride.total.amountMinor + offer.surcharge.amountMinor } : ride.total;
   const policy = ride.cancellationPolicy;
-  const free = policy.cashFree || Date.parse(pickupAt) - policy.freeUntilMinutes * 60_000 > now.getTime();
+  const neverCosts = policy.cashFree && !online;
+  const free = neverCosts || Date.parse(pickupAt) - policy.freeUntilMinutes * 60_000 > now.getTime();
 
   const here = me && inTown(me) ? me : null;
   const trip = tripPicture({
@@ -242,8 +243,10 @@ function Ride({ ride, section, busy, stale, onSection }: RideViewProps) {
           <AppText variant="caption" color={colors.gray}>
             {[
               freeUntilText(pickupAt, policy.freeUntilMinutes, now, m, i18n),
-              policy.cashFree ? m.riding.cashNoFee : interpolate(m.riding.feeAfter, { percent: policy.feePercent }),
-            ].join(' ')}
+              neverCosts ? m.riding.cashNoFee : interpolate(m.riding.feeAfter, { percent: policy.feePercent }),
+              // Both ways to pay: only the one online can cost something.
+              online && policy.cashFree && ride.paymentMethods.includes('CASH') ? m.riding.cashNoFee : null,
+            ].filter(Boolean).join(' ')}
           </AppText>
         </View>
       </MapScreen>

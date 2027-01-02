@@ -17,6 +17,7 @@ import com.condoride.api.driver.application.PublishEligibility.Eligibility;
 import com.condoride.api.fleet.application.Vehicles.VehicleView;
 import com.condoride.api.geo.application.RouteCatalog.RouteVersion;
 import com.condoride.api.geo.application.RouteCatalog.Stop;
+import com.condoride.api.payment.application.OnlinePayment;
 import com.condoride.api.platform.money.Money;
 import com.condoride.api.platform.time.TimeConfig;
 import com.condoride.api.platform.web.problem.ApiException;
@@ -42,7 +43,10 @@ class PublishRules {
 
 	private final Clock clock;
 
-	PublishRules(RideProperties properties, RideRules rules, Clock clock) {
+	private final OnlinePayment onlinePayment;
+
+	PublishRules(RideProperties properties, RideRules rules, OnlinePayment onlinePayment, Clock clock) {
+		this.onlinePayment = onlinePayment;
 		this.properties = properties;
 		this.rules = rules;
 		this.clock = clock;
@@ -167,10 +171,17 @@ class PublishRules {
 		}
 	}
 
-	void requirePaymentMethods(Collection<PaymentMethod> methods) {
-		if (methods == null || methods.isEmpty() || methods.stream().anyMatch(method -> method != PaymentMethod.CASH)) {
+	/**
+	 * Every ride can be paid online while the platform takes online payments, also when the driver leaves it out.
+	 *
+	 * @return whether the driver takes cash as well
+	 */
+	boolean takesCash(Collection<PaymentMethod> methods) {
+		boolean cash = methods != null && methods.contains(PaymentMethod.CASH);
+		if (!cash && !onlinePayment.on()) {
 			throw FieldErrors.of("paymentMethods", "only CASH is available for now");
 		}
+		return cash;
 	}
 
 	int bookingCutoffMinutes(Integer requested) {

@@ -54,7 +54,8 @@ This model determines tax treatment (VAT on the commission versus on the whole f
 - **Neither provider is assumed to support authorise-then-capture.** Gateway payments are captured at booking and held in the ledger until completion or refund (Section 6.1).
 - **ArifPay requires polling** for every pending payment, because it has no signature and no retries. Chapa also gets polling as a safety net.
 - **Refunds:** automated for Chapa; a manual finance workflow for ArifPay until an API is confirmed.
-- **Driver payouts:** Chapa transfers (bulk) as primary, ArifPay B2C as an alternative. Schedule payouts inside Chapa's transfer hours.
+- **One active provider** for the whole platform, ArifPay unless the platform sets Chapa (`D-35`). A payment stays with the provider it was started with, also when the setting changes.
+- **Driver payouts:** Chapa transfers (bulk) where Chapa is used, otherwise ArifPay B2C. Schedule payouts inside Chapa's transfer hours.
 - **Per-ride splits (subaccounts) are not used in MVP.** Commission netting against cash liabilities needs the platform ledger, which per-transaction splits would bypass. This can be revisited for digital-only drivers.
 - Fares below 20 ETB cannot use M-Pesa via Chapa. Hide M-Pesa when the amount is below the method minimum, using per-provider, per-method limits in configuration.
 
@@ -76,14 +77,15 @@ public interface PaymentProvider {
 }
 ```
 
-Built so far (`payment.application.PaymentProvider`): `code`, `methods`, `startCheckout`, `verify` and `read` for webhooks. Direct charges, refunds, payouts and reports are added with the first adapter that can do them. There is no adapter for Chapa or ArifPay yet; `TestPaymentProvider` plays Chapa without money, under the `local` and `test` profiles only.
+Built so far (`payment.application.PaymentProvider`): `code`, `startCheckout`, `verify` and `read` for webhooks. Direct charges, refunds, payouts and reports are added with the first adapter that can do them. There is no adapter for Chapa or ArifPay yet; `TestPaymentProvider` plays both without money, under the `local` and `test` profiles only.
 
-- **Configuration:** `condoride.payments.methods`: for each method who collects, and the least and the most at once. A fallback to the other provider follows with the second adapter.
-- **Every provider call** has a timeout, a retry with backoff (for idempotent operations only) and a circuit breaker. If all providers for a method are down, the app offers cash with a banner.
+- **Configuration:** `condoride.payments.provider` (`CONDO_PAYMENT_PROVIDER`) names the one provider of the platform: `ARIFPAY` by default, or `CHAPA` (`D-35`). The app offers "Pay online" as one choice, because the person picks telebirr, CBE Birr and so on at the provider's page. ArifPay's production collection (read 2027-01-02) says to leave `paymentMethods` out: the gateway fills in those of the merchant account.
+- **Switch:** the feature flag `digital_payments`, off by default, and only with a provider that has an adapter (`OnlinePayment.on()`). Payments that have started are finished whatever it says.
+- **Every provider call** has a timeout, a retry with backoff (for idempotent operations only) and a circuit breaker. If the provider is down, the app says so; cash is offered only where the platform and the driver allow it.
 
 ## 5. Payment intents
 
-Built for drivers' deposits and commission (V39). Bookings, refunds and payouts are not built.
+Built for drivers' deposits and commission (V39) and for bookings (V40). Refunds are recorded as owed; the list with which finance sends them, and payouts, are not built.
 
 One `payment.payment_intents` row per attempt to collect money, keyed by our own reference (`tx_ref` for Chapa, `nonce` for ArifPay), which is unique.
 
@@ -91,12 +93,12 @@ One `payment.payment_intents` row per attempt to collect money, keyed by our own
 |---|---|
 | `purpose` | `BOOKING`, `WALLET_TOPUP` (gated), `DRIVER_DEPOSIT`, `DRIVER_SETTLEMENT`, `RECURRING_BUNDLE` (P2) |
 | `status` | `CREATED` → `PENDING` → `SUCCEEDED` / `FAILED` / `EXPIRED` / `CANCELLED` |
-| `expires_at` | Booking: equal to the seat hold (default 10 min). Deposits and settlements: 30 min |
+| `expires_at` | Booking: equal to the seat hold (10 min; 2 min to join a ride on its way). Deposits and settlements: 30 min |
 | `verification_source` | `WEBHOOK`, `POLL`, `RECONCILIATION`, `MANUAL` |
 
 **Rules**
 
-- **One active intent per purpose target.** A booking can have only one `PENDING` intent; a retry reuses it until it is terminal. This prevents ArifPay double sessions (each new nonce is chargeable). A driver has one live intent for each purpose (unique index); asking for another amount, method or choice of rides gives up the one before (`CANCELLED`).
+- **One active intent per purpose target.** A booking can have only one `PENDING` intent; a retry reuses it until it is terminal. This prevents ArifPay double sessions (each new nonce is chargeable). A driver has one live intent for each purpose (unique index); asking for another amount or choice of rides gives up the one before (`CANCELLED`).
 - **Amount check.** The verified amount and currency must equal the intent. A mismatch goes to `UNDER_REVIEW` with a reconciliation exception, and no value is given.
 - **Webhook handling:**
   1. Store the raw event in `payment.provider_events` with dedupe key (provider, provider event or reference, status).
@@ -107,8 +109,9 @@ One `payment.payment_intents` row per attempt to collect money, keyed by our own
   The raw body is not kept, because it can hold names and phone numbers: only the event type, reference, status and a hash of the body, which is the dedupe key. The webhook makes the intent due at once; the same check that polls does the rest. A signed event about an unknown reference becomes a reconciliation exception; an unsigned one is dropped.
 - **Polling:** every intent is checked 30 s after creation, then with pauses of half its age, at most an hour, up to 72 h. After that it is left to reconciliation. This goes on after `FAILED`, `EXPIRED` and `CANCELLED`, because people can pay late; only `SUCCEEDED` and `UNDER_REVIEW` end it. An app that waits for the result makes the next check come sooner (at most every 5 s).
 - **Late success of deposits and settlements** always counts: what is not owed any more becomes prepaid balance.
-- **Locks:** the driver's cash position before the intent, both when a payment starts and when its money is booked. No provider is called inside a transaction.
-- **Late success of bookings (not built):** a `SUCCEEDED` result after the booking hold expired confirms the booking if seats are still free. Otherwise it triggers an automatic refund (Chapa API, or the manual ArifPay refund queue) and notifies the passenger.
+- **Locks:** for a booking the passenger and the ride, for a driver the cash position, each before the intent, both when a payment starts and when its money is booked. No provider is called inside a transaction.
+- **Late success of bookings:** money after the seat was given up books it all the same when the ride has not started and a new booking would be possible; the price stays. Otherwise it is owed back (`PAID_TOO_LATE`). That goes for every booking on a ride on its way. A second payment for the same booking is owed back as `PAID_TWICE`.
+- **The end of a hold:** the provider is asked exactly when it ends, and the seat is given up 1 minute later.
 
 ## 6. Flows
 
@@ -116,15 +119,16 @@ One `payment.payment_intents` row per attempt to collect money, keyed by our own
 
 ```text
 Passenger app            Backend                         Provider
-   | choose seats, pay  ->| quote valid? reserve seats (HELD, 10 min)
-   |                      | create payment_intent (PENDING)
-   |                      |-- direct charge (telebirr push) or checkout ->|
-   |<- "approve on phone" / open checkout URL                            |
-   |                      |<---------------- webhook (Chapa) -------------|
-   |                      |-- verify(tx_ref) ---------------------------->|
-   |                      |<- SUCCEEDED amount=200 fee=f -----------------|
+   | book, online       ->| reserve seats: HELD, 10 min (en route: 2 min, once the driver has accepted)
+   | start the payment  ->| payment_intent CREATED
+   |                      |-- create checkout ------------------------------>|
+   |<- checkoutUrl -------| PENDING                                          |
+   | the person picks telebirr, CBE Birr, ... and pays on the provider's page |
+   |                      |<---------------- webhook: "look" (unsigned) -----|
+   | asks every 3-4 s   ->|-- verify(reference) ---------------------------->|
+   |                      |<- SUCCEEDED amount=200 fee=f --------------------|
    |                      | TX: intent SUCCEEDED; booking CONFIRMED; journal J1
-   |<- push/SMS "Booking confirmed" (after commit via outbox)
+   |<- "Seat booked", and push/SMS (after commit via outbox)
 ```
 
 Journal **J1 — payment captured** (fee known from Chapa `charge`; otherwise posted at settlement import):
@@ -141,7 +145,7 @@ The platform bears gateway fees by default (`D-09`).
 
 Per completed ride, the settlement service computes, from booking snapshots:
 
-- `D` = digital fares retained (completed bookings, plus digital no-shows under the no-show policy)
+- `D` = digital fares retained (completed bookings, digital no-shows in full, and late cancellation fees), with the pickup surcharges; the fees and the surcharges carry no commission
 - `Cd` = commission on those bookings
 - `Cc` = commission on collected cash bookings
 
@@ -232,6 +236,30 @@ If online settlement is unavailable (provider outage, or before gateway go-live)
 
 This is an exception path with its own reconciliation report. It does not replace the three agreed methods.
 
+### 6.5b Bank transfer checked with Veritas [AGREED, founder 2027-01-02; not built]
+
+The driver transfers to Condo Ride's account and enters the transaction number. The server asks Veritas (`veritas.et`) about it and books the transfer without staff when **all** of this is true:
+
+- the transfer succeeded and went to one of Condo Ride's own accounts (`pay-to`);
+- its number was never booked before, by anybody: unique in the database, in one table with the manual ones of §6.5a;
+- it is not older than a configured limit;
+- the amount is read from the answer, never from the driver. More than is owed goes the way of §6.5a.
+
+Everything else goes to finance as a manual settlement with dual control (§6.5a): not found after some tries, no answer from Veritas, another account, an old transfer, an amount above a configured limit. The journal is that of §6.5a with its own `source_type`. The transfer is booked for the driver who enters the number first; a complaint of another one is a support case.
+
+**What is known about Veritas** (its documentation, read 2027-01-02):
+
+| Topic | Found |
+|---|---|
+| Request | `POST /verify` with `reference`, for some banks also `suffix` or `phoneNumber`; header `x-api-key` |
+| Covers | CBE, telebirr, CBE Birr, Dashen, Abyssinia; M-Pesa only by its own endpoint |
+| Answers | Differ from bank to bank, and the fields are **not documented**. HTTP 200 does not always mean verified |
+| Repeated numbers | Nothing says that Veritas notices them, so we must |
+| Price | 100 checks a month free; 2,000 for ETB 199; 50,000 for ETB 499. A failed check counts too |
+| Standing | Not affiliated with the banks or telebirr, and in beta. Who runs it, its terms and what it keeps are not stated |
+
+Before building: a key, one real transfer from each bank, and the legal name and terms of the operator. Only the number and, where the bank needs it, the suffix or phone number are sent, so this transfer of data belongs in the privacy policy. It sits behind a port like `PaymentProvider`, so that another service can take its place.
+
 ### 6.6 Deduction from the next digital-ride proceeds (settlement method C) [AGREED]
 
 This is J3 above. It runs automatically after every J2.
@@ -310,12 +338,14 @@ The amount for a pickup from the block (technical design §8.7) is paid on top o
 
 | Situation | Financial treatment |
 |---|---|
-| Free cancellation (digital) | Full refund: Dr booking funds held, Cr refunds payable; on provider success Dr refunds payable, Cr gateway clearing |
-| Late cancellation with fee | Fee per policy: Dr booking funds held (fee) → Cr driver earnings payable (driver share) and Cr platform fee revenue (platform share); the remainder is refunded |
-| Digital no-show | Treated as retained per `no_show.digital.driver_share_bps` (default 100% of the fare to the driver, commission applies) |
+| Free cancellation (digital), or money that came too late or twice | Full refund: Dr booking funds held, Cr refunds payable; on provider success Dr refunds payable, Cr gateway clearing |
+| Late cancellation with fee | 50 % by default (`D-10`). The fee stays in booking funds held until the ride ends and then goes to the driver, **all of it and without commission** (an assumption to confirm with `D-10`); the remainder is refunded at once. If the ride is cancelled, the fee goes back too (`LATE_FEE_RETURNED`) |
+| Digital no-show | The whole fare is kept and goes to the driver when the ride ends; the commission applies |
 | Driver cancellation or no-show | Full refund, including any promotion (Cr passenger promotional balance) |
 | Refund after completion (dispute upheld) | Reverse J2 proportionally (Dr driver earnings payable, Dr commission revenue, Cr refunds payable). If earnings were already paid out, the driver's payable may go negative only through a "driver receivable — adjustments" account, recovered from future proceeds |
 | Cash ride invalidated or dispute upheld | Reverse J4: Dr commission revenue, Cr driver commission receivable for what is outstanding. What had already been paid, from whatever source, is credited to the driver prepaid balance, which then pays the driver's other open liabilities (J6) |
+
+**Refunds are sent by hand for now:** each is a row of `payment.refunds` (`MANUAL_PENDING`), owed once per payment and reason and never more than was paid. The list for finance comes next.
 
 **Refund destinations**
 
@@ -426,7 +456,7 @@ A driver may publish rides while ineligible. Such a ride takes no cash until the
 7. Recompute eligibility. If it changed, write history and an outbox event (`DriverCashEligibilityChanged`).
 8. Write reward-progress and cashback events to the outbox (processed asynchronously, idempotently).
 
-Built in M4: steps 1, 2, J4 of step 4, 5, J6 of step 6, and 7. Step 3 and step 8 since M7c (the reward module gives rewards after the ride, in its own transaction). Digital fares come with M6; until then a digitally paid booking makes the completion fail instead of dropping the driver's money.
+Built in M4: steps 1, 2, J4 of step 4, 5, J6 of step 6, and 7. Step 3 and step 8 since M7c (the reward module gives rewards after the ride, in its own transaction). J2 and J3 since V40: a waiver takes off the cash commission first, then that of the online fares; what the driver earned then pays owed commission, the oldest first, before the prepaid balance does. `settlement.digital_deduction_max_bps` is not built: all of it can be used.
 
 ### 8.4 FIFO allocation algorithm
 

@@ -235,6 +235,47 @@ public class BookingStore {
 				Map.of(BOOKINGS.CONFIRMED_AT, now));
 	}
 
+	/** The driver accepted, and the passenger has to pay online until then. */
+	public boolean acceptUntilPaid(UUID id, Instant payUntil) {
+		return move(id, BookingStatus.PENDING_DRIVER_APPROVAL, BookingStatus.HELD,
+				Map.of(BOOKINGS.HOLD_EXPIRES_AT, payUntil));
+	}
+
+	/** Nobody paid in time. It can still become paid: see below. */
+	public boolean expireUnpaid(UUID id) {
+		return move(id, BookingStatus.HELD, BookingStatus.EXPIRED,
+				Map.of(BOOKINGS.PAYMENT_STATUS, PaymentStatus.FAILED.name()));
+	}
+
+	/** @param from HELD, or EXPIRED when the money came late and the seats were taken again */
+	public boolean paid(UUID id, BookingStatus from, UUID paymentId, Instant now) {
+		return move(id, from, BookingStatus.CONFIRMED, Map.of(BOOKINGS.CONFIRMED_AT, now, BOOKINGS.PAYMENT_STATUS,
+				PaymentStatus.PAID.name(), BOOKINGS.PAYMENT_ID, paymentId));
+	}
+
+	/** So much more of what was paid goes back. */
+	public void refunded(UUID id, long amountMinor) {
+		Field<Long> sum = BOOKINGS.REFUNDED_MINOR.plus(amountMinor);
+		db.update(BOOKINGS)
+			.set(BOOKINGS.REFUNDED_MINOR, sum)
+			.set(BOOKINGS.PAYMENT_STATUS,
+					DSL.when(sum.eq(BOOKINGS.PASSENGER_PAYABLE_MINOR), PaymentStatus.REFUNDED.name())
+						.otherwise(PaymentStatus.PARTIALLY_REFUNDED.name()))
+			.set(BOOKINGS.VERSION, BOOKINGS.VERSION.plus(1))
+			.where(BOOKINGS.ID.eq(id))
+			.execute();
+	}
+
+	/** Cancelled bookings of which a part was kept. */
+	public List<BookingsRecord> cancelledWithFee(UUID rideId) {
+		return db.selectFrom(BOOKINGS)
+			.where(BOOKINGS.RIDE_ID.eq(rideId))
+			.and(BOOKINGS.STATUS.eq(BookingStatus.CANCELLED.name()))
+			.and(BOOKINGS.PAYMENT_STATUS.in(PaymentStatus.PAID.name(), PaymentStatus.PARTIALLY_REFUNDED.name()))
+			.orderBy(BOOKINGS.ID)
+			.fetch();
+	}
+
 	public boolean board(UUID id, BoardingMethod method, boolean offline, Instant at) {
 		return move(id, BookingStatus.CONFIRMED, BookingStatus.BOARDED, Map.of(BOOKINGS.BOARDED_AT, at,
 				BOOKINGS.BOARDING_METHOD, method.name(), BOOKINGS.BOARDING_OFFLINE, offline));
@@ -277,6 +318,15 @@ public class BookingStore {
 			.fetch();
 	}
 
+	/** Takes back what was released. The caller has reserved the seats on the ride. */
+	public void retakeAllocations(UUID bookingId) {
+		db.update(BOOKING_SEGMENT_ALLOCATIONS)
+			.set(BOOKING_SEGMENT_ALLOCATIONS.STATUS, "ACTIVE")
+			.setNull(BOOKING_SEGMENT_ALLOCATIONS.RELEASED_AT)
+			.where(BOOKING_SEGMENT_ALLOCATIONS.BOOKING_ID.eq(bookingId))
+			.execute();
+	}
+
 	/** @param status HELD or PENDING_DRIVER_APPROVAL */
 	public List<UUID> ridesWithLapsed(BookingStatus status, Instant now, int limit) {
 		return db.selectDistinct(BOOKINGS.RIDE_ID)
@@ -286,10 +336,10 @@ public class BookingStore {
 			.fetch(BOOKINGS.RIDE_ID);
 	}
 
-	/** Bookings of any ride that should have expired before {@code since}. */
-	public int countLapsed(Instant since) {
-		return db.fetchCount(BOOKINGS,
-				lapsed(BookingStatus.HELD, since).or(lapsed(BookingStatus.PENDING_DRIVER_APPROVAL, since)));
+	/** Bookings of any ride whose time to be paid ended before the one, or whose time to be answered before the other. */
+	public int countLapsed(Instant heldUntil, Instant pendingUntil) {
+		return db.fetchCount(BOOKINGS, lapsed(BookingStatus.HELD, heldUntil)
+			.or(lapsed(BookingStatus.PENDING_DRIVER_APPROVAL, pendingUntil)));
 	}
 
 	/** Skips rows another transaction holds: the next round finds them if they are still there. */

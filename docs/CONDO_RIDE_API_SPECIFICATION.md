@@ -153,8 +153,8 @@ Route alerts are managed through `/v1/me/saved-routes` (§2.1). When a matching 
 | GET | `/v1/bookings/{id}` | Booking (§3.5) with payment, boarding and cash state; somebody else's is `NOT_FOUND` |
 | GET | `/v1/bookings/{id}/cancellation-preview` | `{previewToken, expiresAt, fee, refund, freeUntil?, countsAgainstPassenger}` if cancelled now (§3.5) |
 | POST | `/v1/bookings/{id}/cancel` **(I)** | Cancel with `{previewToken, reason?}`, so the fee shown is the fee charged → Booking |
-| POST | `/v1/bookings/{id}/payments` **(I)** | Start or resume payment for a `HELD` booking |
-| GET | `/v1/payments/{intentId}` | Payment status (the app polls this after checkout or a push prompt) |
+| POST | `/v1/bookings/{id}/payments` **(I)** | No body → 201 OnlinePayment: starts the payment of a `HELD` booking, or gives the one that is running (§3.6) |
+| GET | `/v1/payments/{id}` | → OnlinePayment: what became of my payment (§3.9a) |
 | POST | `/v1/bookings/{id}/rating` **(I)** | Rate the driver: `{stars, tags?, comment?}` → 201 Rating (below) |
 | GET | `/v1/bookings/{id}/receipt` | Receipt (AM/EN) |
 | POST | `/v1/bookings/{id}/share-links` | Make a link to follow this trip → 201 `{id, url, expiresAt}` with `no-store`. `url` is returned only here. The booking must be `CONFIRMED` or `BOARDED`, with fewer than 10 working links, else `INVALID_STATE`. No idempotency key: the stored answer would hold the link in clear; a repeat makes another link |
@@ -217,9 +217,8 @@ Route alerts are managed through `/v1/me/saved-routes` (§2.1). When a matching 
 | GET | `/v1/driver/wallet/transactions?cursor=&limit=` | What changed the commission owed and the prepaid balance, newest first (§3.9) |
 | GET | `/v1/driver/liabilities?status=OPEN\|CLOSED&cursor=&limit=` | Commission by ride: `OPEN` (default) oldest first, `CLOSED` newest first (§3.9) |
 | GET | `/v1/driver/earnings?period=DAY\|WEEK\|MONTH&date=` | Fares, commission and trips of a period (§3.9) |
-| POST | `/v1/driver/deposits` **(I)** | `{amountMinor, method}` → 201 OnlinePayment: starts a deposit to the prepaid balance (§3.9a) |
-| POST | `/v1/driver/settlements` **(I)** | `{method, liabilityIds?}` → 201 OnlinePayment: starts a payment of the commission owed (§3.9a) |
-| GET | `/v1/payments/{id}` | → OnlinePayment: what became of my payment (§3.9a) |
+| POST | `/v1/driver/deposits` **(I)** | `{amountMinor}` → 201 OnlinePayment: starts a deposit to the prepaid balance (§3.9a) |
+| POST | `/v1/driver/settlements` **(I)** | `{liabilityIds?}` → 201 OnlinePayment: starts a payment of the commission owed (§3.9a) |
 | POST | `/v1/driver/prepaid-refund-requests` **(I)** | Request a refund of the unused prepaid balance |
 | GET/PUT | `/v1/driver/payout-destination` | View or change (OTP step-up; 48 h cooling-off) |
 | POST | `/v1/driver/payouts` **(I)** | On-request payout (≥ minimum) |
@@ -276,7 +275,7 @@ Route alerts are managed through `/v1/me/saved-routes` (§2.1). When a matching 
 | GET | `/public/v1/trip-shares/{token}` | The shared trip as it is now → SharedTrip (below). `NOT_FOUND` alike for a link that never was, has expired or was stopped. 600 per minute and address |
 | GET | `/public/v1/routes` | The routes that run now, by code → `[{code, nameEn, nameAm, direction: OUTBOUND\|RETURN\|OTHER, minutes, fareFrom?: Money, stops: [{nameEn, nameAm}]}]`. `fareFrom` is one seat for the whole way in the cheapest vehicle category, with taxes and fees; absent while no fare is in effect. No ids and no positions. Cacheable for 5 minutes, 120 per minute and address |
 
-There is no endpoint for the way back from a payment: the website's page `/payment-return` only leads back to the app (`condoride://`), ignores what the address says and **never confirms a payment**. The app asks for the state of its payment intent (M6).
+There is no endpoint for the way back from a payment: the website's page `/payment-return` only leads back to the app (`condoride://`), ignores what the address says and **never confirms a payment**. The app asks for the state of its payment (§3.6).
 
 **SharedTrip** = `{state, name, driverSharing, endedAt?, details?, help?, serverTime}`, with `no-store` and `X-Robots-Tag: noindex`.
 
@@ -971,9 +970,10 @@ Response `201` (absent members are left out):
 - `blockPickup: {label, location}` is there when the passenger is collected at the block; `pickup` is still the stop, with `pickup.at` the time at the block.
 - `boardedAt` and `droppedOffAt` appear once the driver has recorded them.
 - `canRate` is always present: true while the driver of this completed trip can be rated (§2.4). `rating: {stars}` is the caller's own rating, once given.
-- Cash only until digital payment is built (M6): `GATEWAY` and `WALLET` are refused with `PAYMENT_METHOD_NOT_ALLOWED`. A digital booking will be `HELD` with a payment to start (§3.6).
+- `paymentMethod` must be one of the ride's `paymentMethods`, otherwise `PAYMENT_METHOD_NOT_ALLOWED`. `GATEWAY` (online, §3.6) is there on every ride while the platform takes online payments; `CASH` only where the driver takes it. `WALLET` is not built.
+- Paid online, the booking starts as `HELD` with `holdExpiresAt`, and `paymentStatus` goes `PENDING` → `PAID`. Afterwards `PARTIALLY_REFUNDED`, `REFUNDED` or `FAILED` (nobody paid in time). `refund: {amount, sent}` is there when money goes back; `sent` is false until finance has sent it.
 - The fare charged is always the quote's. A quote belongs to one passenger (otherwise `NOT_FOUND`), expires, and is used once; both later cases are `QUOTE_EXPIRED`.
-- The full plate is shown because the passenger must find the car. `plate` is left out until the booking has been confirmed: a request to join that waits, was refused, expired or was withdrawn never shows it. The driver's first name is the one verified with the documents; the last name is not shown, and the phone number only around the ride (§2.10). `photoId` is of `GET /v1/driver-photos/{photoId}` and left out for a driver without a photo to show (technical design §8.6).
+- The full plate is shown because the passenger must find the car. `plate` is left out until the booking has been confirmed: one that waits for its payment, and a request to join that waits, was refused, expired or was withdrawn, never show it. The driver's first name is the one verified with the documents; the last name is not shown, and the phone number only around the ride (§2.10). `photoId` is of `GET /v1/driver-photos/{photoId}` and left out for a driver without a photo to show (technical design §8.6).
 - `boarding` is present only while the booking is `CONFIRMED`. `qrPayload` is `v1.<payload>.<signature>`: payload = base64url JSON `{b: bookingId, r: rideId, s: seats, exp: epoch seconds}` with `exp` 3 hours after the planned arrival; signature = base64url Ed25519 over the ASCII text `v1.<payload>`.
 - Errors: `QUOTE_EXPIRED`, `SEATS_UNAVAILABLE`, `RIDE_NOT_BOOKABLE` (ride, driver, vehicle, documents or route no longer valid, or the caller's own ride), `BOOKING_CUTOFF_PASSED`, `INVALID_STOPS`, `CASH_NOT_AVAILABLE` (the driver owes too much commission to take cash; quotes answer it too), `PAYMENT_METHOD_NOT_ALLOWED`, `DUPLICATE_ACTIVE_BOOKING`, `OVERLAPPING_BOOKING`. A quote also returns `FARE_NOT_AVAILABLE` and `RATE_LIMITED`.
 - Later: exact pins (`pickupAlternativeAcceptedAt`, `ROUTE_INCOMPATIBLE`, `PICKUP_DISTANCE_EXCEEDED`), promotional credit, and passenger restrictions (`PASSENGER_RESTRICTED`, `DIGITAL_PAYMENT_REQUIRED`).
@@ -982,24 +982,22 @@ Response `201` (absent members are left out):
 
 **Cancelling.** The preview's token is valid for 5 minutes. `cancel` answers `QUOTE_CHANGED` when the token is wrong, expired or of another booking, or when the fee, the refund or `countsAgainstPassenger` has changed since: show a new preview. Both answer `INVALID_STATE` once the ride has started or the booking has ended. Exception: a request to join can be withdrawn while it is pending, without a fee and without counting against the passenger.
 
-- Free until 60 minutes before the ride's departure (`freeUntil`, absent once it has passed). After that a paid booking loses the late fee (percentage to be decided, `D-10`). Cash has no fee and no refund, but a late cancellation has `countsAgainstPassenger: true`.
+- Free until 60 minutes before the ride's departure (`freeUntil`, absent once it has passed). After that a booking paid online loses the late fee: 50 % of what was paid (`D-10`, still open). The driver gets it when the ride has been driven; if the ride is cancelled, it goes back too. A booking that is `HELD` can be given up without a fee. Cash has no fee and no refund, but a late cancellation has `countsAgainstPassenger: true`.
 - The policy the passenger booked under applies, even if it changes later.
 
 ### 3.6 Start payment — `POST /v1/bookings/{id}/payments` **(I)**
 
-Request: `{ "provider": "AUTO", "method": "TELEBIRR", "flow": "DIRECT_CHARGE", "phone": "+251911234567" }`
+No body. Response `201`: an **OnlinePayment** (§3.9a) with `purpose: BOOKING`. The money rules are in the payments document (§5, §6.1).
 
-Response `201` for a direct charge:
+1. The app books with `paymentMethod: GATEWAY`. The booking is `HELD` with `holdExpiresAt`: 10 minutes, but not past the pickup, and never less than 2 minutes. On a ride on its way the driver accepts first; then there are 2 minutes, never past the expected arrival at the stop.
+2. The app starts the payment and opens `checkoutUrl` in a browser inside the app. The person picks telebirr, CBE Birr or another method there.
+3. Until the booking changes, the app asks `GET /v1/payments/{id}` and the booking every 3 to 4 s. **Coming back from the page says nothing about the money.** Asking makes the server ask the provider, at most every 5 s.
+4. Paid: the booking is `CONFIRMED` with `paymentStatus: PAID`.
 
-```json
-{ "intentId": "…", "status": "PENDING", "flow": "DIRECT_CHARGE", "instruction": "APPROVE_ON_PHONE", "expiresAt": "…" }
-```
-
-Response `201` for hosted checkout: `{ "intentId": "…", "status": "PENDING", "flow": "HOSTED_CHECKOUT", "checkoutUrl": "https://checkout.chapa.co/…", "expiresAt": "…" }`
-
-- The app then polls `GET /v1/payments/{intentId}` every 3 s, for up to the hold expiry, or receives a `BookingConfirmed` push or WebSocket message.
-- Calling again while an intent is `PENDING` returns the same intent.
-- Errors: `BOOKING_NOT_HELD`, `HOLD_EXPIRED`, `METHOD_UNAVAILABLE` (for example below the M-Pesa minimum), `PROVIDER_UNAVAILABLE` (the response suggests cash if the ride allows it).
+- Starting again while a payment is `PENDING` gives the same one. After `FAILED` a new one can be started, as long as the seat is held.
+- The seat is given up 1 minute after `holdExpiresAt`, so that somebody who paid in the last moment still gets it. Then the booking is `EXPIRED` with `paymentStatus: FAILED`. An `EXPIRED` booking whose driver never answered has `PENDING`.
+- **Money that comes after that** books the seat all the same if the ride has not started and the trip can still be booked (`EXPIRED` → `CONFIRMED`, at the old price). Otherwise all of it goes back: `paymentStatus: REFUNDED` and `refund`. A second payment for the same booking goes back too.
+- Errors: `BOOKING_NOT_HELD`, `HOLD_EXPIRED`, `METHOD_UNAVAILABLE` (no provider, or the amount is outside its limits), `PROVIDER_UNAVAILABLE` (503, try again while the seat is held), `REQUEST_IN_PROGRESS`, `RATE_LIMITED`.
 
 ### 3.7 Driver ride events (offline-safe) — `POST /v1/driver/rides/{id}/events`
 
@@ -1070,6 +1068,7 @@ Request: `{ "deviceRecordedAt"? }`. An implausible time (§3.7) is replaced by t
   "commissionStatus": {
     "waived":          { "amountMinor": 0,    "currency": "ETB" },
     "owedForThisRide": { "amountMinor": 1300, "currency": "ETB" },
+    "paidFromEarnings": { "amountMinor": 0,   "currency": "ETB" },
     "paidFromPrepaid": { "amountMinor": 500,  "currency": "ETB" },
     "totalOwed":       { "amountMinor": 7200, "currency": "ETB" },
     "cashEligibility": { "eligible": true, "warning": false, "unsettledRides": 3, "maxRides": 10, "…": "as in §3.9" }
@@ -1080,7 +1079,7 @@ Request: `{ "deviceRecordedAt"? }`. An implausible time (§3.7) is replaced by t
 - Only from `IN_PROGRESS`, otherwise `INVALID_STATE`. `BOARDED` bookings with recorded cash become `COMPLETED`; requests to join that nobody answered expire.
 - `BOOKINGS_UNRESOLVED` with `bookingIds` while a booking is `CONFIRMED`, or on board without a word about the cash. Nothing has changed then.
 - `passengers` and `noShows` count travellers, one per seat. Cash that was not collected counts neither as a fare nor for the commission. `pickupSurcharges` is what passengers paid for pickups from their block; `net` = fares + surcharges − commission.
-- The ride is settled in the same transaction (payments document §8.3): if that fails, the ride is not completed. `earnings` and `commissionStatus` come from the amounts stored with the bookings. `waived` is the commission that a free journey took off; `earnings.commission` and `net` are already without it. `owedForThisRide` is what is left after that and `paidFromPrepaid`, which is everything the prepaid balance paid at once.
+- The ride is settled in the same transaction (payments document §8.3): if that fails, the ride is not completed. `earnings` and `commissionStatus` come from the amounts stored with the bookings. `waived` is the commission that a free journey took off; `earnings.commission` and `net` are already without it. `paidFromEarnings` is commission of this and earlier cash rides that was taken from the online fares of this ride, the oldest first. `owedForThisRide` is what is left of this ride after that and `paidFromPrepaid`, which is everything the prepaid balance paid at once. `digitalFares` also holds the fares of passengers who paid online and did not come, and late cancellation fees; the commission applies to the first, not to the second.
 
 ### 3.9 Driver wallet — `GET /v1/driver/wallet`
 
@@ -1105,7 +1104,7 @@ All endpoints of this section need the role `DRIVER` and only show the caller's 
 
 - `cashEligibility`: reaching either limit ends new cash bookings (`eligible: false`, with `reason` `MAX_RIDES`, `MAX_AMOUNT` or `BOTH`). `warning` is true from `warningAtPercent` of either limit on, also after it was reached. `overrideUntil` is present while finance allows cash in spite of the limits.
 - `payTo` are Condo Ride's own accounts (`condoride.settlement.pay-to`). Empty: tell the driver to get in touch. `oldestOwedSince` is absent when nothing is owed.
-- `earningsBalance` holds cash rewards (§3.17); fares follow when rides can be paid digitally (M6). Payouts come with M6; until then `pay-from-earnings` is the only use. Paying online: §3.9a.
+- `earningsBalance` holds what passengers paid online, without the commission, and cash rewards (§3.17). Payouts are not built; until then `pay-from-earnings` is the only use. Paying online: §3.9a.
 
 **Commission by ride — `GET /v1/driver/liabilities`:** `{ "items": [{ "id", "rideId", "route": { "code", "nameEn", "nameAm" }, "completedAt", "cashFares", "amount", "outstanding", "status" }], "nextCursor"? }`. `OPEN` lists `OPEN` and `PARTIALLY_SETTLED`, in the order in which they are paid; `CLOSED` lists `SETTLED`, `REVERSED` and `WRITTEN_OFF`.
 
@@ -1120,9 +1119,10 @@ All endpoints of this section need the role `DRIVER` and only show the caller's 
 | `CORRECTION` (the ride should not have cost commission) | − | |
 | `WRITE_OFF` | − | |
 | `FROM_EARNINGS` (paid from the earnings balance) | − | |
+| `FARES` (the online fares of a ride, without commission) | | |
 | `REWARD`, `REWARD_TAKEN_BACK` | | |
 
-The last two change only the earnings balance (+ and −).
+The last three change only the earnings balance (+, + and −).
 
 **Earnings — `GET /v1/driver/earnings?period=DAY|WEEK|MONTH&date=YYYY-MM-DD`:** `{ "period", "from", "to", "net", "previousNet", "fares", "cashFares", "digitalFares", "pickupSurcharges", "commission", "trips", "riders", "seatFillPercent"?, "days": [{ "date", "net", "trips" }] }`.
 
@@ -1132,17 +1132,17 @@ The last two change only the earnings balance (+ and −).
 
 ### 3.9a A driver pays online — `POST /v1/driver/deposits`, `POST /v1/driver/settlements` **(I)**
 
-**OnlinePayment** = `{ "id", "purpose": "DRIVER_DEPOSIT|DRIVER_SETTLEMENT", "method": "TELEBIRR|CBE_BIRR", "amount", "status", "checkoutUrl"?, "createdAt", "expiresAt" }`. The money rules are in the payments document (§5, §6.4, §6.5).
+**OnlinePayment** = `{ "id", "purpose": "BOOKING|DRIVER_DEPOSIT|DRIVER_SETTLEMENT", "amount", "status", "checkoutUrl"?, "createdAt", "expiresAt" }`. There is no method in it: the person chooses on the page of the platform's one provider. The money rules are in the payments document (§5, §6.4, §6.5). `METHOD_UNAVAILABLE` while the platform takes no online payments.
 
 1. The app starts the payment and opens `checkoutUrl` in a browser inside the app. It is there only while the status is `PENDING`.
 2. When the person is back, the app asks `GET /v1/payments/{id}` every 3 s. Coming back says nothing about the money. Asking makes the server ask the provider, at most every 5 s.
 3. `SUCCEEDED`: the commission is paid or the balance has grown; read the wallet again.
 
-- `status`: `PENDING`, `SUCCEEDED`, `FAILED`, `EXPIRED` (30 minutes), `CANCELLED` (another payment was started instead), `UNDER_REVIEW` (the provider confirmed another amount: show the way to support), and `CREATED` for a moment while it starts. After `FAILED`, `EXPIRED` and `CANCELLED` the person can start again. If the money arrives after all, within 72 hours, the payment still becomes `SUCCEEDED`.
-- There is one payment at a time for each purpose. Starting the same again returns the one that is `PENDING`; another amount, method or choice of rides starts a new one.
+- `status`: `PENDING`, `SUCCEEDED`, `FAILED`, `EXPIRED` (30 minutes; for a booking, when the seat is no longer held), `CANCELLED` (another payment was started instead), `UNDER_REVIEW` (the provider confirmed another amount: show the way to support), and `CREATED` for a moment while it starts. After `FAILED`, `EXPIRED` and `CANCELLED` the person can start again. If the money arrives after all, within 72 hours, the payment still becomes `SUCCEEDED`.
+- There is one payment at a time for each purpose. Starting the same again returns the one that is `PENDING`; another amount or choice of rides starts a new one.
 - **Deposit:** at least ETB 50. It pays what is owed first, and what is left may bring the prepaid balance to ETB 5,000 at most, otherwise `PREPAID_LIMIT_EXCEEDED`. `FEATURE_DISABLED` until deposits are cleared (`D-06`, `condoride.settlement.deposits`).
 - **Settlement:** always the whole of what is owed, or of the chosen rides. `INVALID_STATE` when nothing is owed, or when one of `liabilityIds` is closed or somebody else's.
-- Errors of both: `METHOD_UNAVAILABLE` (no provider for the method, or the amount is outside its limits), `PROVIDER_UNAVAILABLE` (503, try again), `REQUEST_IN_PROGRESS` (the same is being started at this moment), `RATE_LIMITED` above 20 an hour.
+- Errors of both: `METHOD_UNAVAILABLE` (no provider, or the amount is outside its limits), `PROVIDER_UNAVAILABLE` (503, try again), `REQUEST_IN_PROGRESS` (the same is being started at this moment), `RATE_LIMITED` above 20 an hour.
 
 ### 3.10 Publish a ride — `POST /v1/driver/rides` **(I)**
 
@@ -1171,7 +1171,7 @@ All endpoints of this section need the `DRIVER` role. Another driver's ride or s
 
 - **RideDraft** = `{vehicleId, routeVersionId, departureAt, seatsOffered, serviceLocations?}`, the first four members above plus the locations. `routeVersionId` is **required**: all rides operate on a platform-defined registered route.
 - `serviceLocations` left out means every route location with the route's permissions, the first one as initial collection. When given, only these places are served; absent flags are `false`. They must be on the route, not widen its permissions, and hold at least one initial collection pickup with a drop-off after it.
-- `paymentMethods`: only `CASH` until M6; anything else is `VALIDATION_FAILED` on `paymentMethods`.
+- `paymentMethods`: with `CASH` the driver takes cash as well. Online payment cannot be refused: every ride has `GATEWAY` in its answer while the platform takes online payments, whether it was sent or not. While it does not, a ride without `CASH` is `VALIDATION_FAILED` on `paymentMethods`. To come: the platform's own switch for cash (`D-35`).
 - Defaults: `enRouteBookingEnabled` true, `blockPickupEnabled` false (passengers can ask to be collected at their block; amount and limits: `GET /v1/driver/block-pickup`), `departureCommitment` `GUARANTEED`, `bookingCutoffMinutes` 10 (0–720). `CONDITIONAL` needs `minimumPassengers` (1 to `seatsOffered`) or `minimumJourneyRevenue` (ETB); `conditionalDeadlineAt` defaults to 30 minutes before departure and must be in the future. `GUARANTEED` takes none of the three.
 
 **Estimate** (`POST /v1/driver/earnings/estimate`, RideDraft) = `{stops:[RideStop], arrivalAt, farePerSeatFullRoute, sections:[{fromPlaceId, toPlaceId, farePerSeat}], fullOccupancy:{passengerFares, commission, driverNet}}`. `sections` lists every pair of a pickup and a later drop-off of this ride. Full occupancy = all seats over the full route. Clients label it an estimate. It applies the publish rules below except `JOURNEY_CONFLICT`.
@@ -1212,7 +1212,7 @@ Errors, each with a `detail` that names the exact cause:
 
 ### 3.11 En-route booking driver decision
 
-Joining a ride on its way always needs the driver's acceptance; nothing is added automatically. `enRouteBookingEnabled` on publish defaults to `true`. `driverResponseExpiresAt` and, after acceptance of a digital booking, `holdExpiresAt` both end at least 60 s before the pickup ETA (TDR §8.3).
+Joining a ride on its way always needs the driver's acceptance; nothing is added automatically. `enRouteBookingEnabled` on publish defaults to `true`. `driverResponseExpiresAt` ends at least 60 s before the pickup ETA. After the acceptance of a booking paid online, `holdExpiresAt` gives 2 minutes to pay, never past that ETA (TDR §8.3).
 
 `GET /v1/driver/rides/{id}/requests` → requests that can still be answered, soonest pickup first:
 
@@ -1228,7 +1228,7 @@ Joining a ride on its way always needs the driver's acceptance; nothing is added
 }
 ```
 
-- `POST /v1/driver/bookings/{bookingId}/accept` **(I)** `{}` → `{bookingId, status: "CONFIRMED"}` (`HELD` for a digital booking, M6). Everything is checked again. `PICKUP_NOT_REACHABLE`: the vehicle is less than 60 s away, has passed the stop, or its position is not known; the request has then ended as `EXPIRED` and its seats are free. `INVALID_STATE`: answered, withdrawn or expired before. `CASH_NOT_AVAILABLE`.
+- `POST /v1/driver/bookings/{bookingId}/accept` **(I)** `{}` → `{bookingId, status: "CONFIRMED"}` (`HELD` when it is paid online: the seat is booked once the passenger has paid). Everything is checked again. `PICKUP_NOT_REACHABLE`: the vehicle is less than 60 s away, has passed the stop, or its position is not known; the request has then ended as `EXPIRED` and its seats are free. `INVALID_STATE`: answered, withdrawn or expired before. `CASH_NOT_AVAILABLE`.
 - `POST /v1/driver/bookings/{bookingId}/reject` **(I)** `{ "reason"? }` (at most 300 characters) → `{bookingId, status: "REJECTED"}`. No penalty; the passenger is not shown the reason.
 - Rejection and expiry release all seats exactly once. `DETOUR_LIMIT_EXCEEDED` is reserved for exact pins: passengers get on and off at the route's own stops, so there is no detour.
 
@@ -1256,7 +1256,7 @@ STOMP 1.2 over WebSocket at `/ws`, text frames. The `CONNECT` frame carries `Aut
 
 | `category` | Types | Can be turned off |
 |---|---|---|
-| `BOOKING` | `BOOKING_CONFIRMED`, `JOIN_ACCEPTED`, `JOIN_DECLINED`, `JOIN_EXPIRED`, `RIDE_CANCELLED`, `RIDE_NOT_OPERATED`, `CHAT_FROM_DRIVER`, `DRIVER_ARRIVING`, `DRIVER_HERE` | no |
+| `BOOKING` | `BOOKING_CONFIRMED`, `JOIN_ACCEPTED`, `JOIN_PAY_NOW`, `JOIN_DECLINED`, `JOIN_EXPIRED`, `SEAT_NOT_PAID`, `MONEY_BACK`, `RIDE_CANCELLED`, `RIDE_NOT_OPERATED`, `CHAT_FROM_DRIVER`, `DRIVER_ARRIVING`, `DRIVER_HERE` | no |
 | `DRIVING` | `JOIN_REQUESTED`, `SEAT_BOOKED`, `SEAT_CANCELLED`, `RIDE_NOT_OPERATED_DRIVER`, `CHAT_FROM_PASSENGER` | no |
 | `ACCOUNT` | `DRIVER_APPROVED`, `DRIVER_CHANGES_REQUESTED`, `DRIVER_REJECTED`, `DRIVER_SUSPENDED`, `DOCUMENT_REJECTED`, `DOCUMENT_EXPIRING`, `DOCUMENT_EXPIRED`, `CASH_PAUSED`, `CASH_RESTORED`, `SUPPORT_ANSWERED`, `SUPPORT_CLOSED` (with the code of the case only), `REWARD_MONEY`, `REWARD_FREE_JOURNEYS`, `CREDIT_FOR_RIDE`, `CREDIT_FOR_INVITATION` | no |
 | `ROUTE_ALERT` | `ROUTE_ALERT_MATCHED` | `routeAlerts` |
@@ -1347,7 +1347,7 @@ Peak hours belong to a route, and so to one direction (§2.9.1). None of these e
 
 **RideCredit — `GET /v1/wallet`** = `{balance, usable, offers, invitation?, canEnterCode, enteredCode?, history}`:
 
-- `usable` is `false` until rides can be paid in the app (M6): the app says so instead of promising a discount.
+- `usable` is `false` until credit can be spent on rides paid online: the app says so instead of promising a discount.
 - `offers` are the cashback campaigns that run now. A paid booking gets credit from one of them at most.
 - `invitation` = `{code, amount, friendAmount, rides, invited, rewarded}`, absent while no campaign runs. Codes look like `CONDO-7KQ2M`; upper and lower case, spaces and the prefix do not matter when one is entered.
 - `enteredCode` = `{amount, rides, ridesMade, rewarded}`.
@@ -1379,7 +1379,7 @@ Peak hours belong to a route, and so to one direction (§2.9.1). None of these e
 | `QUOTE_EXPIRED`, `QUOTE_CHANGED` | 409 | Re-quote required. `QUOTE_EXPIRED` also for a quote that was already used; `QUOTE_CHANGED` for a cancellation preview that no longer holds, and for a repeating booking whose time or price has changed |
 | `FARE_NOT_AVAILABLE` | 409 | No fare table entry or distance rule, or no commission rule, is in effect for the section at the pickup time |
 | `CASH_NOT_AVAILABLE` | 409 | The driver may not take cash at the moment |
-| `PAYMENT_METHOD_NOT_ALLOWED` | 409 | The ride does not accept this method, or it is not available yet (`GATEWAY`, `WALLET` until M6) |
+| `PAYMENT_METHOD_NOT_ALLOWED` | 409 | The ride does not accept this method, or the platform does not take it now |
 | `DIGITAL_PAYMENT_REQUIRED`, `PASSENGER_RESTRICTED` | 403 | Passenger restrictions |
 | `DRIVER_NOT_ELIGIBLE`, `VEHICLE_NOT_APPROVED`, `DOCUMENT_EXPIRED` | 403 | Driver capability failures |
 | `SEATS_EXCEED_CAPACITY` | 422 | More seats offered than the vehicle is approved for |

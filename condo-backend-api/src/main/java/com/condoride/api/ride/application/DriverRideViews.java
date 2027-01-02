@@ -18,6 +18,7 @@ import java.util.stream.Stream;
 import com.condoride.api.fleet.application.Vehicles;
 import com.condoride.api.geo.application.RouteCatalog;
 import com.condoride.api.geo.application.RouteCatalog.RouteVersion;
+import com.condoride.api.payment.application.OnlinePayment;
 import com.condoride.api.platform.money.Money;
 import com.condoride.api.ride.application.RideTypes.DepartureCommitment;
 import com.condoride.api.ride.application.RideTypes.PaymentMethod;
@@ -54,7 +55,11 @@ class DriverRideViews {
 
 	private final Clock clock;
 
-	DriverRideViews(RideStore store, RouteCatalog routes, Vehicles vehicles, RideRunProperties run, Clock clock) {
+	private final OnlinePayment onlinePayment;
+
+	DriverRideViews(RideStore store, RouteCatalog routes, Vehicles vehicles, RideRunProperties run,
+			OnlinePayment onlinePayment, Clock clock) {
+		this.onlinePayment = onlinePayment;
 		this.run = run;
 		this.store = store;
 		this.routes = routes;
@@ -78,14 +83,16 @@ class DriverRideViews {
 		Map<UUID, RouteVersion> versions = routes
 			.findAll(rides.stream().map(RidesRecord::getRouteVersionId).collect(Collectors.toSet()));
 		Map<UUID, RideVehicle> byVehicle = vehicles(rides.stream().map(RidesRecord::getVehicleId));
+		boolean payOnline = onlinePayment.on();
 		return rides.stream()
 			.map(ride -> ride(ride, versions.get(ride.getRouteVersionId()), byVehicle.get(ride.getVehicleId()),
-					stops.get(ride.getId()), locations.get(ride.getId()), segments.get(ride.getId())))
+					stops.get(ride.getId()), locations.get(ride.getId()), segments.get(ride.getId()), payOnline))
 			.toList();
 	}
 
 	private DriverRide ride(RidesRecord ride, RouteVersion version, RideVehicle vehicle,
-			List<RideStopsRecord> stops, List<RideServiceLocationsRecord> locations, List<RideSegmentsRecord> segments) {
+			List<RideStopsRecord> stops, List<RideServiceLocationsRecord> locations, List<RideSegmentsRecord> segments,
+			boolean payOnline) {
 		Map<UUID, RideServiceLocationsRecord> served = locations.stream()
 			.collect(Collectors.toMap(RideServiceLocationsRecord::getPlaceId, Function.identity()));
 		Map<UUID, RouteCatalog.Stop> places = version.stops()
@@ -109,7 +116,7 @@ class DriverRideViews {
 		return new DriverRide(ride.getId(), status, RideRoute.of(version.route()),
 				ride.getRouteVersionId(), vehicle, ride.getDepartureAt(), ride.getArrivalAt(), ride.getBookingCutoffAt(),
 				ride.getSeatsTotal(), segmentViews.stream().mapToInt(RideSegment::seatsReserved).max().orElse(0),
-				stopViews, segmentViews, paymentMethods(ride.getCashAllowed(), ride.getDigitalAllowed()),
+				stopViews, segmentViews, paymentMethods(ride.getCashAllowed(), payOnline && ride.getDigitalAllowed()),
 				ride.getEnRouteBookingEnabled(), ride.getBlockPickupEnabled(), DepartureCommitment.valueOf(ride.getDepartureCommitment()),
 				ride.getMinPassengers() == null ? null : ride.getMinPassengers().intValue(),
 				ride.getMinJourneyRevenueMinor() == null ? null
@@ -134,12 +141,13 @@ class DriverRideViews {
 		Map<UUID, RouteVersion> versions = routes.findAll(
 				schedules.stream().map(RecurringSchedulesRecord::getRouteVersionId).collect(Collectors.toSet()));
 		Map<UUID, RideVehicle> byVehicle = vehicles(schedules.stream().map(RecurringSchedulesRecord::getVehicleId));
+		boolean payOnline = onlinePayment.on();
 		return schedules.stream()
 			.map(row -> new Schedule(row.getId(), ScheduleStatus.valueOf(row.getStatus()),
 					RideRoute.of(versions.get(row.getRouteVersionId()).route()), row.getRouteVersionId(),
 					byVehicle.get(row.getVehicleId()), days(row.getDaysOfWeek()),
 					HH_MM.format(row.getDepartureLocalTime()), row.getSeatsOffered(),
-					paymentMethods(row.getCashAllowed(), row.getDigitalAllowed()), row.getEnRouteBookingEnabled(),
+					paymentMethods(row.getCashAllowed(), payOnline && row.getDigitalAllowed()), row.getEnRouteBookingEnabled(),
 					row.getBlockPickupEnabled(),
 					row.getBookingCutoffMinutes(), row.getValidFrom(), row.getValidUntil(), row.getPairedScheduleId(),
 					next.getOrDefault(row.getId(), List.of())

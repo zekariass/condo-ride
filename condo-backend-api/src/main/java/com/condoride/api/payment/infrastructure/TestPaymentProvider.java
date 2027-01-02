@@ -6,37 +6,25 @@ import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.UnaryOperator;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
-import com.condoride.api.payment.application.PaymentCodes.Method;
 import com.condoride.api.payment.application.PaymentCodes.Provider;
 import com.condoride.api.payment.application.PaymentProvider;
 import com.condoride.api.platform.money.Money;
-import com.condoride.api.platform.security.DevOnlyEndpoint;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
-import org.springframework.core.env.Environment;
-import org.springframework.stereotype.Component;
-
 /**
- * Local development and tests only ({@code condoride.payments.test-provider=true}): plays Chapa without any money, in
- * memory. What a payment becomes is chosen on its page ({@link TestPaymentPageController}) or by a test. It refuses to
- * start unless the {@code local} or {@code test} profile is active.
+ * Local development and tests only ({@link TestPaymentProviders}): plays ArifPay or Chapa without any money, in memory.
+ * What a payment becomes is chosen on its page ({@link TestPaymentPageController}) or by a test. Chapa signs its
+ * webhooks, ArifPay does not.
  */
-@Component
-@ConditionalOnBooleanProperty(TestPaymentProvider.PROPERTY)
 public class TestPaymentProvider implements PaymentProvider {
-
-	static final String PROPERTY = "condoride.payments.test-provider";
 
 	static final String SIGNATURE = "x-chapa-signature";
 
@@ -44,27 +32,23 @@ public class TestPaymentProvider implements PaymentProvider {
 
 	private final Map<String, Played> payments = new ConcurrentHashMap<>();
 
+	private final Provider provider;
+
 	private final String page;
 
 	private final JsonMapper json;
 
 	private volatile RuntimeException trouble;
 
-	TestPaymentProvider(@Value("${condoride.payments.test-page:http://localhost/test-payment}") String page,
-			JsonMapper json, Environment environment) {
-		DevOnlyEndpoint.requireDevelopmentProfile(environment, PROPERTY);
+	TestPaymentProvider(Provider provider, String page, JsonMapper json) {
+		this.provider = provider;
 		this.page = page;
 		this.json = json;
 	}
 
 	@Override
 	public Provider code() {
-		return Provider.CHAPA;
-	}
-
-	@Override
-	public Set<Method> methods() {
-		return Set.of(Method.values());
+		return provider;
 	}
 
 	@Override
@@ -84,20 +68,25 @@ public class TestPaymentProvider implements PaymentProvider {
 
 	@Override
 	public Optional<Notification> read(UnaryOperator<String> header, byte[] body) {
-		String signature = header.apply(SIGNATURE);
-		if (signature == null || !MessageDigest.isEqual(signature.getBytes(StandardCharsets.UTF_8),
-				sign(body).getBytes(StandardCharsets.UTF_8))) {
+		boolean signs = provider == Provider.CHAPA;
+		if (signs && !isSigned(header.apply(SIGNATURE), body)) {
 			return Optional.empty();
 		}
 		try {
 			JsonNode event = json.readTree(body);
-			String reference = event.path("tx_ref").asString("");
-			return reference.isEmpty() ? Optional.empty() : Optional.of(new Notification(event.path("event").asString(null),
-					reference, event.path("status").asString(null), true));
+			String reference = event.path(signs ? "tx_ref" : "nonce").asString("");
+			return reference.isEmpty() ? Optional.empty()
+					: Optional.of(new Notification(event.path("event").asString(null), reference,
+							event.path(signs ? "status" : "transactionStatus").asString(null), signs));
 		}
 		catch (JacksonException ex) {
 			return Optional.empty();
 		}
+	}
+
+	private static boolean isSigned(String signature, byte[] body) {
+		return signature != null && MessageDigest.isEqual(signature.getBytes(StandardCharsets.UTF_8),
+				sign(body).getBytes(StandardCharsets.UTF_8));
 	}
 
 	/** Paid in full; 2% stay with the provider. */

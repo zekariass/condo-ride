@@ -16,7 +16,8 @@ import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.stereotype.Component;
 
 /**
- * A ride that is cancelled or does not take place takes its bookings with it, without a fee. No booking can be missed:
+ * A ride that is cancelled or does not take place takes its bookings with it, without a fee; who had cancelled late
+ * before gets the fee back. No booking can be missed:
  * booking holds the ride's lock and checks its status, and so does cancelling the ride. A booking that came first is
  * committed before the ride is cancelled, so it is found here; one that comes later is refused.
  */
@@ -70,6 +71,9 @@ class RideCancellationListener {
 		Instant now = clock.instant();
 		for (BookingsRecord booking : bookings.activeOn(rideId)) {
 			transitions.cancel(booking, by, actorId, shown, reasonCode, now);
+		}
+		for (BookingsRecord cancelled : bookings.cancelledWithFee(rideId)) {
+			transitions.returnFee(cancelled, now);
 		}
 	}
 

@@ -12,7 +12,7 @@ Durations and team sizes are **estimates [ASSUMPTION]** for planning, not commit
 
 1. **Legal and operational validation runs in parallel with engineering, and gates the pilot, not the build.** Phase 0 starts now. Engineering can build against sandboxes, but no real passenger rides until the pre-pilot gates (regulatory review §7) are closed.
 2. **Vertical slices.** Each milestone ends with a demonstrable end-to-end flow in staging.
-3. **Cash first, then digital.** The pilot starts with cash rides and cash-commission control: the dominant local payment behaviour, and the agreed core financial control. Digital payments and payouts follow within weeks, once merchant onboarding and payouts are proven. All three discovery paths ship before the pilot.
+3. **Online payment first** (`D-35`, founder 2027-01-02; it was cash first). Cash exists only where the platform and the driver both allow it. A pilot therefore needs the payment provider, or the founder's decision to switch cash on for it. The cash-commission control is built. Digital payments and payouts follow within weeks, once merchant onboarding and payouts are proven. All three discovery paths ship before the pilot.
 4. **Route-based, schedule-first.** The MVP uses platform-defined routes, schedule-based ride publishing, en-route booking and segment-aware seat inventory. It does not include on-demand instant matching, route-undecided journeys, demand aggregation or machine learning.
 
 ## 2. Phase 0 — Validation and readiness (start immediately; about 8–12 weeks)
@@ -50,8 +50,8 @@ Durations and team sizes are **estimates [ASSUMPTION]** for planning, not commit
 
 | Stage | Duration | Scope | Go/no-go to next stage |
 |---|---|---|---|
-| A — Closed cash pilot | 3–4 weeks | 1–2 communities, 3–5 routes, 20–40 drivers, invited residents (about 300–800); passengers pay cash; all three discovery paths (Browse, Smart search, Route alerts); recurring seat bookings; en-route booking. Drivers settle commission through Chapa prepaid deposits or direct settlement. This needs the driver-side part of M6 (Chapa adapter, deposits, settlements), which is built first. If it is not ready, finance records verified bank transfers as manual settlements under dual approval (payments doc §6.5a) | Zero overbookings; liability accuracy 100% against manual audit; ≥ 60% of rides with ≥ 2 passengers (target to confirm, `D-22`); no unresolved safety incidents |
-| B — Digital payments | 4 weeks | Chapa first (telebirr direct charge), then ArifPay; deposits, settlements, payouts; promotional cashback and referrals | Daily reconciliation clean for 10 consecutive days; payouts on time; refund SLA met |
+| A — Closed cash pilot *(written before `D-35`: to be planned again with the founder, online first)* | 3–4 weeks | 1–2 communities, 3–5 routes, 20–40 drivers, invited residents (about 300–800); passengers pay cash; all three discovery paths (Browse, Smart search, Route alerts); recurring seat bookings; en-route booking. Drivers settle commission through Chapa prepaid deposits or direct settlement. This needs the driver-side part of M6 (Chapa adapter, deposits, settlements), which is built first. If it is not ready, finance records verified bank transfers as manual settlements under dual approval (payments doc §6.5a) | Zero overbookings; liability accuracy 100% against manual audit; ≥ 60% of rides with ≥ 2 passengers (target to confirm, `D-22`); no unresolved safety incidents |
+| B — Digital payments *(as for A)* | 4 weeks | ArifPay first, then Chapa; deposits, settlements, payouts; promotional cashback and referrals | Daily reconciliation clean for 10 consecutive days; payouts on time; refund SLA met |
 | C — Open pilot | 6–8 weeks | 2–3 communities, more routes, open sign-up in those communities; driver reward programmes; **peak-hour focus campaigns** | Repeat rate, occupancy and driver earnings meet the `D-22` targets → Phase 2 investment decision |
 
 **Pilot metrics** (product §23) are reviewed weekly, including outbound/return demand imbalance, en-route booking acceptance rate, section occupancy, peak-hour occupancy versus off-peak, and unfulfilled route alerts. Matching weights, cutoffs, hold durations, pickup/detour limits and cash thresholds are tuned through configuration, never through code changes.
@@ -115,6 +115,7 @@ Flexible pickup and drop-off pooling; dynamic multi-stop insertion optimisation;
 | D-28 | Cash-limit threshold values | e.g. 5–15 rides; ETB 500–2,000 | Start at 10 rides / ETB 1,000 (illustrative); adjust by driver tenure | Revenue leakage or driver churn | FIN, OPS | Pilot data | Before pilot A | Open |
 | D-29 | Matching defaults (weights, radii, timeouts, batch sizes) | Technical design §9 defaults | Adopt the defaults; tune weekly in the pilot | Poor match quality | PRD, CTO | Pilot data | MVP | Proposed |
 | D-30 | Women-only rides or female-driver preference | Later only with safeguards **[AGREED]** | Defer; research demand and supply | Safety or discrimination risk | PRD, SAF | Research | P3 | Open |
+| D-35 | How passengers and drivers pay | Cash first; online first | **Founder, 2027-01-02:** passengers pay online through one provider set by the platform, ArifPay by default or Chapa. Cash only when the platform has it on and the driver accepts it, both off by default. Drivers pay commission online the same way, or by bank transfer checked with Veritas | — | CEO | — | M6 | Decided |
 
 **Decisions resolved or removed in v3.0:**
 
@@ -133,7 +134,7 @@ Flexible pickup and drop-off pooling; dynamic multi-stop insertion optimisation;
 | A-02 | Enough licensed drivers will accept registered-route journeys and the commission | Driver letters of intent; pilot retention | OPS |
 | A-03 | Most users are on Android with intermittent data | Research; app analytics | PRD |
 | A-04 | Ethiopian-time display reduces missed rides | A/B test in the pilot | PRD |
-| A-05 | The cash share will start above 70% | Pilot data | FIN |
+| A-05 | Enough passengers can and will pay online before the ride (`D-35`; before, a cash share above 70% was assumed) | Pilot data | FIN |
 | A-06 | Neither gateway supports authorise-then-capture for mobile money | Provider confirmation (D-08) | CTO |
 | A-07 | Self-hosted OSRM on OSM gives acceptable ETAs on pilot routes | Compare with recorded trips | CTO |
 | A-08 | Pilot load stays below the technical design §23 sizing | Monitoring | CTO |

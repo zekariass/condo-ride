@@ -16,6 +16,11 @@ public final class PaymentRounds {
 		this.db = context.getBean(DSLContext.class);
 	}
 
+	/** The platform's switch. Whoever turns it on turns it off again: all tests share the database. */
+	public static void online(DSLContext db, boolean on) {
+		db.execute("UPDATE admin.feature_flags SET enabled = ? WHERE key = 'digital_payments'", on);
+	}
+
 	/** Asks about this payment, as if its time had come. */
 	public void check(UUID payment) {
 		db.execute("UPDATE payment.payment_intents SET next_check_at = now() - interval '1 second' "

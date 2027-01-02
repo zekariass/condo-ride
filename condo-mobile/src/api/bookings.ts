@@ -2,6 +2,7 @@
 import { keepPreviousData, useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query';
 
 import { learnServerTime } from '@/running/clock';
+import { isUnderWay } from '@/riding/paying';
 import { savedBookings } from '@/riding/saved-bookings';
 import type { HeldQuote } from '@/riding/quote';
 import { useSession } from '@/session/session';
@@ -54,6 +55,11 @@ export const bookingApi = {
   quote: (body: QuoteRequest): Promise<HeldQuote> => timed(api.POST('/v1/fare-quotes', { body })),
   book: (body: NewBooking, key: string) => unwrap(api.POST('/v1/bookings', { params: { header: idempotent(key) }, body })),
 
+  /** A HELD booking: starts a payment, or gives the one that is under way. */
+  pay: (id: string, key: string) => unwrap(api.POST('/v1/bookings/{id}/payments', { params: { path: { id }, header: idempotent(key) } })),
+  /** Asking also makes the server look sooner whether the money is there. */
+  payment: (id: string) => unwrap(api.GET('/v1/payments/{id}', { params: { path: { id } } })),
+
   page: (scope: 'upcoming' | 'past', cursor?: string) =>
     unwrap(api.GET('/v1/bookings', { params: { query: { scope, limit: PAGE, ...(cursor ? { cursor } : {}) } } })),
   async upcoming(): Promise<Booking[]> {
@@ -96,6 +102,7 @@ export const bookingKeys = {
   saved: ['passenger', 'saved'] as const,
   /** Everything about repeating ones (repeats.ts). */
   repeats: ['passenger', 'repeats'] as const,
+  payment: (id?: string) => ['passenger', 'payment', id] as const,
   live: (rideId: string) => ['passenger', 'live', rideId] as const,
 };
 
@@ -267,6 +274,18 @@ export function useBooking(id: string, everyMs: (booking: Booking | undefined) =
   });
   const saved = useSaved(userId);
   return { query, booking: query.data ?? saved.data?.find((booking) => booking.id === id) };
+}
+
+const PAYMENT_MS = 4_000;
+
+/** `watching`: the screen is in front, and the payment may still bring the money. */
+export function useBookingPayment(id: string | undefined, watching: boolean) {
+  return useQuery({
+    queryKey: bookingKeys.payment(id),
+    queryFn: () => bookingApi.payment(id as string),
+    enabled: id !== undefined && watching,
+    refetchInterval: ({ state }) => (!state.data || isUnderWay(state.data) ? pause(PAYMENT_MS) : false),
+  });
 }
 
 /** After booking or cancelling: the lists, seats and departures that may show it are read again. */

@@ -13,11 +13,14 @@ import com.condoride.api.booking.application.BookingEvents.BookingDriverAccepted
 import com.condoride.api.booking.application.BookingEvents.BookingDriverRejected;
 import com.condoride.api.booking.application.BookingEvents.BookingExpired;
 import com.condoride.api.booking.application.BookingEvents.BookingPendingDriverApproval;
+import com.condoride.api.booking.application.BookingEvents.FareGivenBack;
 import com.condoride.api.booking.application.BookingTypes.CancelledBy;
 import com.condoride.api.booking.application.BookingTypes.ParticipationType;
+import com.condoride.api.booking.application.BookingTypes.PaymentMethod;
 import com.condoride.api.booking.infrastructure.BookingStore;
 import com.condoride.api.geo.application.PlaceService;
 import com.condoride.api.geo.application.PlaceView;
+import com.condoride.api.notification.application.Notice.Amount;
 import com.condoride.api.notification.application.Notice;
 import com.condoride.api.notification.application.Notice.At;
 import com.condoride.api.notification.application.Notice.Code;
@@ -28,6 +31,8 @@ import com.condoride.api.notification.application.Notice.Target;
 import com.condoride.api.notification.application.Notice.TargetKind;
 import com.condoride.api.notification.application.NoticeType;
 import com.condoride.api.notification.application.Notifier;
+import com.condoride.api.payment.application.PaymentCodes.RefundReason;
+import com.condoride.api.platform.money.Money;
 import com.condoride.api.ride.application.Rides;
 import com.condoride.jooq.booking.tables.records.BookingsRecord;
 
@@ -64,7 +69,8 @@ class BookingNotices {
 	}
 
 	/**
-	 * Not for a seat on a ride on its way: there {@link BookingDriverAccepted} says it, and the driver has just agreed. Nor
+	 * Not for a cash seat on a ride on its way: there {@link BookingDriverAccepted} says it, and the driver has just agreed;
+	 * paid online, the driver waits to hear that the money is there. Nor
 	 * for a day of a repeating booking: {@link RepeatNotices} tells of many days at once.
 	 */
 	@ApplicationModuleListener
@@ -72,6 +78,7 @@ class BookingNotices {
 		BookingsRecord booking = booking(event.bookingId());
 		if (!is(booking, BookingStatus.CONFIRMED)
 				|| ParticipationType.EN_ROUTE.name().equals(booking.getParticipationType())
+						&& PaymentMethod.CASH.name().equals(booking.getPaymentMethod())
 				|| booking.getRecurringSeatBookingId() != null) {
 			return;
 		}
@@ -115,6 +122,9 @@ class BookingNotices {
 		if (is(booking, BookingStatus.CONFIRMED)) {
 			toPassenger(NoticeType.JOIN_ACCEPTED, booking, event.eventId(), booking.getPickupAt().plus(LATE_PICKUP));
 		}
+		else if (is(booking, BookingStatus.HELD)) {
+			toPassenger(NoticeType.JOIN_PAY_NOW, booking, event.eventId(), booking.getHoldExpiresAt());
+		}
 	}
 
 	@ApplicationModuleListener
@@ -122,12 +132,27 @@ class BookingNotices {
 		toPassenger(NoticeType.JOIN_DECLINED, booking(event.bookingId()), event.eventId(), null);
 	}
 
-	/** Not when a payment did not come in time (M6). */
 	@ApplicationModuleListener
 	void on(BookingExpired event) {
 		if (event.from() == BookingStatus.PENDING_DRIVER_APPROVAL) {
 			toPassenger(NoticeType.JOIN_EXPIRED, booking(event.bookingId()), event.eventId(), null);
 		}
+		else {
+			toPassenger(NoticeType.SEAT_NOT_PAID, booking(event.bookingId()), event.eventId(), null);
+		}
+	}
+
+	/** Not when the passenger cancelled, because the app has just said it. */
+	@ApplicationModuleListener
+	void on(FareGivenBack event) {
+		if (event.reason() == RefundReason.PASSENGER_CANCELLED) {
+			return;
+		}
+		BookingsRecord booking = booking(event.bookingId());
+		Map<String, Param> params = params(booking);
+		params.put("amount", new Amount(new Money(event.amountMinor(), event.currency())));
+		send(NoticeType.MONEY_BACK, booking.getBookerUserId(), params,
+				new Target(TargetKind.BOOKING, booking.getId(), Map.of()), event.eventId(), null, event.at());
 	}
 
 	private void toPassenger(NoticeType type, BookingsRecord booking, UUID eventId, Instant usefulUntil) {

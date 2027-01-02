@@ -56,7 +56,7 @@ public class CancellationTerms {
 	/** The policy a booking made now gets. Whoever shows it before the booking reads it here. */
 	public Terms current() {
 		CancellationPolicy policy = policy();
-		// Not a setting: no cash passes through the platform, so there is nothing to keep back.
+		// Not a setting: cash never passes through the platform, so there is nothing to keep back.
 		return new Terms(policy.version(), policy.freeUntilMinutes(), policy.feePercent(), true);
 	}
 
@@ -79,8 +79,12 @@ public class CancellationTerms {
 				outcome.late());
 	}
 
-	/** {@code QUOTE_CHANGED} unless the token is unexpired and cancelling still means what its preview said. */
-	void requireAgreed(BookingsRecord booking, Instant departureAt, String token, Instant now) {
+	/**
+	 * {@code QUOTE_CHANGED} unless the token is unexpired and cancelling still means what its preview said.
+	 *
+	 * @return the fee that the passenger agreed to
+	 */
+	Money requireAgreed(BookingsRecord booking, Instant departureAt, String token, Instant now) {
 		long expiresAt;
 		try {
 			expiresAt = Long.parseLong(token.substring(0, Math.max(0, token.indexOf('.'))));
@@ -88,11 +92,13 @@ public class CancellationTerms {
 		catch (NumberFormatException ex) {
 			throw new ApiException(ErrorCode.QUOTE_CHANGED);
 		}
-		String expected = token(booking.getId(), outcome(booking, departureAt, now), expiresAt);
+		Outcome outcome = outcome(booking, departureAt, now);
+		String expected = token(booking.getId(), outcome, expiresAt);
 		if (expiresAt <= now.getEpochSecond() || !MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8),
 				token.getBytes(StandardCharsets.UTF_8))) {
 			throw new ApiException(ErrorCode.QUOTE_CHANGED);
 		}
+		return outcome.fee();
 	}
 
 	/** Whether cancelling now costs nothing and does not count against the passenger. */
@@ -107,6 +113,11 @@ public class CancellationTerms {
 			// Taking back a request the driver has not accepted: nothing was promised or paid.
 			Money nothing = Money.zero(booking.getCurrency());
 			return new Outcome(nothing, nothing, booking.getDriverResponseExpiresAt(), false);
+		}
+		if (BookingStatus.HELD.name().equals(booking.getStatus())) {
+			// Nothing was paid, and money that comes after all goes back.
+			Money nothing = Money.zero(booking.getCurrency());
+			return new Outcome(nothing, nothing, booking.getHoldExpiresAt(), false);
 		}
 		CancellationPolicy policy = json.readValue(booking.getPolicyVersions().data(), Policies.class).cancellation();
 		Instant freeUntil = departureAt.minus(Duration.ofMinutes(policy.freeUntilMinutes()));

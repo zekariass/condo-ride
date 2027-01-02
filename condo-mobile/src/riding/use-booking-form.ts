@@ -14,12 +14,15 @@ import { useDevParams } from '@/trips/dev-params';
 
 import { book, findBooking, sameBooking, type BookingAttempt } from './book';
 import { useSecondsLeft } from './hooks';
+import type { PaymentMethod } from './paying';
 import { needsConsent, secondsLeft, type HeldQuote } from './quote';
 
 export interface BookingFormInput {
   request: QuoteRequest;
   /** What the screen before, or this one, said it costs. */
   seen: Money | null;
+  /** How to pay. An unanswered request keeps its own: see `method` below. */
+  method: PaymentMethod;
   /** Sent earlier without an answer, for this ride or another. */
   pending: BookingAttempt | null;
   searchId?: string;
@@ -30,7 +33,7 @@ export interface BookingFormInput {
   ready?: boolean;
 }
 
-export function useBookingForm({ request, seen, pending, searchId, userId, asking, ready = true }: BookingFormInput) {
+export function useBookingForm({ request, seen, method: chosen, pending, searchId, userId, asking, ready = true }: BookingFormInput) {
   const router = useRouter();
   const dev = useDevParams();
   const repeats = pending !== null && sameBooking(pending.request, request);
@@ -45,6 +48,7 @@ export function useBookingForm({ request, seen, pending, searchId, userId, askin
   const left = useSecondsLeft(quote);
 
   const unanswered = attempt !== null && sameBooking(attempt.request, request);
+  const method = unanswered ? (attempt.paymentMethod ?? 'CASH') : chosen;
   const changed = quote !== null && needsConsent(agreed, quote);
 
   const readQuote = () => {
@@ -71,7 +75,7 @@ export function useBookingForm({ request, seen, pending, searchId, userId, askin
     bookingChanged(userId, booking);
     // My rides is what lies under the booking: going back never leads to this form again.
     router.dismissTo('/rides');
-    router.push({ pathname: '/riding/booking/[id]', params: { id: booking.id, booked: how } });
+    router.push({ pathname: '/riding/booking/[id]', params: { id: booking.id, booked: how, ...(booking.status === 'HELD' ? { pay: 'now' } : {}) } });
   };
 
   const find = async (wanted: QuoteRequest) => findBooking(await bookingApi.upcoming(), wanted) ?? null;
@@ -98,9 +102,10 @@ export function useBookingForm({ request, seen, pending, searchId, userId, askin
           quote: bookingApi.quote,
           find,
           isExpired: (held) => secondsLeft(held, Date.now()) === 0,
-          send: ({ key, request: { blockPickup }, quote: { quoteId }, searchId: from }) =>
-            bookingApi.book({ fareQuoteId: quoteId, ...(blockPickup ? { blockPickup } : {}), paymentMethod: 'CASH', source: 'BROWSE', ...(from ? { searchId: from } : {}) }, key),
+          send: ({ key, request: { blockPickup }, quote: { quoteId }, paymentMethod = 'CASH', searchId: from }) =>
+            bookingApi.book({ fareQuoteId: quoteId, ...(blockPickup ? { blockPickup } : {}), paymentMethod, source: 'BROWSE', ...(from ? { searchId: from } : {}) }, key),
         },
+        method,
         searchId,
       );
       if (outcome.result === 'booked' || outcome.result === 'earlier') {
@@ -168,6 +173,7 @@ export function useBookingForm({ request, seen, pending, searchId, userId, askin
     agreed,
     changed,
     unanswered,
+    method,
     sending,
     quoting,
     /** What went wrong, or that an earlier try has no answer yet. */

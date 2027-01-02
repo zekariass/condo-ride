@@ -67,6 +67,8 @@ const ICONS = {
   qrSmall: { ios: 'qrcode', android: 'qr_code', web: 'qr_code' },
   sun: { ios: 'sun.max', android: 'light_mode', web: 'light_mode' },
   chart: { ios: 'chart.bar', android: 'bar_chart', web: 'bar_chart' },
+  mobile: { ios: 'iphone', android: 'smartphone', web: 'smartphone' },
+  undo: { ios: 'arrow.uturn.backward', android: 'undo', web: 'undo' },
   logout: { ios: 'rectangle.portrait.and.arrow.right', android: 'logout', web: 'logout' },
 } as const satisfies Record<string, SymbolViewProps['name']>;
 

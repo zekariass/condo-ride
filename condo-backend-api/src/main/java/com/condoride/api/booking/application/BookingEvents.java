@@ -6,6 +6,7 @@ import java.util.UUID;
 import com.condoride.api.booking.application.BookingTypes.BoardingMethod;
 import com.condoride.api.booking.application.BookingTypes.CancelledBy;
 import com.condoride.api.booking.application.BookingTypes.CashCollectionStatus;
+import com.condoride.api.payment.application.PaymentCodes.RefundReason;
 
 /**
  * Events of the booking module, published in the transaction of the change (outbox, technical design §11.1). They
@@ -38,9 +39,14 @@ public final class BookingEvents {
 			UUID driverId, int seats, Instant expiresAt, Instant at) {
 	}
 
-	/** Followed by {@link BookingConfirmed} for a cash booking. */
+	/** Followed by {@link BookingConfirmed}: at once for cash, otherwise when the passenger has paid. */
 	public record BookingDriverAccepted(UUID eventId, UUID bookingId, UUID rideId, UUID passengerId, UUID driverId,
 			Instant at) {
+	}
+
+	/** Money that a passenger paid online goes back. Somebody still has to send it. */
+	public record FareGivenBack(UUID eventId, UUID bookingId, UUID rideId, UUID passengerId, RefundReason reason,
+			long amountMinor, String currency, Instant at) {
 	}
 
 	public record BookingDriverRejected(UUID eventId, UUID bookingId, UUID rideId, UUID passengerId, UUID driverId,

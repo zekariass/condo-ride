@@ -79,7 +79,7 @@ public class RecurringSchedules {
 
 	/** Not in a transaction of the caller: every generated ride has its own. */
 	public SchedulePair create(UUID driverId, NewSchedule request) {
-		rules.requirePaymentMethods(request.paymentMethods());
+		boolean cash = rules.takesCash(request.paymentMethods());
 		int cutoff = rules.bookingCutoffMinutes(request.bookingCutoffMinutes());
 		LocalDate today = rules.today();
 		LocalDate validFrom = request.validFrom() == null ? today : request.validFrom();
@@ -98,8 +98,8 @@ public class RecurringSchedules {
 			.setVehicleId(vehicle.id())
 			.setDaysOfWeek(DriverRideViews.mask(request.daysOfWeek()))
 			.setSeatsOffered(request.seatsOffered().shortValue())
-			.setCashAllowed(true)
-			.setDigitalAllowed(false)
+			.setCashAllowed(cash)
+			.setDigitalAllowed(true)
 			.setEnRouteBookingEnabled(!Boolean.FALSE.equals(request.enRouteBookingEnabled()))
 			.setBlockPickupEnabled(Boolean.TRUE.equals(request.blockPickupEnabled()))
 			.setBookingCutoffMinutes((short) cutoff)

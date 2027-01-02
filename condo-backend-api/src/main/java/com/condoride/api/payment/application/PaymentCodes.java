@@ -8,13 +8,6 @@ public final class PaymentCodes {
 	private PaymentCodes() {
 	}
 
-	@Schema(name = "OnlinePaymentMethod", enumAsRef = true)
-	public enum Method {
-
-		TELEBIRR, CBE_BIRR
-
-	}
-
 	public enum Provider {
 
 		CHAPA, ARIFPAY
@@ -24,6 +17,8 @@ public final class PaymentCodes {
 	@Schema(name = "PaymentPurpose", enumAsRef = true)
 	public enum Purpose {
 
+		/** A passenger pays for a seat. */
+		BOOKING,
 		/** A driver adds to the prepaid balance. */
 		DRIVER_DEPOSIT,
 		/** A driver pays the commission of cash rides. */
@@ -52,6 +47,25 @@ public final class PaymentCodes {
 		boolean isFinal() {
 			return this == SUCCEEDED || this == UNDER_REVIEW;
 		}
+
+	}
+
+	/** Why money goes back to the person who paid it. */
+	public enum RefundReason {
+
+		/** The seat had been given up, and was taken by somebody else. */
+		PAID_TOO_LATE, PAID_TWICE, PASSENGER_CANCELLED,
+		/** Also when it did not take place. */
+		RIDE_CANCELLED,
+		/** The passenger had cancelled late, and then the ride did not take place. */
+		LATE_FEE_RETURNED
+
+	}
+
+	enum RefundStatus {
+
+		/** Somebody has to send the money. */
+		MANUAL_PENDING, SUCCEEDED
 
 	}
 

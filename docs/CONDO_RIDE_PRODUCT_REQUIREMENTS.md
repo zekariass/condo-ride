@@ -58,7 +58,7 @@ The product is **not** another taxi-hailing app. It does not offer instant on-de
 - Residential-community-based discovery from named pickup hubs in condominium sites.
 - Predictable commuting with recurring seat bookings for daily travellers.
 - Peak-hour optimisation that fills cars and minibuses when demand is highest.
-- Cash-first operation with strong commission controls and a smooth path to digital payment.
+- Online payment first. Cash only where the platform and the driver both allow it, with strong commission controls.
 - Driver wallets, transparent earnings and loyalty programmes.
 
 **Product positioning:** *Your Community. Your Route. Your Ride.*
@@ -77,7 +77,7 @@ Condo Ride coordinates this demand while making the journey commercially worthwh
 - **Ride-hailing cars may not stop at bus terminals or on main roads** in Addis Ababa (fines reported up to ETB 4,000) **[VERIFIED — secondary, REG-04]**. Pickup hubs must be lawful stopping places.
 - **"Taxi" is ambiguous.** In Addis it usually means the blue-and-white shared minibus, while app users may mean a car. The UI must use unambiguous labels (for example "Car — up to 4 passengers" and "Minibus — up to 11 passengers"), in Amharic and English.
 - **Ride-hailing passengers expect an upfront fixed price**, not a meter. Haggling exists in informal transport; Condo Ride fares are fixed at booking.
-- **Cash is dominant**, and telebirr is the most widely used mobile-money method (see the market review). Digital payment adoption should be encouraged, not required.
+- **Cash is dominant**, and telebirr is the most widely used mobile-money method (see the market review). Condo Ride nevertheless takes online payment first (§16.1), which makes telebirr inside the payment page essential.
 - **Small change is scarce.** Fares should be rounded to whole birr (the configured rounding step defaults to 1 ETB; 5 ETB is an option).
 - **Addresses are landmark-based.** People describe places by condominium site, block number, gate, church, school, square or bus stop, not by street address.
 - **Minibuses often carry an assistant ("weyala")** who collects fares and manages boarding. The driver role should support a delegated assistant (`P2`).
@@ -95,7 +95,7 @@ The business must validate demand and operating permissions in each launch area 
 2. Support **advance (scheduled and recurring) booking** and **en-route booking** on active rides.
 3. Make it easy for approved drivers to publish journeys on platform-managed routes and fill seats, especially during **peak commute hours**.
 4. Increase vehicle utilisation while keeping departure times predictable and service reliable.
-5. Support cash and digital payments through Chapa and ArifPay, with optional passenger and driver wallets. **[AGREED]**
+5. Take payments online through ArifPay or Chapa, and in cash only where the platform and the driver allow it, with optional passenger and driver wallets. **[AGREED]**
 6. Protect platform commission from uncollected cash-ride liabilities. **[AGREED]**
 7. Encourage repeat usage and driver reliability through configurable rewards. **[AGREED]**
 8. Give operations staff effective tools for verification, monitoring, finance reconciliation, support and demand analysis.
@@ -283,8 +283,8 @@ Use these terms consistently in code, UI copy and documentation.
 
 ### 8.5 Payments landscape
 
-- Cash is the default fallback and is always supported unless the ride or driver restricts it (for example, when a driver is cash-ineligible).
-- Digital payments go through Chapa and ArifPay **[AGREED]**, which aggregate local methods such as telebirr, CBE Birr, M-Pesa, bank transfers and cards. Exact methods per provider must be confirmed during merchant onboarding (`D-08`).
+- Online payment is the main method. Cash is offered only when the platform has switched it on **and** the driver has accepted it for the trip (§16.1). **[AGREED, founder 2027-01-02]**
+- Online payments go through one of ArifPay and Chapa, as the platform sets it; ArifPay is the default **[AGREED]**. They aggregate local methods such as telebirr, CBE Birr, M-Pesa, bank transfers and cards. Exact methods per provider must be confirmed during merchant onboarding (`D-08`).
 - Mobile-money approvals (for example a telebirr USSD or app prompt) can take a minute or more and may confirm late. Payment holds and late-confirmation handling are designed for this (Section 13.2).
 
 ## 9. Vehicle categories, operator types and eligibility
@@ -678,10 +678,18 @@ The detailed financial design, ledger and journal entries are in the payments do
 
 ### 16.1 Payment methods [AGREED]
 
-1. **Chapa** — online gateway.
-2. **ArifPay** — online gateway.
+Decided by the founder on 2027-01-02 (`D-35`). It replaces the cash-first plan.
+
+1. **Online** — the main method, on every ride. One provider collects for the whole platform, as the platform sets it: **ArifPay by default**, or Chapa. The person chooses telebirr, CBE Birr or another method on the provider's page.
+2. **Cash** — the passenger pays the driver directly. Only when **both** allow it:
+   - the **platform** has switched cash on (off by default), and
+   - the **driver** has accepted cash for that trip or repeating trip (off by default).
 3. **Condo Wallet** — passenger wallet (promotional balance in MVP; deposited balance subject to Section 16.3).
-4. **Cash** — the passenger pays the driver directly.
+
+- A driver cannot refuse online payment.
+- When the platform switches cash off, no new cash bookings are made; confirmed ones stay as agreed.
+- The limits for unpaid commission (§16.8) apply on top: a driver over a limit gets no new cash bookings.
+- **Drivers pay commission** online, in the same way as passengers, or by bank transfer that is checked with Veritas (§16.7).
 
 Gateway integrations sit behind a provider-independent interface. Payment success is always verified by the backend, never trusted from the app. **[AGREED]**
 
@@ -723,7 +731,7 @@ The driver wallet comprises three separately shown parts: earnings balance, prep
 2. The driver confirms cash collected for each cash booking (if that is wrong, passenger or driver writes to Condo Ride from the trip: §20).
 3. On ride completion, the commission is calculated for the collected cash bookings.
 4. Unless a valid commission-free journey reward waives it, the commission becomes an **outstanding liability**.
-5. The driver settles by (a) prepaid balance, (b) a direct online settlement payment, or (c) deduction from the next digital-ride proceeds.
+5. The driver pays by (a) an online payment through the platform's provider, or (b) a bank transfer to Condo Ride whose transaction number is checked automatically with Veritas; people check what Veritas cannot confirm. Commission still owed is also deducted from the next online-ride proceeds. Prepaid balance stays off until `D-06` is cleared.
 
 No liability is created at booking, for cancelled rides, no-show bookings or bookings marked "not collected". **[AGREED]**
 

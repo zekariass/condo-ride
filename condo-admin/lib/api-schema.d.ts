@@ -2396,7 +2396,7 @@ export interface paths {
         /** Upcoming bookings soonest first, or past ones newest first */
         get: operations["listMyBookings"];
         put?: never;
-        /** Book what a quote describes; cash is confirmed at once */
+        /** Book what a quote describes: confirmed at once for cash, or HELD until holdExpiresAt to be paid online */
         post: operations["createBooking"];
         delete?: never;
         options?: never;
@@ -2466,6 +2466,23 @@ export interface paths {
         /** How long I walk to the pickup, for the reminder to leave; null turns it off */
         put: operations["setLeaveReminder"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bookings/{id}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start or resume the online payment of a HELD booking; open checkoutUrl to pay, then ask GET /v1/payments/{id} */
+        post: operations["payBooking"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4061,7 +4078,7 @@ export interface components {
             rideId?: string | null;
             routeCode?: string | null;
             /** @enum {string} */
-            type: "COMMISSION" | "PAYMENT" | "FROM_PREPAID" | "FROM_EARNINGS" | "REWARD" | "REWARD_TAKEN_BACK" | "TO_PREPAID" | "CORRECTION" | "WRITE_OFF";
+            type: "COMMISSION" | "PAYMENT" | "FROM_PREPAID" | "FROM_EARNINGS" | "FARES" | "REWARD" | "REWARD_TAKEN_BACK" | "TO_PREPAID" | "CORRECTION" | "WRITE_OFF";
         };
         AppConfig: {
             /** @description The app in the App Store; absent while it is not there */
@@ -4222,6 +4239,8 @@ export interface components {
             droppedOffAt?: string | null;
             enRoute?: components["schemas"]["BookingEnRoute"] | null;
             fare: components["schemas"]["BookingFare"];
+            /** Format: date-time */
+            holdExpiresAt?: string | null;
             /** Format: uuid */
             id: string;
             /** @enum {string} */
@@ -4234,6 +4253,7 @@ export interface components {
             rating?: components["schemas"]["GivenRating"] | null;
             /** Format: uuid */
             recurringBookingId?: string | null;
+            refund?: components["schemas"]["BookingRefund"] | null;
             repeatable: boolean;
             ride: components["schemas"]["BookingRide"];
             /** Format: int32 */
@@ -4270,6 +4290,10 @@ export interface components {
             platformDiscount: components["schemas"]["Money"];
             tax: components["schemas"]["Money"];
             total: components["schemas"]["Money"];
+        };
+        BookingRefund: {
+            amount: components["schemas"]["Money"];
+            sent: boolean;
         };
         BookingRide: {
             /** Format: date-time */
@@ -4792,7 +4816,6 @@ export interface components {
         DepositRequest: {
             /** Format: int64 */
             amountMinor: number;
-            method: components["schemas"]["OnlinePaymentMethod"];
         };
         DeviceRequest: {
             appVersion?: string | null;
@@ -5179,7 +5202,7 @@ export interface components {
             rideId?: string | null;
             routeCode?: string | null;
             /** @enum {string} */
-            type: "COMMISSION" | "PAYMENT" | "FROM_PREPAID" | "FROM_EARNINGS" | "REWARD" | "REWARD_TAKEN_BACK" | "TO_PREPAID" | "CORRECTION" | "WRITE_OFF";
+            type: "COMMISSION" | "PAYMENT" | "FROM_PREPAID" | "FROM_EARNINGS" | "FARES" | "REWARD" | "REWARD_TAKEN_BACK" | "TO_PREPAID" | "CORRECTION" | "WRITE_OFF";
         };
         EmergencyNumber: {
             key: string;
@@ -5724,7 +5747,7 @@ export interface components {
             target?: components["schemas"]["MessageTarget"] | null;
             title: string;
             /** @enum {string} */
-            type: "BOOKING_CONFIRMED" | "JOIN_ACCEPTED" | "JOIN_DECLINED" | "JOIN_EXPIRED" | "RIDE_CANCELLED" | "RIDE_NOT_OPERATED" | "CHAT_FROM_DRIVER" | "DRIVER_ARRIVING" | "DRIVER_HERE" | "JOIN_REQUESTED" | "SEAT_BOOKED" | "SEAT_CANCELLED" | "RIDE_NOT_OPERATED_DRIVER" | "CHAT_FROM_PASSENGER" | "REPEAT_STARTED" | "REPEAT_DAYS_MISSED" | "REPEAT_PAUSED_NO_SHOWS" | "REPEAT_PAUSED_CHANGED" | "REPEAT_ENDED" | "REPEAT_SEAT_BOOKED" | "REPEAT_SEAT_ENDED" | "DRIVER_APPROVED" | "DRIVER_CHANGES_REQUESTED" | "DRIVER_REJECTED" | "DRIVER_SUSPENDED" | "DOCUMENT_REJECTED" | "DOCUMENT_EXPIRING" | "DOCUMENT_EXPIRED" | "CASH_PAUSED" | "CASH_RESTORED" | "SUPPORT_ANSWERED" | "SUPPORT_CLOSED" | "REWARD_MONEY" | "REWARD_FREE_JOURNEYS" | "CREDIT_FOR_RIDE" | "CREDIT_FOR_INVITATION" | "ROUTE_ALERT_MATCHED" | "RIDES_TOMORROW" | "LEAVE_NOW" | "TRIPS_TOMORROW";
+            type: "BOOKING_CONFIRMED" | "JOIN_ACCEPTED" | "JOIN_PAY_NOW" | "JOIN_DECLINED" | "JOIN_EXPIRED" | "SEAT_NOT_PAID" | "MONEY_BACK" | "RIDE_CANCELLED" | "RIDE_NOT_OPERATED" | "CHAT_FROM_DRIVER" | "DRIVER_ARRIVING" | "DRIVER_HERE" | "JOIN_REQUESTED" | "SEAT_BOOKED" | "SEAT_CANCELLED" | "RIDE_NOT_OPERATED_DRIVER" | "CHAT_FROM_PASSENGER" | "REPEAT_STARTED" | "REPEAT_DAYS_MISSED" | "REPEAT_PAUSED_NO_SHOWS" | "REPEAT_PAUSED_CHANGED" | "REPEAT_ENDED" | "REPEAT_SEAT_BOOKED" | "REPEAT_SEAT_ENDED" | "DRIVER_APPROVED" | "DRIVER_CHANGES_REQUESTED" | "DRIVER_REJECTED" | "DRIVER_SUSPENDED" | "DOCUMENT_REJECTED" | "DOCUMENT_EXPIRING" | "DOCUMENT_EXPIRED" | "CASH_PAUSED" | "CASH_RESTORED" | "SUPPORT_ANSWERED" | "SUPPORT_CLOSED" | "REWARD_MONEY" | "REWARD_FREE_JOURNEYS" | "CREDIT_FOR_RIDE" | "CREDIT_FOR_INVITATION" | "ROUTE_ALERT_MATCHED" | "RIDES_TOMORROW" | "LEAVE_NOW" | "TRIPS_TOMORROW";
         };
         MessagePage: {
             items: components["schemas"]["Message"][];
@@ -5766,7 +5789,7 @@ export interface components {
             /** Format: uuid */
             fareQuoteId: string;
             /**
-             * @description Only CASH for now
+             * @description CASH or GATEWAY (online), as far as the ride accepts it
              * @enum {string}
              */
             paymentMethod: "CASH" | "GATEWAY" | "WALLET";
@@ -5886,7 +5909,7 @@ export interface components {
             /** @description HH:mm in Addis Ababa */
             departureTime: string;
             enRouteBookingEnabled?: boolean | null;
-            /** @description Only CASH for now */
+            /** @description CASH when the driver takes it; online payment (GATEWAY) is always possible while the platform has it on */
             paymentMethods: ("CASH" | "GATEWAY")[];
             returnTrip?: components["schemas"]["RecurringReturnTrip"] | null;
             /** Format: uuid */
@@ -5964,7 +5987,7 @@ export interface components {
             minimumJourneyRevenue?: components["schemas"]["Money"] | null;
             /** Format: int32 */
             minimumPassengers?: number | null;
-            /** @description Only CASH for now */
+            /** @description CASH when the driver takes it; online payment (GATEWAY) is always possible while the platform has it on */
             paymentMethods: ("CASH" | "GATEWAY")[];
             /** Format: uuid */
             routeVersionId: string;
@@ -6080,12 +6103,9 @@ export interface components {
             expiresAt: string;
             /** Format: uuid */
             id: string;
-            method: components["schemas"]["OnlinePaymentMethod"];
             purpose: components["schemas"]["PaymentPurpose"];
             status: components["schemas"]["OnlinePaymentStatus"];
         };
-        /** @enum {string} */
-        OnlinePaymentMethod: "TELEBIRR" | "CBE_BIRR";
         /** @enum {string} */
         OnlinePaymentStatus: "CREATED" | "PENDING" | "SUCCEEDED" | "FAILED" | "EXPIRED" | "CANCELLED" | "UNDER_REVIEW";
         /** @enum {string} */
@@ -6125,10 +6145,9 @@ export interface components {
         };
         PayCommissionRequest: {
             liabilityIds?: string[] | null;
-            method: components["schemas"]["OnlinePaymentMethod"];
         };
         /** @enum {string} */
-        PaymentPurpose: "DRIVER_DEPOSIT" | "DRIVER_SETTLEMENT";
+        PaymentPurpose: "BOOKING" | "DRIVER_DEPOSIT" | "DRIVER_SETTLEMENT";
         PeakDemandReport: {
             /** Format: date */
             date: string;
@@ -6773,6 +6792,7 @@ export interface components {
         RideCommissionStatus: {
             cashEligibility: components["schemas"]["CashEligibility"];
             owedForThisRide: components["schemas"]["Money"];
+            paidFromEarnings: components["schemas"]["Money"];
             paidFromPrepaid: components["schemas"]["Money"];
             totalOwed: components["schemas"]["Money"];
             waived: components["schemas"]["Money"];
@@ -11858,6 +11878,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Booking"];
+                };
+            };
+        };
+    };
+    payBooking: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description One key per intended action; send the same key when repeating a request. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnlinePayment"];
                 };
             };
         };

@@ -9,6 +9,7 @@ import com.condoride.jooq.payment.tables.PaymentIntentTargets;
 import com.condoride.jooq.payment.tables.PaymentIntents;
 import com.condoride.jooq.payment.tables.ProviderEvents;
 import com.condoride.jooq.payment.tables.ReconciliationExceptions;
+import com.condoride.jooq.payment.tables.Refunds;
 
 import java.util.Arrays;
 import java.util.List;
@@ -53,6 +54,11 @@ public class Payment extends SchemaImpl {
     public final ReconciliationExceptions RECONCILIATION_EXCEPTIONS = ReconciliationExceptions.RECONCILIATION_EXCEPTIONS;
 
     /**
+     * The table <code>payment.refunds</code>.
+     */
+    public final Refunds REFUNDS = Refunds.REFUNDS;
+
+    /**
      * No further instances allowed
      */
     private Payment() {
@@ -71,7 +77,8 @@ public class Payment extends SchemaImpl {
             PaymentIntentTargets.PAYMENT_INTENT_TARGETS,
             PaymentIntents.PAYMENT_INTENTS,
             ProviderEvents.PROVIDER_EVENTS,
-            ReconciliationExceptions.RECONCILIATION_EXCEPTIONS
+            ReconciliationExceptions.RECONCILIATION_EXCEPTIONS,
+            Refunds.REFUNDS
         );
     }
 }

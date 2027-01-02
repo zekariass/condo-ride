@@ -342,6 +342,16 @@ public class Bookings extends TableImpl<BookingsRecord> {
      */
     public final TableField<BookingsRecord, Instant> ARRIVAL_TOLD_AT = createField(DSL.name("arrival_told_at"), SQLDataType.INSTANT, this, "");
 
+    /**
+     * The column <code>booking.bookings.payment_id</code>.
+     */
+    public final TableField<BookingsRecord, UUID> PAYMENT_ID = createField(DSL.name("payment_id"), SQLDataType.UUID, this, "");
+
+    /**
+     * The column <code>booking.bookings.refunded_minor</code>.
+     */
+    public final TableField<BookingsRecord, Long> REFUNDED_MINOR = createField(DSL.name("refunded_minor"), SQLDataType.BIGINT.nullable(false).defaultValue(DSL.field(DSL.raw("0"), SQLDataType.BIGINT)), this, "");
+
     private Bookings(Name alias, Table<BookingsRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }
@@ -679,11 +689,13 @@ public class Bookings extends TableImpl<BookingsRecord> {
             Internal.createCheck(this, DSL.name("bookings_fare_check"), "(((fare_per_seat_minor >= 0) AND (fare_total_minor = (fare_per_seat_minor * seats))))", true),
             Internal.createCheck(this, DSL.name("bookings_held_check"), "(((status <> 'HELD'::text) OR (hold_expires_at IS NOT NULL)))", true),
             Internal.createCheck(this, DSL.name("bookings_offsets_check"), "((pickup_route_offset_m <= dropoff_route_offset_m))", true),
+            Internal.createCheck(this, DSL.name("bookings_paid_check"), "(((payment_status = ANY (ARRAY['PAID'::text, 'PARTIALLY_REFUNDED'::text, 'REFUNDED'::text])) = (payment_id IS NOT NULL)))", true),
             Internal.createCheck(this, DSL.name("bookings_participation_check"), "((participation_type = ANY (ARRAY['ADVANCE'::text, 'EN_ROUTE'::text])))", true),
             Internal.createCheck(this, DSL.name("bookings_payable_check"), "((((platform_discount_minor >= 0) AND (platform_discount_minor <= fare_total_minor)) AND (tax_minor >= 0) AND (pickup_surcharge_minor >= 0) AND (passenger_payable_minor = (((fare_total_minor - platform_discount_minor) + tax_minor) + pickup_surcharge_minor))))", true),
             Internal.createCheck(this, DSL.name("bookings_payment_method_check"), "((payment_method = ANY (ARRAY['CASH'::text, 'GATEWAY'::text, 'WALLET'::text])))", true),
             Internal.createCheck(this, DSL.name("bookings_payment_status_check"), "((payment_status = ANY (ARRAY['NOT_REQUIRED'::text, 'PENDING'::text, 'PAID'::text, 'PARTIALLY_REFUNDED'::text, 'REFUNDED'::text, 'FAILED'::text])))", true),
             Internal.createCheck(this, DSL.name("bookings_pending_check"), "(((status <> 'PENDING_DRIVER_APPROVAL'::text) OR (driver_response_expires_at IS NOT NULL)))", true),
+            Internal.createCheck(this, DSL.name("bookings_refunded_check"), "(\nCASE payment_status\n    WHEN 'PARTIALLY_REFUNDED'::text THEN ((refunded_minor > 0) AND (refunded_minor < passenger_payable_minor))\n    WHEN 'REFUNDED'::text THEN (refunded_minor = passenger_payable_minor)\n    ELSE (refunded_minor = 0)\nEND)", true),
             Internal.createCheck(this, DSL.name("bookings_seats_check"), "((seats > 0))", true),
             Internal.createCheck(this, DSL.name("bookings_source_check"), "((source = ANY (ARRAY['BROWSE'::text, 'SMART_SEARCH'::text, 'ROUTE_ALERT'::text, 'RECURRING'::text, 'WAITLIST'::text, 'ADMIN'::text])))", true),
             Internal.createCheck(this, DSL.name("bookings_status_check"), "((status = ANY (ARRAY['HELD'::text, 'PENDING_DRIVER_APPROVAL'::text, 'CONFIRMED'::text, 'BOARDED'::text, 'COMPLETED'::text, 'NO_SHOW'::text, 'CANCELLED'::text, 'EXPIRED'::text, 'REJECTED'::text])))", true),

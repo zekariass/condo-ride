@@ -11,8 +11,12 @@ public enum NoticeType {
 
 	BOOKING_CONFIRMED(BOOKING, true),
 	JOIN_ACCEPTED(BOOKING, true),
+	/** Accepted, and now to be paid online. */
+	JOIN_PAY_NOW(BOOKING, true),
 	JOIN_DECLINED(BOOKING, false),
 	JOIN_EXPIRED(BOOKING, false),
+	SEAT_NOT_PAID(BOOKING, false),
+	MONEY_BACK(BOOKING, false),
 	RIDE_CANCELLED(BOOKING, true),
 	RIDE_NOT_OPERATED(BOOKING, true),
 	CHAT_FROM_DRIVER(BOOKING, false),

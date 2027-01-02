@@ -110,6 +110,14 @@ it('asks often only while something can change', () => {
   expect(bookingPollMs(undefined, NOW)).toBe(false);
 });
 
+it('looks for the payment often, and for money that comes late until the ride has gone', () => {
+  const unpaid = (pickup: number) => ({ ...booking({ status: 'EXPIRED', pickup }), paymentMethod: 'GATEWAY', paymentStatus: 'FAILED' }) as Booking;
+  expect(bookingPollMs(booking({ status: 'HELD' }), NOW)).toBeLessThanOrEqual(5_000);
+  expect(bookingPollMs(unpaid(10), NOW)).toBe(15_000);
+  expect(bookingPollMs(unpaid(-1), NOW)).toBe(false);
+  expect(bookingPollMs({ ...unpaid(10), refund: { amount: { amountMinor: 4500, currency: 'ETB' }, sent: false } }, NOW)).toBe(false);
+});
+
 it('shows at most five stops: from the last one behind on, and always the end', () => {
   const stops = (count: number, gone: number) =>
     Array.from({ length: count }, (_, i) => ({ seq: i + 1, ...(i < gone ? { arrivedAt: at(-5), departedAt: at(-4) } : {}), passed: i < gone })) as LiveStop[];

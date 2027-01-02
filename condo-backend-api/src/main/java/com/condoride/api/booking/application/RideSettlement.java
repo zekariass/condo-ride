@@ -15,7 +15,7 @@ public interface RideSettlement {
 
 	Settled settle(CompletedRide ride);
 
-	/** @param bookings everybody who was carried; no-shows and cancelled bookings are left out */
+	/** @param bookings everybody who was carried, and of the others those whose online payment is kept */
 	record CompletedRide(UUID rideId, UUID driverId, Instant completedAt, int seatsOffered, List<Carried> bookings) {
 	}
 
@@ -28,15 +28,22 @@ public interface RideSettlement {
 
 	enum Paid {
 
-		CASH, DIGITAL, NOT_PAID
+		CASH, DIGITAL,
+		/** Paid online and kept, although the passenger did not come or cancelled late. */
+		DIGITAL_KEPT, NOT_PAID;
+
+		public boolean online() {
+			return this == DIGITAL || this == DIGITAL_KEPT;
+		}
 
 	}
 
 	/**
 	 * @param waived commission that a free journey took off
-	 * @param owedForThisRide after that and what the prepaid balance paid at once
+	 * @param owedForThisRide after that and what was paid at once
+	 * @param paidFromEarnings commission of this and earlier cash rides, paid from the online fares of this ride
 	 */
-	record Settled(Money waived, Money owedForThisRide, Money paidFromPrepaid, Money totalOwed, CashStanding standing) {
+	record Settled(Money waived, Money owedForThisRide, Money paidFromEarnings, Money paidFromPrepaid, Money totalOwed, CashStanding standing) {
 	}
 
 	/** @param reason MAX_RIDES, MAX_AMOUNT or BOTH while not eligible, otherwise {@code null} */

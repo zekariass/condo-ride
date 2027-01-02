@@ -6,7 +6,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.UnaryOperator;
 
-import com.condoride.api.payment.application.PaymentCodes.Method;
 import com.condoride.api.payment.application.PaymentCodes.Provider;
 import com.condoride.api.platform.money.Money;
 
@@ -19,10 +18,8 @@ public interface PaymentProvider {
 
 	Provider code();
 
-	Set<Method> methods();
-
 	/**
-	 * Opens the provider's page on which the person pays.
+	 * Opens the provider's page, on which the person chooses how to pay and pays.
 	 *
 	 * @throws ProviderRefusedException nothing was opened, and trying again does not help
 	 * @throws ProviderUnavailableException the provider could not be reached, or it is not known what it did
@@ -45,7 +42,7 @@ public interface PaymentProvider {
 	Optional<Notification> read(UnaryOperator<String> header, byte[] body);
 
 	/** @param reference ours, unique */
-	record CheckoutRequest(String reference, Money amount, Method method, Instant expiresAt, URI returnUrl) {
+	record CheckoutRequest(String reference, Money amount, Instant expiresAt, URI returnUrl) {
 	}
 
 	/** @param providerReference its own number for the payment, or {@code null} */

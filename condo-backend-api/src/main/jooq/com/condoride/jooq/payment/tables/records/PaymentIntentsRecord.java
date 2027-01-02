@@ -127,25 +127,10 @@ public class PaymentIntentsRecord extends UpdatableRecordImpl<PaymentIntentsReco
     }
 
     /**
-     * Setter for <code>payment.payment_intents.method</code>.
-     */
-    public PaymentIntentsRecord setMethod(String value) {
-        set(7, value);
-        return this;
-    }
-
-    /**
-     * Getter for <code>payment.payment_intents.method</code>.
-     */
-    public String getMethod() {
-        return (String) get(7);
-    }
-
-    /**
      * Setter for <code>payment.payment_intents.status</code>.
      */
     public PaymentIntentsRecord setStatus(String value) {
-        set(8, value);
+        set(7, value);
         return this;
     }
 
@@ -153,14 +138,14 @@ public class PaymentIntentsRecord extends UpdatableRecordImpl<PaymentIntentsReco
      * Getter for <code>payment.payment_intents.status</code>.
      */
     public String getStatus() {
-        return (String) get(8);
+        return (String) get(7);
     }
 
     /**
      * Setter for <code>payment.payment_intents.provider_reference</code>.
      */
     public PaymentIntentsRecord setProviderReference(String value) {
-        set(9, value);
+        set(8, value);
         return this;
     }
 
@@ -168,14 +153,14 @@ public class PaymentIntentsRecord extends UpdatableRecordImpl<PaymentIntentsReco
      * Getter for <code>payment.payment_intents.provider_reference</code>.
      */
     public String getProviderReference() {
-        return (String) get(9);
+        return (String) get(8);
     }
 
     /**
      * Setter for <code>payment.payment_intents.checkout_url</code>.
      */
     public PaymentIntentsRecord setCheckoutUrl(String value) {
-        set(10, value);
+        set(9, value);
         return this;
     }
 
@@ -183,14 +168,14 @@ public class PaymentIntentsRecord extends UpdatableRecordImpl<PaymentIntentsReco
      * Getter for <code>payment.payment_intents.checkout_url</code>.
      */
     public String getCheckoutUrl() {
-        return (String) get(10);
+        return (String) get(9);
     }
 
     /**
      * Setter for <code>payment.payment_intents.verified_amount_minor</code>.
      */
     public PaymentIntentsRecord setVerifiedAmountMinor(Long value) {
-        set(11, value);
+        set(10, value);
         return this;
     }
 
@@ -198,14 +183,14 @@ public class PaymentIntentsRecord extends UpdatableRecordImpl<PaymentIntentsReco
      * Getter for <code>payment.payment_intents.verified_amount_minor</code>.
      */
     public Long getVerifiedAmountMinor() {
-        return (Long) get(11);
+        return (Long) get(10);
     }
 
     /**
      * Setter for <code>payment.payment_intents.verified_currency</code>.
      */
     public PaymentIntentsRecord setVerifiedCurrency(String value) {
-        set(12, value);
+        set(11, value);
         return this;
     }
 
@@ -213,14 +198,14 @@ public class PaymentIntentsRecord extends UpdatableRecordImpl<PaymentIntentsReco
      * Getter for <code>payment.payment_intents.verified_currency</code>.
      */
     public String getVerifiedCurrency() {
-        return (String) get(12);
+        return (String) get(11);
     }
 
     /**
      * Setter for <code>payment.payment_intents.provider_fee_minor</code>.
      */
     public PaymentIntentsRecord setProviderFeeMinor(Long value) {
-        set(13, value);
+        set(12, value);
         return this;
     }
 
@@ -228,14 +213,14 @@ public class PaymentIntentsRecord extends UpdatableRecordImpl<PaymentIntentsReco
      * Getter for <code>payment.payment_intents.provider_fee_minor</code>.
      */
     public Long getProviderFeeMinor() {
-        return (Long) get(13);
+        return (Long) get(12);
     }
 
     /**
      * Setter for <code>payment.payment_intents.verification_source</code>.
      */
     public PaymentIntentsRecord setVerificationSource(String value) {
-        set(14, value);
+        set(13, value);
         return this;
     }
 
@@ -243,14 +228,14 @@ public class PaymentIntentsRecord extends UpdatableRecordImpl<PaymentIntentsReco
      * Getter for <code>payment.payment_intents.verification_source</code>.
      */
     public String getVerificationSource() {
-        return (String) get(14);
+        return (String) get(13);
     }
 
     /**
      * Setter for <code>payment.payment_intents.expires_at</code>.
      */
     public PaymentIntentsRecord setExpiresAt(Instant value) {
-        set(15, value);
+        set(14, value);
         return this;
     }
 
@@ -258,14 +243,14 @@ public class PaymentIntentsRecord extends UpdatableRecordImpl<PaymentIntentsReco
      * Getter for <code>payment.payment_intents.expires_at</code>.
      */
     public Instant getExpiresAt() {
-        return (Instant) get(15);
+        return (Instant) get(14);
     }
 
     /**
      * Setter for <code>payment.payment_intents.verified_at</code>.
      */
     public PaymentIntentsRecord setVerifiedAt(Instant value) {
-        set(16, value);
+        set(15, value);
         return this;
     }
 
@@ -273,14 +258,14 @@ public class PaymentIntentsRecord extends UpdatableRecordImpl<PaymentIntentsReco
      * Getter for <code>payment.payment_intents.verified_at</code>.
      */
     public Instant getVerifiedAt() {
-        return (Instant) get(16);
+        return (Instant) get(15);
     }
 
     /**
      * Setter for <code>payment.payment_intents.checked_at</code>.
      */
     public PaymentIntentsRecord setCheckedAt(Instant value) {
-        set(17, value);
+        set(16, value);
         return this;
     }
 
@@ -288,14 +273,14 @@ public class PaymentIntentsRecord extends UpdatableRecordImpl<PaymentIntentsReco
      * Getter for <code>payment.payment_intents.checked_at</code>.
      */
     public Instant getCheckedAt() {
-        return (Instant) get(17);
+        return (Instant) get(16);
     }
 
     /**
      * Setter for <code>payment.payment_intents.next_check_at</code>.
      */
     public PaymentIntentsRecord setNextCheckAt(Instant value) {
-        set(18, value);
+        set(17, value);
         return this;
     }
 
@@ -303,14 +288,14 @@ public class PaymentIntentsRecord extends UpdatableRecordImpl<PaymentIntentsReco
      * Getter for <code>payment.payment_intents.next_check_at</code>.
      */
     public Instant getNextCheckAt() {
-        return (Instant) get(18);
+        return (Instant) get(17);
     }
 
     /**
      * Setter for <code>payment.payment_intents.notified</code>.
      */
     public PaymentIntentsRecord setNotified(Boolean value) {
-        set(19, value);
+        set(18, value);
         return this;
     }
 
@@ -318,14 +303,14 @@ public class PaymentIntentsRecord extends UpdatableRecordImpl<PaymentIntentsReco
      * Getter for <code>payment.payment_intents.notified</code>.
      */
     public Boolean getNotified() {
-        return (Boolean) get(19);
+        return (Boolean) get(18);
     }
 
     /**
      * Setter for <code>payment.payment_intents.created_at</code>.
      */
     public PaymentIntentsRecord setCreatedAt(Instant value) {
-        set(20, value);
+        set(19, value);
         return this;
     }
 
@@ -333,7 +318,22 @@ public class PaymentIntentsRecord extends UpdatableRecordImpl<PaymentIntentsReco
      * Getter for <code>payment.payment_intents.created_at</code>.
      */
     public Instant getCreatedAt() {
-        return (Instant) get(20);
+        return (Instant) get(19);
+    }
+
+    /**
+     * Setter for <code>payment.payment_intents.subject_id</code>.
+     */
+    public PaymentIntentsRecord setSubjectId(UUID value) {
+        set(20, value);
+        return this;
+    }
+
+    /**
+     * Getter for <code>payment.payment_intents.subject_id</code>.
+     */
+    public UUID getSubjectId() {
+        return (UUID) get(20);
     }
 
     // -------------------------------------------------------------------------
@@ -359,7 +359,7 @@ public class PaymentIntentsRecord extends UpdatableRecordImpl<PaymentIntentsReco
     /**
      * Create a detached, initialised PaymentIntentsRecord
      */
-    public PaymentIntentsRecord(UUID id, String reference, String purpose, UUID payerUserId, Long amountMinor, String currency, String provider, String method, String status, String providerReference, String checkoutUrl, Long verifiedAmountMinor, String verifiedCurrency, Long providerFeeMinor, String verificationSource, Instant expiresAt, Instant verifiedAt, Instant checkedAt, Instant nextCheckAt, Boolean notified, Instant createdAt) {
+    public PaymentIntentsRecord(UUID id, String reference, String purpose, UUID payerUserId, Long amountMinor, String currency, String provider, String status, String providerReference, String checkoutUrl, Long verifiedAmountMinor, String verifiedCurrency, Long providerFeeMinor, String verificationSource, Instant expiresAt, Instant verifiedAt, Instant checkedAt, Instant nextCheckAt, Boolean notified, Instant createdAt, UUID subjectId) {
         super(PaymentIntents.PAYMENT_INTENTS);
 
         setId(id);
@@ -369,7 +369,6 @@ public class PaymentIntentsRecord extends UpdatableRecordImpl<PaymentIntentsReco
         setAmountMinor(amountMinor);
         setCurrency(currency);
         setProvider(provider);
-        setMethod(method);
         setStatus(status);
         setProviderReference(providerReference);
         setCheckoutUrl(checkoutUrl);
@@ -383,6 +382,7 @@ public class PaymentIntentsRecord extends UpdatableRecordImpl<PaymentIntentsReco
         setNextCheckAt(nextCheckAt);
         setNotified(notified);
         setCreatedAt(createdAt);
+        setSubjectId(subjectId);
         resetTouchedOnNotNull();
     }
 }

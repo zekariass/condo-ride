@@ -4,7 +4,6 @@ import java.net.URI;
 import java.time.Duration;
 import java.util.Map;
 
-import com.condoride.api.payment.application.PaymentCodes.Method;
 import com.condoride.api.payment.application.PaymentCodes.Provider;
 import com.condoride.api.platform.money.Money;
 import com.condoride.api.platform.ratelimit.RateLimiter.Limit;
@@ -18,9 +17,10 @@ import org.springframework.validation.annotation.Validated;
 /**
  * Online payments ({@code condoride.payments}).
  *
- * @param methods who collects with each method, and how much at once
+ * @param provider who collects, for everybody; a payment stays with the one that it started with
+ * @param minMinor the least that can be paid at once, and {@code maxMinor} the most
  * @param returnUrl where the provider's page leads afterwards; it says nothing about the payment
- * @param checkoutValidFor how long somebody has to pay
+ * @param checkoutValidFor how long somebody has to pay, unless what they pay for cannot wait that long
  * @param firstCheckAfter without a webhook; then the pauses grow to half the age of the payment
  * @param longestPause between two checks
  * @param checkUntil so long after the start the provider is asked, whatever it says
@@ -30,17 +30,13 @@ import org.springframework.validation.annotation.Validated;
  */
 @Validated
 @ConfigurationProperties("condoride.payments")
-public record PaymentsProperties(@NotNull Map<Method, @Valid Route> methods, @NotNull URI returnUrl,
-		@NotNull Duration checkoutValidFor, @NotNull Duration firstCheckAfter, @NotNull Duration longestPause,
+public record PaymentsProperties(@NotNull Provider provider, @Min(1) long minMinor, @Min(1) long maxMinor,
+		@NotNull URI returnUrl, @NotNull Duration checkoutValidFor, @NotNull Duration firstCheckAfter, @NotNull Duration longestPause,
 		@NotNull Duration checkUntil, @NotNull Duration nudgeEvery, @NotNull Duration lease, boolean checkAtOnce,
 		@NotNull Limit startsPerUser, @NotNull Limit webhooksPerAddress) {
 
-	public record Route(@NotNull Provider provider, @Min(1) long minMinor, @Min(1) long maxMinor) {
-
-		boolean allows(Money amount) {
-			return amount.amountMinor() >= minMinor && amount.amountMinor() <= maxMinor;
-		}
-
+	boolean allows(Money amount) {
+		return amount.amountMinor() >= minMinor && amount.amountMinor() <= maxMinor;
 	}
 
 }

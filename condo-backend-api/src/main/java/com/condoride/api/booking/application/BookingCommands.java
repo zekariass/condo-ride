@@ -36,7 +36,7 @@ public final class BookingCommands {
 	/** Ride, section, seats and fare are the quote's, so a client cannot ask for anything else than it was shown. */
 	@Schema(name = "NewBooking")
 	public record NewBooking(@NotNull UUID fareQuoteId,
-			@Schema(description = "Only CASH for now") @NotNull PaymentMethod paymentMethod, @NotNull Source source,
+			@Schema(description = "CASH or GATEWAY (online), as far as the ride accepts it") @NotNull PaymentMethod paymentMethod, @NotNull Source source,
 			@Schema(types = { "string", "null" }, format = "uuid") UUID searchId,
 			@Schema(nullable = true, description = "Exactly when the quote was asked with one") @Valid BlockPickup blockPickup) {
 	}

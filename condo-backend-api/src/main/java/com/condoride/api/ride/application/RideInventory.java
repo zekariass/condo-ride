@@ -9,6 +9,7 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import com.condoride.api.payment.application.OnlinePayment;
 import com.condoride.api.platform.money.Money;
 import com.condoride.api.platform.web.problem.ApiException;
 import com.condoride.api.platform.web.problem.ErrorCode;
@@ -31,9 +32,12 @@ class RideInventory implements Rides {
 
 	private final JoinPauseStore pauses;
 
-	RideInventory(RideStore store, JoinPauseStore pauses) {
+	private final OnlinePayment onlinePayment;
+
+	RideInventory(RideStore store, JoinPauseStore pauses, OnlinePayment onlinePayment) {
 		this.store = store;
 		this.pauses = pauses;
+		this.onlinePayment = onlinePayment;
 	}
 
 	@Override
@@ -99,13 +103,15 @@ class RideInventory implements Rides {
 			.filter(ride -> RideStatus.IN_PROGRESS.name().equals(ride.getStatus()))
 			.map(RidesRecord::getDriverId)
 			.collect(Collectors.toSet()));
+		boolean payOnline = onlinePayment.on();
 		return rides.stream()
-			.map(ride -> view(ride, !offline.contains(ride.getDriverId()), locations.getOrDefault(ride.getId(), List.of()),
+			.map(ride -> view(ride, payOnline, !offline.contains(ride.getDriverId()), locations.getOrDefault(ride.getId(), List.of()),
 					stops.getOrDefault(ride.getId(), List.of()), segments.getOrDefault(ride.getId(), List.of())))
 			.collect(Collectors.toMap(Ride::id, Function.identity()));
 	}
 
-	private static Ride view(RidesRecord ride, boolean online, List<RideServiceLocationsRecord> serviceLocations,
+	private static Ride view(RidesRecord ride, boolean payOnline, boolean online,
+			List<RideServiceLocationsRecord> serviceLocations,
 			List<RideStopsRecord> rideStops, List<RideSegmentsRecord> rideSegments) {
 		Map<UUID, RideServiceLocationsRecord> locations = serviceLocations.stream()
 			.collect(Collectors.toMap(RideServiceLocationsRecord::getPlaceId, Function.identity()));
@@ -121,7 +127,7 @@ class RideInventory implements Rides {
 		return new Ride(ride.getId(), ride.getDriverId(), ride.getVehicleId(), ride.getVehicleCategoryCode(),
 				ride.getRouteVersionId(), ride.getRouteDirectionType(), RideStatus.valueOf(ride.getStatus()),
 				ride.getDepartureAt(), ride.getArrivalAt(), ride.getBookingCutoffAt(), ride.getSeatsTotal(),
-				ride.getCashAllowed(), ride.getDigitalAllowed(), online && ride.getEnRouteBookingEnabled(),
+				ride.getCashAllowed(), payOnline && ride.getDigitalAllowed(), online && ride.getEnRouteBookingEnabled(),
 				ride.getBlockPickupEnabled(),
 				DepartureCommitment.valueOf(ride.getDepartureCommitment()),
 				ride.getMinPassengers() == null ? null : ride.getMinPassengers().intValue(),

@@ -9,6 +9,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 
 import com.condoride.api.booking.application.BookingTypes.CashCollectionStatus;
 import com.condoride.api.booking.application.BookingTypes.PaymentStatus;
@@ -106,6 +107,10 @@ public class RideCompletions {
 
 	private Completion settled(Ride ride, Instant at) {
 		List<BookingsRecord> ended = bookings.onRide(ride.id(), Set.of(BookingStatus.COMPLETED, BookingStatus.NO_SHOW));
+		List<BookingsRecord> away = Stream
+			.concat(ended.stream().filter(is(BookingStatus.NO_SHOW)), bookings.cancelledWithFee(ride.id()).stream())
+			.filter(booking -> !BookingTransitions.kept(booking).isZero())
+			.toList();
 		List<Carried> carried = ended.stream()
 			.filter(is(BookingStatus.COMPLETED))
 			.map(booking -> new Carried(booking.getId(), booking.getSeats(), paid(booking),
@@ -113,18 +118,31 @@ public class RideCompletions {
 					new Money(booking.getPickupSurchargeMinor(), booking.getCurrency()),
 					new Money(booking.getCommissionMinor(), booking.getCurrency())))
 			.toList();
+		List<Carried> paying = Stream.concat(carried.stream(), away.stream().map(RideCompletions::kept)).toList();
 		Settled settled = settlement
-			.settle(new CompletedRide(ride.id(), ride.driverId(), at, ride.seatsTotal(), carried));
-		Money cash = sum(carried, booking -> booking.paid() == Paid.CASH, Carried::fare);
-		Money digital = sum(carried, booking -> booking.paid() == Paid.DIGITAL, Carried::fare);
-		Money commission = sum(carried, booking -> booking.paid() != Paid.NOT_PAID, Carried::commission);
-		Money surcharges = sum(carried, booking -> booking.paid() != Paid.NOT_PAID, Carried::pickupSurcharge);
+			.settle(new CompletedRide(ride.id(), ride.driverId(), at, ride.seatsTotal(), paying));
+		Money cash = sum(paying, booking -> booking.paid() == Paid.CASH, Carried::fare);
+		Money digital = sum(paying, booking -> booking.paid().online(), Carried::fare);
+		Money commission = sum(paying, booking -> booking.paid() != Paid.NOT_PAID, Carried::commission);
+		Money surcharges = sum(paying, booking -> booking.paid() != Paid.NOT_PAID, Carried::pickupSurcharge);
 		Money due = commission.minus(settled.waived());
 		return new Completion(ride.id(), RideStatus.COMPLETED, at, carried.stream().mapToInt(Carried::seats).sum(),
 				ended.stream().filter(is(BookingStatus.NO_SHOW)).mapToInt(BookingsRecord::getSeats).sum(),
 				new Earnings(cash, digital, surcharges, due, cash.plus(digital).plus(surcharges).minus(due)),
-				new CommissionStatus(settled.waived(), settled.owedForThisRide(), settled.paidFromPrepaid(), settled.totalOwed(),
+				new CommissionStatus(settled.waived(), settled.owedForThisRide(), settled.paidFromEarnings(),
+						settled.paidFromPrepaid(), settled.totalOwed(),
 						CashEligibilityView.of(settled.standing())));
+	}
+
+	/** A no-show pays like somebody who came; the fee of a late cancellation is the driver's, without commission. */
+	private static Carried kept(BookingsRecord booking) {
+		Money kept = BookingTransitions.kept(booking);
+		boolean noShow = is(BookingStatus.NO_SHOW).test(booking);
+		Money nothing = Money.zero(booking.getCurrency());
+		return new Carried(booking.getId(), booking.getSeats(), Paid.DIGITAL_KEPT,
+				noShow ? new Money(booking.getFareTotalMinor(), booking.getCurrency()) : kept,
+				noShow ? new Money(booking.getPickupSurchargeMinor(), booking.getCurrency()) : nothing,
+				noShow ? new Money(booking.getCommissionMinor(), booking.getCurrency()) : nothing);
 	}
 
 	private static Paid paid(BookingsRecord booking) {

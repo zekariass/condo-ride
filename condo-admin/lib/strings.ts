@@ -2077,7 +2077,8 @@ export const TRANSACTION_LABEL: Record<TransactionType, string> = {
   TO_PREPAID: "Added to the prepaid balance",
   CORRECTION: "Commission cancelled",
   WRITE_OFF: "Written off",
-  FROM_EARNINGS: "Commission paid from rewards",
+  FROM_EARNINGS: "Commission paid from earnings",
+  FARES: "Fares paid online, without commission",
   REWARD: "Reward",
   REWARD_TAKEN_BACK: "Reward taken back",
 };

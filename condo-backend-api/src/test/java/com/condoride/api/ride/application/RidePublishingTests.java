@@ -14,6 +14,7 @@ import com.condoride.api.RuleChanges;
 import com.condoride.api.StaffTokens;
 import com.condoride.api.driver.application.DriverEvents.DriverStatusChanged;
 import com.condoride.api.driver.domain.DriverStatus;
+import com.condoride.api.payment.application.PaymentRounds;
 import com.condoride.api.platform.security.AccessTokens;
 import com.condoride.api.ride.application.RideFixtures.Driver;
 import com.condoride.api.ride.application.RideFixtures.Route;
@@ -199,11 +200,19 @@ class RidePublishingTests {
 	}
 
 	@Test
-	void onlyCashIsAccepted() throws Exception {
+	void withoutCashNobodyCouldPayWhileOnlineIsOff() throws Exception {
 		String draft = draft(driver, route, morning(2), 3);
-		for (String methods : List.of("[\"GATEWAY\"]", "[\"CASH\",\"GATEWAY\"]", "[]")) {
+		for (String methods : List.of("[\"GATEWAY\"]", "[]")) {
 			notPublished(with(draft, "\"paymentMethods\":" + methods), 400, "VALIDATION_FAILED")
 				.andExpect(jsonPath("$.errors[0].field").value("paymentMethods"));
+		}
+		PaymentRounds.online(db, true);
+		try {
+			UUID id = published(with(draft, "\"paymentMethods\":[\"GATEWAY\"]"));
+			assertThat(db.fetchValue("SELECT cash_allowed FROM ride.rides WHERE id = ?", id)).isEqualTo(false);
+		}
+		finally {
+			PaymentRounds.online(db, false);
 		}
 	}
 

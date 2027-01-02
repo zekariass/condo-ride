@@ -7,6 +7,7 @@ import type { Booking, Money, QuoteRequest } from '@/api/booking-types';
 import { outcomeUnknown } from '@/trips/submit';
 
 import { sameBlock } from './block';
+import type { PaymentMethod } from './paying';
 import { needsConsent, type HeldQuote } from './quote';
 
 /** Statuses that hold a seat: a passenger has at most one of these per ride. */
@@ -16,6 +17,8 @@ export interface BookingAttempt {
   key: string;
   request: QuoteRequest;
   quote: HeldQuote;
+  /** Absent in one that an older version of the app has left: cash. */
+  paymentMethod?: PaymentMethod;
   searchId?: string;
   /** To join a ride on its way: said as a request, not as a booking, while its answer is unknown. */
   asking?: boolean;
@@ -50,6 +53,7 @@ export async function book(
   shown: HeldQuote,
   pending: BookingAttempt | null,
   ports: BookingPorts,
+  paymentMethod: PaymentMethod,
   searchId?: string,
 ): Promise<BookingOutcome> {
   if (pending && !sameBooking(pending.request, request)) {
@@ -77,7 +81,7 @@ export async function book(
         }
         if (needsConsent(agreed, quote)) return { result: 'fareChanged', quote };
       }
-      attempt = { key: ports.newKey(), request, quote, ...(searchId ? { searchId } : {}) };
+      attempt = { key: ports.newKey(), request, quote, paymentMethod, ...(searchId ? { searchId } : {}) };
     }
     ports.remember(attempt);
     try {

@@ -59,6 +59,10 @@ public record Journal(String type, String key, Ref about, UUID reverses, Instant
 			return new Actor("DRIVER", Objects.requireNonNull(id));
 		}
 
+		public static Actor passenger(UUID id) {
+			return new Actor("PASSENGER", Objects.requireNonNull(id));
+		}
+
 		public static Actor staff(UUID id) {
 			return new Actor("STAFF", Objects.requireNonNull(id));
 		}

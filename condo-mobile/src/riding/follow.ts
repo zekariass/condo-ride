@@ -6,6 +6,8 @@ import type { Booking } from '@/api/booking-types';
 import type { LiveStop, RideLive } from '@/api/run-types';
 import { usualWait } from '@/running/timing';
 
+import { payState } from './paying';
+
 const MINUTE = 60_000;
 /** As the server's `stale`. */
 export const OLD_AFTER_MS = MINUTE;
@@ -67,10 +69,12 @@ export function followable(booking: Pick<Booking, 'status' | 'ride'>, now: numbe
   return booking.status === 'CONFIRMED' && (RUNNING.includes(booking.ride.status) || Date.parse(booking.ride.departureAt) - now < FOLLOW_BEFORE_MS);
 }
 
-/** How often to read a booking again: the driver's answer, boarding and the end of the ride come without a tap here. */
-export function bookingPollMs(booking: Pick<Booking, 'status' | 'ride'> | undefined, now: number): number | false {
+/** How often to read a booking again: the driver's answer, the payment, boarding and the end of the ride come without a tap here. */
+export function bookingPollMs(booking: Pick<Booking, 'status' | 'ride' | 'pickup' | 'paymentMethod' | 'paymentStatus' | 'refund'> | undefined, now: number): number | false {
   if (!booking) return false;
-  if (booking.status === 'PENDING_DRIVER_APPROVAL') return ANSWER_POLL_MS;
+  if (booking.status === 'PENDING_DRIVER_APPROVAL' || booking.status === 'HELD') return ANSWER_POLL_MS;
+  // Money that arrives late still books the seat, or goes back.
+  if (payState(booking) === 'notPaid') return Date.parse(booking.pickup.at) > now ? FOLLOW_POLL_MS : false;
   return followable(booking, now) ? FOLLOW_POLL_MS : false;
 }
 

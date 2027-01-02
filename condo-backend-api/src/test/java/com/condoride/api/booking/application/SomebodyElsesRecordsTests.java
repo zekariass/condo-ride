@@ -18,6 +18,7 @@ import com.condoride.api.SampleRequests;
 import com.condoride.api.TestNumbers;
 import com.condoride.api.booking.application.BookingApi.Passenger;
 import com.condoride.api.booking.application.RepeatApi.Schedule;
+import com.condoride.api.payment.application.PaymentRounds;
 import com.condoride.api.platform.security.AccessTokens;
 import com.condoride.api.ride.application.PublishedRides.Published;
 import com.condoride.api.ride.application.RideFixtures;
@@ -91,6 +92,7 @@ class SomebodyElsesRecordsTests {
 
 	@BeforeEach
 	void setUp() throws Exception {
+		PaymentRounds.online(db, true);
 		api = new BookingApi(mvc, db, tokens);
 		way = new OnTheWay(api, null);
 		hana = both(api.passenger().id());
@@ -117,7 +119,7 @@ class SomebodyElsesRecordsTests {
 		owns(driver, "/v1/driver/vehicles/{id}", ride.vehicleId());
 		owns(driver, "/v1/payments/{id}", read(api.send(driver,
 				post("/v1/driver/deposits").header("Idempotency-Key", UUID.randomUUID().toString()),
-				"{\"amountMinor\":20000,\"method\":\"TELEBIRR\"}").andExpect(status().isCreated()), "$.id"));
+				"{\"amountMinor\":20000}").andExpect(status().isCreated()), "$.id"));
 		owns(driver, "/v1/driver/documents/{id}", db.fetchValue(
 				"SELECT id FROM driver.verification_documents WHERE uploaded_by = ? LIMIT 1", driver.id()));
 		RepeatApi repeating = new RepeatApi(mvc, db, tokens);
@@ -142,6 +144,7 @@ class SomebodyElsesRecordsTests {
 	/** Calls for help and cases that stay open would show up in the tests of the desks. */
 	@AfterEach
 	void tearDown() {
+		PaymentRounds.online(db, false);
 		for (String table : List.of("incident_texts", "incident_entries")) {
 			db.execute("DELETE FROM safety." + table + " WHERE incident_id IN (SELECT id FROM safety.incidents "
 					+ "WHERE reporter_user_id = ?)", hana.id());

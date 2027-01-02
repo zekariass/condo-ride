@@ -1,6 +1,7 @@
 package com.condoride.api.booking.application;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -36,8 +37,11 @@ class HoldExpiry {
 
 	private final Clock clock;
 
+	private final Duration grace;
+
 	HoldExpiry(BookingStore bookings, Rides rides, BookingTransitions transitions, TransactionTemplate tx,
-			Clock clock) {
+			BookingProperties properties, Clock clock) {
+		this.grace = properties.onlinePayments().grace();
 		this.bookings = bookings;
 		this.rides = rides;
 		this.transitions = transitions;
@@ -52,7 +56,7 @@ class HoldExpiry {
 	 */
 	void run(BookingStatus status) {
 		int expired = 0;
-		for (UUID rideId : bookings.ridesWithLapsed(status, clock.instant(), BATCH)) {
+		for (UUID rideId : bookings.ridesWithLapsed(status, lapsedAt(status, clock.instant()), BATCH)) {
 			try {
 				expired += expire(rideId, status);
 			}
@@ -65,12 +69,17 @@ class HoldExpiry {
 		}
 	}
 
+	/** Somebody who paid in the last moment gets the seat, so it waits a little for the provider. */
+	private Instant lapsedAt(BookingStatus status, Instant now) {
+		return status == BookingStatus.HELD ? now.minus(grace) : now;
+	}
+
 	private int expire(UUID rideId, BookingStatus from) {
 		String reason = from == BookingStatus.HELD ? "HOLD_EXPIRED" : "DRIVER_RESPONSE_EXPIRED";
 		return tx.execute(status -> {
 			rides.lock(rideId);
 			Instant now = clock.instant();
-			List<BookingsRecord> lapsed = bookings.lockLapsed(rideId, from, now);
+			List<BookingsRecord> lapsed = bookings.lockLapsed(rideId, from, lapsedAt(from, now));
 			return (int) lapsed.stream().filter(booking -> transitions.expire(booking, reason, now)).count();
 		});
 	}

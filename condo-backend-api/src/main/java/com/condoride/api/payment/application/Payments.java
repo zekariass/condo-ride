@@ -12,14 +12,12 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-import com.condoride.api.payment.application.PaymentCodes.Method;
 import com.condoride.api.payment.application.PaymentCodes.Provider;
 import com.condoride.api.payment.application.PaymentCodes.Purpose;
 import com.condoride.api.payment.application.PaymentCodes.Status;
 import com.condoride.api.payment.application.PaymentProvider.Checkout;
 import com.condoride.api.payment.application.PaymentProvider.CheckoutRequest;
 import com.condoride.api.payment.application.PaymentProvider.ProviderRefusedException;
-import com.condoride.api.payment.application.PaymentsProperties.Route;
 import com.condoride.api.payment.infrastructure.PaymentStore;
 import com.condoride.api.platform.id.Ids;
 import com.condoride.api.platform.metrics.Tally;
@@ -55,6 +53,8 @@ public class Payments {
 
 	private final PaymentChecks checks;
 
+	private final OnlinePayment online;
+
 	private final PaymentsProperties properties;
 
 	private final RateLimiter rateLimiter;
@@ -65,11 +65,13 @@ public class Payments {
 
 	private final Tally tally;
 
-	Payments(PaymentStore store, List<PaymentProvider> providers, PaymentChecks checks, PaymentsProperties properties,
+	Payments(PaymentStore store, List<PaymentProvider> providers, PaymentChecks checks, OnlinePayment online,
+			PaymentsProperties properties,
 			RateLimiter rateLimiter, TransactionTemplate tx, Clock clock, Tally tally) {
 		this.store = store;
 		providers.forEach(provider -> this.providers.put(provider.code(), provider));
 		this.checks = checks;
+		this.online = online;
 		this.properties = properties;
 		this.rateLimiter = rateLimiter;
 		this.tx = tx;
@@ -81,18 +83,18 @@ public class Payments {
 	 * The caller has locked what {@link PaymentReceiver#lock} locks. Asking again for the same leads to the same payment;
 	 * asking for something else gives up the one before. If that is paid after all, the money still counts.
 	 *
-	 * @param targets what the payer chose to pay; empty when they did not choose
 	 * @return the id for {@link #begin}
 	 * @throws ApiException {@code METHOD_UNAVAILABLE}, {@code REQUEST_IN_PROGRESS}, {@code RATE_LIMITED}
 	 */
 	@Transactional(propagation = Propagation.MANDATORY)
-	public UUID open(Purpose purpose, UUID payerId, Money amount, Method method, Collection<UUID> targets) {
-		Route route = properties.methods().get(method);
-		if (route == null || !route.allows(amount) || !canCollect(route, method)) {
+	public UUID open(Wanted wanted) {
+		UUID payerId = wanted.payerId();
+		Money amount = wanted.amount();
+		if (!online.on() || !properties.allows(amount)) {
 			throw new ApiException(ErrorCode.METHOD_UNAVAILABLE);
 		}
 		Instant now = now();
-		PaymentIntentsRecord live = store.lockLive(payerId, purpose.name()).orElse(null);
+		PaymentIntentsRecord live = store.lockLive(payerId, wanted.purpose().name(), wanted.subjectId()).orElse(null);
 		if (live != null) {
 			boolean over = !now.isBefore(live.getExpiresAt());
 			boolean starting = live.getStatus().equals(Status.CREATED.name());
@@ -100,7 +102,7 @@ public class Payments {
 				throw new ApiException(ErrorCode.REQUEST_IN_PROGRESS);
 			}
 			if (!starting && !over && live.getAmountMinor() == amount.amountMinor()
-					&& live.getMethod().equals(method.name()) && store.targets(live.getId()).equals(Set.copyOf(targets))) {
+					&& store.targets(live.getId()).equals(wanted.targets())) {
 				return live.getId();
 			}
 			end(live, starting ? Status.FAILED : over ? Status.EXPIRED : Status.CANCELLED);
@@ -109,19 +111,19 @@ public class Payments {
 		UUID id = Ids.newId();
 		store.insert(new PaymentIntentsRecord().setId(id)
 			.setReference("CR-" + HexFormat.of().formatHex(random()))
-			.setPurpose(purpose.name())
+			.setPurpose(wanted.purpose().name())
 			.setPayerUserId(payerId)
+			.setSubjectId(wanted.subjectId())
 			.setAmountMinor(amount.amountMinor())
 			.setCurrency(amount.currency())
-			.setProvider(route.provider().name())
-			.setMethod(method.name())
+			.setProvider(properties.provider().name())
 			.setStatus(Status.CREATED.name())
-			.setExpiresAt(now.plus(properties.checkoutValidFor()))
+			.setExpiresAt(wanted.until() == null ? now.plus(properties.checkoutValidFor()) : wanted.until())
 			.setCheckedAt(now)
 			// Should this instance die before the provider answers, the check finds out what happened.
 			.setNextCheckAt(now.plus(properties.lease()))
 			.setNotified(false)
-			.setCreatedAt(now), Set.copyOf(targets));
+			.setCreatedAt(now), wanted.targets());
 		return id;
 	}
 
@@ -139,8 +141,8 @@ public class Payments {
 		Checkout checkout;
 		try {
 			checkout = providers.get(Provider.valueOf(payment.getProvider()))
-				.startCheckout(new CheckoutRequest(payment.getReference(), amount(payment),
-						Method.valueOf(payment.getMethod()), payment.getExpiresAt(), properties.returnUrl()));
+				.startCheckout(new CheckoutRequest(payment.getReference(), amount(payment), payment.getExpiresAt(),
+						properties.returnUrl()));
 		}
 		catch (RuntimeException ex) {
 			log.warn("{} did not start payment {} ({})", payment.getProvider(), id, ex.getClass().getSimpleName());
@@ -184,11 +186,6 @@ public class Payments {
 		return view(payment);
 	}
 
-	private boolean canCollect(Route route, Method method) {
-		PaymentProvider provider = providers.get(route.provider());
-		return provider != null && provider.methods().contains(method);
-	}
-
 	private void end(PaymentIntentsRecord payment, Status status) {
 		store.update(new PaymentIntentsRecord().setId(payment.getId()).setStatus(status.name()));
 		tally.count(TALLY, "purpose", payment.getPurpose(), "outcome", status.name());
@@ -196,8 +193,8 @@ public class Payments {
 
 	private static PaymentView view(PaymentIntentsRecord payment) {
 		Status status = Status.valueOf(payment.getStatus());
-		return new PaymentView(payment.getId(), Purpose.valueOf(payment.getPurpose()), Method.valueOf(payment.getMethod()),
-				amount(payment), status, status == Status.PENDING ? payment.getCheckoutUrl() : null, payment.getCreatedAt(),
+		return new PaymentView(payment.getId(), Purpose.valueOf(payment.getPurpose()), amount(payment),
+				status, status == Status.PENDING ? payment.getCheckoutUrl() : null, payment.getCreatedAt(),
 				payment.getExpiresAt());
 	}
 
@@ -214,6 +211,23 @@ public class Payments {
 	/** Microseconds, as stored. */
 	private Instant now() {
 		return clock.instant().truncatedTo(ChronoUnit.MICROS);
+	}
+
+	/**
+	 * @param subjectId the booking to pay for; otherwise {@code null}
+	 * @param targets what a driver chose to pay; empty when they did not choose
+	 * @param until when it has to be paid, or {@code null} for the usual time
+	 */
+	public record Wanted(Purpose purpose, UUID payerId, UUID subjectId, Money amount, Set<UUID> targets, Instant until) {
+
+		public static Wanted ofBooking(UUID bookingId, UUID passengerId, Money amount, Instant until) {
+			return new Wanted(Purpose.BOOKING, passengerId, bookingId, amount, Set.of(), until);
+		}
+
+		public static Wanted ofDriver(Purpose purpose, UUID driverId, Money amount, Collection<UUID> targets) {
+			return new Wanted(purpose, driverId, null, amount, Set.copyOf(targets), null);
+		}
+
 	}
 
 }

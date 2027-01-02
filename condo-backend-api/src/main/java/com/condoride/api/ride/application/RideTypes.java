@@ -6,7 +6,7 @@ public final class RideTypes {
 	private RideTypes() {
 	}
 
-	/** Only CASH is accepted until gateway payments exist (M6). */
+	/** GATEWAY: online, with the provider of the platform. */
 	public enum PaymentMethod {
 
 		CASH, GATEWAY

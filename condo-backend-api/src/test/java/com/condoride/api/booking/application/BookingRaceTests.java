@@ -171,7 +171,7 @@ class BookingRaceTests {
 		Published ride = api.rides.publish(morning(2), 4);
 		Passenger passenger = api.passenger();
 		UUID held = api.booked(passenger, ride, 0, 3, 2);
-		api.hold(held, Duration.ofSeconds(-1));
+		api.hold(held, Duration.ofSeconds(-61));
 		UUID other = api.booked(api.passenger(), ride, 0, 4, 1);
 		String token = api.token(passenger, held);
 		List<Callable<String>> tasks = List.of(() -> outcome(api.cancel(passenger, held, token)),
