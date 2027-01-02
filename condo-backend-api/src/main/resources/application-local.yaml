@@ -49,7 +49,12 @@ condoride:
     bucket: condoride-private
     access-key: condoride-local
     secret-key: condoride-local-secret
+  # No money moves: this server plays the payment provider, with a page to choose what happens (TestPaymentProvider).
+  payments:
+    test-provider: true
+    test-page: ${CONDO_TEST_PAYMENT_PAGE:http://localhost:8095/dev/v1/test-payment}
   settlement:
+    deposits: { enabled: true }
     # NOT REAL: an obvious sample, so that the wallet screen has something to show. Amharic is a draft.
     pay-to:
       - bank-en: Sample Bank (test)

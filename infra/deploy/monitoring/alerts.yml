@@ -108,3 +108,12 @@ groups:
         for: 1h
         labels: { severity: working-day }
         annotations: { summary: "A ride is still on its way long after its planned arrival. Look at it in the console (Rides), and call the driver." }
+      - alert: PaymentNeedsALook
+        expr: max(condoride_payment_exceptions) > 0
+        for: 1m
+        labels: { severity: working-day }
+        annotations: { summary: "A payment provider confirmed another amount, or a payment that we do not know. Runbooks §14." }
+      - alert: WebhooksRefused
+        expr: sum(increase(condoride_payment_webhooks_total{outcome="refused"}[30m])) > 5
+        labels: { severity: working-day }
+        annotations: { summary: "Webhooks of a payment provider are refused: wrong secret, or somebody tries. Payments still arrive, more slowly. Runbooks §14." }

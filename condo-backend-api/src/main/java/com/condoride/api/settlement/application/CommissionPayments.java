@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import com.condoride.api.ledger.application.Journal;
@@ -54,13 +55,23 @@ class CommissionPayments {
 			throw new IllegalArgumentException("a payment needs an amount above zero");
 		}
 		// Money#plus refuses anything but ETB.
-		return pay(position, source, Money.etb(0).plus(received).amountMinor(), true);
+		return pay(position, source, Money.etb(0).plus(received).amountMinor(), true, 0, Set.of());
+	}
+
+	/**
+	 * Like {@link #receive}, through a payment provider that keeps a fee, which Condo Ride bears.
+	 *
+	 * @param chosen the liabilities that the driver chose; empty for all, the oldest first
+	 */
+	@Transactional(propagation = Propagation.MANDATORY)
+	Paid receiveOnline(DriverCashPositionsRecord position, Source source, Money received, Money fee, Set<UUID> chosen) {
+		return pay(position, source, Money.etb(0).plus(received).amountMinor(), true, fee.amountMinor(), chosen);
 	}
 
 	/** From a balance of the driver. What is left stays there; with nothing to pay, nothing is posted. */
 	@Transactional(propagation = Propagation.MANDATORY)
 	Paid payFromBalance(DriverCashPositionsRecord position, Source source, Money available) {
-		return pay(position, source, available.amountMinor(), false);
+		return pay(position, source, available.amountMinor(), false, 0, Set.of());
 	}
 
 	/** {@link #payFromBalance} with everything the driver has prepaid. @param key of the event that allows it */
@@ -71,8 +82,9 @@ class CommissionPayments {
 				JournalType.PREPAID_APPLIED, key + ":PREPAID", about, actor, approvalId), prepaid);
 	}
 
-	private Paid pay(DriverCashPositionsRecord position, Source source, long available, boolean keepRest) {
-		List<Share> shares = available == 0 ? List.of() : shares(position.getDriverId(), available);
+	private Paid pay(DriverCashPositionsRecord position, Source source, long available, boolean keepRest, long fee,
+			Set<UUID> chosen) {
+		List<Share> shares = available == 0 ? List.of() : shares(position.getDriverId(), available, chosen);
 		long paid = shares.stream().mapToLong(Share::amount).sum();
 		long rest = available - paid;
 		if (paid == 0 && !keepRest) {
@@ -80,7 +92,8 @@ class CommissionPayments {
 		}
 		Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
 		Lines lines = new Lines(position.getDriverId())
-			.debit(source.account(), Money.etb(keepRest ? available : paid))
+			.debit(source.account(), Money.etb((keepRest ? available : paid) - fee))
+			.debit(LedgerAccount.GATEWAY_FEE_EXPENSE, Money.etb(fee))
 			.credit(LedgerAccount.DRIVER_COMMISSION_RECEIVABLE, Money.etb(paid),
 					shares.size() == 1 ? new Ref("RIDE", shares.getFirst().liability().getRideId()) : null);
 		if (keepRest) {
@@ -109,12 +122,16 @@ class CommissionPayments {
 		return new Paid(journal, Money.etb(paid), Money.etb(rest));
 	}
 
-	private List<Share> shares(UUID driverId, long available) {
+	/** @param chosen empty for all */
+	private List<Share> shares(UUID driverId, long available, Set<UUID> chosen) {
 		List<Share> shares = new ArrayList<>();
 		long left = available;
 		for (CommissionLiabilitiesRecord liability : liabilities.lockOpen(driverId)) {
 			if (left == 0) {
 				break;
+			}
+			if (!chosen.isEmpty() && !chosen.contains(liability.getId())) {
+				continue;
 			}
 			long amount = Math.min(left, liability.getOutstandingMinor());
 			shares.add(new Share(liability, amount));
@@ -129,7 +146,7 @@ class CommissionPayments {
 		PREPAID_BALANCE,
 		/** The driver used what Condo Ride owes them, such as a reward. */
 		EARNINGS_BALANCE,
-		/** A verified online payment (M6). */
+		/** A verified online payment. */
 		DIRECT_PAYMENT,
 		/** Earnings of a digitally paid ride (M6). */
 		DIGITAL_PROCEEDS,

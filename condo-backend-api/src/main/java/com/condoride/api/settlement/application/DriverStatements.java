@@ -68,7 +68,7 @@ public class DriverStatements {
 			case CASH_COMMISSION -> TransactionType.COMMISSION;
 			case PREPAID_APPLIED -> TransactionType.FROM_PREPAID;
 			case EARNINGS_APPLIED -> TransactionType.FROM_EARNINGS;
-			case PROCEEDS_APPLIED, DIRECT_SETTLEMENT, MANUAL_SETTLEMENT -> TransactionType.PAYMENT;
+			case PROCEEDS_APPLIED, PREPAID_DEPOSIT, DIRECT_SETTLEMENT, MANUAL_SETTLEMENT -> TransactionType.PAYMENT;
 			case COMMISSION_REVERSAL -> TransactionType.CORRECTION;
 			case COMMISSION_WRITE_OFF -> TransactionType.WRITE_OFF;
 		};

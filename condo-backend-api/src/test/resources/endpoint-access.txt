@@ -180,6 +180,7 @@ GET /v1/driver/block-pickup: DRIVER
 POST /v1/driver/bookings/{id}/accept: DRIVER
 POST /v1/driver/bookings/{id}/reject: DRIVER
 GET /v1/driver/demand: DRIVER
+POST /v1/driver/deposits: DRIVER
 POST /v1/driver/documents: signed in
 POST /v1/driver/documents/{id}/submit: signed in
 GET /v1/driver/earnings: DRIVER
@@ -206,6 +207,7 @@ POST /v1/driver/rides/{id}/operate-anyway: DRIVER
 POST /v1/driver/rides/{id}/ready: DRIVER
 GET /v1/driver/rides/{id}/requests: DRIVER
 POST /v1/driver/rides/{id}/start: DRIVER
+POST /v1/driver/settlements: DRIVER
 GET /v1/driver/vehicles: signed in
 POST /v1/driver/vehicles: signed in
 PATCH /v1/driver/vehicles/{id}: signed in
@@ -233,6 +235,7 @@ GET /v1/me/trusted-contacts: signed in
 POST /v1/me/trusted-contacts: signed in
 DELETE /v1/me/trusted-contacts/{id}: signed in
 GET /v1/me/usual-ride: PASSENGER
+GET /v1/payments/{id}: signed in
 GET /v1/pickup-zones: signed in
 GET /v1/places: signed in
 GET /v1/recurring-seat-bookings: PASSENGER
@@ -263,3 +266,4 @@ GET /v1/support-cases/{id}: signed in
 POST /v1/support-cases/{id}/messages: signed in
 GET /v1/vehicle-categories: signed in
 GET /v1/wallet: signed in
+POST /webhooks/{provider}: everybody

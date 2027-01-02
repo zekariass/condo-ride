@@ -6229,6 +6229,47 @@
         "tags" : [ "Driver: demand" ]
       }
     },
+    "/v1/driver/deposits" : {
+      "post" : {
+        "operationId" : "startDeposit",
+        "parameters" : [ {
+          "description" : "One key per intended action; send the same key when repeating a request.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 16,
+            "pattern" : "^[A-Za-z0-9-]+$"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DepositRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OnlinePayment"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Starts a deposit to the prepaid balance; open checkoutUrl to pay",
+        "tags" : [ "Driver wallet" ]
+      }
+    },
     "/v1/driver/documents" : {
       "post" : {
         "operationId" : "createDriverDocument",
@@ -7088,6 +7129,47 @@
         "tags" : [ "Driver rides" ]
       }
     },
+    "/v1/driver/settlements" : {
+      "post" : {
+        "operationId" : "startSettlement",
+        "parameters" : [ {
+          "description" : "One key per intended action; send the same key when repeating a request.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 16,
+            "pattern" : "^[A-Za-z0-9-]+$"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PayCommissionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OnlinePayment"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Starts a payment of the commission owed; open checkoutUrl to pay",
+        "tags" : [ "Driver wallet" ]
+      }
+    },
     "/v1/driver/vehicles" : {
       "get" : {
         "operationId" : "listMyVehicles",
@@ -7782,6 +7864,34 @@
         },
         "summary" : "A ride like the caller's last ones, on the next day that fits; books nothing",
         "tags" : [ "Ride discovery" ]
+      }
+    },
+    "/v1/payments/{id}" : {
+      "get" : {
+        "operationId" : "getMyPayment",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OnlinePayment"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "What became of an online payment; ask every 3 seconds while it is PENDING",
+        "tags" : [ "Payments" ]
       }
     },
     "/v1/pickup-zones" : {
@@ -11192,6 +11302,20 @@
         },
         "required" : [ "end", "peopleWaiting", "route", "seatsShort", "start", "suggestedDepartureAt" ]
       },
+      "DepositRequest" : {
+        "type" : "object",
+        "properties" : {
+          "amountMinor" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 1
+          },
+          "method" : {
+            "$ref" : "#/components/schemas/OnlinePaymentMethod"
+          }
+        },
+        "required" : [ "amountMinor", "method" ]
+      },
       "DeviceRequest" : {
         "type" : "object",
         "properties" : {
@@ -14515,6 +14639,47 @@
         },
         "required" : [ "driverId", "reason" ]
       },
+      "OnlinePayment" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "checkoutUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "method" : {
+            "$ref" : "#/components/schemas/OnlinePaymentMethod"
+          },
+          "purpose" : {
+            "$ref" : "#/components/schemas/PaymentPurpose"
+          },
+          "status" : {
+            "$ref" : "#/components/schemas/OnlinePaymentStatus"
+          }
+        },
+        "required" : [ "amount", "createdAt", "expiresAt", "id", "method", "purpose", "status" ]
+      },
+      "OnlinePaymentMethod" : {
+        "type" : "string",
+        "enum" : [ "TELEBIRR", "CBE_BIRR" ]
+      },
+      "OnlinePaymentStatus" : {
+        "type" : "string",
+        "enum" : [ "CREATED", "PENDING", "SUCCEEDED", "FAILED", "EXPIRED", "CANCELLED", "UNDER_REVIEW" ]
+      },
       "OpenBusiness" : {
         "type" : "string",
         "enum" : [ "CALL_FOR_HELP", "BOOKED_RIDES", "PLANNED_RIDES", "COMMISSION_OWED", "MONEY_HELD" ]
@@ -14620,6 +14785,29 @@
           }
         },
         "required" : [ "dropoff", "location", "nameAm", "nameEn", "pickup", "placeId", "plannedArrivalAt", "plannedDepartureAt", "seq" ]
+      },
+      "PayCommissionRequest" : {
+        "type" : "object",
+        "properties" : {
+          "liabilityIds" : {
+            "type" : [ "array", "null" ],
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 200,
+            "minItems" : 0,
+            "uniqueItems" : true
+          },
+          "method" : {
+            "$ref" : "#/components/schemas/OnlinePaymentMethod"
+          }
+        },
+        "required" : [ "method" ]
+      },
+      "PaymentPurpose" : {
+        "type" : "string",
+        "enum" : [ "DRIVER_DEPOSIT", "DRIVER_SETTLEMENT" ]
       },
       "PeakDemandReport" : {
         "type" : "object",

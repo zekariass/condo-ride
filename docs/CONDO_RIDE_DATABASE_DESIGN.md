@@ -1058,42 +1058,51 @@ CREATE TABLE pricing.fare_quotes (                           -- written once, ne
 ## 11. Payments
 
 ```sql
+-- Built (V39__payment_intents.sql, where every constraint is named and explained)
 CREATE TABLE payment.payment_intents (
   id uuid PRIMARY KEY,
   reference text NOT NULL UNIQUE,                                   -- ★ our tx_ref / nonce
-  purpose text NOT NULL CHECK (purpose IN ('BOOKING','WALLET_TOPUP','DRIVER_DEPOSIT','DRIVER_SETTLEMENT','RECURRING_BUNDLE')),
+  purpose text NOT NULL CHECK (purpose IN ('DRIVER_DEPOSIT','DRIVER_SETTLEMENT')),   -- BOOKING and others follow
   payer_user_id uuid NOT NULL REFERENCES identity.users(id),
   amount_minor bigint NOT NULL CHECK (amount_minor > 0), currency char(3) NOT NULL DEFAULT 'ETB',
   provider text NOT NULL CHECK (provider IN ('CHAPA','ARIFPAY')),
-  method text, flow text NOT NULL CHECK (flow IN ('HOSTED_CHECKOUT','DIRECT_CHARGE')),
+  method text NOT NULL CHECK (method IN ('TELEBIRR','CBE_BIRR')),
   status text NOT NULL CHECK (status IN ('CREATED','PENDING','SUCCEEDED','FAILED','EXPIRED','CANCELLED','UNDER_REVIEW')),
   provider_reference text, checkout_url text,
-  verified_amount_minor bigint, provider_fee_minor bigint,
+  verified_amount_minor bigint, verified_currency text, provider_fee_minor bigint,
   verification_source text CHECK (verification_source IN ('WEBHOOK','POLL','RECONCILIATION','MANUAL')),
-  expires_at timestamptz NOT NULL, verified_at timestamptz, next_poll_at timestamptz, poll_count int NOT NULL DEFAULT 0,
-  idempotency_key text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), version int NOT NULL DEFAULT 0,
-  UNIQUE (payer_user_id, idempotency_key)
+  expires_at timestamptz NOT NULL, verified_at timestamptz,
+  checked_at timestamptz NOT NULL, next_check_at timestamptz,       -- NULL: not asked about any more
+  notified boolean NOT NULL DEFAULT false,                          -- a webhook came since the last check
+  created_at timestamptz NOT NULL
+  -- ★ CHECK: SUCCEEDED only with a verified amount and currency equal to the intent
 );
-CREATE INDEX ON payment.payment_intents (next_poll_at) WHERE status = 'PENDING';
-CREATE TABLE payment.payment_intent_targets (
+CREATE UNIQUE INDEX ON payment.payment_intents (payer_user_id, purpose) WHERE status IN ('CREATED','PENDING');   -- ★
+CREATE INDEX ON payment.payment_intents (next_check_at) WHERE next_check_at IS NOT NULL;
+CREATE INDEX ON payment.payment_intents (payer_user_id, created_at DESC);
+CREATE TABLE payment.payment_intent_targets (                       -- only when the payer chose what to pay
   payment_intent_id uuid NOT NULL REFERENCES payment.payment_intents(id),
-  target_type text NOT NULL CHECK (target_type IN ('BOOKING','COMMISSION_LIABILITY','DRIVER_PREPAID','PASSENGER_WALLET')),
-  target_id uuid NOT NULL, amount_minor bigint NOT NULL,
+  target_type text NOT NULL CHECK (target_type IN ('COMMISSION_LIABILITY')),
+  target_id uuid NOT NULL,
   PRIMARY KEY (payment_intent_id, target_type, target_id)
 );
-CREATE INDEX ON payment.payment_intent_targets (target_type, target_id);
--- ★ At most one non-terminal (CREATED/PENDING) intent per target: enforced in the payment service by locking the
---   target row (booking / liability) FOR UPDATE before creating an intent; a retry returns the existing live intent.
---   (Not a plain unique index, because a FAILED intent must not block a new attempt.)
-
-CREATE TABLE payment.provider_events (
+CREATE TABLE payment.provider_events (                              -- never the raw body: it can hold names and numbers
   id uuid PRIMARY KEY, provider text NOT NULL,
-  dedupe_key text NOT NULL, event_type text, reference text,
-  signature_valid boolean, headers jsonb, payload jsonb NOT NULL,
-  received_at timestamptz NOT NULL DEFAULT now(), processed_at timestamptz, processing_result text,
+  dedupe_key text NOT NULL,                                         -- SHA-256 of the body
+  event_type text, reference text NOT NULL, status text,
+  authenticated boolean NOT NULL, known boolean NOT NULL, received_at timestamptz NOT NULL,
   UNIQUE (provider, dedupe_key)                                     -- ★
-) ;
+);
+CREATE TABLE payment.reconciliation_exceptions (
+  id uuid PRIMARY KEY,
+  exception_type text NOT NULL CHECK (exception_type IN ('AMOUNT_MISMATCH','UNKNOWN_REFERENCE')),
+  provider text NOT NULL, reference text NOT NULL, payment_intent_id uuid REFERENCES payment.payment_intents(id),
+  status text NOT NULL DEFAULT 'OPEN' CHECK (status IN ('OPEN','INVESTIGATING','RESOLVED','WRITTEN_OFF')),
+  resolution_note text, created_at timestamptz NOT NULL, resolved_at timestamptz,
+  UNIQUE (exception_type, provider, reference)                      -- ★
+);
 
+-- Not built yet
 CREATE TABLE payment.refunds (
   id uuid PRIMARY KEY, payment_intent_id uuid NOT NULL REFERENCES payment.payment_intents(id),
   booking_id uuid, amount_minor bigint NOT NULL CHECK (amount_minor > 0),
@@ -1132,12 +1141,6 @@ CREATE TABLE payment.settlement_report_lines (
 CREATE TABLE payment.reconciliation_runs (
   id uuid PRIMARY KEY, run_type text NOT NULL, period_start timestamptz, period_end timestamptz,
   status text NOT NULL, summary jsonb, started_at timestamptz NOT NULL, finished_at timestamptz
-);
-CREATE TABLE payment.reconciliation_exceptions (
-  id uuid PRIMARY KEY, run_id uuid REFERENCES payment.reconciliation_runs(id),
-  exception_type text NOT NULL, reference text, details jsonb NOT NULL,
-  status text NOT NULL CHECK (status IN ('OPEN','INVESTIGATING','RESOLVED','WRITTEN_OFF')),
-  owner_staff_id uuid, resolution_note text, created_at timestamptz NOT NULL DEFAULT now(), resolved_at timestamptz
 );
 ```
 
