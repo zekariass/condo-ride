@@ -14,6 +14,7 @@
 | 6 | [CONDO_RIDE_ETHIOPIA_REGULATORY_AND_MARKET_REVIEW.md](CONDO_RIDE_ETHIOPIA_REGULATORY_AND_MARKET_REVIEW.md) | Sourced regulatory findings (transport, data protection, NBE payments, credit, tax, consumer) and market context; questions for counsel | v2.1 (unchanged — regulatory facts are independent of the product model) |
 | 7 | [CONDO_RIDE_ROADMAP_AND_DECISION_REGISTER.md](CONDO_RIDE_ROADMAP_AND_DECISION_REGISTER.md) | Phase 0 validation, MVP milestones, pilot stages, Phase 2/3, decision register (`D-01`…`D-30`), assumption register | v3.0 (route-based, schedule-first model) |
 | 8 | [CONDO_RIDE_RUNBOOKS.md](CONDO_RIDE_RUNBOOKS.md) | What to do when something breaks: first look, restore, lost keys, overload, messages, books, data breach, release | v1.0 |
+| 9 | [INTERCITY_PRODUCT_PLAN.md](INTERCITY_PRODUCT_PLAN.md) | Plan for a second app for long journeys: licensed carriers, numbered seats sold by section, cash and online sales; questions for the Ministry and carriers | v0.1 (draft, not approved for build) |
 
 **Single source of truth.** Each topic lives in one document; the others link to it:
 
