@@ -129,7 +129,7 @@ class PaymentChecks {
 		tx.executeWithoutResult(status -> {
 			PaymentReceiver receiver = receivers.get(Purpose.valueOf(claimed.getPurpose()));
 			if (answer.outcome() == Outcome.SUCCEEDED) {
-				receiver.lock(claimed.getPayerUserId());
+				receiver.lock(claimed.getPayerUserId(), claimed.getSubjectId());
 			}
 			PaymentIntentsRecord payment = store.lock(claimed.getId());
 			if (Status.valueOf(payment.getStatus()).isFinal()) {
@@ -163,7 +163,7 @@ class PaymentChecks {
 		tally.count(Payments.TALLY, "purpose", payment.getPurpose(), "outcome", status.name());
 		if (right) {
 			receiver.received(new ReceivedPayment(payment.getId(), Purpose.valueOf(payment.getPurpose()),
-					payment.getPayerUserId(), expected, fee, Provider.valueOf(payment.getProvider()),
+					payment.getPayerUserId(), payment.getSubjectId(), expected, fee, Provider.valueOf(payment.getProvider()),
 					store.targets(payment.getId())));
 			return;
 		}
@@ -196,7 +196,7 @@ class PaymentChecks {
 		PaymentIntentsRecord change = new PaymentIntentsRecord().setId(payment.getId()).setStatus(after.name());
 		// A webhook that came during the check is not forgotten.
 		if (!payment.getNotified()) {
-			change.setNextCheckAt(next(payment.getCreatedAt(), now));
+			change.setNextCheckAt(next(payment.getCreatedAt(), payment.getExpiresAt(), now));
 		}
 		store.update(change);
 		if (after != before) {
@@ -204,8 +204,11 @@ class PaymentChecks {
 		}
 	}
 
-	/** Often at first, then less and less. @return {@code null} when it was asked about long enough */
-	Instant next(Instant createdAt, Instant now) {
+	/**
+	 * Often at first, then less and less, and once at the moment when the time to pay is over: whoever waits for the
+	 * money decides then. @return {@code null} when it was asked about long enough
+	 */
+	Instant next(Instant createdAt, Instant expiresAt, Instant now) {
 		Instant end = createdAt.plus(properties.checkUntil());
 		if (!now.isBefore(end)) {
 			return null;
@@ -218,6 +221,9 @@ class PaymentChecks {
 			pause = properties.longestPause();
 		}
 		Instant next = now.plus(pause).truncatedTo(ChronoUnit.MICROS);
+		if (now.isBefore(expiresAt) && next.isAfter(expiresAt)) {
+			next = expiresAt;
+		}
 		return next.isBefore(end) ? next : end;
 	}
 

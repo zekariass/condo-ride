@@ -220,7 +220,8 @@ class SavedRouteTests {
 			demand.saved(hana, minutes(i));
 		}
 		int twenty = queries.of(() -> list().andExpect(jsonPath("$[19].nextRides.count").value(1)));
-		assertThat(twenty - one).isLessThanOrEqualTo(2 * 19);
+		// The two searches, and whether what was found can be paid online.
+		assertThat(twenty - one).isLessThanOrEqualTo(3 * 19);
 		assertThat(one).isLessThanOrEqualTo(25);
 	}
 

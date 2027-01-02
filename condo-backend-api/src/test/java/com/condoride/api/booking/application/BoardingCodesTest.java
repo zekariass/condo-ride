@@ -10,6 +10,7 @@ import java.util.HexFormat;
 import java.util.UUID;
 
 import com.condoride.api.booking.application.BookingProperties.CancellationPolicy;
+import com.condoride.api.booking.application.BookingProperties.OnlinePayments;
 import com.condoride.api.platform.crypto.FieldCipher;
 import com.condoride.api.platform.ratelimit.RateLimiter.Limit;
 import org.junit.jupiter.api.Test;
@@ -36,7 +37,7 @@ class BoardingCodesTest {
 		return new BoardingCodes(
 				new BookingProperties(new CancellationPolicy(1, 60, 50), Duration.ofMinutes(5),
 						new Limit(30, Duration.ofMinutes(1)), key, Duration.ofHours(3),
-						Duration.ofDays(7)),
+						Duration.ofDays(7), new OnlinePayments(Duration.ofMinutes(10), Duration.ofMinutes(2), Duration.ofMinutes(1))),
 				FieldCipher.withKey(FieldCipher.DEV_KEY_BASE64), JSON, environment);
 	}
 

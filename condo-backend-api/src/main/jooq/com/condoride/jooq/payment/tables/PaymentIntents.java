@@ -10,6 +10,7 @@ import com.condoride.jooq.payment.Keys;
 import com.condoride.jooq.payment.Payment;
 import com.condoride.jooq.payment.tables.PaymentIntentTargets.PaymentIntentTargetsPath;
 import com.condoride.jooq.payment.tables.ReconciliationExceptions.ReconciliationExceptionsPath;
+import com.condoride.jooq.payment.tables.Refunds.RefundsPath;
 import com.condoride.jooq.payment.tables.records.PaymentIntentsRecord;
 
 import java.time.Instant;
@@ -101,11 +102,6 @@ public class PaymentIntents extends TableImpl<PaymentIntentsRecord> {
     public final TableField<PaymentIntentsRecord, String> PROVIDER = createField(DSL.name("provider"), SQLDataType.CLOB.nullable(false), this, "");
 
     /**
-     * The column <code>payment.payment_intents.method</code>.
-     */
-    public final TableField<PaymentIntentsRecord, String> METHOD = createField(DSL.name("method"), SQLDataType.CLOB.nullable(false), this, "");
-
-    /**
      * The column <code>payment.payment_intents.status</code>.
      */
     public final TableField<PaymentIntentsRecord, String> STATUS = createField(DSL.name("status"), SQLDataType.CLOB.nullable(false), this, "");
@@ -169,6 +165,11 @@ public class PaymentIntents extends TableImpl<PaymentIntentsRecord> {
      * The column <code>payment.payment_intents.created_at</code>.
      */
     public final TableField<PaymentIntentsRecord, Instant> CREATED_AT = createField(DSL.name("created_at"), SQLDataType.INSTANT.nullable(false), this, "");
+
+    /**
+     * The column <code>payment.payment_intents.subject_id</code>.
+     */
+    public final TableField<PaymentIntentsRecord, UUID> SUBJECT_ID = createField(DSL.name("subject_id"), SQLDataType.UUID, this, "");
 
     private PaymentIntents(Name alias, Table<PaymentIntentsRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
@@ -239,7 +240,7 @@ public class PaymentIntents extends TableImpl<PaymentIntentsRecord> {
 
     @Override
     public List<Index> getIndexes() {
-        return Arrays.asList(Indexes.PAYMENT_INTENTS_DUE_IDX, Indexes.PAYMENT_INTENTS_LIVE_KEY, Indexes.PAYMENT_INTENTS_PAYER_IDX);
+        return Arrays.asList(Indexes.PAYMENT_INTENTS_DUE_IDX, Indexes.PAYMENT_INTENTS_LIVE_KEY, Indexes.PAYMENT_INTENTS_PAYER_IDX, Indexes.PAYMENT_INTENTS_SUBJECT_IDX);
     }
 
     @Override
@@ -295,17 +296,30 @@ public class PaymentIntents extends TableImpl<PaymentIntentsRecord> {
         return _reconciliationExceptions;
     }
 
+    private transient RefundsPath _refunds;
+
+    /**
+     * Get the implicit to-many join path to the <code>payment.refunds</code>
+     * table
+     */
+    public RefundsPath refunds() {
+        if (_refunds == null)
+            _refunds = new RefundsPath(this, null, Keys.REFUNDS__REFUNDS_INTENT_FKEY.getInverseKey());
+
+        return _refunds;
+    }
+
     @Override
     public List<Check<PaymentIntentsRecord>> getChecks() {
         return Arrays.asList(
             Internal.createCheck(this, DSL.name("payment_intents_amount_check"), "((amount_minor > 0))", true),
             Internal.createCheck(this, DSL.name("payment_intents_ended_check"), "(((status <> ALL (ARRAY['SUCCEEDED'::text, 'UNDER_REVIEW'::text])) OR (next_check_at IS NULL)))", true),
-            Internal.createCheck(this, DSL.name("payment_intents_method_check"), "((method = ANY (ARRAY['TELEBIRR'::text, 'CBE_BIRR'::text])))", true),
             Internal.createCheck(this, DSL.name("payment_intents_pending_check"), "(((status <> 'PENDING'::text) OR (checkout_url IS NOT NULL)))", true),
             Internal.createCheck(this, DSL.name("payment_intents_provider_check"), "((provider = ANY (ARRAY['CHAPA'::text, 'ARIFPAY'::text])))", true),
-            Internal.createCheck(this, DSL.name("payment_intents_purpose_check"), "((purpose = ANY (ARRAY['DRIVER_DEPOSIT'::text, 'DRIVER_SETTLEMENT'::text])))", true),
+            Internal.createCheck(this, DSL.name("payment_intents_purpose_check"), "((purpose = ANY (ARRAY['BOOKING'::text, 'DRIVER_DEPOSIT'::text, 'DRIVER_SETTLEMENT'::text])))", true),
             Internal.createCheck(this, DSL.name("payment_intents_source_check"), "((verification_source = ANY (ARRAY['WEBHOOK'::text, 'POLL'::text, 'RECONCILIATION'::text, 'MANUAL'::text])))", true),
             Internal.createCheck(this, DSL.name("payment_intents_status_check"), "((status = ANY (ARRAY['CREATED'::text, 'PENDING'::text, 'SUCCEEDED'::text, 'FAILED'::text, 'EXPIRED'::text, 'CANCELLED'::text, 'UNDER_REVIEW'::text])))", true),
+            Internal.createCheck(this, DSL.name("payment_intents_subject_check"), "(((purpose = 'BOOKING'::text) = (subject_id IS NOT NULL)))", true),
             Internal.createCheck(this, DSL.name("payment_intents_succeeded_check"), "(((status <> 'SUCCEEDED'::text) OR ((verified_amount_minor IS NOT NULL) AND (verified_amount_minor = amount_minor) AND (verified_currency IS NOT NULL) AND (verified_currency = (currency)::text) AND (provider_fee_minor IS NOT NULL) AND ((provider_fee_minor >= 0) AND (provider_fee_minor <= amount_minor)) AND (verified_at IS NOT NULL) AND (verification_source IS NOT NULL))))", true)
         );
     }

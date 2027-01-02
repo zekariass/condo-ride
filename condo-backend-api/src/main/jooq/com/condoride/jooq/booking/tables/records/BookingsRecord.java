@@ -803,6 +803,36 @@ public class BookingsRecord extends UpdatableRecordImpl<BookingsRecord> {
         return (Instant) get(51);
     }
 
+    /**
+     * Setter for <code>booking.bookings.payment_id</code>.
+     */
+    public BookingsRecord setPaymentId(UUID value) {
+        set(52, value);
+        return this;
+    }
+
+    /**
+     * Getter for <code>booking.bookings.payment_id</code>.
+     */
+    public UUID getPaymentId() {
+        return (UUID) get(52);
+    }
+
+    /**
+     * Setter for <code>booking.bookings.refunded_minor</code>.
+     */
+    public BookingsRecord setRefundedMinor(Long value) {
+        set(53, value);
+        return this;
+    }
+
+    /**
+     * Getter for <code>booking.bookings.refunded_minor</code>.
+     */
+    public Long getRefundedMinor() {
+        return (Long) get(53);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -826,7 +856,7 @@ public class BookingsRecord extends UpdatableRecordImpl<BookingsRecord> {
     /**
      * Create a detached, initialised BookingsRecord
      */
-    public BookingsRecord(UUID id, String code, UUID rideId, UUID bookerUserId, String status, String participationType, Short seats, Short pickupSeq, Short dropoffSeq, UUID pickupPlaceId, UUID dropoffPlaceId, Integer pickupRouteOffsetM, Integer dropoffRouteOffsetM, Instant pickupAt, Instant dropoffAt, String source, UUID searchId, UUID fareQuoteId, Long farePerSeatMinor, Long fareTotalMinor, Long platformDiscountMinor, Long taxMinor, Long passengerPayableMinor, String currency, UUID commissionRuleId, Integer commissionRateBps, Long commissionMinor, String paymentMethod, String paymentStatus, String cashCollectionStatus, Instant holdExpiresAt, Instant driverResponseExpiresAt, byte[] boardingPinEnc, JSONB policyVersions, Instant cancelledAt, String cancelledByType, String cancelReason, Instant createdAt, Instant confirmedAt, Integer version, Instant boardedAt, String boardingMethod, Boolean boardingOffline, Instant droppedOffAt, Instant cashRecordedAt, UUID recurringSeatBookingId, Short walkMinutes, Instant leaveRemindedAt, Long pickupSurchargeMinor, String blockLabel, Geometry blockLocation, Instant arrivalToldAt) {
+    public BookingsRecord(UUID id, String code, UUID rideId, UUID bookerUserId, String status, String participationType, Short seats, Short pickupSeq, Short dropoffSeq, UUID pickupPlaceId, UUID dropoffPlaceId, Integer pickupRouteOffsetM, Integer dropoffRouteOffsetM, Instant pickupAt, Instant dropoffAt, String source, UUID searchId, UUID fareQuoteId, Long farePerSeatMinor, Long fareTotalMinor, Long platformDiscountMinor, Long taxMinor, Long passengerPayableMinor, String currency, UUID commissionRuleId, Integer commissionRateBps, Long commissionMinor, String paymentMethod, String paymentStatus, String cashCollectionStatus, Instant holdExpiresAt, Instant driverResponseExpiresAt, byte[] boardingPinEnc, JSONB policyVersions, Instant cancelledAt, String cancelledByType, String cancelReason, Instant createdAt, Instant confirmedAt, Integer version, Instant boardedAt, String boardingMethod, Boolean boardingOffline, Instant droppedOffAt, Instant cashRecordedAt, UUID recurringSeatBookingId, Short walkMinutes, Instant leaveRemindedAt, Long pickupSurchargeMinor, String blockLabel, Geometry blockLocation, Instant arrivalToldAt, UUID paymentId, Long refundedMinor) {
         super(Bookings.BOOKINGS);
 
         setId(id);
@@ -881,6 +911,8 @@ public class BookingsRecord extends UpdatableRecordImpl<BookingsRecord> {
         setBlockLabel(blockLabel);
         setBlockLocation(blockLocation);
         setArrivalToldAt(arrivalToldAt);
+        setPaymentId(paymentId);
+        setRefundedMinor(refundedMinor);
         resetTouchedOnNotNull();
     }
 }

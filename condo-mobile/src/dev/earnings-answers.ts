@@ -233,7 +233,7 @@ export function settleTrip(fares: number, charged: number): CommissionStatus | u
   if (rest > 0) {
     unpaid.push({ id: id(), rideId: id(), route: OUT, completedAt: now(), cashFares: etb(fares), amount: etb(commission), outstanding: etb(rest), status: fromPrepaid ? 'PARTIALLY_SETTLED' : 'OPEN' });
   }
-  return { waived: etb(waived), owedForThisRide: etb(rest), paidFromPrepaid: etb(fromPrepaid), totalOwed: etb(owed()), cashEligibility: eligibility() };
+  return { waived: etb(waived), owedForThisRide: etb(rest), paidFromPrepaid: etb(fromPrepaid), paidFromEarnings: etb(0), totalOwed: etb(owed()), cashEligibility: eligibility() };
 }
 
 export function chooseEarnings(name: string): boolean {

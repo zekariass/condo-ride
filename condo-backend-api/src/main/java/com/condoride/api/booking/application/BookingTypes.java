@@ -6,7 +6,7 @@ public final class BookingTypes {
 	private BookingTypes() {
 	}
 
-	/** Only CASH is accepted until digital payments exist (M6). */
+	/** GATEWAY: online, with the provider of the platform. WALLET is not accepted yet. */
 	public enum PaymentMethod {
 
 		CASH, GATEWAY, WALLET

@@ -87,7 +87,8 @@ public final class DriverRunViews {
 	}
 
 	/**
-	 * Fares that were paid. Cash the driver did not get counts neither as a fare nor for the commission.
+	 * Fares that were paid, online also of those who did not come, and what was kept of late cancellations. Cash the driver
+	 * did not get counts neither as a fare nor for the commission.
 	 *
 	 * @param pickupSurcharges paid on top of the fares for pickups from a block, without commission
 	 */
@@ -100,7 +101,8 @@ public final class DriverRunViews {
 	 * @param owedForThisRide after what the prepaid balance paid at once
 	 */
 	@Schema(name = "RideCommissionStatus")
-	public record CommissionStatus(Money waived, Money owedForThisRide, Money paidFromPrepaid, Money totalOwed,
+	public record CommissionStatus(Money waived, Money owedForThisRide, Money paidFromEarnings, Money paidFromPrepaid,
+			Money totalOwed,
 			CashEligibilityView cashEligibility) {
 	}
 

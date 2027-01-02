@@ -13,11 +13,11 @@ const NOTICE = {
   success: { bg: colors.successLight, fg: colors.success, icon: 'tick' },
 } as const;
 
-export function Notice({ tone = 'info', icon, title, body }: { tone?: keyof typeof NOTICE; icon?: IconName; title?: string; body: string }) {
+export function Notice({ tone = 'info', icon, title, body }: { tone?: keyof typeof NOTICE; /** Null: without one. */ icon?: IconName | null; title?: string; body: string }) {
   const t = NOTICE[tone];
   return (
     <View style={[styles.notice, { backgroundColor: t.bg }]} accessible accessibilityRole={tone === 'danger' ? 'alert' : undefined}>
-      <Icon name={icon ?? t.icon} size={18} color={t.fg} />
+      {icon === null ? null : <Icon name={icon ?? t.icon} size={18} color={t.fg} />}
       <View style={styles.noticeText}>
         {title ? (
           <AppText variant="captionStrong" color={t.fg}>

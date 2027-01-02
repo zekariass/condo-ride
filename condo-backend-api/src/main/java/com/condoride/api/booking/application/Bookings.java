@@ -98,6 +98,8 @@ public class Bookings {
 
 	private final RunProperties run;
 
+	private final BookingProperties properties;
+
 	private final JoiningRules joining;
 
 	private final TransactionTemplate tx;
@@ -106,11 +108,13 @@ public class Bookings {
 
 	Bookings(Rides rides, RideRuns runs, Fares fares, Bookability bookability, BlockPickups blocks, CashEligibility cash,
 			CancellationTerms cancellation, BoardingCodes boarding, BookingTransitions transitions, BookingStore bookings,
-			RepeatedRides repeated, BookingAssembler views, RunProperties run, JoiningRules joining,
+			RepeatedRides repeated, BookingAssembler views, RunProperties run, BookingProperties properties,
+			JoiningRules joining,
 			TransactionTemplate tx, Clock clock) {
 		this.rides = rides;
 		this.runs = runs;
 		this.run = run;
+		this.properties = properties;
 		this.joining = joining;
 		this.fares = fares;
 		this.bookability = bookability;
@@ -127,11 +131,12 @@ public class Bookings {
 	}
 
 	/**
-	 * Cash only, so the booking is CONFIRMED at once; on a ride that is already on its way it waits for the driver's
-	 * answer. The passenger pays what the quote says.
+	 * With cash the booking is CONFIRMED at once. Paid online, the seats are HELD until the payment is there
+	 * ({@link SeatPayments}). On a ride that is already on its way the driver is asked first. The passenger pays what the
+	 * quote says.
 	 */
 	public Booking create(UUID passengerId, NewBooking request) {
-		if (request.paymentMethod() != PaymentMethod.CASH) {
+		if (request.paymentMethod() == PaymentMethod.WALLET) {
 			throw new ApiException(ErrorCode.PAYMENT_METHOD_NOT_ALLOWED);
 		}
 		// A quote never changes, so it can be read before the locks.
@@ -172,7 +177,8 @@ public class Bookings {
 			if (request.blockPickup() != null) {
 				trip = trip.fromBlock(blocks.require(ride, trip.pickup().placeId(), request.blockPickup()).detour());
 			}
-			BookingsRecord booking = take(trip, quote, request.blockPickup(), new Origin(request.source().name(), request.searchId(), null), now);
+			BookingsRecord booking = take(trip, quote, request.blockPickup(), new Origin(request.source().name(), request.searchId(), null),
+					request.paymentMethod(), now);
 			return views.booking(booking, progress);
 		});
 	}
@@ -201,30 +207,31 @@ public class Bookings {
 		if (!payable.currency().equals(repeat.getCurrency()) || payable.amountMinor() > repeat.getAgreedPayableMinor()) {
 			throw new NotAgreed(PauseReason.FARE_CHANGED);
 		}
-		return take(trip, quote, null, new Origin(RECURRING, null, repeat.getId()), now);
+		return take(trip, quote, null, new Origin(RECURRING, null, repeat.getId()), PaymentMethod.CASH, now);
 	}
 
 	/**
-	 * Takes the seats and makes the booking, for cash: CONFIRMED, or waiting for the driver on a ride on its way. The
-	 * passenger and the ride are locked, and the trip has been checked under these locks.
+	 * Takes the seats and makes the booking: CONFIRMED for cash, HELD until it is paid online, or waiting for the driver on
+	 * a ride on its way. The passenger and the ride are locked, and the trip has been checked under these locks.
 	 */
-	private BookingsRecord take(Trip trip, Quote quote, BlockPickup block, Origin origin, Instant now) {
+	private BookingsRecord take(Trip trip, Quote quote, BlockPickup block, Origin origin, PaymentMethod method,
+			Instant now) {
 		Ride ride = trip.ride();
 		bookability.requireFreeTime(trip, quote.passengerId());
-		if (!ride.cashAllowed()) {
+		boolean inCash = method == PaymentMethod.CASH;
+		if (!(inCash ? ride.cashAllowed() : ride.digitalAllowed())) {
 			throw new ApiException(ErrorCode.PAYMENT_METHOD_NOT_ALLOWED);
 		}
-		if (!cash.mayTakeCash(ride.driverId())) {
+		if (inCash && !cash.mayTakeCash(ride.driverId())) {
 			throw new ApiException(ErrorCode.CASH_NOT_AVAILABLE);
 		}
 		List<Integer> segments = rides.reserve(ride.id(), trip.pickup().seq(), trip.dropoff().seq(), quote.seats());
-		BookingsRecord booking = insert(cashBooking(quote, trip, block, origin, now));
+		BookingsRecord booking = insert(booking(quote, trip, block, origin, method, now));
 		bookings.insertAllocations(booking, segments);
-		if (trip.approach() == null) {
-			transitions.confirmed(booking, now);
-		}
-		else {
-			transitions.requested(booking, ride.driverId(), now);
+		switch (BookingStatus.valueOf(booking.getStatus())) {
+			case CONFIRMED -> transitions.confirmed(booking, now);
+			case HELD -> transitions.held(booking, now);
+			default -> transitions.requested(booking, ride.driverId(), now);
 		}
 		return booking;
 	}
@@ -255,7 +262,7 @@ public class Bookings {
 	}
 
 	/**
-	 * Before the ride starts, or while a request to join waits for the driver, under the conditions of the preview. The
+	 * Before the ride starts, or before the driver has accepted or the seat is paid, under the conditions of the preview. The
 	 * seats are free again when it returns. A repeating booking leaves that day out from then on: its round holds the
 	 * passenger's lock too, so it cannot take the seat again in between.
 	 */
@@ -268,8 +275,9 @@ public class Bookings {
 			BookingsRecord booking = own(passengerId, bookingId);
 			requireCancellable(booking, ride);
 			Instant now = now();
-			cancellation.requireAgreed(booking, ride.departureAt(), request.previewToken(), now);
-			if (!transitions.cancel(booking, CancelledBy.PASSENGER, passengerId, reason, "PASSENGER_CANCELLED", now)) {
+			Money fee = cancellation.requireAgreed(booking, ride.departureAt(), request.previewToken(), now);
+			if (!transitions.cancel(booking, CancelledBy.PASSENGER, passengerId, reason, "PASSENGER_CANCELLED", fee,
+					now)) {
 				throw new ApiException(ErrorCode.INVALID_STATE, "problem.booking.notCancellable");
 			}
 			repeated.leaveOut(passengerId, rideId, now);
@@ -316,17 +324,21 @@ public class Bookings {
 	static boolean cancellable(BookingsRecord booking, Ride ride) {
 		BookingStatus status = BookingStatus.valueOf(booking.getStatus());
 		return BookingStatus.CANCELLABLE.contains(status) && RideStatus.NOT_STARTED.contains(ride.status())
-				|| status == BookingStatus.PENDING_DRIVER_APPROVAL && ride.status() == RideStatus.IN_PROGRESS;
+				|| BookingStatus.UNCONFIRMED.contains(status) && ride.status() == RideStatus.IN_PROGRESS;
 	}
 
-	private BookingsRecord cashBooking(Quote quote, Trip trip, BlockPickup block, Origin origin, Instant now) {
+	private BookingsRecord booking(Quote quote, Trip trip, BlockPickup block, Origin origin, PaymentMethod method,
+			Instant now) {
 		Price price = quote.price();
 		UUID id = Ids.newId();
 		boolean enRoute = trip.approach() != null;
+		boolean inCash = method == PaymentMethod.CASH;
+		BookingStatus status = enRoute ? BookingStatus.PENDING_DRIVER_APPROVAL
+				: inCash ? BookingStatus.CONFIRMED : BookingStatus.HELD;
 		return new BookingsRecord().setId(id)
 			.setRideId(trip.ride().id())
 			.setBookerUserId(quote.passengerId())
-			.setStatus((enRoute ? BookingStatus.PENDING_DRIVER_APPROVAL : BookingStatus.CONFIRMED).name())
+			.setStatus(status.name())
 			.setParticipationType((enRoute ? ParticipationType.EN_ROUTE : ParticipationType.ADVANCE).name())
 			.setSeats((short) quote.seats())
 			.setPickupSeq((short) trip.pickup().seq())
@@ -353,14 +365,16 @@ public class Bookings {
 			.setCommissionRuleId(price.commissionRuleId())
 			.setCommissionRateBps(price.commissionRateBps())
 			.setCommissionMinor(price.commission().amountMinor())
-			.setPaymentMethod(PaymentMethod.CASH.name())
-			.setPaymentStatus(PaymentStatus.NOT_REQUIRED.name())
-			.setCashCollectionStatus(CashCollectionStatus.PENDING.name())
+			.setPaymentMethod(method.name())
+			.setPaymentStatus((inCash ? PaymentStatus.NOT_REQUIRED : PaymentStatus.PENDING).name())
+			.setRefundedMinor(0L)
+			.setCashCollectionStatus((inCash ? CashCollectionStatus.PENDING : CashCollectionStatus.NOT_APPLICABLE).name())
 			.setBoardingPinEnc(boarding.newPin(id))
 			.setPolicyVersions(cancellation.snapshot())
 			.setWalkMinutes(block != null ? null : walkMinutes(quote.passengerId(), origin.repeatId()))
 			.setCreatedAt(now)
-			.setConfirmedAt(enRoute ? null : now)
+			.setConfirmedAt(status == BookingStatus.CONFIRMED ? now : null)
+			.setHoldExpiresAt(status == BookingStatus.HELD ? payBy(trip, now) : null)
 			.setDriverResponseExpiresAt(enRoute ? answerBy(trip.approach(), now) : null)
 			.setVersion(0);
 	}
@@ -379,6 +393,14 @@ public class Bookings {
 	private Instant answerBy(Approach approach, Instant now) {
 		Instant usual = now.plus(joining.current().driverResponse());
 		Instant latest = approach.pickupAt().minus(run.answerLead());
+		return latest.isBefore(usual) ? latest : usual;
+	}
+
+	/** Not after the pickup, but never so soon that nobody could pay. */
+	private Instant payBy(Trip trip, Instant now) {
+		Instant usual = now.plus(properties.onlinePayments().hold());
+		Instant soonest = now.plus(properties.onlinePayments().holdToJoin());
+		Instant latest = trip.pickupAt().isBefore(soonest) ? soonest : trip.pickupAt();
 		return latest.isBefore(usual) ? latest : usual;
 	}
 

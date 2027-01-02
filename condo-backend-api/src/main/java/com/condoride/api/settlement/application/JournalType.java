@@ -3,6 +3,12 @@ package com.condoride.api.settlement.application;
 /** {@code ledger_journals.journal_type} of what this module posts (payments document §6). */
 enum JournalType {
 
+	/** J1 */
+	FARE_RECEIVED,
+	/** J2 */
+	ONLINE_FARES,
+	/** §6.9 */
+	FARE_GIVEN_BACK,
 	/** J4 */
 	CASH_COMMISSION,
 	/** J5 */

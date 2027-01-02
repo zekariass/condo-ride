@@ -8,6 +8,7 @@ import com.condoride.jooq.payment.tables.PaymentIntentTargets;
 import com.condoride.jooq.payment.tables.PaymentIntents;
 import com.condoride.jooq.payment.tables.ProviderEvents;
 import com.condoride.jooq.payment.tables.ReconciliationExceptions;
+import com.condoride.jooq.payment.tables.Refunds;
 
 
 /**
@@ -35,4 +36,9 @@ public class Tables {
      * The table <code>payment.reconciliation_exceptions</code>.
      */
     public static final ReconciliationExceptions RECONCILIATION_EXCEPTIONS = ReconciliationExceptions.RECONCILIATION_EXCEPTIONS;
+
+    /**
+     * The table <code>payment.refunds</code>.
+     */
+    public static final Refunds REFUNDS = Refunds.REFUNDS;
 }

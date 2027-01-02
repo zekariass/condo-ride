@@ -1,6 +1,7 @@
 package com.condoride.api.booking.application;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
@@ -8,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -64,9 +66,12 @@ public class JoinRequestDesk {
 
 	private final Clock clock;
 
+	private final Duration holdToJoin;
+
 	JoinRequestDesk(Rides rides, RideRuns runs, CashEligibility cash, BookingStore bookings,
 			BookingTransitions transitions, PlaceService places, AccountDirectory accounts, RunProperties run,
-			TransactionTemplate tx, Clock clock) {
+			BookingProperties properties, TransactionTemplate tx, Clock clock) {
+		this.holdToJoin = properties.onlinePayments().holdToJoin();
 		this.rides = rides;
 		this.runs = runs;
 		this.cash = cash;
@@ -104,6 +109,7 @@ public class JoinRequestDesk {
 	}
 
 	/**
+	 * Who pays in cash has the seat now; who pays online has it when the payment is there, and a short time for that.
 	 * Checks once more whether the passenger can still be collected. If not, the request ends here, and the driver is
 	 * told {@code PICKUP_NOT_REACHABLE}.
 	 */
@@ -111,6 +117,7 @@ public class JoinRequestDesk {
 		UUID rideId = own(driverId, bookingId).getRideId();
 		// Before the lock (see Bookability#check); passed stops are compared again below.
 		Progress progress = runs.progress(Set.of(rideId)).get(rideId);
+		AtomicReference<BookingStatus> accepted = new AtomicReference<>();
 		// A refusal that ends the request must be committed, so it is returned and thrown afterwards.
 		ErrorCode refusal = tx.execute(status -> {
 			Ride ride = rides.lock(rideId).orElseThrow();
@@ -120,18 +127,22 @@ public class JoinRequestDesk {
 				transitions.expire(booking, "DRIVER_RESPONSE_EXPIRED", now);
 				return ErrorCode.INVALID_STATE;
 			}
-			if (ride.status() != RideStatus.IN_PROGRESS || Bookability
-				.approach(ride, progress, booking.getPickupSeq(), booking.getDropoffSeq(), run.answerLead(), now)
-				.isEmpty()) {
+			Approach approach = ride.status() != RideStatus.IN_PROGRESS ? null
+					: Bookability
+						.approach(ride, progress, booking.getPickupSeq(), booking.getDropoffSeq(), run.answerLead(), now)
+						.orElse(null);
+			if (approach == null) {
 				transitions.expire(booking, "PICKUP_NOT_REACHABLE", now);
 				return ErrorCode.PICKUP_NOT_REACHABLE;
 			}
-			if (!cash.mayTakeCash(driverId)) {
+			boolean inCash = PaymentMethod.CASH.name().equals(booking.getPaymentMethod());
+			if (inCash && !cash.mayTakeCash(driverId)) {
 				throw new ApiException(ErrorCode.CASH_NOT_AVAILABLE);
 			}
-			if (!transitions.accept(booking, driverId, now)) {
+			if (!transitions.accept(booking, driverId, inCash ? null : payBy(approach, now), now)) {
 				throw notPending();
 			}
+			accepted.set(inCash ? BookingStatus.CONFIRMED : BookingStatus.HELD);
 			return null;
 		});
 		if (refusal == ErrorCode.INVALID_STATE) {
@@ -140,7 +151,13 @@ public class JoinRequestDesk {
 		if (refusal != null) {
 			throw new ApiException(refusal);
 		}
-		return new JoinDecision(bookingId, BookingStatus.CONFIRMED);
+		return new JoinDecision(bookingId, accepted.get());
+	}
+
+	/** The driver has to know before the stop whether to stop there. */
+	private Instant payBy(Approach approach, Instant now) {
+		Instant usual = now.plus(holdToJoin);
+		return approach.pickupAt().isBefore(usual) ? approach.pickupAt().truncatedTo(ChronoUnit.MICROS) : usual;
 	}
 
 	/** @param reason for the history; the passenger does not see it */

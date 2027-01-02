@@ -2,6 +2,7 @@ package com.condoride.api.booking.application;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.TimeZone;
 
@@ -28,9 +29,12 @@ class BookingConfig {
 
 	/** Seats that nobody else can book although the time is over; the jobs end them within a minute. */
 	@Bean
-	Level bookingsLapsed(BookingStore bookings, Clock clock) {
+	Level bookingsLapsed(BookingStore bookings, BookingProperties properties, Clock clock) {
 		return new Level("condoride.bookings.lapsed", "Bookings whose time ended minutes ago and that still hold seats",
-				() -> bookings.countLapsed(clock.instant().minus(Duration.ofMinutes(2))));
+				() -> {
+					Instant since = clock.instant().minus(Duration.ofMinutes(2));
+					return bookings.countLapsed(since.minus(properties.onlinePayments().grace()), since);
+				});
 	}
 
 	/** The usual policy is what the terms of use promise, so a change can only be kinder. */

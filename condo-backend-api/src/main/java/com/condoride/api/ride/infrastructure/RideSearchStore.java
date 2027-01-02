@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import com.condoride.api.payment.application.OnlinePayment;
 import com.condoride.api.platform.money.Money;
 import com.condoride.api.ride.application.Punctuality;
 import com.condoride.api.ride.application.RideSearch.Offer;
@@ -26,6 +27,7 @@ import org.jooq.OrderField;
 import org.jooq.QuantifiedSelect;
 import org.jooq.Record;
 import org.jooq.Record1;
+import org.jooq.Result;
 import org.jooq.Table;
 import org.jooq.TableField;
 import org.jooq.impl.DSL;
@@ -56,7 +58,10 @@ public class RideSearchStore {
 
 	private final DSLContext db;
 
-	RideSearchStore(DSLContext db) {
+	private final OnlinePayment onlinePayment;
+
+	RideSearchStore(DSLContext db, OnlinePayment onlinePayment) {
+		this.onlinePayment = onlinePayment;
 		this.db = db;
 	}
 
@@ -118,7 +123,7 @@ public class RideSearchStore {
 
 	/** Every pickup with every later drop-off, as {@link #PICKUP} and {@link #DROPOFF}. */
 	private List<Section> pairs(Condition condition, List<? extends OrderField<?>> order, int limit) {
-		return db.select(RIDES.fields())
+		return sections(db.select(RIDES.fields())
 			.select(PICKUP.SEQ, PICKUP.PLACE_ID, PICKUP.OFFSET_M, PICKUP.PLANNED_DEPARTURE_AT, DROPOFF.SEQ,
 					DROPOFF.PLACE_ID, DROPOFF.OFFSET_M, DROPOFF.PLANNED_ARRIVAL_AT, FREE)
 			.from(PICKUP)
@@ -140,7 +145,7 @@ public class RideSearchStore {
 			.where(condition)
 			.orderBy(order)
 			.limit(limit)
-			.fetch(RideSearchStore::section);
+			.fetch());
 	}
 
 	public List<Section> departures(UUID passengerId, Collection<UUID> routeVersionIds, Instant from, Instant to,
@@ -180,7 +185,7 @@ public class RideSearchStore {
 				.and(SEGMENT.SEQ.ge(start.SEQ))
 				.and(SEGMENT.SEQ.lt(end.SEQ))
 				.and(SEGMENT.SEATS_RESERVED.ge(SEGMENT.CAPACITY_SEATS))));
-		return db.select(RIDES.fields())
+		return sections(db.select(RIDES.fields())
 			.select(PICKUP.SEQ, PICKUP.PLACE_ID, PICKUP.OFFSET_M, PICKUP.PLANNED_DEPARTURE_AT, DROPOFF.SEQ,
 					DROPOFF.PLACE_ID, DROPOFF.OFFSET_M, DROPOFF.PLANNED_ARRIVAL_AT, FREE)
 			.from(RIDES)
@@ -208,7 +213,7 @@ public class RideSearchStore {
 			.and(somewhereFree)
 			.orderBy(RIDES.DEPARTURE_AT, RIDES.ID)
 			.limit(limit)
-			.fetch(RideSearchStore::section);
+			.fetch());
 	}
 
 	/** By ride id; rides published by hand are left out. */
@@ -274,14 +279,21 @@ public class RideSearchStore {
 		return DSL.any(ids.toArray(UUID[]::new));
 	}
 
-	private static Section section(Record row) {
+	/** The switch is only read when there is a ride to say it of: a list of route alerts searches once for each. */
+	private List<Section> sections(Result<? extends Record> rows) {
+		boolean payOnline = !rows.isEmpty() && onlinePayment.on();
+		return rows.stream().map(row -> section(row, payOnline)).toList();
+	}
+
+	/** @param payOnline whether the platform takes online payments */
+	private static Section section(Record row, boolean payOnline) {
 		String currency = row.get(RIDES.CURRENCY);
 		Long minimumRevenue = row.get(RIDES.MIN_JOURNEY_REVENUE_MINOR);
 		Short minimumPassengers = row.get(RIDES.MIN_PASSENGERS);
 		Offer ride = new Offer(row.get(RIDES.ID), row.get(RIDES.DRIVER_ID), row.get(RIDES.VEHICLE_ID),
 				row.get(RIDES.VEHICLE_CATEGORY_CODE), row.get(RIDES.ROUTE_VERSION_ID), row.get(RIDES.DEPARTURE_AT),
 				row.get(RIDES.PUBLISHED_AT), row.get(RIDES.SEATS_TOTAL), row.get(RIDES.CASH_ALLOWED),
-				row.get(RIDES.DIGITAL_ALLOWED), DepartureCommitment.valueOf(row.get(RIDES.DEPARTURE_COMMITMENT)),
+				payOnline && row.get(RIDES.DIGITAL_ALLOWED), DepartureCommitment.valueOf(row.get(RIDES.DEPARTURE_COMMITMENT)),
 				minimumPassengers == null ? null : minimumPassengers.intValue(),
 				minimumRevenue == null ? null : new Money(minimumRevenue, currency),
 				row.get(RIDES.CONDITIONAL_DEADLINE_AT));

@@ -21,6 +21,7 @@ import com.condoride.api.booking.application.BookingViews.Boarding;
 import com.condoride.api.booking.application.BookingViews.Booking;
 import com.condoride.api.booking.application.BookingViews.BookingDriver;
 import com.condoride.api.booking.application.BookingViews.BookingFare;
+import com.condoride.api.booking.application.BookingViews.BookingRefund;
 import com.condoride.api.booking.application.BookingViews.BookingRide;
 import com.condoride.api.booking.application.BookingViews.BookingStop;
 import com.condoride.api.booking.application.BookingViews.BookingVehicle;
@@ -36,6 +37,8 @@ import com.condoride.api.geo.application.PlaceView;
 import com.condoride.api.geo.application.RouteCatalog;
 import com.condoride.api.geo.application.RouteCatalog.Route;
 import com.condoride.api.geo.application.RouteCatalog.RouteVersion;
+import com.condoride.api.payment.application.Refunds.Refund;
+import com.condoride.api.payment.application.Refunds;
 import com.condoride.api.platform.money.Money;
 import com.condoride.api.ride.application.RideRuns;
 import com.condoride.api.ride.application.RideRuns.Progress;
@@ -74,11 +77,14 @@ class BookingAssembler {
 
 	private final RepeatableRides repeats;
 
+	private final Refunds refunds;
+
 	private final Clock clock;
 
 	BookingAssembler(Rides rides, RideRuns runs, RouteCatalog routes, PlaceService places, Vehicles vehicles,
 			DriverNames driverNames, DriverPhotos driverPhotos, BoardingCodes boarding, BookingProperties properties, CompletedTrips trips,
-			GivenRatings ratings, RepeatableRides repeats, Clock clock) {
+			GivenRatings ratings, RepeatableRides repeats, Refunds refunds, Clock clock) {
+		this.refunds = refunds;
 		this.trips = trips;
 		this.ratings = ratings;
 		this.repeats = repeats;
@@ -129,6 +135,9 @@ class BookingAssembler {
 			.map(BookingsRecord::getId));
 		Map<UUID, Integer> stars = completed.isEmpty() ? Map.of() : ratings.stars(completed);
 		Set<UUID> repeatable = repeats.repeatable(bookings.getFirst().getBookerUserId(), byRide.keySet());
+		Map<UUID, Refund> returned = refunds.of(ids(bookings.stream()
+			.filter(booking -> PaymentMethod.GATEWAY.name().equals(booking.getPaymentMethod()))
+			.map(BookingsRecord::getId)));
 		return bookings.stream().map(booking -> {
 			Ride ride = byRide.get(booking.getRideId());
 			// Asking must not be a way to collect plates: search shows only the outline.
@@ -137,12 +146,12 @@ class BookingAssembler {
 					route(versions.get(ride.routeVersionId()).route()), ride.departureAt(),
 					booking.getConfirmedAt() == null ? vehicle.withoutPlate() : vehicle, new BookingDriver(drivers.get(ride.driverId()), pictures.get(ride.driverId())));
 			return booking(booking, ride, rideView, byPlace, progress.get(ride.id()), stars.get(booking.getId()),
-					repeatable.contains(ride.id()));
+					repeatable.contains(ride.id()), returned.get(booking.getId()));
 		}).toList();
 	}
 
 	private Booking booking(BookingsRecord booking, Ride ride, BookingRide rideView, Map<UUID, PlaceView> places,
-			Progress progress, Integer stars, boolean repeatable) {
+			Progress progress, Integer stars, boolean repeatable, Refund refund) {
 		Function<Long, Money> money = minor -> new Money(minor, booking.getCurrency());
 		return new Booking(booking.getId(), booking.getCode(), BookingStatus.valueOf(booking.getStatus()), rideView,
 				stop(booking.getPickupSeq(), places.get(booking.getPickupPlaceId()), booking.getPickupAt()),
@@ -160,6 +169,8 @@ class BookingAssembler {
 				booking.getCancelReason(), booking.getBoardedAt(), booking.getDroppedOffAt(),
 				BookingStatus.PENDING_DRIVER_APPROVAL.name().equals(booking.getStatus())
 						? booking.getDriverResponseExpiresAt() : null,
+				BookingStatus.HELD.name().equals(booking.getStatus()) ? booking.getHoldExpiresAt() : null,
+				refund == null ? null : new BookingRefund(refund.amount(), refund.sent()),
 				waitsForVehicle(booking) && progress != null ? enRoute(booking, progress) : null,
 				stars == null ? null : new GivenRating(stars), stars == null && trips.ratable(booking),
 				repeatable, booking.getRecurringSeatBookingId(),
@@ -174,7 +185,7 @@ class BookingAssembler {
 	/** Asked to join a ride on its way, and has not got on yet. */
 	private static boolean waitsForVehicle(BookingsRecord booking) {
 		return ParticipationType.EN_ROUTE.name().equals(booking.getParticipationType())
-				&& (BookingStatus.PENDING_DRIVER_APPROVAL.name().equals(booking.getStatus())
+				&& (BookingStatus.UNCONFIRMED.contains(BookingStatus.valueOf(booking.getStatus()))
 						|| BookingStatus.CONFIRMED.name().equals(booking.getStatus()));
 	}
 

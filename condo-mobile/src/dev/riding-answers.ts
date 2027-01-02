@@ -12,6 +12,7 @@ import type {
   NewBooking,
   NewRating,
   NotBookableReason,
+  OnlinePayment,
   PassengerRideStop,
   Place,
   QuoteRequest,
@@ -71,6 +72,19 @@ const SCENARIOS = [
   'noblock',
   /** The usual route has no departures, another one has. */
   'elsewhere',
+  /**
+   * Paid online, or in cash as well, and only online. A payment arrives 8 seconds after it was started, and the driver
+   * accepts who asks. Bookings by link: held, accepted, unpaid, toolate, back, sentback.
+   */
+  'pay',
+  'payonly',
+  /** The first payment fails. */
+  'payfails',
+  /** The seat is held for 30 seconds, and no money comes, or 10 seconds too late. */
+  'paynever',
+  'paylate',
+  /** The provider's page cannot be had. */
+  'paydown',
   /** Nothing can be read or sent. */
   'down',
 ] as const;
@@ -102,6 +116,7 @@ let bookings: Booking[] = [];
 let quotes = new Map<string, { request: QuoteRequest; quote: FareQuote }>();
 let answered = new Map<string, unknown>();
 let previews = new Map<string, number>();
+let payments = new Map<string, { booking: Booking; payment: OnlinePayment }>();
 let lostOne = false;
 let serial = 0;
 
@@ -170,6 +185,8 @@ function enRoute(ride: Ride, placeId: string): EnRoute {
   return { estimatedPickupAt: iso(at), waitingTimeMinutes: Math.max(0, Math.floor((at - Date.now()) / MINUTE)), stopsAway: ahead.length };
 }
 
+const paysOnline = () => !!scenario?.startsWith('pay');
+
 const fare = (from: number, to: number) => 900 + 900 * (to - from);
 const CARS = [
   { categoryCode: 'CAR', make: 'Toyota', model: 'Vitz', colourEn: 'Silver', colourAm: 'ብርማ' },
@@ -203,7 +220,7 @@ function result(ride: Ride, from: string, to: string, seats: number, walkMeters?
     waitMinutes: ride.van ? 5 : 3,
     farePerSeat,
     total: etb(farePerSeat.amountMinor * seats),
-    paymentMethods: ['CASH'],
+    paymentMethods: paysOnline() ? (scenario === 'payonly' ? ['GATEWAY'] : ['CASH', 'GATEWAY']) : ['CASH'],
     departureCommitment: ride.conditional ? 'CONDITIONAL' : 'GUARANTEED',
     ...(ride.conditional
       ? {
@@ -248,7 +265,7 @@ function details(ride: Ride, from: string, to: string, seats: number): RideDetai
     blockPickup: offerOf(ride),
     stops,
     geometry: ride.route.geometry!,
-    cancellationPolicy: { freeUntilMinutes: 60, feePercent: 50, cashFree: true },
+    cancellationPolicy: { freeUntilMinutes: 60, feePercent: 50, cashFree: scenario !== 'payonly' },
   };
 }
 
@@ -315,12 +332,61 @@ function askFor(ride: Ride, from: string, to: string, seats: number, extra: Part
   });
 }
 
+const PAID_AFTER = 8_000;
+const HOLD: Partial<Record<Scenario, number>> = { paynever: 30_000, paylate: 30_000 };
+const hold = (ms: number): Partial<Booking> => ({
+  status: 'HELD',
+  paymentMethod: 'GATEWAY',
+  paymentStatus: 'PENDING',
+  cashCollectionStatus: 'NOT_APPLICABLE',
+  holdExpiresAt: iso(Date.now() + ((scenario && HOLD[scenario]) ?? ms)),
+  boarding: undefined,
+  cancellable: true,
+});
+const UNPAID: Partial<Booking> = { status: 'EXPIRED', paymentMethod: 'GATEWAY', paymentStatus: 'FAILED', cashCollectionStatus: 'NOT_APPLICABLE', boarding: undefined, cancellable: false };
+
+/** What has become of the money, and with it of the seat, by now. */
+function settlePayment(booking: Booking): void {
+  const mine = [...payments.values()].filter((one) => one.booking === booking);
+  const last = mine[mine.length - 1]?.payment;
+  if (booking.status === 'HELD') {
+    const comes = scenario !== 'paynever' && scenario !== 'paylate';
+    if (last?.status === 'PENDING' && comes && Date.now() - Date.parse(last.createdAt) > PAID_AFTER) {
+      if (scenario === 'payfails' && mine.length === 1) last.status = 'FAILED';
+      else {
+        last.status = 'SUCCEEDED';
+        Object.assign(booking, { status: 'CONFIRMED', paymentStatus: 'PAID', holdExpiresAt: undefined, boarding: boarding(booking.id, booking.ride.id, booking.seats) });
+        booking.ride.vehicle.plate = PLATE;
+      }
+    } else if (Date.parse(booking.holdExpiresAt!) + 6_000 < Date.now()) Object.assign(booking, UNPAID);
+  } else if (scenario === 'paylate' && last && booking.status === 'EXPIRED' && !booking.refund && Date.parse(booking.holdExpiresAt!) + 16_000 < Date.now()) {
+    last.status = 'SUCCEEDED';
+    booking.refund = { amount: booking.fare.payable, sent: false };
+  }
+}
+
+function startPayment(booking: Booking): Response | object {
+  if (booking.status !== 'HELD') return problem(409, 'HOLD_EXPIRED');
+  if (scenario === 'paydown') return problem(503, 'PROVIDER_UNAVAILABLE');
+  const open = [...payments.values()].find((one) => one.booking === booking && one.payment.status === 'PENDING');
+  if (open) return { ...open.payment };
+  const payment: OnlinePayment = {
+    id: id(), purpose: 'BOOKING', status: 'PENDING', amount: booking.fare.payable, createdAt: iso(Date.now()), expiresAt: booking.holdExpiresAt!,
+    checkoutUrl: 'https://example.com/',
+  };
+  payments.set(payment.id, { booking, payment });
+  return { ...payment };
+}
+
 /** What the driver or the clock has done to a request by now. */
 function settle(booking: Booking): void {
+  settlePayment(booking);
   if (booking.status !== 'PENDING_DRIVER_APPROVAL' || !booking.driverResponseExpiresAt) return;
   const answeredBy = Date.now() - Date.parse(booking.createdAt) > ANSWER_IN;
   const closed = { cancellable: false, driverResponseExpiresAt: undefined };
-  if (scenario === 'accept' && answeredBy) {
+  if (paysOnline() && answeredBy && booking.paymentMethod === 'GATEWAY') {
+    Object.assign(booking, closed, hold(120_000));
+  } else if ((scenario === 'accept' || paysOnline()) && answeredBy) {
     Object.assign(booking, closed, { status: 'CONFIRMED', boarding: boarding(booking.id, booking.ride.id, booking.seats) });
     booking.ride.vehicle.plate = PLATE;
   } else if (scenario === 'decline' && answeredBy) Object.assign(booking, closed, { status: 'REJECTED' });
@@ -352,6 +418,7 @@ function reset(name: Scenario): void {
   quotes = new Map();
   answered = new Map();
   previews = new Map();
+  payments = new Map();
   lostOne = false;
   if (name === 'none') return;
 
@@ -395,6 +462,20 @@ function reset(name: Scenario): void {
     ride('gone', out, soon + 200 * MINUTE, { notBookable: 'NOT_AVAILABLE' }),
   ];
   if (name === 'fresh') return;
+  if (paysOnline()) {
+    const [next, joined] = [ride('tomorrow-car', out, tomorrow(1, '07:30')), ride('joined', out, Date.now() - 4 * MINUTE, { underway: 2, free: 2 })];
+    const gone: Partial<Booking> = { ...UNPAID, status: 'CANCELLED', paymentStatus: 'REFUNDED', cancelledBy: 'DRIVER', cancelReason: 'DRIVER_CANCELLED', cancelledAt: iso(Date.now()) };
+    const made = (name: string, extra: Partial<Booking>) => bookingFor(next, 'p-ayat', 'p-meskel', 1, { id: name, ...extra });
+    bookings = [
+      made('held', hold(10 * MINUTE)),
+      askFor(joined, 'p-cmc', 'p-meskel', 1, { id: 'accepted', driverResponseExpiresAt: undefined, ...hold(2 * MINUTE) }),
+      made('unpaid', UNPAID),
+      made('toolate', { ...UNPAID, refund: { amount: etb(4500), sent: false } }),
+      made('back', { ...gone, refund: { amount: etb(4500), sent: false } }),
+      made('sentback', { ...gone, refund: { amount: etb(4500), sent: true } }),
+    ];
+    return;
+  }
   if (name === 'road') {
     bookings = Object.entries(ROAD).map(([rideId, spec], i) => {
       const running = ride(rideId, out, roadDeparture(out, rideId), { van: i % 2 === 0 });
@@ -566,7 +647,7 @@ function once(request: Request, status: number, change: () => Response | object)
   return json(answered.get(key), status);
 }
 
-function book({ fareQuoteId, blockPickup }: NewBooking): Response | object {
+function book({ fareQuoteId, blockPickup, paymentMethod }: NewBooking): Response | object {
   const held = quotes.get(fareQuoteId);
   const refusal = scenario && REFUSALS[scenario];
   if (refusal) return problem(409, refusal);
@@ -577,7 +658,9 @@ function book({ fareQuoteId, blockPickup }: NewBooking): Response | object {
   ride.free -= seats;
   const { farePerSeat, total, platformDiscount, tax, pickupSurcharge, payable } = held.quote;
   const make = ride.underway === undefined ? bookingFor : askFor;
-  const booking = make(ride, pickupPlaceId, dropoffPlaceId, seats, { blockPickup, fare: { farePerSeat, total, platformDiscount, tax, pickupSurcharge, payable } });
+  const online = paymentMethod === 'GATEWAY';
+  const how: Partial<Booking> = !online ? {} : ride.underway === undefined ? hold(10 * MINUTE) : { paymentMethod, paymentStatus: 'PENDING', cashCollectionStatus: 'NOT_APPLICABLE' };
+  const booking = make(ride, pickupPlaceId, dropoffPlaceId, seats, { blockPickup, ...how, fare: { farePerSeat, total, platformDiscount, tax, pickupSurcharge, payable } });
   bookings.push(booking);
   return booking;
 }
@@ -621,15 +704,17 @@ export async function answerRiding(request: Request): Promise<Response | null> {
   const body = <T>() => request.clone().json() as Promise<T>;
   const timeline = /^\/v1\/routes\/([^/]+)\/timeline$/.exec(pathname);
   const peakOf = /^\/v1\/routes\/([^/]+)\/peak$/.exec(pathname)?.[1];
-  const [, bookingId, action] = /^\/v1\/bookings\/([^/]+)(?:\/(cancel|cancellation-preview|rating|leave-reminder))?$/.exec(pathname) ?? [];
+  const [, bookingId, action] = /^\/v1\/bookings\/([^/]+)(?:\/(cancel|cancellation-preview|rating|leave-reminder|payments))?$/.exec(pathname) ?? [];
+  const paymentId = /^\/v1\/payments\/([^/]+)$/.exec(pathname)?.[1];
   const liveId = /^\/v1\/rides\/([^/]+)\/live$/.exec(pathname)?.[1];
   const rideId = /^\/v1\/rides\/([^/]+)$/.exec(pathname)?.[1];
-  if (!timeline && !peakOf && !bookingId && !rideId && !liveId && !['/v1/me/usual-ride', '/v1/places', '/v1/routes', '/v1/fare-quotes', '/v1/bookings'].includes(pathname)) return null;
+  if (!timeline && !peakOf && !bookingId && !rideId && !liveId && !(paymentId && payments.has(paymentId)) && !['/v1/me/usual-ride', '/v1/places', '/v1/routes', '/v1/fare-quotes', '/v1/bookings'].includes(pathname)) return null;
   // Long enough to see the waiting states.
   await new Promise((resolve) => setTimeout(resolve, 400));
   if (scenario === 'down') throw new TypeError('Network request failed');
 
   bookings.forEach(settle);
+  if (paymentId) return json(payments.get(paymentId)!.payment);
   if (liveId) {
     const joined = rides.find((one) => one.id === liveId && one.underway !== undefined);
     const live = joined ? liveOf(joined) : roadLive(ROUTES[0], liveId);
@@ -705,6 +790,7 @@ export async function answerRiding(request: Request): Promise<Response | null> {
     return json(booking);
   }
   if (action === 'cancellation-preview') return json(preview(booking));
+  if (action === 'payments') return once(request, 201, () => startPayment(booking));
   if (action === 'rating') {
     const { stars, tags = [], comment } = await body<NewRating>();
     return once(request, 201, () => {

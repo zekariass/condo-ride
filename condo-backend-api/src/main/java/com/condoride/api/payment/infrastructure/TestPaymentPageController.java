@@ -23,15 +23,15 @@ import org.springframework.web.util.HtmlUtils;
  */
 @Hidden
 @RestController
-@ConditionalOnBooleanProperty(TestPaymentProvider.PROPERTY)
+@ConditionalOnBooleanProperty(TestPaymentProviders.PROPERTY)
 class TestPaymentPageController implements DevOnlyEndpoint {
 
 	static final String PATH = "/dev/v1/test-payment";
 
-	private final TestPaymentProvider provider;
+	private final List<TestPaymentProvider> providers;
 
-	TestPaymentPageController(TestPaymentProvider provider) {
-		this.provider = provider;
+	TestPaymentPageController(List<TestPaymentProvider> providers) {
+		this.providers = providers;
 	}
 
 	@Override
@@ -41,6 +41,10 @@ class TestPaymentPageController implements DevOnlyEndpoint {
 
 	@GetMapping(path = PATH, produces = MediaType.TEXT_HTML_VALUE)
 	String page(@RequestParam String reference, @RequestParam(required = false) String become) {
+		TestPaymentProvider provider = providers.stream()
+			.filter(any -> any.find(reference).isPresent())
+			.findFirst()
+			.orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
 		if ("paid".equals(become)) {
 			provider.pay(reference);
 		}

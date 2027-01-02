@@ -48,6 +48,8 @@ export type NewBooking = Schemas['NewBooking'];
 /** `canRate`: completed, within 7 days and not rated yet. `recurringBookingId`: one day of a repeating booking. */
 export type Booking = Schemas['Booking'];
 export type BookingStatus = Booking['status'];
+/** `checkoutUrl`: the provider's page, while it can still be paid there. */
+export type OnlinePayment = Schemas['OnlinePayment'];
 export type BookingEnd = Schemas['BookingStop'];
 /** Only while CONFIRMED. Never logged, never in plain storage (src/riding/saved-bookings.ts). */
 export type Boarding = Schemas['BoardingCode'];

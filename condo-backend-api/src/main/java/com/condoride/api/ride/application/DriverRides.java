@@ -81,7 +81,7 @@ public class DriverRides {
 	}
 
 	public DriverRide publish(UUID driverId, NewRide request) {
-		rules.requirePaymentMethods(request.paymentMethods());
+		boolean cash = rules.takesCash(request.paymentMethods());
 		int cutoff = rules.bookingCutoffMinutes(request.bookingCutoffMinutes());
 		Instant departureAt = stored(request.departureAt());
 		rules.requireDeparture(departureAt);
@@ -94,7 +94,7 @@ public class DriverRides {
 					request.minimumJourneyRevenue(),
 					request.conditionalDeadlineAt() == null ? null : stored(request.conditionalDeadlineAt()),
 					departureAt, plan.seats());
-			UUID rideId = publisher.publish(driverId, plan, new Offer(true, false,
+			UUID rideId = publisher.publish(driverId, plan, new Offer(cash, true,
 					!Boolean.FALSE.equals(request.enRouteBookingEnabled()),
 					Boolean.TRUE.equals(request.blockPickupEnabled()), cutoff, policy, null, null));
 			return views.ride(rides.find(rideId).orElseThrow());

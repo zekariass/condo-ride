@@ -40,6 +40,8 @@ export function sentText(createdAt: string, now: Date, m: Messages, prefs: Displ
 const ATTENTION = [
   'JOIN_DECLINED',
   'JOIN_EXPIRED',
+  'JOIN_PAY_NOW',
+  'SEAT_NOT_PAID',
   'RIDE_CANCELLED',
   'RIDE_NOT_OPERATED',
   'RIDE_NOT_OPERATED_DRIVER',

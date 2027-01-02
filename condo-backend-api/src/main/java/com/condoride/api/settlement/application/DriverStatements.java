@@ -61,16 +61,19 @@ public class DriverStatements {
 			return TransactionType.TO_PREPAID;
 		}
 		if (entry.side().account() == LedgerAccount.DRIVER_EARNINGS_PAYABLE) {
-			return entry.side().direction() == Direction.CREDIT ? TransactionType.REWARD
-					: TransactionType.REWARD_TAKEN_BACK;
+			return entry.side().direction() == Direction.DEBIT ? TransactionType.REWARD_TAKEN_BACK
+					: JournalType.ONLINE_FARES.name().equals(entry.journalType()) ? TransactionType.FARES
+							: TransactionType.REWARD;
 		}
 		return switch (JournalType.valueOf(entry.journalType())) {
 			case CASH_COMMISSION -> TransactionType.COMMISSION;
 			case PREPAID_APPLIED -> TransactionType.FROM_PREPAID;
-			case EARNINGS_APPLIED -> TransactionType.FROM_EARNINGS;
-			case PROCEEDS_APPLIED, PREPAID_DEPOSIT, DIRECT_SETTLEMENT, MANUAL_SETTLEMENT -> TransactionType.PAYMENT;
+			case EARNINGS_APPLIED, PROCEEDS_APPLIED -> TransactionType.FROM_EARNINGS;
+			case PREPAID_DEPOSIT, DIRECT_SETTLEMENT, MANUAL_SETTLEMENT -> TransactionType.PAYMENT;
 			case COMMISSION_REVERSAL -> TransactionType.CORRECTION;
 			case COMMISSION_WRITE_OFF -> TransactionType.WRITE_OFF;
+			case FARE_RECEIVED, ONLINE_FARES, FARE_GIVEN_BACK -> throw new IllegalStateException(
+					entry.journalType() + " does not touch what a driver owes");
 		};
 	}
 

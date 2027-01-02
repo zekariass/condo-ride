@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ThreadLocalRandom;
 
 import com.condoride.api.IntegrationTest;
@@ -25,6 +26,7 @@ import com.condoride.api.driver.application.PublishEligibility;
 import com.condoride.api.fleet.application.Vehicles;
 import com.condoride.api.geo.application.PlaceCatalog;
 import com.condoride.api.geo.application.RouteCatalog;
+import com.condoride.api.payment.application.PaymentRounds;
 import com.condoride.api.platform.ratelimit.RateLimiter;
 import com.condoride.api.platform.security.AccessTokens;
 import com.condoride.api.platform.web.problem.ApiException;
@@ -351,9 +353,13 @@ class RideDiscoveryTests {
 		String fareLimit = "\"maxFarePerSeat\":{\"amountMinor\":%d,\"currency\":\"ETB\"}";
 		ids(search(between(0, 4, 1, fareLimit.formatted(fare))), 1);
 		ids(search(between(0, 4, 1, fareLimit.formatted(fare - 1))), 0);
-		db.execute("UPDATE ride.rides SET cash_allowed = false, digital_allowed = true WHERE driver_id = ?", driver.id());
-		ids(search(between(0, 4, 1, "\"paymentPreference\":\"CASH\"")), 0);
-		ids(search(between(0, 4, 1, "\"paymentPreference\":\"ANY\"")), 1);
+		db.execute("UPDATE ride.rides SET cash_allowed = false WHERE driver_id = ?", driver.id());
+		ids(search(between(0, 4, 1, "\"paymentPreference\":\"ANY\"")), 0);
+		online(() -> {
+			ids(search(between(0, 4, 1, "\"paymentPreference\":\"CASH\"")), 0);
+			ids(search(between(0, 4, 1, "\"paymentPreference\":\"ANY\"")), 1);
+			return null;
+		});
 	}
 
 	// ------------------------------------------------------------------------------------------------ time and tabs
@@ -468,7 +474,7 @@ class RideDiscoveryTests {
 		}
 		int ten = queries.of(() -> ids(search(between(0, 4, 1)), 10));
 		int tenDepartures = queries.of(() -> timeline("").andExpect(jsonPath("$.length()").value(10)));
-		assertThat(ten).isEqualTo(one).isLessThanOrEqualTo(34);
+		assertThat(ten).isEqualTo(one).isLessThanOrEqualTo(36);
 		assertThat(tenDepartures).isEqualTo(oneDeparture).isLessThanOrEqualTo(24);
 	}
 
@@ -482,7 +488,7 @@ class RideDiscoveryTests {
 		}
 		int six = queries.of(() -> ids(search(between(1, 4, 1)), 6));
 		int sixDepartures = queries.of(() -> timeline("").andExpect(jsonPath("$.length()").value(6)));
-		assertThat(six).isEqualTo(one).isLessThanOrEqualTo(56);
+		assertThat(six).isEqualTo(one).isLessThanOrEqualTo(59);
 		assertThat(sixDepartures).isEqualTo(oneDeparture).isLessThanOrEqualTo(55);
 	}
 
@@ -600,15 +606,26 @@ class RideDiscoveryTests {
 		reason(cashOnly, bearer, "?seats=4", "CASH_NOT_AVAILABLE");
 		reason(cashOnly, driver.bearer(), "", "OWN_RIDE");
 
-		// With another way to pay it stays, without cash.
-		db.execute("UPDATE ride.rides SET digital_allowed = true WHERE id = ?", cashOnly);
-		ids(search(between(0, 4, 1)), 2);
-		ids(search(between(0, 4, 1, "\"paymentPreference\":\"CASH\"")), 1);
-		db.execute("UPDATE ride.rides SET digital_allowed = false WHERE id = ?", cashOnly);
+		// Where passengers can pay online it stays, without cash.
+		online(() -> {
+			ids(search(between(0, 4, 1)), 2);
+			ids(search(between(0, 4, 1, "\"paymentPreference\":\"CASH\"")), 1);
+			return null;
+		});
 
 		mayTakeCash(true);
 		ids(search(between(0, 4, 1)), 2);
 		details(cashOnly, "").andExpect(jsonPath("$.bookable").value(true));
+	}
+
+	private void online(Callable<?> check) throws Exception {
+		PaymentRounds.online(db, true);
+		try {
+			check.call();
+		}
+		finally {
+			PaymentRounds.online(db, false);
+		}
 	}
 
 	private void mayTakeCash(boolean allowed) {

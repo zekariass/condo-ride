@@ -7,6 +7,7 @@ package com.condoride.jooq.payment;
 import com.condoride.jooq.payment.tables.PaymentIntents;
 import com.condoride.jooq.payment.tables.ProviderEvents;
 import com.condoride.jooq.payment.tables.ReconciliationExceptions;
+import com.condoride.jooq.payment.tables.Refunds;
 
 import org.jooq.Index;
 import org.jooq.OrderField;
@@ -25,8 +26,10 @@ public class Indexes {
     // -------------------------------------------------------------------------
 
     public static final Index PAYMENT_INTENTS_DUE_IDX = Internal.createIndex(DSL.name("payment_intents_due_idx"), PaymentIntents.PAYMENT_INTENTS, new OrderField[] { PaymentIntents.PAYMENT_INTENTS.NEXT_CHECK_AT }, false);
-    public static final Index PAYMENT_INTENTS_LIVE_KEY = Internal.createIndex(DSL.name("payment_intents_live_key"), PaymentIntents.PAYMENT_INTENTS, new OrderField[] { PaymentIntents.PAYMENT_INTENTS.PAYER_USER_ID, PaymentIntents.PAYMENT_INTENTS.PURPOSE }, true);
+    public static final Index PAYMENT_INTENTS_LIVE_KEY = Internal.createIndex(DSL.name("payment_intents_live_key"), PaymentIntents.PAYMENT_INTENTS, new OrderField[] { PaymentIntents.PAYMENT_INTENTS.PAYER_USER_ID, PaymentIntents.PAYMENT_INTENTS.PURPOSE, PaymentIntents.PAYMENT_INTENTS.SUBJECT_ID }, true);
     public static final Index PAYMENT_INTENTS_PAYER_IDX = Internal.createIndex(DSL.name("payment_intents_payer_idx"), PaymentIntents.PAYMENT_INTENTS, new OrderField[] { PaymentIntents.PAYMENT_INTENTS.PAYER_USER_ID, PaymentIntents.PAYMENT_INTENTS.CREATED_AT.desc() }, false);
+    public static final Index PAYMENT_INTENTS_SUBJECT_IDX = Internal.createIndex(DSL.name("payment_intents_subject_idx"), PaymentIntents.PAYMENT_INTENTS, new OrderField[] { PaymentIntents.PAYMENT_INTENTS.SUBJECT_ID }, false);
     public static final Index PROVIDER_EVENTS_REFERENCE_IDX = Internal.createIndex(DSL.name("provider_events_reference_idx"), ProviderEvents.PROVIDER_EVENTS, new OrderField[] { ProviderEvents.PROVIDER_EVENTS.PROVIDER, ProviderEvents.PROVIDER_EVENTS.REFERENCE }, false);
     public static final Index RECONCILIATION_EXCEPTIONS_OPEN_IDX = Internal.createIndex(DSL.name("reconciliation_exceptions_open_idx"), ReconciliationExceptions.RECONCILIATION_EXCEPTIONS, new OrderField[] { ReconciliationExceptions.RECONCILIATION_EXCEPTIONS.CREATED_AT }, false);
+    public static final Index REFUNDS_WAITING_IDX = Internal.createIndex(DSL.name("refunds_waiting_idx"), Refunds.REFUNDS, new OrderField[] { Refunds.REFUNDS.CREATED_AT }, false);
 }

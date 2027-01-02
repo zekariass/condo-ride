@@ -35,4 +35,10 @@ class PaymentConfig {
 				store::countOpenExceptions);
 	}
 
+	@Bean
+	Level refundsWaiting(PaymentStore store) {
+		return new Level("condoride.payment.refunds.waiting", "Money that somebody has to send back",
+				store::countWaitingRefunds);
+	}
+
 }

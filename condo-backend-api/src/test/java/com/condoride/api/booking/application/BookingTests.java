@@ -558,12 +558,13 @@ class BookingTests {
 	@Test
 	void holdsAndUnansweredRequestsExpireOnce() throws Exception {
 		UUID unpaid = api.booked(passenger, ride, 0, 2, 1);
-		api.hold(unpaid, Duration.ofSeconds(-1));
+		api.hold(unpaid, Duration.ofSeconds(-61));
 		UUID unanswered = api.booked(api.passenger(), ride, 1, 4, 1);
 		db.execute("UPDATE booking.bookings SET status = 'PENDING_DRIVER_APPROVAL', confirmed_at = NULL, "
 				+ "driver_response_expires_at = now() - interval '1 second' WHERE id = ?", unanswered);
 		UUID waiting = api.booked(api.passenger(), ride, 0, 4, 1);
-		api.hold(waiting, Duration.ofMinutes(5));
+		// Until a minute after the time the payment may still be confirmed.
+		api.hold(waiting, Duration.ofSeconds(-30));
 		UUID confirmed = api.booked(api.passenger(), ride, 3, 4, 1);
 
 		for (int round = 0; round < 2; round++) {

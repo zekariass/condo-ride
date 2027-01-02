@@ -14,7 +14,7 @@ const lost = () => new ApiError({ status: 0, code: NETWORK_ERROR });
 /** A server that books once per key, and a phone that remembers. */
 function world(options: { expired?: string[]; next?: HeldQuote } = {}) {
   const booked = new Map<string, Booking>();
-  const sent: { key: string; quoteId: string; rememberedFirst: boolean }[] = [];
+  const sent: { key: string; quoteId: string; method?: string; rememberedFirst: boolean }[] = [];
   const failures: ((attempt: BookingAttempt) => void)[] = [];
   let stored: BookingAttempt | null = null;
   let keys = 0;
@@ -24,7 +24,7 @@ function world(options: { expired?: string[]; next?: HeldQuote } = {}) {
       stored = attempt && (JSON.parse(JSON.stringify(attempt)) as BookingAttempt);
     },
     send: async (attempt) => {
-      sent.push({ key: attempt.key, quoteId: attempt.quote.quoteId, rememberedFirst: stored?.key === attempt.key });
+      sent.push({ key: attempt.key, quoteId: attempt.quote.quoteId, method: attempt.paymentMethod, rememberedFirst: stored?.key === attempt.key });
       const before = failures.shift();
       before?.(attempt);
       if (!booked.has(attempt.key)) booked.set(attempt.key, { ...BOOKING, id: `b-${booked.size + 1}` });
@@ -39,8 +39,8 @@ function world(options: { expired?: string[]; next?: HeldQuote } = {}) {
 
 it('has the key on the phone before the request leaves', async () => {
   const { ports, sent } = world();
-  await expect(book(REQUEST, quoteOf('q-1', 4500), null, ports)).resolves.toMatchObject({ result: 'booked' });
-  expect(sent).toEqual([{ key: 'key-1', quoteId: 'q-1', rememberedFirst: true }]);
+  await expect(book(REQUEST, quoteOf('q-1', 4500), null, ports, 'GATEWAY')).resolves.toMatchObject({ result: 'booked' });
+  expect(sent).toEqual([{ key: 'key-1', quoteId: 'q-1', method: 'GATEWAY', rememberedFirst: true }]);
 });
 
 it('sends nothing when the key cannot be written', async () => {
@@ -48,7 +48,7 @@ it('sends nothing when the key cannot be written', async () => {
   ports.remember = () => {
     throw new Error('disk full');
   };
-  await expect(book(REQUEST, quoteOf('q-1', 4500), null, ports)).rejects.toThrow('disk full');
+  await expect(book(REQUEST, quoteOf('q-1', 4500), null, ports, 'GATEWAY')).rejects.toThrow('disk full');
   expect(sent).toHaveLength(0);
 });
 
@@ -59,15 +59,16 @@ it('books once when the first answer is lost, also after a restart and with an e
     booked.set(attempt.key, BOOKING);
     throw lost();
   });
-  const first = await book(REQUEST, quoteOf('q-1', 4500), null, ports);
+  const first = await book(REQUEST, quoteOf('q-1', 4500), null, ports, 'GATEWAY');
   expect(first).toMatchObject({ result: 'failed', attempt: { key: 'key-1' } });
 
   // The app starts again: only what was stored is left, and the quote has run out meanwhile.
   ports.isExpired = () => true;
-  const second = await book(REQUEST, quoteOf('q-9', 9900), stored(), ports);
+  // Nor does another way to pay change what was sent.
+  const second = await book(REQUEST, quoteOf('q-9', 9900), stored(), ports, 'CASH');
 
   expect(second).toEqual({ result: 'booked', booking: BOOKING });
-  expect(sent.map(({ key, quoteId }) => [key, quoteId])).toEqual([['key-1', 'q-1'], ['key-1', 'q-1']]);
+  expect(sent.map(({ key, quoteId, method }) => [key, quoteId, method])).toEqual([['key-1', 'q-1', 'GATEWAY'], ['key-1', 'q-1', 'GATEWAY']]);
   expect(booked.size).toBe(1);
   expect(ports.quote).not.toHaveBeenCalled();
 });
@@ -77,7 +78,7 @@ it.each([['a server error', new ApiError({ status: 503, code: 'INTERNAL_ERROR' }
   failures.push(() => {
     throw error;
   });
-  await book(REQUEST, quoteOf('q-1', 4500), null, ports);
+  await book(REQUEST, quoteOf('q-1', 4500), null, ports, 'GATEWAY');
   expect(stored()?.key).toBe('key-1');
 });
 
@@ -86,27 +87,27 @@ it('forgets the key after a refusal, so the next try is a new one', async () => 
   failures.push(() => {
     throw refused('SEATS_UNAVAILABLE');
   });
-  await expect(book(REQUEST, quoteOf('q-1', 4500), null, ports)).resolves.toMatchObject({ result: 'failed', attempt: null });
+  await expect(book(REQUEST, quoteOf('q-1', 4500), null, ports, 'GATEWAY')).resolves.toMatchObject({ result: 'failed', attempt: null });
   expect(stored()).toBeNull();
-  await book(REQUEST, quoteOf('q-1', 4500), stored(), ports);
+  await book(REQUEST, quoteOf('q-1', 4500), stored(), ports, 'GATEWAY');
   expect(sent.map(({ key }) => key)).toEqual(['key-1', 'key-2']);
 });
 
 describe('a quote that has run out', () => {
   it('is replaced without asking when the fare is the same', async () => {
     const { ports, sent } = world({ expired: ['q-1'] });
-    await expect(book(REQUEST, quoteOf('q-1', 4500), null, ports)).resolves.toMatchObject({ result: 'booked' });
-    expect(sent).toEqual([{ key: 'key-1', quoteId: 'q-2', rememberedFirst: true }]);
+    await expect(book(REQUEST, quoteOf('q-1', 4500), null, ports, 'GATEWAY')).resolves.toMatchObject({ result: 'booked' });
+    expect(sent).toEqual([{ key: 'key-1', quoteId: 'q-2', method: 'GATEWAY', rememberedFirst: true }]);
   });
 
   it.each([5000, 4000])('books nothing until the passenger agrees to %i', async (amount) => {
     const next = quoteOf('q-2', amount);
     const { ports, sent, booked } = world({ expired: ['q-1'], next });
-    await expect(book(REQUEST, quoteOf('q-1', 4500), null, ports)).resolves.toEqual({ result: 'fareChanged', quote: next });
+    await expect(book(REQUEST, quoteOf('q-1', 4500), null, ports, 'GATEWAY')).resolves.toEqual({ result: 'fareChanged', quote: next });
     expect(sent).toHaveLength(0);
 
     // Pressing the button with the new amount agrees to it.
-    await expect(book(REQUEST, next, null, ports)).resolves.toMatchObject({ result: 'booked' });
+    await expect(book(REQUEST, next, null, ports, 'GATEWAY')).resolves.toMatchObject({ result: 'booked' });
     expect(booked.size).toBe(1);
   });
 
@@ -116,7 +117,7 @@ describe('a quote that has run out', () => {
     failures.push(() => {
       throw refused('QUOTE_EXPIRED');
     });
-    await expect(book(REQUEST, quoteOf('q-1', 4500), null, ports)).resolves.toEqual({ result: 'fareChanged', quote: next });
+    await expect(book(REQUEST, quoteOf('q-1', 4500), null, ports, 'GATEWAY')).resolves.toEqual({ result: 'fareChanged', quote: next });
     expect(sent).toHaveLength(1);
     expect(stored()).toBeNull();
   });
@@ -127,7 +128,7 @@ describe('a quote that has run out', () => {
       throw refused('QUOTE_EXPIRED');
     };
     failures.push(expired, expired, expired);
-    await expect(book(REQUEST, quoteOf('q-1', 4500), null, ports)).resolves.toMatchObject({ result: 'failed', attempt: null });
+    await expect(book(REQUEST, quoteOf('q-1', 4500), null, ports, 'GATEWAY')).resolves.toMatchObject({ result: 'failed', attempt: null });
     expect(sent).toHaveLength(2);
   });
 });
@@ -139,13 +140,13 @@ describe('another booking while an earlier one has no answer', () => {
   it('shows the earlier one when it had worked', async () => {
     const { ports, booked, sent } = world();
     booked.set('old', BOOKING);
-    await expect(book(other, quoteOf('q-1', 4500), pending, ports)).resolves.toEqual({ result: 'earlier', booking: BOOKING });
+    await expect(book(other, quoteOf('q-1', 4500), pending, ports, 'GATEWAY')).resolves.toEqual({ result: 'earlier', booking: BOOKING });
     expect(sent).toHaveLength(0);
   });
 
   it('is sent when the earlier one never arrived', async () => {
     const { ports, sent } = world();
-    await expect(book(other, quoteOf('q-1', 4500), pending, ports)).resolves.toMatchObject({ result: 'booked' });
+    await expect(book(other, quoteOf('q-1', 4500), pending, ports, 'GATEWAY')).resolves.toMatchObject({ result: 'booked' });
     expect(sent[0].key).toBe('key-1');
   });
 
@@ -154,7 +155,7 @@ describe('another booking while an earlier one has no answer', () => {
     ports.find = async () => {
       throw lost();
     };
-    await expect(book(other, quoteOf('q-1', 4500), pending, ports)).resolves.toMatchObject({ result: 'failed', attempt: pending });
+    await expect(book(other, quoteOf('q-1', 4500), pending, ports, 'GATEWAY')).resolves.toMatchObject({ result: 'failed', attempt: pending });
     expect(sent).toHaveLength(0);
   });
 });

@@ -170,7 +170,7 @@ final class BookingApi {
 				bookingId).fetch(0, String.class);
 	}
 
-	/** Turns a cash booking into one that waits for payment; nothing creates those before M6. */
+	/** Turns a cash booking into one that waits for an online payment. */
 	void hold(UUID bookingId, Duration left) {
 		db.execute("UPDATE booking.bookings SET status = 'HELD', confirmed_at = NULL, payment_method = 'GATEWAY', "
 				+ "payment_status = 'PENDING', cash_collection_status = 'NOT_APPLICABLE', "

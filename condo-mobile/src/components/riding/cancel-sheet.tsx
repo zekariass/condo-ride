@@ -22,6 +22,7 @@ export function CancelSheet({ booking, userId, onClose }: { booking: Booking; us
   const dev = useDevParams();
   // Decided once: when the driver answers meanwhile, the screen closes this sheet.
   const [asked] = useState(booking.status === 'PENDING_DRIVER_APPROVAL');
+  const [held] = useState(booking.status === 'HELD');
   const [preview, setPreview] = useState<CancellationPreview | null>(null);
   const [changed, setChanged] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -84,7 +85,7 @@ export function CancelSheet({ booking, userId, onClose }: { booking: Booking; us
   const free = preview?.fee.amountMinor === 0;
   return (
     <Sheet
-      title={asked ? m.join.withdrawTitle : m.riding.cancelTitle}
+      title={held ? m.pay.giveUpTitle : asked ? m.join.withdrawTitle : m.riding.cancelTitle}
       onClose={onClose}
       footer={
         <>
@@ -94,7 +95,7 @@ export function CancelSheet({ booking, userId, onClose }: { booking: Booking; us
             </AppText>
           ) : null}
           {preview ? (
-            <Button variant="danger" label={free && asked ? m.join.withdrawConfirm : free ? m.riding.cancelConfirm : interpolate(m.riding.cancelForFee, { fee: formatMoney(preview.fee, language) })} loading={busy} onPress={() => void confirm()} />
+            <Button variant="danger" label={free && held ? m.pay.giveUpConfirm : free && asked ? m.join.withdrawConfirm : free ? m.riding.cancelConfirm : interpolate(m.riding.cancelForFee, { fee: formatMoney(preview.fee, language) })} loading={busy} onPress={() => void confirm()} />
           ) : error ? (
             <Button variant="secondary" label={m.common.retry} loading={busy} onPress={reload} />
           ) : null}
@@ -104,7 +105,9 @@ export function CancelSheet({ booking, userId, onClose }: { booking: Booking; us
       <AppText variant="caption" color={colors.gray}>
         {`${formatDate(booking.pickup.at, i18n)}, ${formatTime(booking.pickup.at, i18n)} · ${pickupName(booking, language)} → ${nameOf(booking.dropoff, language)}`}
       </AppText>
-      {preview && asked && free ? (
+      {preview && held && free ? (
+        <AppText variant="body">{[m.pay.giveUpBody, booking.participationType === 'EN_ROUTE' ? m.join.once : null].filter(Boolean).join(' ')}</AppText>
+      ) : preview && asked && free ? (
         <AppText variant="body">{m.join.withdrawBody}</AppText>
       ) : preview ? (
         <>

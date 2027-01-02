@@ -253,7 +253,7 @@ export function bookingRefusal(error: unknown, sent: boolean, m: Messages, askin
     case 'CASH_NOT_AVAILABLE':
       return refusal(m.riding.driverPausedTitle, m.riding.driverPausedBody, 'rides');
     case 'PAYMENT_METHOD_NOT_ALLOWED':
-      return refusal(m.riding.noCashTitle, m.riding.noCashBody, 'rides');
+      return refusal(m.pay.noWayTitle, m.pay.noWayBody, 'rides');
     case 'FARE_NOT_AVAILABLE':
       return refusal(m.riding.noFareTitle, m.riding.noFareBody, 'rides');
     case 'QUOTE_EXPIRED':

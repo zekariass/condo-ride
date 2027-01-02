@@ -3,7 +3,6 @@ package com.condoride.api.settlement.api;
 import java.util.Set;
 import java.util.UUID;
 
-import com.condoride.api.payment.application.PaymentCodes.Method;
 import com.condoride.api.payment.application.PaymentView;
 import com.condoride.api.platform.security.CurrentUser;
 import com.condoride.api.platform.web.idempotency.Idempotent;
@@ -42,7 +41,7 @@ class DriverOnlinePaymentController {
 	@ResponseStatus(HttpStatus.CREATED)
 	@Idempotent
 	PaymentView deposit(@Valid @RequestBody DepositRequest request) {
-		return payments.deposit(CurrentUser.id(), request.amountMinor(), request.method());
+		return payments.deposit(CurrentUser.id(), request.amountMinor());
 	}
 
 	@Operation(operationId = "startSettlement", summary = "Starts a payment of the commission owed; open checkoutUrl to pay")
@@ -50,16 +49,16 @@ class DriverOnlinePaymentController {
 	@ResponseStatus(HttpStatus.CREATED)
 	@Idempotent
 	PaymentView settle(@Valid @RequestBody PayCommissionRequest request) {
-		return payments.settle(CurrentUser.id(), request.liabilityIds(), request.method());
+		return payments.settle(CurrentUser.id(), request.liabilityIds());
 	}
 
 	@Schema(name = "DepositRequest")
-	record DepositRequest(@Min(1) long amountMinor, @NotNull Method method) {
+	record DepositRequest(@Min(1) long amountMinor) {
 	}
 
 	/** @param liabilityIds to pay only these, whole; left out: everything that is owed */
 	@Schema(name = "PayCommissionRequest")
-	record PayCommissionRequest(@NotNull Method method,
+	record PayCommissionRequest(
 			@Schema(types = { "array", "null" }) @Size(max = 200) Set<@NotNull UUID> liabilityIds) {
 	}
 

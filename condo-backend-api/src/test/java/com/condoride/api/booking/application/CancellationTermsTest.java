@@ -9,6 +9,7 @@ import java.util.UUID;
 
 import com.condoride.api.admin.application.Rules.Values;
 import com.condoride.api.booking.application.BookingProperties.CancellationPolicy;
+import com.condoride.api.booking.application.BookingProperties.OnlinePayments;
 import com.condoride.api.booking.application.BookingViews.CancellationPreview;
 import com.condoride.api.platform.crypto.FieldCipher;
 import com.condoride.api.platform.money.Money;
@@ -32,7 +33,8 @@ class CancellationTermsTest {
 	private static CancellationTerms at(Instant now, CancellationPolicy policy) {
 		return new CancellationTerms(
 				new BookingProperties(policy, Duration.ofMinutes(5), new Limit(30, Duration.ofMinutes(1)), null,
-						Duration.ofHours(3), Duration.ofDays(7)),
+						Duration.ofHours(3), Duration.ofDays(7),
+						new OnlinePayments(Duration.ofMinutes(10), Duration.ofMinutes(2), Duration.ofMinutes(1))),
 				key -> new Values(policy.version(),
 						Map.of("freeUntilMinutes", policy.freeUntilMinutes(), "feePercent", policy.feePercent())),
 				FieldCipher.withKey(FieldCipher.DEV_KEY_BASE64), JsonMapper.builder().build(),

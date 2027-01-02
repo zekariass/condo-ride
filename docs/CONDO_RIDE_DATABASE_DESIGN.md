@@ -586,7 +586,7 @@ CREATE TABLE ride.recurring_schedules (
   days_of_week smallint NOT NULL CHECK (days_of_week BETWEEN 1 AND 127), -- bit 0 = Monday … bit 6 = Sunday
   departure_local_time time NOT NULL, timezone text NOT NULL DEFAULT 'Africa/Addis_Ababa',
   seats_offered smallint NOT NULL CHECK (seats_offered > 0),
-  cash_allowed boolean NOT NULL, digital_allowed boolean NOT NULL,
+  cash_allowed boolean NOT NULL, digital_allowed boolean NOT NULL,   -- V40: digital always true; it counts while the platform takes online payments
   en_route_booking_enabled boolean NOT NULL DEFAULT true,
   block_pickup_enabled boolean NOT NULL DEFAULT false,                   -- V35: copied to its rides
   booking_cutoff_minutes smallint NOT NULL CHECK (booking_cutoff_minutes >= 0),
@@ -628,7 +628,7 @@ CREATE TABLE ride.rides (
   full_route_fare_minor bigint NOT NULL CHECK (full_route_fare_minor >= 0),  -- per seat, as published; bookings use their own quote
   currency char(3) NOT NULL DEFAULT 'ETB',
   fare_table_id uuid,                                                      -- NULL when the distance rule priced the full route
-  cash_allowed boolean NOT NULL, digital_allowed boolean NOT NULL,
+  cash_allowed boolean NOT NULL, digital_allowed boolean NOT NULL,   -- V40: digital always true; it counts while the platform takes online payments
   departure_commitment text NOT NULL DEFAULT 'GUARANTEED' CHECK (departure_commitment IN ('GUARANTEED','CONDITIONAL')),
   min_passengers smallint CHECK (min_passengers > 0), min_journey_revenue_minor bigint CHECK (min_journey_revenue_minor > 0),
   conditional_deadline_at timestamptz,
@@ -789,6 +789,8 @@ CREATE TABLE booking.bookings (
   boarded_at timestamptz, boarding_method text CHECK (boarding_method IN ('PIN','QR','MANUAL')), boarding_offline boolean,
   dropped_off_at timestamptz,                                   -- boarded_at and dropped_off_at: by the driver's phone
   cash_recorded_at timestamptz,
+  payment_id uuid,                                              -- V40: the payment that paid it; CHECK: there when PAID or (partly) REFUNDED, and only then
+  refunded_minor bigint NOT NULL DEFAULT 0,                     -- V40: CHECK: all of it when REFUNDED, a part when PARTIALLY_REFUNDED, else 0
   UNIQUE (id, ride_id),                                         -- target of the allocations' key
   CHECK (pickup_seq < dropoff_seq),                             -- ★ forward direction only
   CHECK (pickup_route_offset_m <= dropoff_route_offset_m),      -- equal when two stops share an offset
@@ -1058,15 +1060,15 @@ CREATE TABLE pricing.fare_quotes (                           -- written once, ne
 ## 11. Payments
 
 ```sql
--- Built (V39__payment_intents.sql, where every constraint is named and explained)
+-- Built (V39__payment_intents.sql and V40__passengers_pay_online.sql, where every constraint is named and explained)
 CREATE TABLE payment.payment_intents (
   id uuid PRIMARY KEY,
   reference text NOT NULL UNIQUE,                                   -- ★ our tx_ref / nonce
-  purpose text NOT NULL CHECK (purpose IN ('DRIVER_DEPOSIT','DRIVER_SETTLEMENT')),   -- BOOKING and others follow
+  purpose text NOT NULL CHECK (purpose IN ('BOOKING','DRIVER_DEPOSIT','DRIVER_SETTLEMENT')),
+  subject_id uuid,                                                  -- the booking; CHECK: with BOOKING, and only then
   payer_user_id uuid NOT NULL REFERENCES identity.users(id),
   amount_minor bigint NOT NULL CHECK (amount_minor > 0), currency char(3) NOT NULL DEFAULT 'ETB',
   provider text NOT NULL CHECK (provider IN ('CHAPA','ARIFPAY')),
-  method text NOT NULL CHECK (method IN ('TELEBIRR','CBE_BIRR')),
   status text NOT NULL CHECK (status IN ('CREATED','PENDING','SUCCEEDED','FAILED','EXPIRED','CANCELLED','UNDER_REVIEW')),
   provider_reference text, checkout_url text,
   verified_amount_minor bigint, verified_currency text, provider_fee_minor bigint,
@@ -1077,7 +1079,9 @@ CREATE TABLE payment.payment_intents (
   created_at timestamptz NOT NULL
   -- ★ CHECK: SUCCEEDED only with a verified amount and currency equal to the intent
 );
-CREATE UNIQUE INDEX ON payment.payment_intents (payer_user_id, purpose) WHERE status IN ('CREATED','PENDING');   -- ★
+CREATE UNIQUE INDEX ON payment.payment_intents (payer_user_id, purpose, subject_id) NULLS NOT DISTINCT
+  WHERE status IN ('CREATED','PENDING');                            -- ★ one live payment per booking, and per purpose of a driver
+CREATE INDEX ON payment.payment_intents (subject_id) WHERE subject_id IS NOT NULL;
 CREATE INDEX ON payment.payment_intents (next_check_at) WHERE next_check_at IS NOT NULL;
 CREATE INDEX ON payment.payment_intents (payer_user_id, created_at DESC);
 CREATE TABLE payment.payment_intent_targets (                       -- only when the payer chose what to pay
@@ -1102,17 +1106,18 @@ CREATE TABLE payment.reconciliation_exceptions (
   UNIQUE (exception_type, provider, reference)                      -- ★
 );
 
--- Not built yet
-CREATE TABLE payment.refunds (
+CREATE TABLE payment.refunds (                                      -- V40: money that goes back to whoever paid; sent by finance
   id uuid PRIMARY KEY, payment_intent_id uuid NOT NULL REFERENCES payment.payment_intents(id),
-  booking_id uuid, amount_minor bigint NOT NULL CHECK (amount_minor > 0),
-  reason text NOT NULL, destination text NOT NULL CHECK (destination IN ('ORIGINAL_METHOD','MANUAL_TRANSFER','PASSENGER_WALLET')),
-  status text NOT NULL CHECK (status IN ('REQUESTED','PENDING_APPROVAL','SUBMITTED','SUCCEEDED','FAILED','MANUAL_PENDING','CANCELLED')),
-  provider_reference text, evidence_storage_key text,
-  requested_by_type text NOT NULL, requested_by uuid, approved_by uuid,
-  idempotency_key text NOT NULL UNIQUE, created_at timestamptz NOT NULL DEFAULT now(), completed_at timestamptz
+  amount_minor bigint NOT NULL CHECK (amount_minor > 0), currency char(3) NOT NULL DEFAULT 'ETB',
+  reason text NOT NULL CHECK (reason IN ('PAID_TOO_LATE','PAID_TWICE','PASSENGER_CANCELLED','RIDE_CANCELLED','LATE_FEE_RETURNED')),
+  status text NOT NULL CHECK (status IN ('MANUAL_PENDING','SUCCEEDED')),
+  created_at timestamptz NOT NULL, completed_at timestamptz,        -- CHECK: with SUCCEEDED, and only then
+  UNIQUE (payment_intent_id, reason)                                -- ★ owed once
 );
+CREATE INDEX ON payment.refunds (created_at) WHERE status = 'MANUAL_PENDING';
+-- To come with the list for finance: who sent it, with which evidence; with an adapter that can refund: the provider's reference.
 
+-- Not built yet
 CREATE TABLE payment.payout_destinations (
   id uuid PRIMARY KEY, driver_id uuid NOT NULL REFERENCES driver.driver_profiles(user_id),
   kind text NOT NULL CHECK (kind IN ('BANK','TELEBIRR','MPESA','CBE_BIRR')),

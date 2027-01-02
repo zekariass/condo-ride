@@ -10,10 +10,12 @@ import com.condoride.jooq.payment.tables.PaymentIntentTargets;
 import com.condoride.jooq.payment.tables.PaymentIntents;
 import com.condoride.jooq.payment.tables.ProviderEvents;
 import com.condoride.jooq.payment.tables.ReconciliationExceptions;
+import com.condoride.jooq.payment.tables.Refunds;
 import com.condoride.jooq.payment.tables.records.PaymentIntentTargetsRecord;
 import com.condoride.jooq.payment.tables.records.PaymentIntentsRecord;
 import com.condoride.jooq.payment.tables.records.ProviderEventsRecord;
 import com.condoride.jooq.payment.tables.records.ReconciliationExceptionsRecord;
+import com.condoride.jooq.payment.tables.records.RefundsRecord;
 
 import org.jooq.ForeignKey;
 import org.jooq.TableField;
@@ -41,6 +43,8 @@ public class Keys {
     public static final UniqueKey<ProviderEventsRecord> PROVIDER_EVENTS_PKEY = Internal.createUniqueKey(ProviderEvents.PROVIDER_EVENTS, DSL.name("provider_events_pkey"), new TableField[] { ProviderEvents.PROVIDER_EVENTS.ID }, true);
     public static final UniqueKey<ReconciliationExceptionsRecord> RECONCILIATION_EXCEPTIONS_KEY = Internal.createUniqueKey(ReconciliationExceptions.RECONCILIATION_EXCEPTIONS, DSL.name("reconciliation_exceptions_key"), new TableField[] { ReconciliationExceptions.RECONCILIATION_EXCEPTIONS.EXCEPTION_TYPE, ReconciliationExceptions.RECONCILIATION_EXCEPTIONS.PROVIDER, ReconciliationExceptions.RECONCILIATION_EXCEPTIONS.REFERENCE }, true);
     public static final UniqueKey<ReconciliationExceptionsRecord> RECONCILIATION_EXCEPTIONS_PKEY = Internal.createUniqueKey(ReconciliationExceptions.RECONCILIATION_EXCEPTIONS, DSL.name("reconciliation_exceptions_pkey"), new TableField[] { ReconciliationExceptions.RECONCILIATION_EXCEPTIONS.ID }, true);
+    public static final UniqueKey<RefundsRecord> REFUNDS_PKEY = Internal.createUniqueKey(Refunds.REFUNDS, DSL.name("refunds_pkey"), new TableField[] { Refunds.REFUNDS.ID }, true);
+    public static final UniqueKey<RefundsRecord> REFUNDS_REASON_KEY = Internal.createUniqueKey(Refunds.REFUNDS, DSL.name("refunds_reason_key"), new TableField[] { Refunds.REFUNDS.PAYMENT_INTENT_ID, Refunds.REFUNDS.REASON }, true);
 
     // -------------------------------------------------------------------------
     // FOREIGN KEY definitions
@@ -49,4 +53,5 @@ public class Keys {
     public static final ForeignKey<PaymentIntentTargetsRecord, PaymentIntentsRecord> PAYMENT_INTENT_TARGETS__PAYMENT_INTENT_TARGETS_INTENT_FKEY = Internal.createForeignKey(PaymentIntentTargets.PAYMENT_INTENT_TARGETS, DSL.name("payment_intent_targets_intent_fkey"), new TableField[] { PaymentIntentTargets.PAYMENT_INTENT_TARGETS.PAYMENT_INTENT_ID }, Keys.PAYMENT_INTENTS_PKEY, new TableField[] { PaymentIntents.PAYMENT_INTENTS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<PaymentIntentsRecord, UsersRecord> PAYMENT_INTENTS__PAYMENT_INTENTS_PAYER_FKEY = Internal.createForeignKey(PaymentIntents.PAYMENT_INTENTS, DSL.name("payment_intents_payer_fkey"), new TableField[] { PaymentIntents.PAYMENT_INTENTS.PAYER_USER_ID }, com.condoride.jooq.identity.Keys.USERS_PKEY, new TableField[] { Users.USERS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<ReconciliationExceptionsRecord, PaymentIntentsRecord> RECONCILIATION_EXCEPTIONS__RECONCILIATION_EXCEPTIONS_INTENT_FKEY = Internal.createForeignKey(ReconciliationExceptions.RECONCILIATION_EXCEPTIONS, DSL.name("reconciliation_exceptions_intent_fkey"), new TableField[] { ReconciliationExceptions.RECONCILIATION_EXCEPTIONS.PAYMENT_INTENT_ID }, Keys.PAYMENT_INTENTS_PKEY, new TableField[] { PaymentIntents.PAYMENT_INTENTS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<RefundsRecord, PaymentIntentsRecord> REFUNDS__REFUNDS_INTENT_FKEY = Internal.createForeignKey(Refunds.REFUNDS, DSL.name("refunds_intent_fkey"), new TableField[] { Refunds.REFUNDS.PAYMENT_INTENT_ID }, Keys.PAYMENT_INTENTS_PKEY, new TableField[] { PaymentIntents.PAYMENT_INTENTS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
 }

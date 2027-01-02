@@ -7,10 +7,10 @@ import java.util.function.Supplier;
 
 import com.condoride.api.ledger.application.Ledger;
 import com.condoride.api.ledger.application.LedgerAccount;
-import com.condoride.api.payment.application.PaymentCodes.Method;
 import com.condoride.api.payment.application.PaymentCodes.Purpose;
 import com.condoride.api.payment.application.PaymentView;
 import com.condoride.api.payment.application.Payments;
+import com.condoride.api.payment.application.Payments.Wanted;
 import com.condoride.api.platform.money.Money;
 import com.condoride.api.platform.web.problem.ApiException;
 import com.condoride.api.platform.web.problem.ErrorCode;
@@ -49,7 +49,7 @@ public class OnlinePayments {
 	}
 
 	/** Pays what is owed first; what is left may not bring the prepaid balance above the limit. */
-	public PaymentView deposit(UUID driverId, long amountMinor, Method method) {
+	public PaymentView deposit(UUID driverId, long amountMinor) {
 		if (!deposits.enabled()) {
 			throw new ApiException(ErrorCode.FEATURE_DISABLED, "problem.settlement.depositsOff");
 		}
@@ -65,12 +65,12 @@ public class OnlinePayments {
 				throw new ApiException(ErrorCode.PREPAID_LIMIT_EXCEEDED, "problem.settlement.prepaidLimit",
 						deposits.maxPrepaidMinor() / 100);
 			}
-			return payments.open(Purpose.DRIVER_DEPOSIT, driverId, Money.etb(amountMinor), method, Set.of());
+			return payments.open(Wanted.ofDriver(Purpose.DRIVER_DEPOSIT, driverId, Money.etb(amountMinor), Set.of()));
 		});
 	}
 
 	/** @param liabilityIds to pay only these, whole; empty or {@code null}: everything that is owed */
-	public PaymentView settle(UUID driverId, Set<UUID> liabilityIds, Method method) {
+	public PaymentView settle(UUID driverId, Set<UUID> liabilityIds) {
 		Set<UUID> chosen = liabilityIds == null ? Set.of() : Set.copyOf(liabilityIds);
 		return start(driverId, () -> {
 			positions.lock(driverId);
@@ -83,7 +83,7 @@ public class OnlinePayments {
 				throw new ApiException(ErrorCode.INVALID_STATE, "problem.settlement.nothingToPayOnline");
 			}
 			long owed = open.stream().mapToLong(CommissionLiabilitiesRecord::getOutstandingMinor).sum();
-			return payments.open(Purpose.DRIVER_SETTLEMENT, driverId, Money.etb(owed), method, chosen);
+			return payments.open(Wanted.ofDriver(Purpose.DRIVER_SETTLEMENT, driverId, Money.etb(owed), chosen));
 		});
 	}
 

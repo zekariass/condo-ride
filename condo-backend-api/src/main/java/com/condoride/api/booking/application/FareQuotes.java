@@ -78,6 +78,9 @@ public class FareQuotes {
 		}
 		bookability.requireFreeTime(trip, passengerId);
 		bookability.requireSeats(trip, request.seats());
+		if (!ride.digitalAllowed() && !ride.cashAllowed()) {
+			throw new ApiException(ErrorCode.PAYMENT_METHOD_NOT_ALLOWED);
+		}
 		if (!ride.digitalAllowed() && !cash.restricted(Set.of(ride.driverId())).isEmpty()) {
 			throw new ApiException(ErrorCode.CASH_NOT_AVAILABLE);
 		}

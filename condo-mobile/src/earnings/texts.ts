@@ -25,6 +25,7 @@ export function transactionName({ type, routeCode }: Pick<WalletTransaction, 'ty
     CORRECTION: m.money.typeCorrection,
     WRITE_OFF: m.money.typeWriteOff,
     FROM_EARNINGS: m.money.typeFromEarnings,
+    FARES: m.money.typeFares,
     REWARD: m.money.typeReward,
     REWARD_TAKEN_BACK: m.money.typeRewardBack,
     // A type this version does not know.

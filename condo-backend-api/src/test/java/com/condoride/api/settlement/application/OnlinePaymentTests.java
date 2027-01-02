@@ -23,6 +23,7 @@ import com.condoride.api.platform.money.Money;
 import com.condoride.api.platform.security.AccessTokens;
 import com.condoride.api.ride.application.RideFixtures;
 import com.condoride.api.ride.application.RideFixtures.Driver;
+import org.jooq.impl.DSL;
 import com.jayway.jsonpath.JsonPath;
 import org.jooq.DSLContext;
 import org.junit.jupiter.api.AfterEach;
@@ -80,6 +81,7 @@ class OnlinePaymentTests {
 	@BeforeEach
 	void setUp() throws Exception {
 		rounds = new PaymentRounds(context);
+		PaymentRounds.online(db, true);
 		fixtures = new SettlementFixtures(mvc, db, tokens, tx, settlement);
 		driver = fixtures.driver();
 	}
@@ -87,6 +89,7 @@ class OnlinePaymentTests {
 	@AfterEach
 	void tearDown() {
 		provider.trouble(null);
+		PaymentRounds.online(db, false);
 	}
 
 	// ------------------------------------------------------------------------------------------------ helpers
@@ -99,11 +102,11 @@ class OnlinePaymentTests {
 	}
 
 	private ResultActions deposit(long santim) throws Exception {
-		return send("/deposits", "{\"amountMinor\": %d, \"method\": \"TELEBIRR\"}".formatted(santim));
+		return send("/deposits", "{\"amountMinor\": %d}".formatted(santim));
 	}
 
 	private ResultActions settle() throws Exception {
-		return send("/settlements", "{\"method\": \"TELEBIRR\"}");
+		return send("/settlements", "{}");
 	}
 
 	private static UUID started(ResultActions answer) throws Exception {
@@ -134,14 +137,18 @@ class OnlinePaymentTests {
 		return ledger.balance(LedgerAccount.DRIVER_PREPAID_BALANCE, driver.id()).amountMinor();
 	}
 
-	/** {@code 1110 DEBIT 9800} of all journals about the payment. */
+	/** {@code 1120 DEBIT 9800} of all journals about the payment. */
 	private List<String> postings(UUID payment) {
 		return db.resultQuery("SELECT a.code || ' ' || p.direction || ' ' || p.amount_minor FROM ledger.ledger_postings p "
 				+ "JOIN ledger.ledger_journals j ON j.id = p.journal_id JOIN ledger.ledger_accounts a ON a.id = p.account_id "
 				+ "WHERE j.business_ref_id = ? ORDER BY p.id", payment).fetch(0, String.class);
 	}
 
-	private ResultActions webhook(String body, String signature) throws Exception {
+	private ResultActions webhook(String body) throws Exception {
+		return mvc.perform(post("/webhooks/arifpay").contentType(MediaType.APPLICATION_JSON).content(body));
+	}
+
+	private ResultActions chapa(String body, String signature) throws Exception {
 		var request = post("/webhooks/chapa").contentType(MediaType.APPLICATION_JSON).content(body);
 		return mvc.perform(signature == null ? request : request.header("x-chapa-signature", signature));
 	}
@@ -152,6 +159,10 @@ class OnlinePaymentTests {
 	}
 
 	private static String event(String reference) {
+		return "{\"nonce\": \"%s\", \"transactionStatus\": \"SUCCESS\", \"phone\": \"251900000000\"}".formatted(reference);
+	}
+
+	private static String chapaEvent(String reference) {
 		return "{\"event\": \"charge.success\", \"tx_ref\": \"%s\", \"status\": \"success\", \"first_name\": \"Abel\"}"
 			.formatted(reference);
 	}
@@ -179,7 +190,7 @@ class OnlinePaymentTests {
 		assertThat(fixtures.liabilityOf(second)).isEqualTo("SETTLED 0");
 		assertThat(fixtures.position(driver.id())).isEqualTo("0 0 OK");
 		// The provider keeps 2%, which Condo Ride bears.
-		assertThat(postings(payment)).containsExactly("1110 DEBIT 9800", "5110 DEBIT 200", "1310 CREDIT 10000");
+		assertThat(postings(payment)).containsExactly("1120 DEBIT 9800", "5110 DEBIT 200", "1310 CREDIT 10000");
 		mvc.perform(get("/v1/driver/wallet/transactions").header(HttpHeaders.AUTHORIZATION, driver.bearer()))
 			.andExpect(jsonPath("$.items[0].type").value("PAYMENT"))
 			.andExpect(jsonPath("$.items[0].amount.amountMinor").value(10_000));
@@ -192,7 +203,7 @@ class OnlinePaymentTests {
 		pay(payment);
 		assertThat(fixtures.liabilityOf(ride)).isEqualTo("SETTLED 0");
 		assertThat(prepaid()).isEqualTo(6_000);
-		assertThat(postings(payment)).containsExactly("1110 DEBIT 9800", "5110 DEBIT 200", "2320 CREDIT 10000",
+		assertThat(postings(payment)).containsExactly("1120 DEBIT 9800", "5110 DEBIT 200", "2320 CREDIT 10000",
 				"2320 DEBIT 4000", "1310 CREDIT 4000");
 	}
 
@@ -201,7 +212,7 @@ class OnlinePaymentTests {
 		UUID older = fixtures.settled(driver.id(), 4_000);
 		UUID chosen = fixtures.settled(driver.id(), 6_000);
 		UUID payment = started(send("/settlements",
-				"{\"method\": \"CBE_BIRR\", \"liabilityIds\": [\"%s\"]}".formatted(fixtures.liability(chosen)))
+				"{\"liabilityIds\": [\"%s\"]}".formatted(fixtures.liability(chosen)))
 			.andExpect(jsonPath("$.amount.amountMinor").value(6_000)));
 		pay(payment);
 		assertThat(fixtures.liabilityOf(older)).isEqualTo("OPEN 4000");
@@ -232,24 +243,24 @@ class OnlinePaymentTests {
 		assertThat(statusOf(payment)).as("the first check comes after 30 seconds").isEqualTo("PENDING");
 
 		String body = event(reference(payment));
-		webhook(body, signed(body)).andExpect(status().isOk());
+		webhook(body).andExpect(status().isOk());
 		rounds.run();
 		assertThat(statusOf(payment)).isEqualTo("SUCCEEDED");
 		assertThat(db.resultQuery("SELECT verification_source FROM payment.payment_intents WHERE id = ?", payment)
 			.fetchOne(0, String.class)).isEqualTo("WEBHOOK");
 
-		webhook(body, signed(body)).andExpect(status().isOk());
+		webhook(body).andExpect(status().isOk());
 		rounds.run();
 		assertThat(prepaid()).isEqualTo(10_000);
 		assertThat(events(payment)).isEqualTo(1);
 	}
 
-	/** A signed webhook that says "success" gives nothing while the provider itself does not confirm it. */
+	/** A webhook that says "success" gives nothing while the provider itself does not confirm it. */
 	@Test
 	void aWebhookAloneIsNeverBelieved() throws Exception {
 		UUID payment = started(deposit(10_000));
 		String body = event(reference(payment));
-		webhook(body, signed(body)).andExpect(status().isOk());
+		webhook(body).andExpect(status().isOk());
 		rounds.run();
 		assertThat(statusOf(payment)).isEqualTo("PENDING");
 		assertThat(prepaid()).isZero();
@@ -258,22 +269,28 @@ class OnlinePaymentTests {
 	@Test
 	void whatIsNotSignedByTheProviderIsRefused() throws Exception {
 		UUID payment = started(deposit(10_000));
-		String body = event(reference(payment));
-		webhook(body, null).andExpect(status().isUnauthorized());
-		webhook(body, signed(body + " ")).andExpect(status().isUnauthorized());
-		webhook("x".repeat(70_000), null).andExpect(status().isContentTooLarge());
-		mvc.perform(post("/webhooks/arifpay").content(body)).andExpect(status().isNotFound());
+		String signed = chapaEvent(reference(payment));
+		chapa(signed, null).andExpect(status().isUnauthorized());
+		chapa(signed, signed(signed + " ")).andExpect(status().isUnauthorized());
+		chapa("x".repeat(70_000), null).andExpect(status().isContentTooLarge());
+		webhook("{\"transactionStatus\": \"SUCCESS\"}").andExpect(status().isUnauthorized());
+		mvc.perform(post("/webhooks/somebody").content(signed)).andExpect(status().isNotFound());
 		assertThat(events(payment)).isZero();
 	}
 
 	@Test
 	void aPaymentThatWeDoNotKnowIsKeptForSomebodyToLookInto() throws Exception {
 		String reference = "ELSEWHERE-" + UUID.randomUUID();
-		for (String body : List.of(event(reference), event(reference) + "\n")) {
-			webhook(body, signed(body)).andExpect(status().isOk());
+		for (String body : List.of(chapaEvent(reference), chapaEvent(reference) + "\n")) {
+			chapa(body, signed(body)).andExpect(status().isOk());
 		}
 		assertThat(db.resultQuery("SELECT exception_type || ' ' || status FROM payment.reconciliation_exceptions "
 				+ "WHERE reference = ?", reference).fetch(0, String.class)).containsExactly("UNKNOWN_REFERENCE OPEN");
+		// Not from a provider that does not sign: anybody could fill the list.
+		String invented = "ELSEWHERE-" + UUID.randomUUID();
+		webhook(event(invented)).andExpect(status().isOk());
+		assertThat(db.fetchCount(DSL.table("payment.reconciliation_exceptions"), DSL.field("reference").eq(invented)))
+			.isZero();
 	}
 
 	// ------------------------------------------------------------------------------------------------ not the usual way
@@ -364,6 +381,16 @@ class OnlinePaymentTests {
 
 	// ------------------------------------------------------------------------------------------------ rules
 
+	/** Switched off while somebody is paying: nobody starts any more, and the money that comes still counts. */
+	@Test
+	void withoutTheSwitchNobodyStartsToPay() throws Exception {
+		UUID payment = started(deposit(10_000));
+		PaymentRounds.online(db, false);
+		deposit(10_000).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("METHOD_UNAVAILABLE"));
+		pay(payment);
+		assertThat(prepaid()).isEqualTo(10_000);
+	}
+
 	@Test
 	void limits() throws Exception {
 		settle().andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("INVALID_STATE"));
@@ -375,7 +402,7 @@ class OnlinePaymentTests {
 		// What is owed comes off first, so a little more is possible.
 		started(deposit(504_000));
 		UUID others = fixtures.settled(fixtures.driver().id(), 4_000);
-		send("/settlements", "{\"method\": \"TELEBIRR\", \"liabilityIds\": [\"%s\", \"%s\"]}"
+		send("/settlements", "{\"liabilityIds\": [\"%s\", \"%s\"]}"
 			.formatted(fixtures.liability(mine), fixtures.liability(others))).andExpect(status().isConflict());
 	}
 
@@ -399,7 +426,7 @@ class OnlinePaymentTests {
 			for (int i = 0; i < 4; i++) {
 				all.add(pool.submit(() -> {
 					go.await();
-					webhook(body, signed(body)).andExpect(status().isOk());
+					webhook(body).andExpect(status().isOk());
 					rounds.check(payment);
 					return null;
 				}));
@@ -417,7 +444,7 @@ class OnlinePaymentTests {
 		}
 		rounds.check(payment);
 		assertThat(statusOf(payment)).isEqualTo("SUCCEEDED");
-		assertThat(postings(payment)).containsExactly("1110 DEBIT 3920", "5110 DEBIT 80", "1310 CREDIT 4000");
+		assertThat(postings(payment)).containsExactly("1120 DEBIT 3920", "5110 DEBIT 80", "1310 CREDIT 4000");
 		assertThat(prepaid()).isZero();
 		assertThat(fixtures.position(driver.id())).isEqualTo("0 0 OK");
 	}

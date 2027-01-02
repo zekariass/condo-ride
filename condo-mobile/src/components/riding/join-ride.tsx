@@ -13,6 +13,7 @@ import { formatMoney, formatTime } from '@/lib/format';
 import { inTown } from '@/map/geo';
 import { useMyPlace } from '@/map/my-place';
 import { tripPicture, walkTo } from '@/map/trip';
+import { methodFor, type PaymentMethod } from '@/riding/paying';
 import { bookingRefusal, notBookableText, seatsFreeText } from '@/riding/texts';
 import { useBookingForm } from '@/riding/use-booking-form';
 import { rideSearchStore } from '@/storage/ride-search';
@@ -22,6 +23,7 @@ import { useNow } from '@/trips/hooks';
 import { nameOf } from '@/trips/texts';
 
 import { PartHead, Section } from './parts';
+import { PaymentChoice } from './pay-parts';
 import { SeatsRow, StopsSheet, type RideViewProps } from './ride-parts';
 import { DriverRow, Hint, SheetHead, StopChoice } from './sheet-parts';
 
@@ -59,14 +61,15 @@ function Form({ ride, section, busy, stale, onSection, userId, onChoose }: RideV
   const seats = section.seats ?? 1;
   const name = ride.driver.firstName;
   const request: QuoteRequest = { rideId: ride.rideId, pickupPlaceId: ride.pickup.placeId, dropoffPlaceId: ride.dropoff.placeId, seats };
-  const cash = ride.paymentMethods.includes('CASH');
-  const open = ride.bookable && cash;
-  const form = useBookingForm({ request, seen: ride.total, pending, searchId, userId, asking: true, ready: open && !busy });
-  const { quote, agreed, changed, sending, quoting, problem } = form;
+  const [wanted, setWanted] = useState<PaymentMethod | null>(null);
+  const way = methodFor(ride.paymentMethods, wanted);
+  const open = ride.bookable && !!way;
+  const form = useBookingForm({ request, seen: ride.total, method: way ?? 'GATEWAY', pending, searchId, userId, asking: true, ready: open && !busy });
+  const { quote, agreed, changed, unanswered, method, sending, quoting, problem } = form;
 
   const refusal = problem ? bookingRefusal(problem.error, problem.sent, m, true) : null;
   // A request without an answer matters more than what the ride says by now: it may be the reason for that.
-  const closed = open || busy || sending || problem?.sent ? null : cash || ride.notBookableReason ? notBookableText(ride.notBookableReason, m) : { title: m.riding.noCashTitle, body: m.riding.noCashBody };
+  const closed = open || busy || sending || problem?.sent ? null : way || ride.notBookableReason ? notBookableText(ride.notBookableReason, m) : { title: m.pay.noWayTitle, body: m.pay.noWayBody };
   const money = (value: Money) => formatMoney(value, language);
   const enRoute = ride.enRoute;
   const others = <Button variant="soft" label={m.riding.otherRides} onPress={() => router.dismissTo('/')} />;
@@ -175,8 +178,9 @@ function Form({ ride, section, busy, stale, onSection, userId, onChoose }: RideV
         <>
           <Hint icon="hourglass">{interpolate(m.join.noteShort, { name })}</Hint>
           <SeatsRow ride={ride} seats={seats} onSeats={(next) => onSection({ pickupPlaceId: ride.pickup.placeId, dropoffPlaceId: ride.dropoff.placeId, seats: next })} />
+          {ride.paymentMethods.length > 1 && !unanswered ? <PaymentChoice methods={ride.paymentMethods} chosen={method} onChoose={setWanted} disabled={sending} /> : null}
           <AppText variant="small" color={colors.gray}>
-            {[quote ? interpolate(m.join.payLater, { amount: money(quote.payable) }) : null, m.join.once].filter(Boolean).join(' ')}
+            {[quote ? interpolate(method === 'GATEWAY' ? m.join.payOnline : m.join.payLater, { amount: money(quote.payable), name }) : null, m.join.once].filter(Boolean).join(' ')}
           </AppText>
         </>
       )}

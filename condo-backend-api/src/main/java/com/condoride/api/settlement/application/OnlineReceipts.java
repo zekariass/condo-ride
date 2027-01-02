@@ -51,8 +51,16 @@ class OnlineReceipts implements PaymentReceiver {
 
 	@Override
 	@Transactional(propagation = Propagation.MANDATORY)
-	public void lock(UUID payerId) {
+	public void lock(UUID payerId, UUID subjectId) {
 		positions.lock(payerId);
+	}
+
+	/** Where the money is until the provider transfers it to the bank. */
+	static LedgerAccount clearing(Provider provider) {
+		return switch (provider) {
+			case CHAPA -> LedgerAccount.CLEARING_CHAPA;
+			case ARIFPAY -> LedgerAccount.CLEARING_ARIFPAY;
+		};
 	}
 
 	/** Whatever is left, or was paid by something else in the meantime, is prepaid and pays the rest that is owed. */
@@ -61,8 +69,7 @@ class OnlineReceipts implements PaymentReceiver {
 	public void received(ReceivedPayment payment) {
 		UUID driverId = payment.payerId();
 		DriverCashPositionsRecord position = positions.lock(driverId);
-		LedgerAccount clearing = payment.provider() == Provider.CHAPA ? LedgerAccount.CLEARING_CHAPA
-				: LedgerAccount.CLEARING_ARIFPAY;
+		LedgerAccount clearing = clearing(payment.provider());
 		Actor driver = Actor.driver(driverId);
 		Ref about = new Ref("PAYMENT", payment.id());
 		String key = "PAYMENT:" + payment.id();

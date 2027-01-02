@@ -22,17 +22,26 @@ import org.springframework.validation.annotation.Validated;
  * ({@link BoardingCodes})
  * @param boardingCodeGrace boarding QR codes stay valid this long after the ride's planned arrival
  * @param ratingWindow how long after getting off a passenger may rate the driver
+ * @param onlinePayments how long a seat is held for somebody who pays online
  */
 @Validated
 @ConfigurationProperties("condoride.booking")
 public record BookingProperties(@NotNull @Valid CancellationPolicy cancellationPolicy, @NotNull Duration cancellationPreviewTtl,
 		@NotNull Limit quotesPerPassenger, String boardingSigningKey, @NotNull Duration boardingCodeGrace,
-		@NotNull Duration ratingWindow) {
+		@NotNull Duration ratingWindow, @NotNull @Valid OnlinePayments onlinePayments) {
 
 	/** Never prints the key. */
 	@Override
 	public String toString() {
 		return "BookingProperties[cancellationPolicy=" + cancellationPolicy + "]";
+	}
+
+	/**
+	 * @param hold for a ride that has not started
+	 * @param holdToJoin after the driver has accepted somebody on the way
+	 * @param grace the seat is given up this much later, because the provider may still be confirming the payment
+	 */
+	public record OnlinePayments(@NotNull Duration hold, @NotNull Duration holdToJoin, @NotNull Duration grace) {
 	}
 
 	/**

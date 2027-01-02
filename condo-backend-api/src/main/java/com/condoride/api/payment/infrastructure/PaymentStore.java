@@ -3,13 +3,17 @@ package com.condoride.api.payment.infrastructure;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+import com.condoride.api.payment.application.Refunds.Refund;
+import com.condoride.api.platform.money.Money;
 import com.condoride.jooq.payment.tables.records.PaymentIntentsRecord;
 import com.condoride.jooq.payment.tables.records.ProviderEventsRecord;
 import com.condoride.jooq.payment.tables.records.ReconciliationExceptionsRecord;
+import com.condoride.jooq.payment.tables.records.RefundsRecord;
 import org.jooq.Condition;
 import org.jooq.DSLContext;
 import org.jooq.impl.DSL;
@@ -20,6 +24,7 @@ import static com.condoride.jooq.payment.Tables.PAYMENT_INTENTS;
 import static com.condoride.jooq.payment.Tables.PAYMENT_INTENT_TARGETS;
 import static com.condoride.jooq.payment.Tables.PROVIDER_EVENTS;
 import static com.condoride.jooq.payment.Tables.RECONCILIATION_EXCEPTIONS;
+import static com.condoride.jooq.payment.Tables.REFUNDS;
 
 @Repository
 public class PaymentStore {
@@ -59,10 +64,12 @@ public class PaymentStore {
 		return db.selectFrom(PAYMENT_INTENTS).where(PAYMENT_INTENTS.ID.eq(id)).forUpdate().fetchSingle();
 	}
 
-	public Optional<PaymentIntentsRecord> lockLive(UUID payerId, String purpose) {
+	/** @param subjectId the booking, or {@code null} */
+	public Optional<PaymentIntentsRecord> lockLive(UUID payerId, String purpose, UUID subjectId) {
 		return db.selectFrom(PAYMENT_INTENTS)
 			.where(PAYMENT_INTENTS.PAYER_USER_ID.eq(payerId))
 			.and(PAYMENT_INTENTS.PURPOSE.eq(purpose))
+			.and(PAYMENT_INTENTS.SUBJECT_ID.isNotDistinctFrom(subjectId))
 			.and(LIVE)
 			.forUpdate()
 			.fetchOptional();
@@ -136,6 +143,47 @@ public class PaymentStore {
 			.where(PAYMENT_INTENTS.PROVIDER.eq(provider))
 			.and(PAYMENT_INTENTS.REFERENCE.eq(reference))
 			.fetchOptional(PAYMENT_INTENTS.ID);
+	}
+
+	// ------------------------------------------------------------------------------------------------ refunds
+
+	public void insert(RefundsRecord refund) {
+		db.insertInto(REFUNDS).set(refund).execute();
+	}
+
+	/** In santim: everything that goes back of this payment, sent or not. */
+	public long refunded(UUID paymentId) {
+		return db.select(DSL.coalesce(DSL.sum(REFUNDS.AMOUNT_MINOR), 0))
+			.from(REFUNDS)
+			.where(REFUNDS.PAYMENT_INTENT_ID.eq(paymentId))
+			.fetchSingle(0, long.class);
+	}
+
+	public Map<UUID, Refund> refundsOf(Collection<UUID> subjectIds) {
+		return db
+			.select(PAYMENT_INTENTS.SUBJECT_ID, PAYMENT_INTENTS.CURRENCY, DSL.sum(REFUNDS.AMOUNT_MINOR),
+					DSL.boolAnd(REFUNDS.STATUS.eq("SUCCEEDED")))
+			.from(REFUNDS)
+			.join(PAYMENT_INTENTS)
+			.on(PAYMENT_INTENTS.ID.eq(REFUNDS.PAYMENT_INTENT_ID))
+			.where(PAYMENT_INTENTS.SUBJECT_ID.eq(DSL.any(subjectIds.toArray(UUID[]::new))))
+			.groupBy(PAYMENT_INTENTS.SUBJECT_ID, PAYMENT_INTENTS.CURRENCY)
+			.fetchMap(PAYMENT_INTENTS.SUBJECT_ID,
+					row -> new Refund(new Money(row.value3().longValueExact(), row.value2()), row.value4()));
+	}
+
+	public List<RefundsRecord> refundsTo(UUID payerId) {
+		return db.select(REFUNDS.fields())
+			.from(REFUNDS)
+			.join(PAYMENT_INTENTS)
+			.on(PAYMENT_INTENTS.ID.eq(REFUNDS.PAYMENT_INTENT_ID))
+			.where(PAYMENT_INTENTS.PAYER_USER_ID.eq(payerId))
+			.orderBy(REFUNDS.CREATED_AT.desc(), REFUNDS.ID.desc())
+			.fetchInto(REFUNDS);
+	}
+
+	public int countWaitingRefunds() {
+		return db.fetchCount(REFUNDS, REFUNDS.STATUS.eq(DSL.inline("MANUAL_PENDING")));
 	}
 
 	// ------------------------------------------------------------------------------------------------ providers

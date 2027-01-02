@@ -4,10 +4,11 @@ import java.time.Clock;
 import java.util.Set;
 import java.util.UUID;
 
-import com.condoride.api.payment.application.PaymentCodes.Method;
+import com.condoride.api.payment.application.PaymentCodes.Provider;
 import com.condoride.api.payment.application.PaymentCodes.Purpose;
 import com.condoride.api.payment.application.PaymentCodes.Status;
 import com.condoride.api.platform.money.Money;
+import com.condoride.api.platform.privacy.DataCopy.Word;
 import com.condoride.api.platform.privacy.DataCopy;
 import com.condoride.api.platform.privacy.DataCopy.Chapter;
 import com.condoride.api.platform.privacy.OpenBusiness;
@@ -39,8 +40,12 @@ class PaymentPersonalData implements PersonalData {
 		var table = copy.table(Chapter.PAYMENTS, "at", "transaction", "amount", "paidWith", "status", "code");
 		payments.ofPayer(userId)
 			.forEach(payment -> table.row(payment.getCreatedAt(), Purpose.valueOf(payment.getPurpose()),
-					new Money(payment.getAmountMinor(), payment.getCurrency()), Method.valueOf(payment.getMethod()),
+					new Money(payment.getAmountMinor(), payment.getCurrency()), Provider.valueOf(payment.getProvider()),
 					Status.valueOf(payment.getStatus()), payment.getReference()));
+		payments.refundsTo(userId)
+			.forEach(refund -> table.row(refund.getCreatedAt(), new Word("REFUND"),
+					new Money(refund.getAmountMinor(), refund.getCurrency()), null,
+					new Word("SUCCEEDED".equals(refund.getStatus()) ? "SENT" : refund.getStatus()), null));
 	}
 
 }

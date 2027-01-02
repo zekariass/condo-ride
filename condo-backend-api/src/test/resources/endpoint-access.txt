@@ -162,6 +162,7 @@ GET /v1/bookings/{id}: PASSENGER
 POST /v1/bookings/{id}/cancel: PASSENGER
 GET /v1/bookings/{id}/cancellation-preview: PASSENGER
 PUT /v1/bookings/{id}/leave-reminder: PASSENGER
+POST /v1/bookings/{id}/payments: PASSENGER
 POST /v1/bookings/{id}/rating: PASSENGER
 DELETE /v1/bookings/{id}/share-links: PASSENGER
 GET /v1/bookings/{id}/share-links: PASSENGER

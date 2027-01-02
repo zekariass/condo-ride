@@ -12,6 +12,8 @@ import com.condoride.api.booking.application.BookingViews.CancellationPreview;
 import com.condoride.api.booking.application.BookingViews.FareQuote;
 import com.condoride.api.booking.application.Bookings;
 import com.condoride.api.booking.application.FareQuotes;
+import com.condoride.api.booking.application.SeatPayments;
+import com.condoride.api.payment.application.PaymentView;
 import com.condoride.api.platform.security.CurrentUser;
 import com.condoride.api.platform.web.idempotency.Idempotent;
 import com.condoride.api.platform.web.paging.CursorPage;
@@ -45,7 +47,10 @@ class BookingController {
 
 	private final Bookings bookings;
 
-	BookingController(FareQuotes quotes, Bookings bookings) {
+	private final SeatPayments payments;
+
+	BookingController(FareQuotes quotes, Bookings bookings, SeatPayments payments) {
+		this.payments = payments;
 		this.quotes = quotes;
 		this.bookings = bookings;
 	}
@@ -58,7 +63,7 @@ class BookingController {
 		return quotes.quote(CurrentUser.id(), request);
 	}
 
-	@Operation(operationId = "createBooking", summary = "Book what a quote describes; cash is confirmed at once")
+	@Operation(operationId = "createBooking", summary = "Book what a quote describes: confirmed at once for cash, or HELD until holdExpiresAt to be paid online")
 	@PostMapping("/bookings")
 	@ResponseStatus(HttpStatus.CREATED)
 	@Idempotent
@@ -84,6 +89,15 @@ class BookingController {
 	@GetMapping("/bookings/{id}")
 	Booking get(@PathVariable UUID id) {
 		return bookings.get(CurrentUser.id(), id);
+	}
+
+	@Operation(operationId = "payBooking",
+			summary = "Start or resume the online payment of a HELD booking; open checkoutUrl to pay, then ask GET /v1/payments/{id}")
+	@PostMapping("/bookings/{id}/payments")
+	@ResponseStatus(HttpStatus.CREATED)
+	@Idempotent
+	PaymentView pay(@PathVariable UUID id) {
+		return payments.pay(CurrentUser.id(), id);
 	}
 
 	@Operation(operationId = "previewBookingCancellation", summary = "Fee and refund if cancelled now; changes nothing")

@@ -272,6 +272,9 @@ condoride:
     boarding-code-grace: 3h
     # Counted from getting off. Afterwards a trip can no longer be rated.
     rating-window: 7d
+    # How long a seat is held for somebody who pays online; "grace" later it is given up, for payments that the provider
+    # is still confirming then.
+    online-payments: { hold: 10m, hold-to-join: 2m, grace: 1m }
     # Repeating seat bookings (technical design §10.4).
     repeat:
       no-show-limit: 2
@@ -353,14 +356,16 @@ condoride:
     # drivers to get in touch.
     pay-to: []
   payments:
-    # Online payments (payments document §5). Who collects with each method, and the least and the most at once (Chapa's
-    # limits). A method whose provider has no adapter here is METHOD_UNAVAILABLE: that is all of them until M6 is done.
-    methods:
-      TELEBIRR: { provider: CHAPA, min-minor: 100, max-minor: 7500000 }
-      CBE_BIRR: { provider: CHAPA, min-minor: 100, max-minor: 15000000 }
-    # A provider that is played by this server, in place of Chapa (local and tests only).
+    # Online payments (payments document §5). Who collects: ARIFPAY or CHAPA. The feature flag digital_payments switches
+    # them on, but only a provider with an adapter here can collect: that is neither until M6 is done.
+    provider: ${CONDO_PAYMENT_PROVIDER:ARIFPAY}
+    # The least and the most at once (the lowest limits of the methods behind Chapa).
+    min-minor: 100
+    max-minor: 7500000
+    # Both providers are played by this server (local and tests only).
     test-provider: false
     return-url: ${condoride.network.website-origin}/payment-return
+    # For drivers; a passenger has to pay while the seat is held (booking.online-payments).
     checkout-valid-for: 30m
     # When the provider is asked what became of a payment: at once after a webhook; otherwise first after this, then with
     # pauses of half the payment's age, never longer than longest-pause, and not any more after check-until.
