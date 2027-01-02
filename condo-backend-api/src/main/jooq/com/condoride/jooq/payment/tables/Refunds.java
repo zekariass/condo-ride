@@ -4,13 +4,17 @@
 package com.condoride.jooq.payment.tables;
 
 
+import com.condoride.jooq.admin.tables.ApprovalRequests.ApprovalRequestsPath;
+import com.condoride.jooq.identity.tables.StaffUsers.StaffUsersPath;
 import com.condoride.jooq.payment.Indexes;
 import com.condoride.jooq.payment.Keys;
 import com.condoride.jooq.payment.Payment;
 import com.condoride.jooq.payment.tables.PaymentIntents.PaymentIntentsPath;
 import com.condoride.jooq.payment.tables.records.RefundsRecord;
+import com.condoride.jooq.settlement.tables.TransferEvidence.TransferEvidencePath;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
@@ -103,6 +107,31 @@ public class Refunds extends TableImpl<RefundsRecord> {
      */
     public final TableField<RefundsRecord, Instant> COMPLETED_AT = createField(DSL.name("completed_at"), SQLDataType.INSTANT, this, "");
 
+    /**
+     * The column <code>payment.refunds.method</code>.
+     */
+    public final TableField<RefundsRecord, String> METHOD = createField(DSL.name("method"), SQLDataType.CLOB, this, "");
+
+    /**
+     * The column <code>payment.refunds.reference</code>.
+     */
+    public final TableField<RefundsRecord, String> REFERENCE = createField(DSL.name("reference"), SQLDataType.CLOB, this, "");
+
+    /**
+     * The column <code>payment.refunds.sent_on</code>.
+     */
+    public final TableField<RefundsRecord, LocalDate> SENT_ON = createField(DSL.name("sent_on"), SQLDataType.LOCALDATE, this, "");
+
+    /**
+     * The column <code>payment.refunds.recorded_by</code>.
+     */
+    public final TableField<RefundsRecord, UUID> RECORDED_BY = createField(DSL.name("recorded_by"), SQLDataType.UUID, this, "");
+
+    /**
+     * The column <code>payment.refunds.approval_id</code>.
+     */
+    public final TableField<RefundsRecord, UUID> APPROVAL_ID = createField(DSL.name("approval_id"), SQLDataType.UUID, this, "");
+
     private Refunds(Name alias, Table<RefundsRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }
@@ -172,7 +201,7 @@ public class Refunds extends TableImpl<RefundsRecord> {
 
     @Override
     public List<Index> getIndexes() {
-        return Arrays.asList(Indexes.REFUNDS_WAITING_IDX);
+        return Arrays.asList(Indexes.REFUNDS_SENT_IDX, Indexes.REFUNDS_WAITING_IDX);
     }
 
     @Override
@@ -182,12 +211,25 @@ public class Refunds extends TableImpl<RefundsRecord> {
 
     @Override
     public List<UniqueKey<RefundsRecord>> getUniqueKeys() {
-        return Arrays.asList(Keys.REFUNDS_REASON_KEY);
+        return Arrays.asList(Keys.REFUNDS_REASON_KEY, Keys.REFUNDS_TRANSFER_KEY);
     }
 
     @Override
     public List<ForeignKey<RefundsRecord, ?>> getReferences() {
-        return Arrays.asList(Keys.REFUNDS__REFUNDS_INTENT_FKEY);
+        return Arrays.asList(Keys.REFUNDS__REFUNDS_APPROVAL_FKEY, Keys.REFUNDS__REFUNDS_INTENT_FKEY, Keys.REFUNDS__REFUNDS_RECORDED_BY_FKEY);
+    }
+
+    private transient ApprovalRequestsPath _approvalRequests;
+
+    /**
+     * Get the implicit join path to the <code>admin.approval_requests</code>
+     * table.
+     */
+    public ApprovalRequestsPath approvalRequests() {
+        if (_approvalRequests == null)
+            _approvalRequests = new ApprovalRequestsPath(this, Keys.REFUNDS__REFUNDS_APPROVAL_FKEY, null);
+
+        return _approvalRequests;
     }
 
     private transient PaymentIntentsPath _paymentIntents;
@@ -203,12 +245,40 @@ public class Refunds extends TableImpl<RefundsRecord> {
         return _paymentIntents;
     }
 
+    private transient StaffUsersPath _staffUsers;
+
+    /**
+     * Get the implicit join path to the <code>identity.staff_users</code>
+     * table.
+     */
+    public StaffUsersPath staffUsers() {
+        if (_staffUsers == null)
+            _staffUsers = new StaffUsersPath(this, Keys.REFUNDS__REFUNDS_RECORDED_BY_FKEY, null);
+
+        return _staffUsers;
+    }
+
+    private transient TransferEvidencePath _transferEvidence;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>settlement.transfer_evidence</code> table
+     */
+    public TransferEvidencePath transferEvidence() {
+        if (_transferEvidence == null)
+            _transferEvidence = new TransferEvidencePath(this, null, com.condoride.jooq.settlement.Keys.TRANSFER_EVIDENCE__TRANSFER_EVIDENCE_REFUND_FKEY.getInverseKey());
+
+        return _transferEvidence;
+    }
+
     @Override
     public List<Check<RefundsRecord>> getChecks() {
         return Arrays.asList(
             Internal.createCheck(this, DSL.name("refunds_amount_check"), "((amount_minor > 0))", true),
             Internal.createCheck(this, DSL.name("refunds_completed_check"), "(((status = 'SUCCEEDED'::text) = (completed_at IS NOT NULL)))", true),
+            Internal.createCheck(this, DSL.name("refunds_method_check"), "((method = ANY (ARRAY['BANK_TRANSFER'::text, 'TELEBIRR'::text])))", true),
             Internal.createCheck(this, DSL.name("refunds_reason_check"), "((reason = ANY (ARRAY['PAID_TOO_LATE'::text, 'PAID_TWICE'::text, 'PASSENGER_CANCELLED'::text, 'RIDE_CANCELLED'::text, 'LATE_FEE_RETURNED'::text])))", true),
+            Internal.createCheck(this, DSL.name("refunds_sent_check"), "(\nCASE status\n    WHEN 'SUCCEEDED'::text THEN (num_nonnulls(method, reference, sent_on, recorded_by) = 4)\n    ELSE (num_nonnulls(method, reference, sent_on, recorded_by, approval_id) = 0)\nEND)", true),
             Internal.createCheck(this, DSL.name("refunds_status_check"), "((status = ANY (ARRAY['MANUAL_PENDING'::text, 'SUCCEEDED'::text])))", true)
         );
     }

@@ -30,6 +30,8 @@ import type {
   FinanceChecks,
   Liability,
   PaymentMethod,
+  Refund,
+  RefundReason,
   Transaction,
 } from "../api-types-m4";
 import { EVIDENCE_TYPES } from "../api-types-m4";
@@ -53,7 +55,9 @@ type Driver = {
   eligible: boolean;
 };
 type Stored = Omit<Approval, "mine" | "requestedBy" | "decidedBy"> & { requestedBy: string; decidedBy?: string; driverId?: string; liabilityId?: string; evidenceId?: string };
-type Evidence = { id: string; by: string; contentType: EvidenceType; sizeBytes: number; body?: Uint8Array; approvalId?: string };
+type Evidence = { id: string; by: string; contentType: EvidenceType; sizeBytes: number; body?: Uint8Array; approvalId?: string; refundId?: string };
+/** `state` and `approvalId` follow from the requests. */
+type StoredRefund = Omit<Refund, "state" | "approvalId" | "needsApproval"> & { phone: string; evidenceId?: string };
 type State = {
   general: Limits;
   generalSince: string;
@@ -63,10 +67,13 @@ type State = {
   links: Map<string, { evidenceId: string; put: boolean; expiresAt: number }>;
   answers: Map<string, { body: string; response: RawResponse }>;
   checks: FinanceChecks;
+  refunds: StoredRefund[];
 };
 
 const DAY = 86_400_000;
 const WARNING_AT_PERCENT = 80;
+/** Of a refund, in santim; a larger one needs a second person. */
+const ALONE_UP_TO = 100_000;
 const GENERAL: Approval["target"] = { type: "GENERAL", id: "GENERAL", label: "All drivers" };
 const LINK_TTL = 5 * 60_000;
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -96,6 +103,7 @@ function seed(): State {
     links: new Map(),
     answers: new Map(),
     checks: { lastRun: { at: iso(now - 9 * 3_600_000), ok: false, findings: [{ check: "POSITIONS_MATCH_LIABILITIES", count: 1, repaired: 1 }] } },
+    refunds: [],
   };
   /** `trips`: commission in santim per trip, oldest first; [amount, still owed] when partly paid. */
   const add = (name: string, phone: string, trips: (number | [number, number])[], extra: Partial<Driver> = {}) => {
@@ -155,6 +163,28 @@ function seed(): State {
     TRANSFER_REASON[method],
     { driverId: d.id, evidenceId: receipt(reference, (amount / 100).toFixed(2)), ...extra },
   ];
+  const back = (name: string, phone: string, amount: number, reason: RefundReason, code: string, daysAgo: number, sent?: { method: PaymentMethod; reference: string }) => {
+    const n = state.refunds.length + 1;
+    const at = now - daysAgo * DAY;
+    state.refunds.push({
+      id: uuid("9a0", n),
+      passenger: { id: uuid("9b0", n), name, phoneMasked: `+2519******${phone.slice(-2)}` },
+      phone,
+      amount: birr(amount),
+      reason,
+      owedSince: iso(at),
+      booking: { id: uuid("9c0", n), code, routeCode: ROUTES[n % 2].code, pickupAt: iso(at + 0.5 * DAY) },
+      payment: { amount: birr(amount), at: iso(at - 0.2 * DAY), provider: "ARIFPAY", reference: `CR0K7Q2MX${n}`, providerReference: `AP-8821340${n}` },
+      sent: sent && { ...sent, sentOn: addisDay(now), recordedBy: { id: FINANCE, name: accountById(FINANCE)?.fullName ?? "" }, recordedAt: iso(now - 3_600_000) },
+      evidenceId: sent && receipt(sent.reference, (amount / 100).toFixed(2)),
+    });
+  };
+  back("Hana Tesfaye", "+251911200271", 12_000, "PASSENGER_CANCELLED", "CR-7KQ2M", 3);
+  back("Dawit Mekonnen", "+251911300604", 148_000, "RIDE_CANCELLED", "CR-P4X8D", 2);
+  back("Meron Alemu", "+251922400118", 18_000, "PAID_TOO_LATE", "CR-2WN6T", 1);
+  back("Yonas Haile", "+251933500447", 15_000, "PAID_TWICE", "CR-9HB3F", 0);
+  back("Saba Girma", "+251911600935", 9_000, "PASSENGER_CANCELLED", "CR-4TR7C", 5, { method: "TELEBIRR", reference: "CLK5T2Q9AB" });
+
   ask("MANUAL_SETTLEMENT", FINANCE, 0.1, ...paid(abebe, 60_000, "BANK_TRANSFER", "FT26359ABC1"));
   ask("CASH_OVERRIDE", FINANCE, 1, of(mulugeta), { until: iso(Date.parse(`${addisDay(now, 6)}T20:59:59Z`)), currentMaxRides: 10, currentMaxAmount: birr(100_000), outstanding: birr(owedBy(mulugeta)) }, "Transfer sent, the bank is closed until Monday.", { driverId: mulugeta.id });
   ask("CASH_LIMITS", PRICING, 2, GENERAL, { maxRides: 12, maxAmount: birr(120_000), currentMaxRides: 10, currentMaxAmount: birr(100_000) }, "Most drivers pay weekly and reach 10 trips by Friday.");
@@ -265,6 +295,12 @@ const has = (a: Account, ...roles: string[]) => a.roles.some((r) => roles.includ
 /** @return a problem when it can no longer be done; the request then stays open */
 function execute(s: State, a: Stored): RawResponse | null {
   if (a.type === "REWARD_START" || a.type === "REWARD_BUDGET" || a.type === "REWARD_REVERSAL") return decideReward(a.type, a.target.id, a.details, accountById(a.decidedBy!)?.fullName);
+  if (a.type === "REFUND_SENT") {
+    const refund = s.refunds.find((x) => x.id === a.target.id)!;
+    if (refund.sent) return conflict("This refund was already recorded as sent.");
+    send(refund, a.requestedBy, a.details.method!, a.details.reference!, a.details.paidOn!, a.evidenceId!);
+    return null;
+  }
   const d = s.drivers.find((x) => x.id === a.driverId);
   const reason = {
     MANUAL_SETTLEMENT: "PAYMENT_RECEIVED",
@@ -398,6 +434,49 @@ function limits(s: State, me: Account, d: Driver | null, b: Record<string, unkno
   return ask(s, me, "CASH_LIMITS", d ? { type: "DRIVER", id: d.id, label: d.name } : GENERAL, details, reason, { driverId: d?.id });
 }
 
+// ---------- refunds ----------
+
+const send = (x: StoredRefund, by: string, method: PaymentMethod, reference: string, sentOn: string, evidenceId: string) =>
+  Object.assign(x, { sent: { method, reference, sentOn, recordedBy: { id: by, name: accountById(by)?.fullName ?? "" }, recordedAt: iso(Date.now()) }, evidenceId });
+
+function refundView(s: State, x: StoredRefund): Refund {
+  const { phone, evidenceId, ...rest } = x;
+  void phone;
+  void evidenceId;
+  const approvalId = s.approvals.find((a) => a.target.id === x.id && statusNow(a, Date.now()) === "PENDING")?.id;
+  return { ...rest, approvalId, needsApproval: x.amount.amountMinor > ALONE_UP_TO, state: x.sent ? "SENT" : approvalId ? "WAITS_FOR_APPROVAL" : "TO_SEND" };
+}
+
+function recordSent(s: State, me: Account, x: StoredRefund, b: Record<string, unknown>): RawResponse {
+  const errors: FieldError[] = [];
+  const now = Date.now();
+  if (x.sent) return conflict("This refund was already recorded as sent.");
+  const method = b.method as PaymentMethod;
+  if (method !== "BANK_TRANSFER" && method !== "TELEBIRR") errors.push({ field: "method", message: "unknown method" });
+  const reference = normaliseReference(String(b.reference ?? ""));
+  if (!isReference(reference)) errors.push({ field: "reference", message: "must be 3 to 64 letters, digits or / . _ # -" });
+  const sentOn = String(b.sentOn ?? "");
+  if (!isDay(sentOn) || sentOn > addisDay(now) || sentOn < addisDay(Date.parse(x.owedSince))) errors.push({ field: "sentOn", message: `must be from ${addisDay(Date.parse(x.owedSince))} to today` });
+  if (errors.length) return invalid(errors);
+  const asked = s.approvals.some((a) => a.type === "REFUND_SENT" && a.details.method === method && a.details.reference === reference && ["PENDING", "EXECUTED"].includes(statusNow(a, now)));
+  if (asked || s.refunds.some((r) => r.sent?.method === method && r.sent.reference === reference)) return problem(409, "REFERENCE_ALREADY_USED");
+  const evidence = s.evidence.get(String(b.evidenceId));
+  if (!evidence || evidence.by !== me.id) return invalid([{ field: "evidenceId", message: "unknown evidence" }]);
+  if (evidence.approvalId || evidence.refundId) return conflict("This file already belongs to a request. Upload it again.");
+  if (!evidence.body) return conflict("The file has not been uploaded yet.");
+  if (sniffType(evidence.body) !== evidence.contentType) return invalid([{ field: "evidenceId", message: `the file is not a valid ${evidence.contentType}` }]);
+  if (x.amount.amountMinor <= ALONE_UP_TO) {
+    send(x, me.id, method, reference, sentOn, evidence.id);
+    evidence.refundId = x.id;
+  } else {
+    const details: ApprovalDetails = { amount: x.amount, method, reference, paidOn: sentOn, evidenceUrlAvailable: true, bookingCode: x.booking.code };
+    const res = ask(s, me, "REFUND_SENT", { type: "REFUND", id: x.id, label: x.passenger.name }, details, `Sent back by ${method === "TELEBIRR" ? "telebirr" : "bank transfer"}`, { evidenceId: evidence.id });
+    if (res.status !== 202) return res;
+    evidence.approvalId = (res.body as Approval).id;
+  }
+  return ok(refundView(s, x));
+}
+
 // ---------- receipts ----------
 
 const link = (s: State, evidenceId: string, put: boolean) => {
@@ -441,7 +520,7 @@ type Ctx = { method: string; p: string; q: URLSearchParams; b: Record<string, un
 
 /** Finance endpoints, or null when the path is not one of them. */
 export function handleM4(ctx: Ctx): RawResponse | null {
-  if (!/^\/(finance|cash-positions|cash-limits|approvals|liabilities)(\/|$)/.test(ctx.p)) return null;
+  if (!/^\/(finance|cash-positions|cash-limits|approvals|liabilities|refunds)(\/|$)/.test(ctx.p)) return null;
   const { method, p, b, me, idempotencyKey: key } = ctx;
   if (method !== "POST" || p === "/finance/checks/run") return handle(ctx);
   if (!key || !/^[A-Za-z0-9-]{16,64}$/.test(key)) return problem(400, "IDEMPOTENCY_KEY_REQUIRED");
@@ -485,6 +564,7 @@ function handle({ method, p, q, b, me }: Ctx): RawResponse {
       pendingApprovals: s.approvals.filter((a) => a.status === "PENDING").length,
       commissionThisMonth: sum(["COMMISSION"]),
       settledThisMonth: sum(["PAYMENT", "FROM_PREPAID"]),
+      refundsToSend: s.refunds.filter((x) => !x.sent).length,
     });
   }
 
@@ -581,6 +661,37 @@ function handle({ method, p, q, b, me }: Ctx): RawResponse {
 
   // Operations managers read positions, not approvals.
   if (!finance) return forbidden();
+  if (p === "/refunds" && get) {
+    const sent = q.get("status") === "SENT";
+    const query = (q.get("query") ?? "").toUpperCase().replace(/[\s-]/g, "");
+    const items = s.refunds
+      .filter((x) => !!x.sent === sent && (!query || x.booking.code.replace("-", "").endsWith(query.replace(/^CR/, "")) || (/^\+?\d{4,}$/.test(query) && x.phone.endsWith(query.replace(/^\+|^0/, "")))))
+      .toSorted((x, y) => (sent ? y.sent!.recordedAt.localeCompare(x.sent!.recordedAt) : x.owedSince.localeCompare(y.owedSince)));
+    return page(items.map((x) => refundView(s, x)), q);
+  }
+  if (p === "/refunds/summary" && get) {
+    const total = (items: StoredRefund[]) => birr(items.reduce((n, x) => n + x.amount.amountMinor, 0));
+    const waiting = s.refunds.filter((x) => !x.sent);
+    const sent = s.refunds.filter((x) => x.sent);
+    return ok({
+      toSend: waiting.length,
+      amountToSend: total(waiting),
+      waitingSince: waiting.map((x) => x.owedSince).sort()[0],
+      sentThisMonth: sent.length,
+      amountSentThisMonth: total(sent),
+      approvalAbove: birr(ALONE_UP_TO),
+    });
+  }
+  const rm = p.match(/^\/refunds\/([^/]+)(?:\/(contact|evidence|sent))?$/);
+  if (rm) {
+    const x = s.refunds.find((y) => y.id === decodeURIComponent(rm[1]));
+    if (!x) return notFound();
+    if (rm[2] === "sent" && !get) return officer ? recordSent(s, me, x, b) : forbidden();
+    if (!get) return notFound();
+    if (!rm[2]) return ok(refundView(s, x));
+    if (rm[2] === "contact") return officer ? ok({ phone: x.phone }) : forbidden();
+    return x.evidenceId ? ok({ ...link(s, x.evidenceId, false), contentType: s.evidence.get(x.evidenceId)!.contentType }) : notFound();
+  }
   if (p === "/approvals" && get) {
     const status = q.get("status");
     const decided = status === "DECIDED";

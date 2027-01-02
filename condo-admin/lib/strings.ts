@@ -5,7 +5,7 @@
 import type { DirectionType, PlaceAlias, PlaceStatus, PlaceType, Problem, RouteStatus } from "./api-types";
 import type { DocumentStatus, DocumentType, DriverStatus, OperatorType, VehicleStatus } from "./api-types-m2";
 import type { RideAttention, RideStatus } from "./api-types-m3c";
-import type { ApprovalStatus, CashState, CheckFinding, LiabilityStatus, PaymentMethod, TransactionType } from "./api-types-m4";
+import type { ApprovalStatus, CashState, CheckFinding, LiabilityStatus, PaymentMethod, Refund, RefundReason, RefundState, TransactionType } from "./api-types-m4";
 
 export const t = {
   common: {
@@ -1002,7 +1002,7 @@ export const t = {
   payments: {
     title: "Payments",
     subtitle: "Commission that drivers owe on cash rides. Condo Ride never holds this cash.",
-    tabs: { label: "Payment sections", balances: "Driver balances", approvals: "Approvals", limits: "Limits", checks: "Checks" },
+    tabs: { label: "Payment sections", balances: "Driver balances", refunds: "Refunds", approvals: "Approvals", limits: "Limits", checks: "Checks" },
     noAccessTitle: "Payments need another role",
     noAccessBody: "Ask for the Finance officer role to record payments, Finance approver to approve them, or Operations manager to read driver balances.",
     financeOnlyTitle: "This page needs a finance role",
@@ -1039,6 +1039,55 @@ export const t = {
       empty: { OWING: "No driver owes commission.", NEAR_LIMIT: "No driver is near a limit.", RESTRICTED: "No driver is paused.", OWN_LIMITS: "Every driver has the general limits.", ALL: "No drivers yet." },
       emptySearch: "No driver matches in this list. Check the name, or enter at least the last 4 digits of the phone number.",
       showing: (n: number) => `Showing ${plural(n, "driver")}`,
+    },
+    refunds: {
+      subtitle: "Money that goes back to passengers who paid online. Send it first, then record it here.",
+      cards: {
+        toSend: "To send",
+        refunds: (n: number) => plural(n, "refund"),
+        longest: "Waiting longest",
+        days: (n: number) => (n ? plural(n, "day") : "Today"),
+        since: (day: string) => `since ${day}`,
+        nobody: "Nobody waits",
+        sent: "Sent this month",
+      },
+      title: "Refunds",
+      order: { TO_SEND: "Who waits longest comes first.", SENT: "The latest first." },
+      search: "Booking code or phone number",
+      filterLabel: "Show refunds",
+      filters: { TO_SEND: "To send", SENT: "Sent" },
+      col: { passenger: "Passenger", amount: "Amount", why: "Why", booking: "Booking", since: "Waiting since", state: "State", action: "Open" },
+      sentOn: "Sent on",
+      open: "Open",
+      empty: { TO_SEND: "No refund is waiting to be sent.", SENT: "No refund has been sent yet." },
+      emptySearch: "No refund matches in this list. Enter the booking code, or at least the last 4 digits of the phone number.",
+      showing: (n: number) => `Showing ${plural(n, "refund")}`,
+      noName: "Passenger",
+      somebody: "the passenger",
+      back: (amount: string, name: string) => `${amount} back to ${name}`,
+      waiting: (why: string, since: string) => `${why}. Waiting since ${since}.`,
+      ended: (why: string) => `${why}.`,
+      booking: "Booking",
+      paid: "Paid",
+      paidAt: (amount: string, at: string) => `${amount} on ${at}`,
+      number: "Payment number",
+      providerNumber: (provider: string) => `Number at ${provider}`,
+      phone: "Phone number",
+      showPhone: "Show the phone number",
+      recorded: "Every look at a phone number is recorded with your name.",
+      how: (provider: string) => `Send it to the account that paid: ${provider} shows it under the payment number. Then record it here, and the passenger gets a message.`,
+      record: "Record as sent…",
+      approvalTitle: "Waits for approval",
+      approvalBody: "Somebody recorded that this was sent. A Finance approver checks the receipt; then the passenger gets a message.",
+      toApprovals: "Open the approvals",
+      sent: "Sent",
+      sentHow: (method: string, day: string) => `${method}, ${day}`,
+      reference: "Transaction number",
+      recordedBy: "Recorded by",
+      openReceipt: "Open the receipt",
+      close: "Close",
+      done: "Recorded as sent. The passenger gets a message.",
+      asked: "Sent for approval. The passenger gets a message once somebody else has checked it.",
     },
     state: { allowedUntil: (day: string) => `Allowed until ${day}` },
     driver: {
@@ -1114,6 +1163,7 @@ export const t = {
       backToGeneral: "Back to the general limits",
       reversal: "Correction · commission cancelled",
       writeOff: "Correction · written off",
+      refund: (method: string) => `Refund · ${method}`,
       rewardStart: "Start a programme",
       rewardBudget: "Raise a budget",
       rewardReversal: "Take back a reward",
@@ -1122,6 +1172,7 @@ export const t = {
         budget: (amount: string) => `Up to ${amount} can be given`,
         moreBudget: (before: string, after: string) => `Budget ${before} → ${after}`,
         takenBack: (what: string) => `${what} taken back`,
+        refund: "The passenger gets a message",
         owed: (before: string, after: string) => `Owed ${before} → ${after}`,
         prepaid: (amount: string) => `${amount} prepaid`,
         cashOn: "Cash bookings on",
@@ -1137,6 +1188,7 @@ export const t = {
         LIABILITY_WRITE_OFF: "Write off the commission of a trip",
         CASH_OVERRIDE: "Allow cash bookings",
         CASH_LIMITS: "Change the limits",
+        REFUND_SENT: "Refund that was sent",
         REWARD_START: "Start a programme",
         REWARD_BUDGET: "Raise the budget of a programme",
         REWARD_REVERSAL: "Take back a reward",
@@ -1186,6 +1238,11 @@ export const t = {
       noReceipt: "The receipt is not available.",
       loading: "Loading what the driver owes now…",
       loadFailed: "What the driver owes now could not be loaded.",
+      passenger: "Passenger",
+      booking: "Booking",
+      sentHow: "Sent by",
+      sentOn: "Sent on",
+      checkRefund: "Check the receipt and that the money left the Condo Ride account before you approve. This cannot be undone here.",
       checkMoney: "Check that the money is in the Condo Ride account before you approve. This cannot be undone here.",
       checkReason: "Check the reason before you approve. This cannot be undone here.",
       ownTitle: "Your own request",
@@ -1216,6 +1273,17 @@ export const t = {
       warning: "Receipts come from outside. Check the number and the amount with the bank, not only with this picture.",
     },
     form: {
+      refund: {
+        title: "Record a sent refund",
+        body: (amount: string, name: string, code: string) => `${amount} to ${name} for booking ${code}.`,
+        alone: "The passenger gets a message at once. This cannot be undone here.",
+        together: (limit: string | null) => `${limit ? `Above ${limit} a` : "A"} finance approver checks the receipt first. Then the passenger gets a message.`,
+        method: "How it was sent",
+        sentOn: "Sent on",
+        sentOnInvalid: "Choose the day it was sent: today or earlier, and not before it was owed.",
+        send: "Record as sent",
+        sending: "Recording…",
+      },
       ask: "Ask for approval",
       asking: "Sending…",
       sent: "Sent for approval. Somebody else must approve it before anything changes.",
@@ -1843,6 +1911,7 @@ export const t = {
       GEO: "Routes and places",
       PRICING: "Prices",
       APPROVAL: "Money approvals",
+      REFUND: "Refunds",
       FINANCE_CHECKS: "Account checks",
       REWARD: "Rewards",
       EXPORT: "Files for authorities",
@@ -2052,6 +2121,18 @@ export const ALIAS_LANG_LABEL: Record<PlaceAlias["lang"], string> = {
 
 export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = { BANK_TRANSFER: "Bank transfer", TELEBIRR: "telebirr" };
 
+export const REFUND_STATE_LABEL: Record<RefundState, string> = { TO_SEND: "To send", WAITS_FOR_APPROVAL: "Waits for approval", SENT: "Sent" };
+
+export const REFUND_REASON_LABEL: Record<RefundReason, string> = {
+  PASSENGER_CANCELLED: "Cancelled by the passenger",
+  RIDE_CANCELLED: "The trip did not take place",
+  PAID_TOO_LATE: "Paid too late",
+  PAID_TWICE: "Paid twice",
+  LATE_FEE_RETURNED: "Late fee returned, the trip did not take place",
+};
+
+export const PROVIDER_LABEL: Record<Refund["payment"]["provider"], string> = { ARIFPAY: "ArifPay", CHAPA: "Chapa" };
+
 export const APPROVAL_STATUS_LABEL: Record<ApprovalStatus, string> = {
   PENDING: "Waiting",
   EXECUTED: "Done",
@@ -2103,6 +2184,7 @@ export const CHECK_LABEL: Record<CheckFinding["check"], string> = {
   RECEIVABLES_MATCH_LIABILITIES: "What drivers owe in the books matches their trips",
   POSITIONS_MATCH_LIABILITIES: "Driver balances match their unpaid trips",
   RIDES_SETTLED: "Every completed cash trip has its commission",
+  REFUNDS_MATCH_LEDGER: "Refunds to send match the books",
 };
 
 /** Codes this console does not know yet still show as words: "BANK_FEE" → "Bank fee". */

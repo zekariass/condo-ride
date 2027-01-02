@@ -11,13 +11,17 @@ import java.util.stream.Collectors;
 import com.condoride.api.admin.application.ApprovalTargets;
 import com.condoride.api.driver.application.DriverDirectory;
 import com.condoride.api.driver.application.DriverDirectory.DriverContact;
+import com.condoride.api.identity.application.AccountDirectory;
+import com.condoride.api.identity.application.AccountDirectory.Reachable;
+import com.condoride.api.payment.application.Refunds;
+import com.condoride.api.payment.application.Refunds.Owed;
 import com.condoride.api.settlement.infrastructure.finance.LiabilityReads;
 import com.condoride.api.settlement.infrastructure.finance.LiabilityReads.Liability;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/** Names for what finance requests are about: the driver, also for a liability. */
+/** Names for what finance requests are about: the driver, also for a liability, or the passenger of a refund. */
 @Configuration(proxyBeanMethods = false)
 class FinanceTargets {
 
@@ -46,6 +50,21 @@ class FinanceTargets {
 	ApprovalTargets generalTargets() {
 		return new Targets(FinancePayload.TARGET_GENERAL,
 				ids -> ids.stream().collect(Collectors.toMap(Function.identity(), id -> "All drivers")));
+	}
+
+	@Bean
+	ApprovalTargets refundTargets(Refunds refunds, AccountDirectory accounts) {
+		return new Targets(FinancePayload.TARGET_REFUND, ids -> {
+			List<Owed> found = refunds.findAll(uuids(ids));
+			Map<UUID, Reachable> people = accounts.reachable(found.stream().map(Owed::payerId).collect(Collectors.toSet()));
+			return found.stream()
+				.collect(Collectors.toMap(refund -> refund.id().toString(), refund -> label(people.get(refund.payerId()))));
+		});
+	}
+
+	/** Nobody has to tell their name to travel. */
+	private static String label(Reachable person) {
+		return person.fullName().isBlank() ? person.phoneMasked() : person.fullName();
 	}
 
 	private static List<UUID> uuids(Collection<String> ids) {

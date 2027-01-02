@@ -314,6 +314,8 @@ condoride:
     upload-url-ttl: 15m
     view-url-ttl: 5m
     uploads-per-staff: { max: 60, window: 1h }
+    # A refund above this needs a second person (payments document §6.9).
+    refund-alone-up-to-minor: 100000
   peak-hours:
     # Of every route without peak hours of its own (product requirements §10.8). Weekdays: Monday = 1. Addis Ababa time.
     usual:

@@ -1,4 +1,4 @@
-import type { Approval, ApprovalStatus, CashState } from "@/lib/api-types-m4";
+import type { Approval, ApprovalStatus, CashState, RefundState } from "@/lib/api-types-m4";
 import { formatAddisDate, formatAddisDayMonth } from "@/lib/format";
 import { formatBirr } from "@/lib/money";
 import { PAYMENT_METHOD_LABEL, t } from "@/lib/strings";
@@ -10,6 +10,7 @@ const r = t.payments.request;
 type Tone = "success" | "warning" | "danger" | "info" | "muted";
 
 export const CASH_TONE: Record<CashState, Tone> = { OK: "success", NEAR_LIMIT: "warning", RESTRICTED: "danger", OVERRIDE: "info" };
+export const REFUND_TONE: Record<RefundState, Tone> = { TO_SEND: "warning", WAITS_FOR_APPROVAL: "info", SENT: "success" };
 export const APPROVAL_TONE: Record<ApprovalStatus, Tone> = { PENDING: "warning", EXECUTED: "success", REJECTED: "danger", WITHDRAWN: "muted", EXPIRED: "muted" };
 
 export const methodName = (a: Approval): string => (a.details.method ? (PAYMENT_METHOD_LABEL[a.details.method] ?? a.details.method) : "");
@@ -39,6 +40,8 @@ export function describe(a: Approval): { title: string; sub: string } {
       const next = limits(maxRides, maxAmount);
       return { title: isGeneral(a) ? r.generalLimits : r.ownLimits, sub: next ?? r.backToGeneral };
     }
+    case "REFUND_SENT":
+      return { title: r.refund(methodName(a)), sub: join(money, reference) };
     case "REWARD_START":
       return { title: r.rewardStart, sub: kind };
     case "REWARD_BUDGET":
@@ -70,6 +73,8 @@ export function effect(a: Approval): string {
       const was = limits(currentMaxRides, currentMaxAmount);
       return was ? e.was(was) : "—";
     }
+    case "REFUND_SENT":
+      return e.refund;
     case "REWARD_START":
       return amount ? e.budget(formatBirr(amount.amountMinor)) : "—";
     case "REWARD_BUDGET":

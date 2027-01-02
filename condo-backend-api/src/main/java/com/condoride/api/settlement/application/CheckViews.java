@@ -39,7 +39,9 @@ public final class CheckViews {
 		/** Drivers whose cash position does not follow from their open liabilities and limits. */
 		POSITIONS_MATCH_LIABILITIES,
 		/** Completed rides with collected cash but without the right earnings or liability. */
-		RIDES_SETTLED
+		RIDES_SETTLED,
+		/** What is owed to passengers in the books is not the sum of the refunds still to be sent; found once or not. */
+		REFUNDS_MATCH_LEDGER
 
 	}
 

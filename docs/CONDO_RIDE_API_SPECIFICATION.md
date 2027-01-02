@@ -322,7 +322,7 @@ There is no endpoint for the way back from a payment: the website's page `/payme
 - **Operations:** `communities`, `places` (including the hub compliance check), `pickup-zones`, `routes` and versions/locations, reverse-route links, `directional-pricing-rules`, `feature-flags`, `notification-templates`. Rules such as cancellation and waiting times: §2.9.14.
 - **Passengers:** `passengers` (restrict, unrestrict). Drivers: §2.9.2. Staff: §2.9.3. Vehicles: §2.9.4. Fares and commission: §2.9.5.
 - **Rides:** reading: §2.9.6. `rides` (cancel, complete-on-behalf with evidence), `bookings` (including segment allocations and en-route participation tracking).
-- **Finance:** cash commission: §2.9.8. `payments`, `refunds` (create, approve, record manual), `payouts` (batches, approve), `ledger/journals` (read; manual journal via approval), `reconciliation` (runs, exceptions, resolve).
+- **Finance:** cash commission and refunds: §2.9.8. Not built: `payments`, `payouts` (batches, approve), `ledger/journals` (read; manual journal via approval), `reconciliation` (runs, exceptions, resolve).
 - **Finance checks (M4):** `GET /admin/v1/finance/checks` (FINANCE_OFFICER, FINANCE_APPROVER, PLATFORM_ADMIN) → `{ "lastRun"?: { "at", "ok", "findings": [{ "check", "count", "repaired" }] } }`; `POST /admin/v1/finance/checks/run` (FINANCE_OFFICER, FINANCE_APPROVER) runs them now, returns the same and is audited. Only failed checks are listed: `JOURNALS_BALANCE`, `BALANCES_MATCH_POSTINGS`, `LIABILITIES_MATCH_ALLOCATIONS`, `RECEIVABLES_MATCH_LIABILITIES`, `POSITIONS_MATCH_LIABILITIES`, `RIDES_SETTLED` (payments document §10). `repaired` is above zero for cash positions only.
 - **Rewards:** §2.9.12.
 - **Support and safety:** calls for help: §2.9.10. Requests and reports: §2.9.11.
@@ -481,7 +481,7 @@ Changes that need two people. A finance officer asks (§2.9.8, §2.9.12), somebo
 | POST | `/admin/v1/approvals/{id}/reject` **(I)** | `FINANCE_APPROVER` | `{version, reason}` (5–500 characters) → Approval (`REJECTED`) |
 | POST | `/admin/v1/approvals/{id}/withdraw` **(I)** | the requester | `{version}` → Approval (`WITHDRAWN`) |
 
-- **Approval** = `{id, type, status: PENDING|EXECUTED|REJECTED|WITHDRAWN|EXPIRED, target:{type: DRIVER|LIABILITY|GENERAL|REWARD_PROGRAMME|REWARD_GIVEN, id, label}, details, reason, requestedBy:{id, name}, requestedAt, expiresAt, decidedBy?:{id, name}, decidedAt?, decisionReason?, version, mine}`. `label` is the driver's name, also for a liability; the general limits have the target id `GENERAL`. For a programme it is its English name, for a given reward the person. `mine`: the caller asked for it.
+- **Approval** = `{id, type, status: PENDING|EXECUTED|REJECTED|WITHDRAWN|EXPIRED, target:{type: DRIVER|LIABILITY|GENERAL|REWARD_PROGRAMME|REWARD_GIVEN|REFUND, id, label}, details, reason, requestedBy:{id, name}, requestedAt, expiresAt, decidedBy?:{id, name}, decidedAt?, decisionReason?, version, mine}`. `label` is the driver's name, also for a liability; the general limits have the target id `GENERAL`. For a programme it is its English name, for a given reward and a refund the person (the masked phone number when there is no name). `mine`: the caller asked for it.
 - **details**, as things were when the request was made; which members are there depends on `type`:
 
 | `type` | `details` |
@@ -493,6 +493,7 @@ Changes that need two people. A finance officer asks (§2.9.8, §2.9.12), somebo
 | `REWARD_START` | `programmeId, programmeKind, amount` (the budget) |
 | `REWARD_BUDGET` | `programmeId, programmeKind, amount` (the new budget), `previousAmount` |
 | `REWARD_REVERSAL` | `programmeId, programmeKind, amount?, journeys?` (what is left of free journeys) |
+| `REFUND_SENT` | `amount, method, reference, paidOn, evidenceUrlAvailable, bookingCode` (`paidOn`: the day it was sent) |
 
 - **Two people:** the requester gets `403 OWN_REQUEST` when approving or rejecting, whatever roles they hold. Withdrawing somebody else's request is `403 NOT_OWNER`.
 - **One decision:** of two people deciding at once, one wins and the other gets `409 INVALID_STATE`. So does any decision on a closed or overdue request. A wrong `version` on an open one is `412 PRECONDITION_FAILED`.
@@ -502,11 +503,11 @@ Changes that need two people. A finance officer asks (§2.9.8, §2.9.12), somebo
 
 #### 2.9.8 Finance (M4)
 
-Reading the summary and drivers' positions needs `FINANCE_OFFICER`, `FINANCE_APPROVER` or `OPERATIONS_MANAGER`; everything else a finance role; asking for a change `FINANCE_OFFICER`. `PLATFORM_ADMIN` alone gets `403`. Phone numbers are always masked.
+Reading the summary and drivers' positions needs `FINANCE_OFFICER`, `FINANCE_APPROVER` or `OPERATIONS_MANAGER`; everything else a finance role; asking for a change `FINANCE_OFFICER`. `PLATFORM_ADMIN` alone gets `403`. Phone numbers are masked, except in `/refunds/{id}/contact`.
 
 | Method | Path | Body → response |
 |---|---|---|
-| GET | `/admin/v1/finance/summary` | → `{outstanding, driversOwing, driversRestricted, driversNearLimit, pendingApprovals, commissionThisMonth, settledThisMonth}` |
+| GET | `/admin/v1/finance/summary` | → `{outstanding, driversOwing, driversRestricted, driversNearLimit, pendingApprovals, refundsToSend, commissionThisMonth, settledThisMonth}` |
 | GET | `/admin/v1/cash-positions?status=OWING\|NEAR_LIMIT\|RESTRICTED\|OWN_LIMITS\|ALL&query=&cursor=&limit=` | → `{items:[CashPosition], nextCursor?}`, most owed first. `query`: part of the name, or at least the last 4 digits of the phone number |
 | GET | `/admin/v1/cash-positions/{driverId}` | → CashPosition + `{pending?:[Approval], history:[{at, eligible, reason, unsettledRides, outstanding, by?}]}` (the last 20 changes). `pending` includes requests about the driver's liabilities |
 | GET | `/admin/v1/cash-positions/{driverId}/liabilities?status=OPEN\|CLOSED&cursor=&limit=` | → `{items:[{id, rideId, route:{code, nameEn, nameAm}, plate, completedAt, cashFares, amount, outstanding, status}], nextCursor?}`. `OPEN` oldest first (the order in which they are paid), otherwise newest first |
@@ -520,6 +521,12 @@ Reading the summary and drivers' positions needs `FINANCE_OFFICER`, `FINANCE_APP
 | POST | `/admin/v1/cash-limits` **(I)** | `{maxRides, maxAmount, reason}` → 202 Approval |
 | POST | `/admin/v1/liabilities/{id}/reversal` **(I)** | `{reason}` → 202 Approval. The ride should not have cost commission; what was paid for it becomes prepaid balance |
 | POST | `/admin/v1/liabilities/{id}/write-off` **(I)** | `{reason}` → 202 Approval. Gives up what is still unpaid |
+| GET | `/admin/v1/refunds?status=TO_SEND\|SENT&query=&cursor=&limit=` | → `{items:[Refund], nextCursor?}`. `TO_SEND` (default, also those that wait for an approval): who waits longest first; `SENT`: the latest first. `query`: a booking code, or at least the last 4 digits of the phone number |
+| GET | `/admin/v1/refunds/summary` | → `{toSend, amountToSend, waitingSince?, sentThisMonth, amountSentThisMonth, approvalAbove}` |
+| GET | `/admin/v1/refunds/{id}` | → Refund |
+| GET | `/admin/v1/refunds/{id}/contact` | `FINANCE_OFFICER` → `{phone}`, the whole number, never cached. Audited (`REFUND_CONTACT_VIEWED`) |
+| GET | `/admin/v1/refunds/{id}/evidence` | → `{url, contentType, expiresAt}`, valid for 5 minutes; `404` before it was sent. Audited (`REFUND_EVIDENCE_VIEWED`) |
+| POST | `/admin/v1/refunds/{id}/sent` **(I)** | `FINANCE_OFFICER`: `{method: BANK_TRANSFER\|TELEBIRR, reference, sentOn, evidenceId}` → 200 Refund, `SENT` or `WAITS_FOR_APPROVAL` |
 
 - **CashPosition** = `{driver:{id, name, phoneMasked}, unsettledRides, maxRides, outstanding, maxOutstanding, prepaid, state, overrideUntil?, oldestOwedSince?, ownLimits}`. **state:** `OVERRIDE` (cash is allowed until `overrideUntil`, whatever is owed), `RESTRICTED` (a limit is reached), `NEAR_LIMIT` (80% of either limit, `condoride.settlement.warning-at-percent`) or `OK`. Drivers who never had a cash ride are not listed; their detail shows zeros.
 - **Operations managers** get no `pending`, and neither `approvalId` nor `reference` in transactions.
@@ -527,6 +534,8 @@ Reading the summary and drivers' positions needs `FINANCE_OFFICER`, `FINANCE_APP
 - **Transfers:** ETB 1 to ETB 100,000, paid today or at most 60 days ago. What is more than the driver owes becomes prepaid balance. The reference is stored in capitals without spaces and must then have 3–64 letters, digits or `/ . _ # -`. A reference that is open or was approved with the same method is `409 REFERENCE_ALREADY_USED`; after a rejection, withdrawal or expiry it is free again.
 - **Evidence** belongs to the officer who uploaded it and to one request. Sending the request checks size and content: `400 VALIDATION_FAILED` on `evidenceId`, `409 INVALID_STATE` when the file has not arrived or was used before (also by a request that was turned down: upload it again). At most 60 uploads per person and hour.
 - **Limits:** 1 to 100 rides and ETB 100 to ETB 100,000. `reason` has 5–500 characters; for a transfer it is optional.
+- **Refund** = `{id, state: TO_SEND|WAITS_FOR_APPROVAL|SENT, passenger:{id, name, phoneMasked}, amount, reason: PAID_TOO_LATE|PAID_TWICE|PASSENGER_CANCELLED|RIDE_CANCELLED|LATE_FEE_RETURNED, owedSince, booking:{id, code, routeCode, pickupAt}, payment:{amount, at, provider, reference, providerReference?}, needsApproval, approvalId?, sent?:{method, reference, sentOn, recordedBy:{id, name}, recordedAt}}`. `payment.reference` is our number, which the provider shows too. `name` is empty when the person gave none or deleted the account.
+- **Sending a refund** moves no money: staff send it at the bank or the provider first and record it here. Up to `approvalAbove` (`condoride.finance.refund-alone-up-to-minor`, ETB 1,000) one officer does it alone; above it, this creates an approval request (`REFUND_SENT`) and the refund is sent once somebody else approved. `sentOn` is from the day it was owed to today. Reference and evidence follow the rules above; a reference counts once among refunds. One that was sent already is `409 INVALID_STATE`. Then the passenger gets `MONEY_SENT` and the booking says `refund.sent: true`.
 
 #### 2.9.9 Demand in peak hours (M5c)
 
@@ -1256,7 +1265,7 @@ STOMP 1.2 over WebSocket at `/ws`, text frames. The `CONNECT` frame carries `Aut
 
 | `category` | Types | Can be turned off |
 |---|---|---|
-| `BOOKING` | `BOOKING_CONFIRMED`, `JOIN_ACCEPTED`, `JOIN_PAY_NOW`, `JOIN_DECLINED`, `JOIN_EXPIRED`, `SEAT_NOT_PAID`, `MONEY_BACK`, `RIDE_CANCELLED`, `RIDE_NOT_OPERATED`, `CHAT_FROM_DRIVER`, `DRIVER_ARRIVING`, `DRIVER_HERE` | no |
+| `BOOKING` | `BOOKING_CONFIRMED`, `JOIN_ACCEPTED`, `JOIN_PAY_NOW`, `JOIN_DECLINED`, `JOIN_EXPIRED`, `SEAT_NOT_PAID`, `MONEY_BACK`, `MONEY_SENT`, `RIDE_CANCELLED`, `RIDE_NOT_OPERATED`, `CHAT_FROM_DRIVER`, `DRIVER_ARRIVING`, `DRIVER_HERE` | no |
 | `DRIVING` | `JOIN_REQUESTED`, `SEAT_BOOKED`, `SEAT_CANCELLED`, `RIDE_NOT_OPERATED_DRIVER`, `CHAT_FROM_PASSENGER` | no |
 | `ACCOUNT` | `DRIVER_APPROVED`, `DRIVER_CHANGES_REQUESTED`, `DRIVER_REJECTED`, `DRIVER_SUSPENDED`, `DOCUMENT_REJECTED`, `DOCUMENT_EXPIRING`, `DOCUMENT_EXPIRED`, `CASH_PAUSED`, `CASH_RESTORED`, `SUPPORT_ANSWERED`, `SUPPORT_CLOSED` (with the code of the case only), `REWARD_MONEY`, `REWARD_FREE_JOURNEYS`, `CREDIT_FOR_RIDE`, `CREDIT_FOR_INVITATION` | no |
 | `ROUTE_ALERT` | `ROUTE_ALERT_MATCHED` | `routeAlerts` |

@@ -31,5 +31,6 @@ public class Indexes {
     public static final Index PAYMENT_INTENTS_SUBJECT_IDX = Internal.createIndex(DSL.name("payment_intents_subject_idx"), PaymentIntents.PAYMENT_INTENTS, new OrderField[] { PaymentIntents.PAYMENT_INTENTS.SUBJECT_ID }, false);
     public static final Index PROVIDER_EVENTS_REFERENCE_IDX = Internal.createIndex(DSL.name("provider_events_reference_idx"), ProviderEvents.PROVIDER_EVENTS, new OrderField[] { ProviderEvents.PROVIDER_EVENTS.PROVIDER, ProviderEvents.PROVIDER_EVENTS.REFERENCE }, false);
     public static final Index RECONCILIATION_EXCEPTIONS_OPEN_IDX = Internal.createIndex(DSL.name("reconciliation_exceptions_open_idx"), ReconciliationExceptions.RECONCILIATION_EXCEPTIONS, new OrderField[] { ReconciliationExceptions.RECONCILIATION_EXCEPTIONS.CREATED_AT }, false);
+    public static final Index REFUNDS_SENT_IDX = Internal.createIndex(DSL.name("refunds_sent_idx"), Refunds.REFUNDS, new OrderField[] { Refunds.REFUNDS.COMPLETED_AT.desc(), Refunds.REFUNDS.ID.desc() }, false);
     public static final Index REFUNDS_WAITING_IDX = Internal.createIndex(DSL.name("refunds_waiting_idx"), Refunds.REFUNDS, new OrderField[] { Refunds.REFUNDS.CREATED_AT }, false);
 }

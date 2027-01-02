@@ -18,6 +18,7 @@ import com.condoride.jooq.identity.tables.StaffMfaChallenges.StaffMfaChallengesP
 import com.condoride.jooq.identity.tables.StaffRoleAssignments.StaffRoleAssignmentsPath;
 import com.condoride.jooq.identity.tables.StaffSessions.StaffSessionsPath;
 import com.condoride.jooq.identity.tables.records.StaffUsersRecord;
+import com.condoride.jooq.payment.tables.Refunds.RefundsPath;
 import com.condoride.jooq.pricing.tables.CommissionRules.CommissionRulesPath;
 import com.condoride.jooq.pricing.tables.DirectionalPricingRules.DirectionalPricingRulesPath;
 import com.condoride.jooq.pricing.tables.DistanceFareRules.DistanceFareRulesPath;
@@ -390,6 +391,19 @@ public class StaffUsers extends TableImpl<StaffUsersRecord> {
             _staffSessions = new StaffSessionsPath(this, null, Keys.STAFF_SESSIONS__STAFF_SESSIONS_STAFF_ID_FKEY.getInverseKey());
 
         return _staffSessions;
+    }
+
+    private transient RefundsPath _refunds;
+
+    /**
+     * Get the implicit to-many join path to the <code>payment.refunds</code>
+     * table
+     */
+    public RefundsPath refunds() {
+        if (_refunds == null)
+            _refunds = new RefundsPath(this, null, com.condoride.jooq.payment.Keys.REFUNDS__REFUNDS_RECORDED_BY_FKEY.getInverseKey());
+
+        return _refunds;
     }
 
     private transient CommissionRulesPath _commissionRulesApprovedByFkey;

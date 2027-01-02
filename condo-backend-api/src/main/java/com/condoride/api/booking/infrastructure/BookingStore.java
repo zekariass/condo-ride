@@ -80,6 +80,14 @@ public class BookingStore {
 		return db.selectFrom(BOOKINGS).where(BOOKINGS.ID.eq(id)).fetchOptional();
 	}
 
+	public List<BookingsRecord> findAll(Collection<UUID> ids) {
+		return db.selectFrom(BOOKINGS).where(BOOKINGS.ID.eq(DSL.any(ids.toArray(UUID[]::new)))).fetch();
+	}
+
+	public Optional<BookingsRecord> byCode(String code) {
+		return db.selectFrom(BOOKINGS).where(BOOKINGS.CODE.eq(code)).fetchOptional();
+	}
+
 	public boolean quoteUsed(UUID quoteId) {
 		return db.fetchExists(BOOKINGS, BOOKINGS.FARE_QUOTE_ID.eq(quoteId));
 	}

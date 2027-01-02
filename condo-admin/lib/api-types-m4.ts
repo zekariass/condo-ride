@@ -57,6 +57,19 @@ export type LiabilityStatus = Liability["status"];
 export type Transaction = S["AdminWalletTransaction"];
 export type TransactionType = Transaction["type"];
 
+// ---------- refunds ----------
+
+/** Money that goes back to a passenger who paid online. */
+export type Refund = S["AdminRefund"];
+export type RefundState = Refund["state"];
+export type RefundReason = Refund["reason"];
+export type RefundSummary = S["RefundSummary"];
+export type RefundContact = S["RefundContact"];
+export type SentRefundRequest = S["SentRefundRequest"];
+export type RefundQuery = Query<"adminListRefunds">;
+export type RefundFilter = NonNullable<RefundQuery["status"]>;
+export const REFUND_FILTERS = ["TO_SEND", "SENT"] as const satisfies readonly RefundFilter[];
+
 // ---------- limits and requests ----------
 
 export type CashLimits = S["CashLimits"];

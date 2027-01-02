@@ -10,6 +10,8 @@ import com.condoride.jooq.driver.tables.DriverProfiles;
 import com.condoride.jooq.driver.tables.records.DriverProfilesRecord;
 import com.condoride.jooq.identity.tables.StaffUsers;
 import com.condoride.jooq.identity.tables.records.StaffUsersRecord;
+import com.condoride.jooq.payment.tables.Refunds;
+import com.condoride.jooq.payment.tables.records.RefundsRecord;
 import com.condoride.jooq.ride.tables.Rides;
 import com.condoride.jooq.ride.tables.records.RidesRecord;
 import com.condoride.jooq.settlement.tables.CashLimits;
@@ -66,6 +68,7 @@ public class Keys {
     public static final UniqueKey<SettlementAllocationsRecord> SETTLEMENT_ALLOCATIONS_SOURCE_KEY = Internal.createUniqueKey(SettlementAllocations.SETTLEMENT_ALLOCATIONS, DSL.name("settlement_allocations_source_key"), new TableField[] { SettlementAllocations.SETTLEMENT_ALLOCATIONS.LIABILITY_ID, SettlementAllocations.SETTLEMENT_ALLOCATIONS.SOURCE_TYPE, SettlementAllocations.SETTLEMENT_ALLOCATIONS.SOURCE_REF }, true);
     public static final UniqueKey<TransferEvidenceRecord> TRANSFER_EVIDENCE_APPROVAL_KEY = Internal.createUniqueKey(TransferEvidence.TRANSFER_EVIDENCE, DSL.name("transfer_evidence_approval_key"), new TableField[] { TransferEvidence.TRANSFER_EVIDENCE.APPROVAL_ID }, true);
     public static final UniqueKey<TransferEvidenceRecord> TRANSFER_EVIDENCE_PKEY = Internal.createUniqueKey(TransferEvidence.TRANSFER_EVIDENCE, DSL.name("transfer_evidence_pkey"), new TableField[] { TransferEvidence.TRANSFER_EVIDENCE.ID }, true);
+    public static final UniqueKey<TransferEvidenceRecord> TRANSFER_EVIDENCE_REFUND_KEY = Internal.createUniqueKey(TransferEvidence.TRANSFER_EVIDENCE, DSL.name("transfer_evidence_refund_key"), new TableField[] { TransferEvidence.TRANSFER_EVIDENCE.REFUND_ID }, true);
 
     // -------------------------------------------------------------------------
     // FOREIGN KEY definitions
@@ -80,5 +83,6 @@ public class Keys {
     public static final ForeignKey<RideEarningsRecord, RidesRecord> RIDE_EARNINGS__RIDE_EARNINGS_RIDE_FKEY = Internal.createForeignKey(RideEarnings.RIDE_EARNINGS, DSL.name("ride_earnings_ride_fkey"), new TableField[] { RideEarnings.RIDE_EARNINGS.RIDE_ID }, com.condoride.jooq.ride.Keys.RIDES_PKEY, new TableField[] { Rides.RIDES.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<SettlementAllocationsRecord, CommissionLiabilitiesRecord> SETTLEMENT_ALLOCATIONS__SETTLEMENT_ALLOCATIONS_LIABILITY_FKEY = Internal.createForeignKey(SettlementAllocations.SETTLEMENT_ALLOCATIONS, DSL.name("settlement_allocations_liability_fkey"), new TableField[] { SettlementAllocations.SETTLEMENT_ALLOCATIONS.LIABILITY_ID }, Keys.COMMISSION_LIABILITIES_PKEY, new TableField[] { CommissionLiabilities.COMMISSION_LIABILITIES.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<TransferEvidenceRecord, ApprovalRequestsRecord> TRANSFER_EVIDENCE__TRANSFER_EVIDENCE_APPROVAL_FKEY = Internal.createForeignKey(TransferEvidence.TRANSFER_EVIDENCE, DSL.name("transfer_evidence_approval_fkey"), new TableField[] { TransferEvidence.TRANSFER_EVIDENCE.APPROVAL_ID }, com.condoride.jooq.admin.Keys.APPROVAL_REQUESTS_PKEY, new TableField[] { ApprovalRequests.APPROVAL_REQUESTS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<TransferEvidenceRecord, RefundsRecord> TRANSFER_EVIDENCE__TRANSFER_EVIDENCE_REFUND_FKEY = Internal.createForeignKey(TransferEvidence.TRANSFER_EVIDENCE, DSL.name("transfer_evidence_refund_fkey"), new TableField[] { TransferEvidence.TRANSFER_EVIDENCE.REFUND_ID }, com.condoride.jooq.payment.Keys.REFUNDS_PKEY, new TableField[] { Refunds.REFUNDS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<TransferEvidenceRecord, StaffUsersRecord> TRANSFER_EVIDENCE__TRANSFER_EVIDENCE_UPLOADED_BY_FKEY = Internal.createForeignKey(TransferEvidence.TRANSFER_EVIDENCE, DSL.name("transfer_evidence_uploaded_by_fkey"), new TableField[] { TransferEvidence.TRANSFER_EVIDENCE.UPLOADED_BY }, com.condoride.jooq.identity.Keys.STAFF_USERS_PKEY, new TableField[] { StaffUsers.STAFF_USERS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
 }

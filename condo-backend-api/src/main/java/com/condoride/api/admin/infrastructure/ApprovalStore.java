@@ -2,6 +2,7 @@ package com.condoride.api.admin.infrastructure;
 
 import java.time.Instant;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -119,6 +120,19 @@ public class ApprovalStore {
 			.and(member(payloadMember, value))
 			.orderBy(APPROVAL_REQUESTS.REQUESTED_AT, APPROVAL_REQUESTS.ID)
 			.fetch();
+	}
+
+	/** The oldest one where a target has several, of different types. */
+	public Map<String, UUID> openAbout(String targetType, Collection<String> targetIds) {
+		Map<String, UUID> found = new HashMap<>();
+		db.select(APPROVAL_REQUESTS.TARGET_ID, APPROVAL_REQUESTS.ID)
+			.from(APPROVAL_REQUESTS)
+			.where(APPROVAL_REQUESTS.STATUS.eq(ApprovalStatus.PENDING.name()))
+			.and(APPROVAL_REQUESTS.TARGET_TYPE.eq(targetType))
+			.and(APPROVAL_REQUESTS.TARGET_ID.eq(DSL.any(targetIds.toArray(String[]::new))))
+			.orderBy(APPROVAL_REQUESTS.REQUESTED_AT, APPROVAL_REQUESTS.ID)
+			.forEach(row -> found.putIfAbsent(row.value1(), row.value2()));
+		return found;
 	}
 
 	public boolean openOrExecuted(String type, Map<String, String> payloadMembers) {

@@ -1112,10 +1112,16 @@ CREATE TABLE payment.refunds (                                      -- V40: mone
   reason text NOT NULL CHECK (reason IN ('PAID_TOO_LATE','PAID_TWICE','PASSENGER_CANCELLED','RIDE_CANCELLED','LATE_FEE_RETURNED')),
   status text NOT NULL CHECK (status IN ('MANUAL_PENDING','SUCCEEDED')),
   created_at timestamptz NOT NULL, completed_at timestamptz,        -- CHECK: with SUCCEEDED, and only then
-  UNIQUE (payment_intent_id, reason)                                -- ★ owed once
+  method text CHECK (method IN ('BANK_TRANSFER','TELEBIRR')),       -- V41: the transfer; CHECK: these four with SUCCEEDED, and only then
+  reference text, sent_on date,                                     -- in capitals without spaces; the day in Addis Ababa
+  recorded_by uuid REFERENCES identity.staff_users(id),
+  approval_id uuid REFERENCES admin.approval_requests(id),          -- for an amount that one person may not record alone
+  UNIQUE (payment_intent_id, reason),                               -- ★ owed once
+  UNIQUE (method, reference)                                        -- ★ one transfer pays one refund
 );
 CREATE INDEX ON payment.refunds (created_at) WHERE status = 'MANUAL_PENDING';
--- To come with the list for finance: who sent it, with which evidence; with an adapter that can refund: the provider's reference.
+CREATE INDEX ON payment.refunds (completed_at DESC, id DESC) WHERE status = 'SUCCEEDED';
+-- The receipt is in settlement.transfer_evidence. To come with an adapter that can refund: the provider's reference.
 
 -- Not built yet
 CREATE TABLE payment.payout_destinations (
@@ -1300,8 +1306,9 @@ CREATE TABLE settlement.transfer_evidence (            -- receipts of transfers 
   content_type text NOT NULL CHECK (content_type IN ('image/jpeg','image/png','application/pdf')),
   size_bytes bigint NOT NULL CHECK (size_bytes BETWEEN 1 AND 10485760),
   approval_id uuid UNIQUE REFERENCES admin.approval_requests(id),              -- ★ one request, one receipt
-  created_at timestamptz NOT NULL, attached_at timestamptz,
-  CHECK ((approval_id IS NULL) = (storage_key IS NULL) AND (approval_id IS NULL) = (attached_at IS NULL))
+  refund_id uuid UNIQUE REFERENCES payment.refunds(id),                        -- V41: for a refund that needed no request
+  created_at timestamptz NOT NULL, attached_at timestamptz
+  -- CHECK: at most one of approval_id and refund_id; storage_key and attached_at exactly when one of them is there
 );
 ```
 
@@ -1701,6 +1708,7 @@ CREATE UNIQUE INDEX ON admin.approval_requests (action_type, target_type, target
   WHERE status = 'PENDING';                                                    -- ★ one open request per type and target
 CREATE UNIQUE INDEX ON admin.approval_requests ((payload->>'method'), (payload->>'reference'))
   WHERE action_type = 'MANUAL_SETTLEMENT' AND status IN ('PENDING','EXECUTED');  -- ★ a transfer is recorded once
+                                                                               -- V41: a second one for 'REFUND_SENT'
 CREATE INDEX ON admin.approval_requests (requested_at DESC, id DESC);
 CREATE INDEX ON admin.approval_requests (decided_at DESC, id DESC) WHERE status <> 'PENDING';
 CREATE INDEX ON admin.approval_requests (target_id, requested_at DESC, id DESC);

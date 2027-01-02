@@ -16,6 +16,8 @@ final class FinancePayload {
 
 	static final String CASH_LIMITS = "CASH_LIMITS";
 
+	static final String REFUND_SENT = "REFUND_SENT";
+
 	/** In every request about one driver, also when its target is a liability. */
 	static final String DRIVER_ID = "driverId";
 
@@ -24,10 +26,15 @@ final class FinancePayload {
 
 	static final String AMOUNT_MINOR = "amountMinor";
 
-	/** With {@link #REFERENCE} also in the unique index {@code approval_requests_transfer_key}. */
+	/**
+	 * With {@link #REFERENCE} also in the unique indexes {@code approval_requests_transfer_key} and
+	 * {@code approval_requests_refund_transfer_key}.
+	 */
 	static final String METHOD = "method";
 
 	static final String REFERENCE = "reference";
+
+	static final String SENT_ON = "sentOn";
 
 	static final String UNTIL = "until";
 
@@ -40,6 +47,8 @@ final class FinancePayload {
 	static final String TARGET_LIABILITY = "LIABILITY";
 
 	static final String TARGET_GENERAL = "GENERAL";
+
+	static final String TARGET_REFUND = "REFUND";
 
 	private FinancePayload() {
 	}

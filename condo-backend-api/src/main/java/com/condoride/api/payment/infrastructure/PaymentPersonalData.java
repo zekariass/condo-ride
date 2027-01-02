@@ -29,10 +29,10 @@ class PaymentPersonalData implements PersonalData {
 		this.clock = clock;
 	}
 
-	/** The money may arrive in a moment. */
+	/** The money may arrive in a moment; and nobody can send it back to an account that is gone. */
 	@Override
 	public Set<OpenBusiness> openBusiness(UUID userId) {
-		return payments.hasLive(userId, clock.instant()) ? Set.of(OpenBusiness.MONEY_HELD) : Set.of();
+		return payments.hasLive(userId, clock.instant()) || payments.hasWaitingRefund(userId) ? Set.of(OpenBusiness.MONEY_HELD) : Set.of();
 	}
 
 	@Override

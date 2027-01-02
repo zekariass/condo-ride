@@ -7,6 +7,7 @@ package com.condoride.jooq.payment.tables.records;
 import com.condoride.jooq.payment.tables.Refunds;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 
 import org.jooq.Record1;
@@ -141,6 +142,81 @@ public class RefundsRecord extends UpdatableRecordImpl<RefundsRecord> {
         return (Instant) get(7);
     }
 
+    /**
+     * Setter for <code>payment.refunds.method</code>.
+     */
+    public RefundsRecord setMethod(String value) {
+        set(8, value);
+        return this;
+    }
+
+    /**
+     * Getter for <code>payment.refunds.method</code>.
+     */
+    public String getMethod() {
+        return (String) get(8);
+    }
+
+    /**
+     * Setter for <code>payment.refunds.reference</code>.
+     */
+    public RefundsRecord setReference(String value) {
+        set(9, value);
+        return this;
+    }
+
+    /**
+     * Getter for <code>payment.refunds.reference</code>.
+     */
+    public String getReference() {
+        return (String) get(9);
+    }
+
+    /**
+     * Setter for <code>payment.refunds.sent_on</code>.
+     */
+    public RefundsRecord setSentOn(LocalDate value) {
+        set(10, value);
+        return this;
+    }
+
+    /**
+     * Getter for <code>payment.refunds.sent_on</code>.
+     */
+    public LocalDate getSentOn() {
+        return (LocalDate) get(10);
+    }
+
+    /**
+     * Setter for <code>payment.refunds.recorded_by</code>.
+     */
+    public RefundsRecord setRecordedBy(UUID value) {
+        set(11, value);
+        return this;
+    }
+
+    /**
+     * Getter for <code>payment.refunds.recorded_by</code>.
+     */
+    public UUID getRecordedBy() {
+        return (UUID) get(11);
+    }
+
+    /**
+     * Setter for <code>payment.refunds.approval_id</code>.
+     */
+    public RefundsRecord setApprovalId(UUID value) {
+        set(12, value);
+        return this;
+    }
+
+    /**
+     * Getter for <code>payment.refunds.approval_id</code>.
+     */
+    public UUID getApprovalId() {
+        return (UUID) get(12);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -164,7 +240,7 @@ public class RefundsRecord extends UpdatableRecordImpl<RefundsRecord> {
     /**
      * Create a detached, initialised RefundsRecord
      */
-    public RefundsRecord(UUID id, UUID paymentIntentId, Long amountMinor, String currency, String reason, String status, Instant createdAt, Instant completedAt) {
+    public RefundsRecord(UUID id, UUID paymentIntentId, Long amountMinor, String currency, String reason, String status, Instant createdAt, Instant completedAt, String method, String reference, LocalDate sentOn, UUID recordedBy, UUID approvalId) {
         super(Refunds.REFUNDS);
 
         setId(id);
@@ -175,6 +251,11 @@ public class RefundsRecord extends UpdatableRecordImpl<RefundsRecord> {
         setStatus(status);
         setCreatedAt(createdAt);
         setCompletedAt(completedAt);
+        setMethod(method);
+        setReference(reference);
+        setSentOn(sentOn);
+        setRecordedBy(recordedBy);
+        setApprovalId(approvalId);
         resetTouchedOnNotNull();
     }
 }

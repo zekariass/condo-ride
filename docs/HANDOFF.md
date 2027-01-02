@@ -8,7 +8,7 @@ The cash pilot is built and runs on a developer's machine: passenger and driver 
 
 | Part | State |
 |---|---|
-| Server (`condo-backend-api`) | Milestones M0–M5 and MU are done, M7 except for the final terms; M8 is open where it needs a server or a phone; M6 (online payments): passengers can pay, with a test provider only |
+| Server (`condo-backend-api`) | Milestones M0–M5 and MU are done, M7 except for the final terms; M8 is open where it needs a server or a phone; M6 (online payments): passengers can pay and finance can send refunds, with a test provider only |
 | App (`condo-mobile`) | All approved screens, English and Amharic. Tried on iPhone simulators and on an Android 16 emulator, never on a real phone |
 | Console (`condo-admin`), website (`condo-website`) | Done for the cash pilot |
 | Deployment (`infra/deploy`) | Rehearsed on a laptop, never run on a real server |
@@ -42,22 +42,37 @@ In the order in which it holds things up. Details: plan §7, [decision register]
 | A native reader for the Amharic | All Amharic texts are drafts | — |
 | Penetration test | Likely a condition of the permit | D-27 |
 
-**Changed on 2027-01-02 (D-35):** online payment is the main method, through ArifPay by default or Chapa. Cash is offered only when the platform has switched it on and the driver accepts it for the trip. **Half of it is built:** passengers can pay online, behind the switch `digital_payments`, which is off until there is a real provider. Until the switches for cash are built (§5), cash is still offered as before.
+**Changed on 2027-01-02 (D-35):** online payment is the main method, through ArifPay by default or Chapa. Cash is offered only when the platform has switched it on and the driver accepts it for the trip. **Half of it is built:** passengers can pay online and get money back, behind the switch `digital_payments`, which is off until there is a real provider. Until the switches for cash are built (§5), cash is still offered as before.
 
-## 4. The last piece of work: passengers pay online
+## 4. The last pieces of work: paying online, and refunds
 
-A passenger books, the seat is held, the page of the provider opens, and the seat is booked when the provider confirms the money. A test provider plays ArifPay.
+**Passengers pay online.** A passenger books, the seat is held, the page of the provider opens, and the seat is booked when the provider confirms the money. A test provider plays ArifPay.
 
 - **Built:** booking ahead and joining a ride on its way, paying again after a failure, money that comes too late, cancelling with the late fee, what the driver earns when the ride ends, and the app's screens [P07d, P07f–P07h, P12c]. Drivers' deposits and commission are there in the API only. Contract: [payments §5 and §6](CONDO_RIDE_PAYMENTS_AND_FINANCIAL_ARCHITECTURE.md), [API §3.6 and §3.9a](CONDO_RIDE_API_SPECIFICATION.md). Code: module `payment`; `SeatPayments` and `SeatReceipts` in `booking`; `HeldFares`, `RideSettlements` and `OnlineReceipts` in `settlement`; in the app `pay-booking.tsx` and `riding/paying.ts`.
 - **The rule that carries it:** only the provider's own answer to our question makes a payment succeed. Never a webhook, never the page that the person comes back from.
 - **Try it:** CLAUDE.md, "Paying online".
-- **In production** nothing of this shows: there is no adapter, and the switch is off. **Do not switch it on before finance can send refunds** (§5): money that is owed back is recorded, but nobody sees it yet. **And not before the terms of use say it:** the draft still reads "You pay the driver in cash. Paying in the app comes later" (`condo-website/lib/legal`, both languages, with a new version, which everybody then accepts again).
+
+**Finance sends money back** [A08e and its dialogs]. The console lists what is owed to passengers (Payments, Refunds). Staff send it at the bank or with telebirr, because ArifPay documents no refund API, and record the transaction number, the day and the receipt; the passenger gets a message. Contract: [payments §6.9](CONDO_RIDE_PAYMENTS_AND_FINANCIAL_ARCHITECTURE.md), [API §2.9.8](CONDO_RIDE_API_SPECIFICATION.md). Code: `RefundDesk` in `settlement`, `Refunds` in `payment`, in the console `components/payments/refunds.tsx`. Try it: the console with `CONDO_API_MOCK=1` has sample refunds.
+
+**Before `digital_payments` is switched on in production** (today nothing of this shows there):
+
+1. An adapter for the provider (§5).
+2. The terms of use have to say it: the draft still reads "You pay the driver in cash. Paying in the app comes later" (`condo-website/lib/legal`, both languages, with a new version, which everybody then accepts again).
+3. Payouts, or another way in which drivers get what they earned online.
+
+**Waiting for the founder's word.** Built with an assumption, easy to change:
+
+| Question | Built as |
+|---|---|
+| Who gets the fee of a late cancellation (D-10) | 50 % of the fare, all of it to the driver, no commission |
+| What a passenger pays who paid online and did not come | The whole fare; the driver gets it less the commission |
+| Up to which amount one person may send a refund alone | ETB 1,000 (`condoride.finance.refund-alone-up-to-minor`) |
 
 ## 5. What to do next
 
-The order follows D-35. Everything can be built with the test provider; real money needs the keys. The screens are drawn and approved.
+The order follows D-35. Everything can be built with the test provider; real money needs the keys. The app's screens are drawn and approved; console screens are drawn first.
 
-1. **Refunds and payouts.** Money owed back is a row of `payment.refunds`; finance needs the list in the console, with who sent it and the evidence, because ArifPay documents no refund API. Then payouts of what drivers earned (payments §6.7). Console screens: design first.
+1. **Payouts** of what drivers earned online (payments §6.7): where the money goes [P15 wallet card], with a code to confirm a change; in the console batches with a second person, and the receipt as for refunds. Design the console screens first.
 2. **Cash only where both allow it** [P07e, D03i, D03j]: a switch of the platform and one of the driver for each trip, both off by default, and what to do with published trips that take cash today.
 3. **Drivers pay commission** online [D07f, D07g, D18–D18g] or by bank transfer checked with Veritas [D20–D20d] (payments §6.5b). The wallet has to say which payment is not confirmed yet (D07g).
 4. **Repeating bookings paid online**, day by day. They take cash only, so they stop when cash is off.
