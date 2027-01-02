@@ -21,6 +21,7 @@ import com.condoride.api.ride.application.RidePublisher.Offer;
 import com.condoride.api.ride.application.RideTypes.Scope;
 import com.condoride.api.ride.application.RideViews.DriverRide;
 import com.condoride.api.ride.application.RideViews.Estimate;
+import com.condoride.api.ride.application.RideViews.PaymentWays;
 import com.condoride.api.ride.infrastructure.RideStore;
 import com.condoride.api.ride.infrastructure.RideStore.Position;
 import com.condoride.jooq.ride.tables.records.RidesRecord;
@@ -65,6 +66,11 @@ public class DriverRides {
 		this.views = views;
 		this.tx = tx;
 		this.clock = clock;
+	}
+
+	/** What the platform offers now, before the driver chooses. */
+	public PaymentWays paymentWays() {
+		return rules.paymentWays();
 	}
 
 	/** The publish rules apply, except the overlap with the driver's or the vehicle's other rides. Stores nothing. */

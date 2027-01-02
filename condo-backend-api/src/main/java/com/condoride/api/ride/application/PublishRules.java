@@ -17,6 +17,7 @@ import com.condoride.api.driver.application.PublishEligibility.Eligibility;
 import com.condoride.api.fleet.application.Vehicles.VehicleView;
 import com.condoride.api.geo.application.RouteCatalog.RouteVersion;
 import com.condoride.api.geo.application.RouteCatalog.Stop;
+import com.condoride.api.payment.application.CashPayment;
 import com.condoride.api.payment.application.OnlinePayment;
 import com.condoride.api.platform.money.Money;
 import com.condoride.api.platform.time.TimeConfig;
@@ -27,6 +28,7 @@ import com.condoride.api.ride.application.JourneyPlan.Location;
 import com.condoride.api.ride.application.RideCommands.ServiceLocation;
 import com.condoride.api.ride.application.RideTypes.DepartureCommitment;
 import com.condoride.api.ride.application.RideTypes.PaymentMethod;
+import com.condoride.api.ride.application.RideViews.PaymentWays;
 
 import org.springframework.stereotype.Component;
 
@@ -45,7 +47,11 @@ class PublishRules {
 
 	private final OnlinePayment onlinePayment;
 
-	PublishRules(RideProperties properties, RideRules rules, OnlinePayment onlinePayment, Clock clock) {
+	private final CashPayment cashPayment;
+
+	PublishRules(RideProperties properties, RideRules rules, OnlinePayment onlinePayment,
+			CashPayment cashPayment, Clock clock) {
+		this.cashPayment = cashPayment;
 		this.onlinePayment = onlinePayment;
 		this.properties = properties;
 		this.rules = rules;
@@ -172,16 +178,23 @@ class PublishRules {
 	}
 
 	/**
-	 * Every ride can be paid online while the platform takes online payments, also when the driver leaves it out.
+	 * Every ride can be paid online while the platform takes online payments, also when the driver leaves it out. Cash
+	 * needs both: a driver's consent from before the platform switched cash off is not kept for later.
 	 *
-	 * @return whether the driver takes cash as well
+	 * @return whether the ride takes cash as well
 	 */
 	boolean takesCash(Collection<PaymentMethod> methods) {
-		boolean cash = methods != null && methods.contains(PaymentMethod.CASH);
+		boolean allowed = cashPayment.on();
+		boolean cash = allowed && methods != null && methods.contains(PaymentMethod.CASH);
 		if (!cash && !onlinePayment.on()) {
-			throw FieldErrors.of("paymentMethods", "only CASH is available for now");
+			throw FieldErrors.of("paymentMethods", allowed ? "must contain CASH while nobody can pay online"
+					: "passengers cannot pay at present, neither online nor in cash");
 		}
 		return cash;
+	}
+
+	PaymentWays paymentWays() {
+		return new PaymentWays(onlinePayment.on(), cashPayment.on());
 	}
 
 	int bookingCutoffMinutes(Integer requested) {

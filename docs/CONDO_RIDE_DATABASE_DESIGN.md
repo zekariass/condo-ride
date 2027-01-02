@@ -586,7 +586,7 @@ CREATE TABLE ride.recurring_schedules (
   days_of_week smallint NOT NULL CHECK (days_of_week BETWEEN 1 AND 127), -- bit 0 = Monday … bit 6 = Sunday
   departure_local_time time NOT NULL, timezone text NOT NULL DEFAULT 'Africa/Addis_Ababa',
   seats_offered smallint NOT NULL CHECK (seats_offered > 0),
-  cash_allowed boolean NOT NULL, digital_allowed boolean NOT NULL,   -- V40: digital always true; it counts while the platform takes online payments
+  cash_allowed boolean NOT NULL, digital_allowed boolean NOT NULL,   -- V40: digital always true; it counts while the platform takes online payments. Cash: the driver's consent, which counts while the rule `cash` is on
   en_route_booking_enabled boolean NOT NULL DEFAULT true,
   block_pickup_enabled boolean NOT NULL DEFAULT false,                   -- V35: copied to its rides
   booking_cutoff_minutes smallint NOT NULL CHECK (booking_cutoff_minutes >= 0),
@@ -628,7 +628,7 @@ CREATE TABLE ride.rides (
   full_route_fare_minor bigint NOT NULL CHECK (full_route_fare_minor >= 0),  -- per seat, as published; bookings use their own quote
   currency char(3) NOT NULL DEFAULT 'ETB',
   fare_table_id uuid,                                                      -- NULL when the distance rule priced the full route
-  cash_allowed boolean NOT NULL, digital_allowed boolean NOT NULL,   -- V40: digital always true; it counts while the platform takes online payments
+  cash_allowed boolean NOT NULL, digital_allowed boolean NOT NULL,   -- V40: digital always true; it counts while the platform takes online payments. Cash: the driver's consent, which counts while the rule `cash` is on
   departure_commitment text NOT NULL DEFAULT 'GUARANTEED' CHECK (departure_commitment IN ('GUARANTEED','CONDITIONAL')),
   min_passengers smallint CHECK (min_passengers > 0), min_journey_revenue_minor bigint CHECK (min_journey_revenue_minor > 0),
   conditional_deadline_at timestamptz,

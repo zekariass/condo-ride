@@ -2323,6 +2323,12 @@ export const RULE_TEXT: Record<string, RuleText | undefined> = {
     dialog: "Counts for rides published from now on.",
     fields: { cutoffMinutes: { label: "Bookings close before departure", input: "Bookings close before departure, in minutes" } },
   },
+  cash: {
+    title: "Cash",
+    body: "Paying online is the main way. The driver also decides, for each trip.",
+    dialog: "Counts at once for new bookings. Bookings already made in cash stay.",
+    fields: { allowed: { label: "Drivers may accept cash", input: "Drivers may accept cash" } },
+  },
   block_pickup: {
     title: "Pick-up from the block",
     body: "Drivers switch it on for each trip. The whole surcharge is the driver's: no commission.",

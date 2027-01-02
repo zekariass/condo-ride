@@ -15,8 +15,9 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
 /**
- * Online payments ({@code condoride.payments}).
+ * How passengers pay ({@code condoride.payments}); everything but {@code cash} is about online payments.
  *
+ * @param cash whether the platform allows cash until staff change it in the console ({@link CashPayment})
  * @param provider who collects, for everybody; a payment stays with the one that it started with
  * @param minMinor the least that can be paid at once, and {@code maxMinor} the most
  * @param returnUrl where the provider's page leads afterwards; it says nothing about the payment
@@ -30,7 +31,7 @@ import org.springframework.validation.annotation.Validated;
  */
 @Validated
 @ConfigurationProperties("condoride.payments")
-public record PaymentsProperties(@NotNull Provider provider, @Min(1) long minMinor, @Min(1) long maxMinor,
+public record PaymentsProperties(boolean cash, @NotNull Provider provider, @Min(1) long minMinor, @Min(1) long maxMinor,
 		@NotNull URI returnUrl, @NotNull Duration checkoutValidFor, @NotNull Duration firstCheckAfter, @NotNull Duration longestPause,
 		@NotNull Duration checkUntil, @NotNull Duration nudgeEvery, @NotNull Duration lease, boolean checkAtOnce,
 		@NotNull Limit startsPerUser, @NotNull Limit webhooksPerAddress) {

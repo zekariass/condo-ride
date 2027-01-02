@@ -152,7 +152,7 @@ public class RideReads {
 		// Before what another stop or fewer seats could solve.
 		if (paymentMethods.isEmpty() && (reason == null || reason == NotBookableReason.NOT_REACHABLE
 				|| reason == NotBookableReason.FULL)) {
-			reason = NotBookableReason.CASH_NOT_AVAILABLE;
+			reason = offer.cashAllowed() ? NotBookableReason.CASH_NOT_AVAILABLE : NotBookableReason.NOT_AVAILABLE;
 		}
 		Joining joined = underWay && reason == null ? joining.joining() : null;
 		boolean joinable = joined != null;

@@ -35,7 +35,8 @@ import org.springframework.test.context.ActiveProfiles;
 		// Tests read the levels themselves (platform.metrics.Levels).
 		"spring.test.metrics.export=true", "condoride.metrics.token=test-metrics-token", "condoride.metrics.refresh=0s",
 		// The server plays the payment provider, and tests say when it is asked.
-		"condoride.payments.test-provider=true", "condoride.payments.check-at-once=false",
+		// Off as delivered; most tests book in cash, and those of the switch turn it off (RuleChanges).
+		"condoride.payments.cash=true", "condoride.payments.test-provider=true", "condoride.payments.check-at-once=false",
 		"condoride.settlement.deposits.enabled=true",
 		// Files live in memory (platform.storage.InMemoryObjectStorage).
 		"condoride.storage.provider=in-memory-test",

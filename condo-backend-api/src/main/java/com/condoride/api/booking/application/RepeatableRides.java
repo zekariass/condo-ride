@@ -8,8 +8,8 @@ import java.util.UUID;
 public interface RepeatableRides {
 
 	/**
-	 * Of these rides, the ones of an active schedule of another driver that this passenger does not repeat yet. What
-	 * became of the ride itself does not matter.
+	 * Of these rides, the ones of an active schedule of another driver that this passenger does not repeat yet, and
+	 * that takes cash: repeating bookings cannot be paid online yet. What became of the ride itself does not matter.
 	 */
 	Set<UUID> repeatable(UUID passengerId, Collection<UUID> rideIds);
 

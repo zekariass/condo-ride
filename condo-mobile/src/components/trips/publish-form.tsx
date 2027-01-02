@@ -8,8 +8,8 @@ import { ApiError } from '@/api/client';
 import type { Vehicle } from '@/api/driver-types';
 import { useWallet } from '@/api/earnings';
 import { queryClient } from '@/api/queries';
-import { rideApi, rideKeys, tripsChanged, useBlockPickup, useEstimate, useUpcomingRides } from '@/api/rides';
-import type { Route, RouteLocation } from '@/api/ride-types';
+import { rideApi, rideKeys, tripsChanged, useBlockPickup, useEstimate, usePaymentWays, useUpcomingRides } from '@/api/rides';
+import type { PaymentWays, Route, RouteLocation } from '@/api/ride-types';
 import { DateSheet } from '@/components/driver/date-sheet';
 import { Notice } from '@/components/driver/parts';
 import { StepScreen } from '@/components/driver/step-screen';
@@ -22,10 +22,12 @@ import { formatMoney, formatTime, isoDateInAddis } from '@/lib/format';
 import { tripDraftStore } from '@/storage/trip-draft';
 import { colors, spacing, touchTarget } from '@/theme/tokens';
 import {
+  canBePaid,
   DEFAULT_RETURN_TIME,
   estimateRequest,
   MAX_DAYS_AHEAD,
   outsideHours,
+  payQuestion,
   publishRequest,
   readDraft,
   returnEstimateRequest,
@@ -92,6 +94,7 @@ export function PublishForm({ userId, routes, vehicles, initial, pending }: {
   const upcoming = useUpcomingRides();
   const wallet = useWallet();
   const blocks = useBlockPickup().data;
+  const pay = usePaymentWays();
   const cashPaused = wallet.data ? standingOf(wallet.data.cashEligibility) === 'paused' : false;
 
   const change = (patch: Partial<TripDraft>) => {
@@ -125,7 +128,8 @@ export function PublishForm({ userId, routes, vehicles, initial, pending }: {
   const estimated = isSettled && !!out.data && (!backBody || !!back.data);
   // A retry needs no new estimate: it repeats the request that was already agreed to.
   const isRetry = !!attempt && !!request && sameRequest(attempt.request, request);
-  const canPublish = !!request && (estimated || isRetry);
+  const payable = !pay.data || canBePaid(draft, pay.data);
+  const canPublish = !!request && ((estimated && payable) || isRetry);
 
   const submit = async () => {
     if (!request || busy.current) return;
@@ -146,6 +150,8 @@ export function PublishForm({ userId, routes, vehicles, initial, pending }: {
       const code = outcome.error instanceof ApiError ? outcome.error.code : null;
       if (code === 'ROUTE_INCOMPATIBLE') void queryClient.invalidateQueries({ queryKey: rideKeys.routes });
       if (code === 'JOURNEY_CONFLICT') void upcoming.refetch();
+      // The ways to pay may have changed since they were read.
+      if (code === 'VALIDATION_FAILED') void pay.refetch();
       if (code === 'DRIVER_NOT_ELIGIBLE') void queryClient.invalidateQueries({ queryKey: ['driver', 'profile'] });
       return;
     }
@@ -343,9 +349,9 @@ export function PublishForm({ userId, routes, vehicles, initial, pending }: {
 
       <Card style={styles.card}>
         <SwitchRow title={m.trips.join} detail={m.trips.joinHelp} value={draft.joinOnTheWay} onChange={(joinOnTheWay) => change({ joinOnTheWay })} />
-        <Divider />
         {blocks?.allowed || draft.fromBlock ? (
           <>
+            <Divider />
             <SwitchRow
               title={m.trips.fromBlock}
               detail={blocks ? interpolate(m.trips.fromBlockHelp, { metres: blocks.maxDistanceMetres, amount: formatMoney(blocks.surcharge, language).replace(' ', '\u00a0') }) : m.trips.fromBlockShort}
@@ -357,19 +363,15 @@ export function PublishForm({ userId, routes, vehicles, initial, pending }: {
                 {interpolate(m.trips.fromBlockMore, { count: blocks.maxPerRide, minutes: blocks.minutesBefore })}
               </AppText>
             ) : null}
-            <Divider />
           </>
         ) : null}
-        <View style={styles.row} accessible>
-          <View style={styles.flex}>
-            <AppText variant="bodyStrong">{m.trips.cash}</AppText>
-            <AppText variant="caption" color={colors.gray}>
-              {m.trips.cashHelp}
-            </AppText>
-          </View>
-          <Icon name="cash" size={24} color={cashPaused ? colors.gray : colors.success} />
-        </View>
-        {cashPaused ? (
+        {pay.data ? (
+          <>
+            <Divider />
+            <HowRidersPay ways={pay.data} cash={!!draft.cash} onCash={(cash) => change({ cash })} />
+          </>
+        ) : null}
+        {pay.data?.cash && draft.cash && cashPaused ? (
           <>
             <Notice tone="warning" body={m.money.publishPaused} />
             <Button variant="soft" label={m.money.toPay} onPress={() => router.push('/driving/commission')} />
@@ -442,6 +444,33 @@ export function PublishForm({ userId, routes, vehicles, initial, pending }: {
         </Sheet>
       ) : null}
     </StepScreen>
+  );
+}
+
+/** D03i, D03j: paying online is always there; cash only when Condo Ride allows it and the driver switches it on. */
+function HowRidersPay({ ways, cash, onCash }: { ways: PaymentWays; cash: boolean; onCash: (cash: boolean) => void }) {
+  const { m } = useI18n();
+  const question = payQuestion(ways);
+  if (question === 'alsoCash') return <SwitchRow title={m.trips.alsoCash} detail={m.trips.alsoCashHelp} value={cash} onChange={onCash} />;
+  if (question === 'cashOnly') {
+    return (
+      <>
+        <SwitchRow title={m.trips.takeCash} detail={m.trips.takeCashHelp} value={cash} onChange={onCash} />
+        {cash ? null : <Notice tone="warning" title={m.trips.cashNeeded} body={m.trips.cashNeededHelp} />}
+      </>
+    );
+  }
+  if (question === 'noWay') return <Notice tone="warning" title={m.trips.noWayToPay} body={m.trips.noWayToPayHelp} />;
+  return (
+    <View style={styles.row} accessible>
+      <View style={styles.flex}>
+        <AppText variant="bodyStrong">{m.trips.payOnline}</AppText>
+        <AppText variant="caption" color={colors.gray}>
+          {m.trips.payOnlineHelp}
+        </AppText>
+      </View>
+      <Icon name="mobile" size={20} color={colors.teal} />
+    </View>
   );
 }
 

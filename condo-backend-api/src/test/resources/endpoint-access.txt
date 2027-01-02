@@ -195,6 +195,7 @@ POST /v1/driver/earnings/estimate: DRIVER
 GET /v1/driver/liabilities: DRIVER
 POST /v1/driver/locations: DRIVER
 GET /v1/driver/operator-types: signed in
+GET /v1/driver/payment-ways: DRIVER
 GET /v1/driver/profile: signed in
 PATCH /v1/driver/profile: signed in
 GET /v1/driver/recurring-schedules: DRIVER

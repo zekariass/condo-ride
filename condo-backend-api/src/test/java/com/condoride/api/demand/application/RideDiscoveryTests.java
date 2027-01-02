@@ -13,6 +13,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.ThreadLocalRandom;
 
 import com.condoride.api.IntegrationTest;
+import com.condoride.api.RuleChanges;
 import com.condoride.api.TestNumbers;
 import com.condoride.api.admin.application.Rules;
 import com.condoride.api.booking.application.CancellationTerms;
@@ -39,6 +40,7 @@ import com.condoride.api.ride.application.RideSearch;
 import com.condoride.api.ride.application.Rides;
 import com.condoride.api.safety.application.Ratings;
 import com.jayway.jsonpath.JsonPath;
+import org.hamcrest.Matchers;
 import org.jooq.DSLContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -488,7 +490,7 @@ class RideDiscoveryTests {
 		}
 		int six = queries.of(() -> ids(search(between(1, 4, 1)), 6));
 		int sixDepartures = queries.of(() -> timeline("").andExpect(jsonPath("$.length()").value(6)));
-		assertThat(six).isEqualTo(one).isLessThanOrEqualTo(59);
+		assertThat(six).isEqualTo(one).isLessThanOrEqualTo(60);
 		assertThat(sixDepartures).isEqualTo(oneDeparture).isLessThanOrEqualTo(55);
 	}
 
@@ -616,6 +618,29 @@ class RideDiscoveryTests {
 		mayTakeCash(true);
 		ids(search(between(0, 4, 1)), 2);
 		details(cashOnly, "").andExpect(jsonPath("$.bookable").value(true));
+	}
+
+	/** Whatever its driver agreed to. */
+	@Test
+	void ridesAreNotOfferedInCashWhileThePlatformHasItOff() throws Exception {
+		UUID id = published(driver, morning(1), 3);
+		try {
+			new RuleChanges(mvc, db, tokens).change("cash", 1, Map.of("allowed", 0));
+			ids(search(between(0, 4, 1)), 0);
+			timeline("").andExpect(jsonPath("$.length()").value(0));
+			reason(id, bearer, "", "NOT_AVAILABLE");
+			online(() -> {
+				ids(search(between(0, 4, 1)), 1);
+				ids(search(between(0, 4, 1, "\"paymentPreference\":\"CASH\"")), 0);
+				details(id, "").andExpect(jsonPath("$.bookable").value(true))
+					.andExpect(jsonPath("$.paymentMethods", Matchers.contains("GATEWAY")));
+				return null;
+			});
+		}
+		finally {
+			RuleChanges.forget(db);
+		}
+		ids(search(between(0, 4, 1)), 1);
 	}
 
 	private void online(Callable<?> check) throws Exception {

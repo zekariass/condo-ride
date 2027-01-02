@@ -136,6 +136,10 @@ public class JoinRequestDesk {
 				return ErrorCode.PICKUP_NOT_REACHABLE;
 			}
 			boolean inCash = PaymentMethod.CASH.name().equals(booking.getPaymentMethod());
+			// Asked before the platform switched cash off: accepting would be a new cash booking.
+			if (inCash && !ride.cashAllowed()) {
+				throw new ApiException(ErrorCode.PAYMENT_METHOD_NOT_ALLOWED);
+			}
 			if (inCash && !cash.mayTakeCash(driverId)) {
 				throw new ApiException(ErrorCode.CASH_NOT_AVAILABLE);
 			}
