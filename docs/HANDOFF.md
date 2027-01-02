@@ -90,5 +90,5 @@ Later, and only if prepaid balances are cleared (D-06): "Add money" [D07h, D19â€
 - **The access list** `endpoint-access.txt` says who may call each endpoint. A test compares it with the code: read its changes as carefully as code.
 - **Small traps:** Metro and the console's development server sometimes miss file changes; the machine is short of memory, so build first and start an emulator afterwards (CLAUDE.md).
 - **The local database** holds leftovers of tests: an open call for help, a ride that was started and not ended, a few bookings and test payments. They do no harm.
-- **Not part of this work:** [INTERCITY_PRODUCT_PLAN.md](INTERCITY_PRODUCT_PLAN.md) is a draft for another app. On 2027-01-01 it lies uncommitted on the founder's machine, with a line in this folder's README.
+- **Not part of this work:** [INTERCITY_PRODUCT_PLAN.md](INTERCITY_PRODUCT_PLAN.md) is a draft for another app, not approved for design or build.
 - **The logo** is drawn by `condo-mobile/scripts/logo-pictures.py`; change it there and run it, never the pictures themselves.
